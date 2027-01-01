@@ -454,14 +454,14 @@
      lower of two), and the parts shown are that landing's own. Medians of the parts would not add up to it.
      [feed key, name, what it is, true when the feed writes 0 for a job that did not run] */
   const LANDING_PARTS = [
-    ["before_push", "Earlier tries and fixes", "From the request being opened to the last time the change was sent: earlier tries and the fixes between them."],
+    ["before_push", "Earlier tries and fixes", "From the PR being opened to the last push. Earlier tries and the fixes between them."],
     ["push", "GitHub starting the checks", "From the last send to the checks starting."],
-    ["plan", "Working out the kind of change", "Decides which checks this change needs."],
-    ["schematic_warm", "Drawing the track schematic", "Draws the schematic ahead of the tests.", true],
+    ["plan", "Choosing the checks", "Decides which checks this change needs."],
+    ["schematic_warm", "Drawing the schematic for the cache", "Draws it and keeps it when the cache is missing.", true],
     ["wait", "Waiting for a GitHub computer", "The time in the checks when no part of them was running, added together."],
     ["group", "Repo checks", "Whether the panels, tables, data and site still match their sources. Before 30 Dec, the slowest of three groups.", true],
-    ["docs", "Documents-only check", "The short check a documents change gets in place of the tests.", true],
-    ["gate", "Final pass mark", "Passes only when the other parts have passed."],
+    ["docs", "Light checks (documents only)", "The short check a documents change gets in place of the tests.", true],
+    ["gate", "Final pass or fail", "Passes only when the other parts have passed."],
     ["merge", "Merge after checks passed", "From the checks passing to the merge. A review still open is inside it."]
   ];
   /* last: the newest that many landings in place of the timeframe's; one is the newest that did not take the docs path. */
@@ -518,7 +518,7 @@
     };
     const gh = [
       { name: "Checks on a code change", id: "ci-pr-full" },
-      { name: "Checks after merging", id: "ci-main", note: "main" },
+      { name: "GitHub's checks on main", id: "ci-main", note: "main" },
       { name: "The part that runs the tests", id: "ci-pr-slowest-shard" }
     ];
     const fill = rows => rows.map(r => ({
@@ -530,7 +530,7 @@
       rows: fill(rows).map(r => {
         r.a = span(r.id, a.from, a.to); r.b = span(r.id, b.from, b.to);
         /* Main stops at #2935 until the feed tags ran and reused passes (series("ci-main")). */
-        if (r.main && mainStopped() && b.to > MAIN_MIXED) r.note = "Stops at " + PRN(2935) + ". Later runs are not marked as having run the checks or not.";
+        if (r.main && mainStopped() && b.to > MAIN_MIXED) r.note = "Some runs after " + PRN(2935) + " do not say whether they ran the checks, and are left out.";
         return r;
       })
     });
@@ -572,13 +572,13 @@
      wiki/projects/timings.md; www/scripts/build_times_series.csv holds the same list). */
   const GOLDEN_STEPS = [["publications", "publications"], ["site-data", "site data"], ["site", "the full site"],
     ["wiring-deck", "wiring deck"], ["lcos-signal-plan", "LCOS signal plan"], ["card-template", "card template"]];
-  /* The page calls the golden gate the comparison with main. */
+  /* The page calls the golden gate the build comparison. */
   /* Each golden gate build step over a range: {id, step, label, median, low, high, n}; median, low and high are null and
      n is 0 when the feed has no point of it in the range. */
   function goldenSteps(range, now) {
     return GOLDEN_STEPS.map(([step, words]) => {
       const id = "golden-step-" + step, st = stat(id, range, now);
-      return { id, step, label: "Comparison copy, building " + words, median: st ? st.median : null, low: st ? st.low : null, high: st ? st.high : null, n: st ? st.n : 0 };
+      return { id, step, label: "Building the " + words.replace(/^the /, ""), median: st ? st.median : null, low: st ? st.low : null, high: st ? st.high : null, n: st ? st.n : 0 };
     });
   }
 

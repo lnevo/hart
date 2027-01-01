@@ -10,9 +10,9 @@ from build_times_util import number, parse
 
 # why: which of the three stations a "check" row belongs to by its via word (check.sh's CHECK_VIA); "ready" rows are make ready's checks step
 VIA_STATION = {"static": "static", "ready": "checks"}
-# why: ready-step rows are the parts of a make ready step; these three sit inside the tests step (the golden gate runs inside it since D1220-2b96 A), the rest inside checks
+# why: ready-step rows are the parts of a make ready step; these sit inside the tests step (the golden gate runs inside it since D1220-2b96 A), the rest inside checks
 # why: merge-main sits in the merge step, in no station; its own series is ready-merge-main
-READY_STEP_STATION = {"changed-tests": "unit", "repeat-red": "unit", "golden": "unit", "merge-main": ""}
+READY_STEP_STATION = {"unit-tests": "unit", "changed-tests": "unit", "repeat-red": "unit", "golden": "unit", "merge-main": ""}
 DOCS_GAP = 120  # why: rows of one docs-only make ready sit seconds apart; a longer gap, another worktree, or a step seen twice, starts a new run
 
 

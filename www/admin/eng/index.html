@@ -785,7 +785,7 @@ window.HARTHqFrame.clock();
   <section class="title-block">
     <div>
       <p class="tb-kicker">Engineering &amp; Backshop</p>
-      <p class="tb-lede">How long a change to the railroad's software takes to be merged (added to the main copy) and put live, where that time goes, and what it waits for. Each change is sent in as a PR, a request to merge it. A "typical" time is the middle one, so half were faster and half were slower.</p>
+      <p class="tb-lede">How long a change to the railroad's software takes to be merged (added to the main copy) and put live, where that time goes, and what it waits for. Agents make each change on the Mac and send it to GitHub as a PR, a request to merge it. A "typical" time is the middle one, so half were faster and half were slower.</p>
     </div>
   </section>
 
@@ -835,11 +835,11 @@ window.HARTHqFrame.clock();
         <small id="trace-period-info"></small>
       </div>
       <div class="inspector-body" id="trace-head" aria-live="polite"></div>
-      <div class="string-wrap" id="trace-wrap" tabindex="0" role="region" aria-label="Each stop a change passes through, on one clock">
+      <div class="string-wrap" id="trace-wrap" tabindex="0" role="region" aria-label="Each stage a change passes through, on one clock">
         <div class="ec" id="trace-chart" role="table"></div>
       </div>
       <div class="inspector-body" id="trace-note"></div>
-      <section class="trace-inside" aria-live="polite" aria-label="Tasks inside the picked stop">
+      <section class="trace-inside" aria-live="polite" aria-label="Tasks inside the picked stage">
         <div class="pane-bar">
           <div>
             <h3 class="pane-title" id="insp-title"></h3>
@@ -852,10 +852,10 @@ window.HARTHqFrame.clock();
     </div>
   </section>
 
-  <section class="pane" id="cpu-pane" aria-label="How hard the Mac's processor works">
+  <section class="pane" id="cpu-pane" aria-label="CPU time on the Mac">
     <div class="pane-bar">
       <div>
-        <h2 class="pane-title">How hard the Mac's processor works</h2>
+        <h2 class="pane-title">CPU time on the Mac</h2>
         <p class="pane-sub" id="cpu-sub"></p>
       </div>
     </div>
@@ -902,10 +902,10 @@ const BT = window.HartBuildTimes;
 
 /* The five runs: the feed series each one reads. */
 const RUN_DEFS = [
-  { id: "panels-cold", station: "panels", cache: "cold",   label: "Control panels, no cache", series: "panels-cold" },
-  { id: "panels-warm", station: "panels", cache: "warm",   label: "Control panels, cache used", series: "panels-warm" },
+  { id: "panels-cold", station: "panels", cache: "cold",   label: "Build the panels, no cache", series: "panels-cold" },
+  { id: "panels-warm", station: "panels", cache: "warm",   label: "Build the panels, cache used", series: "panels-warm" },
   { id: "static-warm", station: "static", cache: "single", label: "Quick file checks", series: "static-warm" },
-  { id: "unit",        station: "unit",   cache: "single", label: "Compare with main",   series: "ready-tests" },
+  { id: "unit",        station: "unit",   cache: "single", label: "Tests and build comparison",   series: "ready-tests" },
   { id: "checks",      station: "checks", cache: "single", label: "Checks before sending", series: "ready-checks" }
 ];
 /* Lane label-cold: the cold runs logged on 22 Dec before 15:00 UTC (lane T5) ran with SCHEMATIC_CACHE= (cache off); the 20 Dec cold run and the runs from 16:11 UTC (timing window) had an empty cache dir with the cache on. Only a history row tells them apart. */
@@ -932,23 +932,58 @@ const runById = id => runs().find(r => r.id === id);
 
 /* What each panels step does. The seconds come from the feed. */
 const STEP_INFO = {
+  "permanent-numbers": ["Keeps each switch, mast and block on the same permanent number it had in the last plan.", "step"],
   "hands": ["Records which way each switch points on the plan.", "step"],
-  "station-sets": ["Lists the staging yard's control points and stations.", "step"],
+  "station-sets": ["Lists every level's stations and control points.", "step"],
+  "staging-sets": ["The old name of station-sets.", "step"],
   "main-route": ["Works out the main line's route and mile order.", "step"],
   "device-map": ["Names every turnout, block, sensor and signal on every level.", "step"],
-  "plan-lengths": ["Checks track lengths against the planning file.", "guard"],
-  "masts": ["Places the signal masts and their heads.", "step"],
-  "panel-items": ["Lists what goes on the control panels.", "step"],
-  "signals": ["Builds the signal list.", "step"],
-  "head-plan": ["Plans each signal head.", "step"],
+  "new-numbers": ["Gives numbers to the blocks and masts that are new in the plan.", "step"],
+  "plan-lengths": ["Checks the block lengths against the AnyRail plan.", "guard"],
+  "masts": ["Lists every level's signal masts and heads.", "step"],
+  "panel-items": ["Adds the panel's status lamps and items to the device list.", "step"],
+  "signals": ["Writes the signals the schematic draws.", "step"],
+  "head-plan": ["Plans the signal heads, which the CATS desks read.", "step"],
   "schematic": ["Draws the track schematic and the station pages.", "step"],
-  "sml-current": ["Checks the signal-logic file still matches the drawing. With no cache it solves the drawing again, which is the slow case.", "guard"],
-  "tables": ["Writes the JMRI tables file from the drawing.", "step"],
-  "signals-sync": ["Retired step, shown only while the feed still has runs with it. It checked that the signal files agree.", "guard"],
-  "device-master": ["Checks the device list matches its master.", "guard"],
-  "cats": ["Builds the CATS dispatcher panels.", "step"],
-  "approved-desks": ["Checks the approved desk drawings did not change.", "guard"],
-  "approved-live": ["Checks the live panels match the approved ones.", "guard"]
+  "sml-current": ["Checks that JMRI's signal logic still fits the masts, turnouts, blocks and track.", "guard"],
+  "tables": ["Writes the JMRI tables file, with the Layout Editor panel and the signal logic.", "step"],
+  "signals-sync": ["Retired step, shown only while there are still runs with it. It checked that the signal files agree.", "guard"],
+  "device-master": ["Checks the device list against the tables file and the schematic.", "guard"],
+  "cats": ["Builds the CATS dispatcher desks.", "step"],
+  "approved-desks": ["Checks the CATS desks still match the ones you approved.", "guard"],
+  "approved-live": ["Checks the Layout Editor panel still matches the one you approved.", "guard"]
+};
+const SITE_BUILDS = "Every build of the site, trial copies included.";
+/* What each file check does, by its name in the scripts. */
+const CHECK_INFO = {
+  "archive-catalogue": "The history archive's list has a row for every item and logo.",
+  "card-plugin-sync": "The car card plugin matches the copy kept here.",
+  "crew-json": "The crew list on the website matches the crew file.",
+  "data-schemas": "Every data file has the columns and values its description allows.",
+  "fleet-gallery": "The rolling stock gallery matches the car and loco files.",
+  "hart-trains": "The CATS train list matches the train file.",
+  "hartlib-not-installed": "The shared code library is read from the repo, not from an installed copy.",
+  "jmri-additions": "The counts on the \"How JMRI runs the layout\" page are right.",
+  "layout-docs": "The layout documentation page matches the layout's data.",
+  "layout-index": "The website's layout index matches the layout's data.",
+  "layout-index-cats": "The clickable spots on the CATS desks match the devices.",
+  "layout-runner": "The panels, signal logic, wiring and layout facts agree.",
+  "levels-page": "The track plan page matches the plan.",
+  "loco-refs": "Every loco named in a roster or train is in the loco file.",
+  "operations-settings": "Operations Pro still has the settings it needs.",
+  "repo-guide": "The repository guide's lists and counts are right.",
+  "roster-locos": "The DecoderPro roster matches the loco file.",
+  "speedmatch-routes": "The speed-matching routes match the blocks, switches and JMRI tables.",
+  "tables-browser": "The page that shows the JMRI tables matches the tables file.",
+  "track-lengths": "The track length list matches the block lengths in the JMRI tables.",
+  "train-symbols": "Every train named anywhere is in the train file.",
+  "wiring-frozen": "Main and upper level wiring changed only through the step that freezes it.",
+  "wiring-json": "The wiring viewer on the website matches the wiring data.",
+  "wiring-v86": "The wiring inventory spreadsheet matches the wiring data.",
+  "private-hosts": "No server details are in the files being sent.",
+  "public-text": "No private name or email address would be published.",
+  "ux-changed-pages": "Checks the web pages the change touches against the page rules.",
+  "plan-checks": "Checks that need the AnyRail plan file, which GitHub does not have."
 };
 /* [name, description, kind, warm [median, low, high, n], cold [median, low, high, n]]; cold is not recorded in the feed. */
 function psteps() {
@@ -967,17 +1002,17 @@ function gaps() {
   const feed = BT.feed();
   const steps = feed && feed.panel_steps && feed.panel_steps.measured;
   const split = BT.prSplit();
-  if (split.unsplit.length) out.push(`${COMMA(split.unsplit.length)} older GitHub runs do not say whether the change was code or documents only. The chart draws them on their own and no figure uses them.`);
-  out.push("GitHub runs do not record whether the cache was used, so GitHub times are not separated that way.");
+  if (split.unsplit.length) out.push(`${COMMA(split.unsplit.length)} older GitHub runs do not say whether the change was code or documents only. They count only in the older days and periods, where every check run is counted together.`);
+  out.push("GitHub runs record whether the cache was used only for code changes, and the oldest runs do not record it.");
   out.push("The Mac's record does not say whether a change was code or documents only, so Mac times mix the two.");
   out.push("A failed GitHub run does not say what kind of change it was.");
   out.push("On GitHub the checks run as one part (three test groups before 30 Dec). Since #" + CC.pr + " (" + CC_DAY + ") the Mac runs only a few of the checks before sending, and GitHub runs the rest.");
-  out.push("The comparison with main runs the tests a change touches, so its time depends on the change and on how busy the Mac is.");
-  if (steps) out.push(`The control panel tasks are timed only on runs with the cache used. The latest is from ${BT.dateLabel(steps)}.`);
+  out.push("Tests and build comparison runs only the tests a change touches, so its time depends on the change and on how busy the Mac is.");
+  if (steps) out.push(`The panel build's tasks are timed only on runs with the cache used. The latest is from ${BT.dateLabel(steps)}.`);
   out.push("Times from the Mac cover only runs made on that Mac, from when each thing started being recorded.");
   out.push("GitHub times are from runs that passed. Failed and cancelled runs are only in the failed count.");
-  out.push("The time from sent in to merged is read from GitHub. A change counts when its checks passed and could be read.");
-  out.push("Processor times come from the Mac. Runs from before they were recorded have none, and GitHub runs have none.");
+  out.push("The time from PR opened to merged is read from GitHub. A change counts when its checks passed and could be read.");
+  out.push("CPU times come from the Mac. Runs from before they were recorded have none, and GitHub runs have none.");
   out.push("The waiting figures count waits of " + WAIT_MIN + " seconds or longer. What is waiting at this moment is not recorded.");
   return out;
 }
@@ -1049,10 +1084,10 @@ function renderInstruments() {
     const update = win => win && seriesFigure("deploy-site", win);
     const hosts = [["Pi computer", "deploy-pi"], ["Windows computer", "deploy-windows"], ["Pi and Windows together", "deploy-pi-win"]]
       .map(([name, id]) => [name, seriesFigure(id, w.now)]).filter(x => x[1]).map(([name, x]) => `${name}: ${dur(x.secs)} (${x.n} ${x.n === 1 ? "update" : "updates"})`);
-    el.innerHTML = answerCard("Working time from sent in to merged", seriesFigure("work-time", w.now), w.was && seriesFigure("work-time", w.was), "changes", [
-      "The checks before sending, the comparison with main, sending, and the checks on the request. Only time a computer is working on the change."
-    ]) + answerCard("Updating the website", update(w.now), update(w.was), "website updates", [
-      "The update itself, from start to finish. The pause after the merge is left out.", ...hosts
+    el.innerHTML = answerCard("Computer working time for one change", seriesFigure("work-time", w.now), w.was && seriesFigure("work-time", w.was), "changes", [
+      "The Mac's checks, tests and build comparison before sending, the push, and GitHub's checks on the PR. Waiting is left out."
+    ]) + answerCard("Build and upload the website", update(w.now), update(w.was), "website updates", [
+      "From the start of the build to the end of the upload. The pause after the merge is left out.", ...hosts
     ]);
     renderRetries(retries);
     return;
@@ -1066,15 +1101,15 @@ function renderInstruments() {
   const host = list => { const h = list[0]; return h && h.n ? { secs: h.median, n: h.n } : null; };
   const others = hostsNow.slice(1).map(h => `${h.name} computer: ${h.n ? dur(h.median) + " (" + h.n + (h.n === 1 ? " update)" : " updates)") : "none"}`);
   const ready = seriesFigure("ready-total", w.now);
-  el.innerHTML = answerCard("From sent in to merged", merged(w.now), merged(w.was), "changes", [
-    "Counted from the request being opened, waiting included: for a review, for another change and for you.",
-    ready ? `Before that, the checks on the Mac take about ${dur(ready.secs)}.` : ""
+  el.innerHTML = answerCard("PR opened to merged", merged(w.now), merged(w.was), "changes", [
+    "From the PR being opened, including waiting for a review, for another change and for you.",
+    ready ? `Before that, the Mac's work to send it takes about ${dur(ready.secs)}.` : ""
   ].filter(Boolean)) +
-    answerCard("From merged to website live", host(hostsNow), host(hostsWas), "website updates", [
-      "Updates started within an hour of a merge.", ...others
+    answerCard("Merged to website live", host(hostsNow), host(hostsWas), "website updates", [
+      "Counts website updates that started within an hour of a merge.", ...others
     ]) +
-    answerCard("Computer time for each change", seriesFigure("ci-time", w.now), w.was && seriesFigure("ci-time", w.was), "changes", [
-      "The last run of checks on the Mac plus the checks on GitHub. No waiting in it."
+    answerCard("Computer working time for one change", seriesFigure("ci-time", w.now), w.was && seriesFigure("ci-time", w.was), "changes", [
+      "The last run on the Mac before sending plus GitHub's checks on the PR."
     ]);
   renderRetries(retries);
 }
@@ -1084,7 +1119,7 @@ function renderRetries(retries) {
   const first = BT.measures().find(m => m.id === "first"), o = BT.outcomes();
   const per100 = r => Math.round(r * 100);
   retries.textContent = [
-    first.now ? `${per100(first.now.rate)} of every 100 changes passed the checks on the Mac on the first try${first.before ? ` (${per100(first.before.rate)} in ${beforeWords()})` : ""}. A change that never passed is not counted.` : "",
+    first.now ? `${per100(first.now.rate)} of every 100 changes got through the Mac's checks and tests on the first try${first.before ? ` (${per100(first.before.rate)} in ${beforeWords()})` : ""}. Changes that never got through are left out.` : "",
     o.ciRuns ? `${COMMA(o.ciFailed)} of ${COMMA(o.ciRuns)} check runs on GitHub failed (${per100(o.ciFailed / o.ciRuns)} in 100).` : ""
   ].filter(Boolean).join(" ");
 }
@@ -1093,8 +1128,8 @@ function renderRetries(retries) {
 /* ==========================================================================
    BAND 2: WHERE THE TIME GOES
    ========================================================================== */
-/* The one definition of the merge stop's time, said once wherever it shows. */
-const LANDING_IS = "Merge is the typical time from a change being sent in to merged, by GitHub's clock. It includes the waiting for a review, for another change and for you.";
+/* The one definition of the merge stage's time, said once wherever it shows. */
+const LANDING_IS = "This is the typical time from the PR being opened to merged, by GitHub's clock. It includes waiting for a review, for another change and for you.";
 const landingIs = () => LANDING_IS;
 /* "the last 7 days", "all recorded runs": the timeframe as a sentence names it. */
 const inWords = () => (state.range === "all" ? "" : "the ") + BT.RANGE_WORDS[state.range];
@@ -1105,13 +1140,13 @@ const STATION_SERIES = {
   review: "review-time", golden: "golden-warm", codeql: "ci-codeql",
   deploySite: "deploy-site", deployPi: "deploy-pi", deployWin: "deploy-windows", deployBoth: "deploy-pi-win"
 };
-/* A figure counts over the runs the stops table counts: its newest few, or its window. */
+/* A figure counts over the runs the stages table counts: its newest few, or its window. */
 function periodFigure(per, id, kind) {
   if (!per.last) return BT.span(id, per.from, per.to, kind);
   const s = BT.series(id);
   return BT.spread(BT.newestOf((s ? s.points : []).filter(p => typeof p[1] === "number" && (!kind || p[2] === kind)), per.last).map(p => p[1]));
 }
-/* Stop 5 in Cold with no cold run in range: says so, and gives the last cold run before the range from the feed (never a made-up number).
+/* GitHub's checks on the PR in Cold with no cold run in range: says so, and gives the last cold run before the range from the feed (never a made-up number).
    Returns "" when the cache is not cold or the series has no earlier cold point. */
 function coldGap(to) {
   if (traceState.cache !== "cold") return "";
@@ -1120,10 +1155,10 @@ function coldGap(to) {
   const last = s ? s.points.filter(p => Date.parse(p[0]) < edge).sort((a, b) => a[0].localeCompare(b[0])).pop() : null;
   return last ? `no run with no cache; the last was ${mss(last[1])} on ${dayLabel(Date.parse(last[0]))} ${hhmm(Date.parse(last[0]))} UTC` : "no run with no cache";
 }
-/* No new review times are recorded (rerail W3b), so the name of the stop says up to which day its figure counts. */
+/* No new review times are recorded (rerail W3b), so the name of the stage says up to which day its figure counts. */
 const reviewName = () => {
   const s = BT.series(STATION_SERIES.review), last = s ? Math.max(...s.points.map(p => Date.parse(p[0]))) : -Infinity;
-  return "Waiting for review" + (last > 0 ? " (to " + dayLabel(last) + ")" : "");
+  return "Review" + (last > 0 ? " (recorded to " + dayLabel(last) + ")" : "");
 };
 /* Every successful PR check run as [time, seconds], full and documents path alike, for the days and periods with no finer
    record. With the waiting left out, each run is less its wait for a GitHub computer where that was recorded ("waited"). */
@@ -1145,32 +1180,30 @@ function unmarkedRuns(from, to) {
 const srow = (name, desc, x) => [name, desc, x ? x.median : null, x && x.n > 1 ? x.low : null, x && x.n > 1 ? x.high : null, x ? x.n : null, "m", "one run", !x];
 function stationDefs(per) {
   const since = (id, kind) => periodFigure(per, id, kind);
-  const gate = since("ready-golden");
   const work = state.waits ? null : since(modeSeries("ci-pr-work"));
   const marked = work || since(modeSeries("ci-pr-full")), all = marked || per.last ? null : unmarkedRuns(per.from, per.to);
   const prFull = marked || all, shard = since("ci-pr-slowest-shard"), guards = since("ci-guards"), queue = since("ci-pr-queue-wait");
   const codeql = since(STATION_SERIES.codeql), main = since("ci-main"), mainAll = since("ci-main-all"), mainReused = since("ci-main-reused");
   const review = since(STATION_SERIES.review), goldenWarm = since(STATION_SERIES.golden, "built"), goldenHit = since(STATION_SERIES.golden, "hit");
   const site = since(STATION_SERIES.deploySite), pi = since(STATION_SERIES.deployPi), win = since(STATION_SERIES.deployWin), both = since(STATION_SERIES.deployBoth);
-  const mainNote = BT.mainStopped() ? "These stop at #2935. Later runs are not marked as having run the checks or not." : mainReused ? "After a merge, GitHub runs the checks again only when the change has not already passed them. The last row is the runs that skipped them." : "";
+  const mainNote = BT.mainStopped() ? "Some runs after #2935 do not say whether they ran the checks, and are left out." : mainReused ? "After a merge, GitHub runs the checks again only when the change has not already passed them. The last row is the runs that skipped them." : "";
   const when = " · " + inWords(), reviewed = reviewName();
   return [
-    { id: "static", mp: "Stop 0", name: "Quick file checks", title: "Stop 0 · Quick file checks", what: "Checks that the files agree, run by hand on the Mac" + when, rows: [] },
-    { id: "panels", mp: "Stop 1", name: "Control panels", title: "Stop 1 · Control panels", what: "Building the control panels, run by hand on the Mac", rows: [] },
-    { id: "checks", mp: "Stop 2", name: "Checks before sending", title: "Stop 2 · Checks before sending", what: "The checks the Mac runs before sending a change", rows: [] },
-    { id: "unit", mp: "Stop 3", name: "Compare with main", title: "Stop 3 · Compare with main", what: "Tests the change, and compares what it builds with the main copy", rows: [] },
-    { id: "push", mp: "Stop 4", name: "Send and open request", title: "Stop 4 · Send and open request", what: "Sending the change to GitHub and opening the request" + when, rows: [
-      srow("Comparison with main", "Its last pass before sending.", gate),
-      srow("Send", "Sending the change to GitHub.", null), srow("Open the request", "Opening the PR.", null)] },
-    { id: "github", mp: "Stop 5", name: "Checks on the request", title: "Stop 5 · Checks on the request", what: "GitHub's checks on a change to the code" + when, rows: [
+    { id: "static", mp: "Mac", name: "Quick file checks", what: "Short checks that the files agree with each other. An agent runs them on the Mac while making a change" + when, rows: [] },
+    { id: "panels", mp: "Mac", name: "Build the panels", what: "Draws the schematic and the CATS dispatcher desks, and writes the signals and the JMRI tables, all from the plan. An agent runs it on the Mac when a change touches the panels, and the built files go in with the change", rows: [] },
+    { id: "checks", mp: "Mac", name: "Checks before sending", what: "A few short checks the Mac runs before sending a change. GitHub runs the rest", rows: [] },
+    { id: "unit", mp: "Mac", name: "Tests and build comparison", what: "Runs the tests the change touches. Builds what the change affects, such as the website or the wiring deck, and compares it with the same thing built from main", rows: [] },
+    { id: "push", mp: "Mac", name: "Commit, push and open the PR", what: "Saves the change, brings in the latest main, sends it to GitHub and opens the PR" + when, rows: [
+      srow("Push", "Sending the change to GitHub.", null), srow("Open the PR", "", null)] },
+    { id: "github", mp: "GitHub", name: "GitHub's checks on the PR", what: "GitHub's checks on a change to the code. GitHub does not have the photos, so it does not build the full website" + when, rows: [
       srow("All the checks", all ? "Every check run: the cache use was not recorded." + (all.waited ? " Includes waiting." : "") : state.waits ? "Start to finish." : work ? "Working time, waiting left out." : "Start to finish, " + HAS_WAITS + ".", prFull), srow("Rule checks", "Whether the change keeps the standing rules.", guards),
       srow("Repo checks", "Whether the panels, tables, data and site still match their sources. Before 30 Dec, the slowest of three groups.", shard),
       srow("Security scan (CodeQL)", "Runs alongside the other parts.", codeql), srow("Waiting for a GitHub computer", "Before the first part starts.", queue)] },
-    { id: "review", mp: "Stop 6", name: reviewed, title: "Stop 6 · " + reviewed,what: "From the request being opened to the order to merge" + when, rows: [srow("Review", "Time between the change being sent and the order to merge it.", review)] },
-    { id: "land", mp: "Stop 7", name: "Merge", title: "Stop 7 · Merge", what: "From sent in to merged, by GitHub's clock", rows: [] },
-    { id: "main", mp: "Stop 8", name: "Checks after merging", title: "Stop 8 · Checks after merging", what: "GitHub runs the checks again on the main copy" + when, note: mainNote, rows: [srow("Every merge", "Whether the checks ran again or not.", mainAll), srow("Ran the checks", "Start to finish" + (state.waits ? "." : ", " + HAS_WAITS + "."), main), srow("Already passed, so skipped", "Only saves work for next time.", mainReused)] },
-    { id: "golden", mp: "Stop 9", name: "Get ready for next time", title: "Stop 9 · Get ready for next time", what: "After a merge the Mac builds the copy the next change is compared with" + when, rows: [srow("Built", "Start to finish.", goldenWarm), srow("Already built", "Only the check that it is there.", goldenHit)] },
-    { id: "deploy", mp: "Stop 10", name: "Put website live", title: "Stop 10 · Put it live", what: "Updating the website, the layout's Pi computer and its Windows computer" + when, rows: [
+    { id: "review", mp: "GitHub", name: reviewed,what: "From the PR being opened to the order to merge it" + when, rows: [srow("Review", "Time between the PR being opened and the order to merge it.", review)] },
+    { id: "land", mp: "GitHub", name: "PR opened to merged", what: "From the PR being opened to merged, by GitHub's clock", rows: [] },
+    { id: "main", mp: "GitHub", name: "GitHub's checks on main", what: "After a merge GitHub checks main, unless the change already passed the same checks" + when, note: mainNote, rows: [srow("Every merge", "Whether the checks ran again or not.", mainAll), srow("Ran the checks", "Start to finish" + (state.waits ? "." : ", " + HAS_WAITS + "."), main), srow("Already passed, so skipped", "Only saves work for next time.", mainReused)] },
+    { id: "golden", mp: "Mac", name: "Build main's comparison copies", what: "After a merge the Mac builds the website and documents from the new main and keeps them, so the next change has something to be compared with straight away" + when, rows: [srow("Built", "Start to finish.", goldenWarm), srow("Already built", "Only the check that it is there.", goldenHit)] },
+    { id: "deploy", mp: "Mac", name: "Build and upload the website", what: "Builds the website from main, checks its links and uploads it. Updates of the layout's Pi and Windows computers are timed here too" + when, rows: [
       srow("Website", "Start to finish.", site), srow("Pi", "Start to finish.", pi), srow("Windows", "Start to finish.", win), srow("Pi and Windows together", "One update to both.", both)] }
   ];
 }
@@ -1186,18 +1219,18 @@ const mss = s => { const r = Math.round(s); return Math.floor(r / 60) + ":" + St
 const sgnMss = d => (d < 0 ? "−" : "+") + mss(Math.abs(d));
 
 /* The periods of the process, newest first: the changes that cut the times, at the minute each merged (BT.MARKS). */
-/* station is the picked stop; null picks the longest one for the computers. */
+/* station is the picked stage; null picks the longest one for the computers. */
 const traceState = { pick: "p0", station: null, shown: "checks", hist: false, cache: "warm", allTasks: false, openJobs: new Set() };
-/* Cold or warm (selector, Warm by default): the series of a stop that the log splits by cache state. The other stops have one
+/* Cold or warm (selector, Warm by default): the series of a stage that the log splits by cache state. The other stages have one
    series and no cold or warm record, so they read the same in both. */
 const modeSeries = id => id === "panels-warm" ? "panels-" + traceState.cache : id === "ci-pr-full" || id === "ci-pr-work" ? id + "-" + traceState.cache : id;
-/* The stops that are waiting from end to end, or (land) a span holding the checks and the waiting around them. */
+/* The stages that are waiting from end to end, or (land) a span holding the checks and the waiting around them. */
 const WAIT_STOPS = ["wait", "review", "land"];
 function tracePeriods() {
   const M = pr => Date.parse(BT.MARKS[pr]), cut = Date.parse(BT.CHECKS_CHANGE.ts);
   const dates = (a, b) => { const x = dayLabel(a), y = dayLabel(b); return x === y ? x : x.split(" ")[1] === y.split(" ")[1] ? x.split(" ")[0] + " to " + y : x + " to " + y; };
   const P = (name, from, to, prs, when) => ({ name, from, to, info: (when || dates(from, to)) + (prs ? " · " + prs : "") });
-  /* Each stop's newest runs, whatever the Time span selector says. */
+  /* Each stage's newest runs, whatever the Time span selector says. */
   const L = (name, last) => ({ name, last, from: -Infinity, to: Infinity, info: "" });
   return [
     { name: BT.RANGE_WORDS[state.range].replace(/^./, c => c.toUpperCase()), current: true, from: BT.windowOf()[0], to: Infinity, info: "runs from " + inWords() },
@@ -1222,27 +1255,28 @@ function newestRuns(id, n, kind, upTo) {
 /* What a bar says about a figure of the newest runs. */
 const lastWords = (x, last) => x.n === 1 ? `${last === 1 ? "newest run" : "one run recorded"}, ${stampOf(x.ts)}` : `typical of the newest ${x.n} runs${x.n < last ? ", all recorded" : ""}`;
 
-/* The stations of a period's journey, MP 0 to MP 10, each with the feed series its median comes from. "rest" is the make ready
-   total less its checks and tests. Stop 7 runs from the PR opened to merged (BT.landing), so Stops 5 and 6 run inside it. */
+/* The stages of a period's journey, each with where it runs, what it does, the group it opens, and the feed series its median comes from. "rest" is the make ready
+   total less its checks and tests. The land stage runs from the PR opened to merged (BT.landing), so github and review run inside it. */
 const JOURNEY = [
-  { id: "static", mp: "Stop 0", name: "Quick file checks", series: "static-warm", out: true },
-  { id: "panels", mp: "Stop 1", name: "Control panels", series: "panels-warm", out: true },
-  { id: "checks", mp: "Stop 2", name: "Checks before sending", series: "ready-checks" },
-  { id: "unit", mp: "Stop 3", name: "Compare with main", series: "ready-tests" },
-  { id: "push", mp: "Stop 4", name: "Send and open request", rest: true },
-  { id: "wait", mp: "Stop 4", name: "Waiting for room on the Mac", series: "ready-wait" },
-  { id: "github", mp: "Stop 5", name: "Checks on the request", series: "ci-pr-full" },
-  { id: "review", mp: "Stop 6", name: "Waiting for review", series: "review-time" },
-  { id: "land", mp: "Stop 7", name: "Merge", series: "landing" },
-  { id: "main", mp: "Stop 8", name: "Checks after merging", series: "ci-main-all", side: "after the merge" },
-  { id: "golden", mp: "Stop 9", name: "Get ready for next time", series: "golden-warm", kind: "built", side: "after the merge" },
-  { id: "deploy", mp: "Stop 10", name: "Put website live", series: "deploy-site", side: "after the merge" }
+  { id: "static", group: "While making the change (not in the total)", mp: "Mac", name: "Quick file checks", does: "Checks that the files agree with each other.", series: "static-warm", out: true },
+  { id: "panels", mp: "Mac", name: "Build the panels", does: "Draws the schematic and dispatcher desks, and writes the signals and JMRI tables, from the plan.", series: "panels-warm", out: true },
+  { id: "checks", group: "Sending the change", mp: "Mac", name: "Checks before sending", does: "A few short checks. GitHub runs the rest.", series: "ready-checks" },
+  { id: "unit", mp: "Mac", name: "Tests and build comparison", does: "Runs the tests the change touches, and builds a trial copy of the website and documents to show what changed.", series: "ready-tests" },
+  { id: "push", mp: "Mac", name: "Commit, push and open the PR", does: "Saves the change, sends it to GitHub and asks to merge it.", rest: true },
+  { id: "wait", mp: "Mac", name: "Waiting for room on the Mac", does: "Held until the computer has room for it.", series: "ready-wait" },
+  { id: "github", group: "On GitHub", mp: "GitHub", name: "GitHub's checks on the PR", does: "Checks that the panels, tables and data match their sources, and the rules are kept.", series: "ci-pr-full" },
+  { id: "review", mp: "GitHub", name: "Review", does: "From the PR being opened to the order to merge it.", series: "review-time" },
+  { id: "land", mp: "GitHub", name: "PR opened to merged", does: "The whole time on GitHub, with its checks and all waiting.", series: "landing" },
+  { id: "main", group: "After the merge (these start together)", mp: "GitHub", name: "GitHub's checks on main", does: "Checks main, unless the change already passed the same checks.", series: "ci-main-all", side: true },
+  { id: "golden", mp: "Mac", name: "Build main's comparison copies", does: "Keeps the website and documents built from main, ready to compare the next change with.", series: "golden-warm", kind: "built", side: true },
+  { id: "deploy", mp: "Mac", name: "Build and upload the website", does: "Builds the site from main, checks its links and puts it live.", series: "deploy-site", side: true }
 ];
 
 /* One period's typical journey: each step at the period's median, laid one after another. A step of an earlier period or the
    timeframe with fewer than BT.MIN_N points is a "no data" row that adds no time; one of the newest runs (per.last) shows
-   what it has. The landing starts where the request opens and an earlier period has no figure for it; what starts at the
+   what it has. The landing starts where the PR opens and an earlier period has no figure for it; what starts at the
    merge starts where it ends. */
+const NO_RUNS = id => { const s = id === "review" && BT.series(STATION_SERIES.review); return s && s.points.length ? "not recorded since " + dayLabel(Math.max(...s.points.map(p => Date.parse(p[0])))) : "no runs recorded"; };
 function periodRows(per) {
   let lastN = 0;
   const nOf = {};
@@ -1281,26 +1315,26 @@ function periodRows(per) {
   let t = 0, opened = null, merged = null;
   journey.forEach(s => {
     if (s.id === "github") opened = t;
-    /* With the waiting left out there is no merge stop, so what follows the merge starts where the checks end. */
+    /* With the waiting left out there is no merge stage, so what follows the merge starts where the checks end. */
     if (!state.waits && s.id === "main") merged = t;
-    const x = got[s.id], row = { kind: x ? "" : "none", mp: s.mp, name: s.id === "review" ? reviewName() : s.name, step: s.id, cmp: s.series, x, side: !!s.side, out: !!s.out, par: !!s.side, first: s.id === "main", few: nOf[s.id] > 0 };
+    const x = got[s.id], row = { kind: x ? "" : "none", mp: s.mp, name: s.id === "review" ? reviewName() : s.name, does: s.does, group: s.group, step: s.id, cmp: s.series, x, side: !!s.side, out: !!s.out, par: !!s.side, first: s.id === "main", few: nOf[s.id] > 0 };
     if (x) {
       row.l = Math.round(x.median);
-      row.note = x.unmarked ? "every check run, cache use not recorded" : x.worked ? "worked out from the others" : x.whole ? "sent in to merged, waiting included" : s.out ? "not counted: run by hand" : s.side || "";
+      row.note = x.unmarked ? "every check run, cache use not recorded" : x.worked ? "worked out from the others" : x.whole ? "whole span, waiting included" : s.out ? "only when a change needs it" : "";
       if (!state.waits && (s.id === "main" || (s.id === "github" && ghWaits))) row.note = (row.note ? row.note + ", " : "") + HAS_WAITS;
-      /* Stops 0 and 1 are run by hand; stops 8, 9 and the deploy start at the merge. */
+      /* static and panels run while the change is made; main, golden and the deploy start at the merge. */
       row.s0 = s.out ? 0 : x.whole ? opened : s.side && merged != null ? merged : t;
       if (x.whole) merged = opened + row.l;
       else if (!s.out && !s.side) t += row.l;
-    } else row.note = s.id === "land" ? (per.to === Infinity ? "no changes merged yet" : "only for the time span above") : "no runs yet";
+    } else row.note = s.id === "land" ? (per.to === Infinity ? "no changes merged in this time" : "recorded only for the time span above") : NO_RUNS(s.id);
     rows.push(row);
   });
-  /* Stop 5 cold: its n against the warm n of the same window. Few cold runs fall at cache-key changes, so they are not like for like. */
+  /* GitHub's checks on the PR, cold: its n against the warm n of the same window. Few cold runs fall at cache-key changes, so they are not like for like. */
   let fewCold = "";
   const gh = rows.find(r => r.step === "github");
   if (!per.last && traceState.cache === "cold" && gh && gh.x) {
     const wx = BT.span("ci-pr-full-warm", per.from, per.to);
-    if (gh.x.n < 20 || (wx && gh.x.n < wx.n / 10)) fewCold = `${gh.mp} with no cache: only ${gh.x.n} runs${wx ? ` against ${wx.n} with the cache used` : ""}. They happen when the cache is replaced, so the two are not a fair comparison.`;
+    if (gh.x.n < 20 || (wx && gh.x.n < wx.n / 10)) fewCold = `${gh.name} with no cache: only ${gh.x.n} runs${wx ? ` against ${wx.n} with the cache used` : ""}. They happen when the cache is replaced, so the two are not a fair comparison.`;
   }
   return { rows, fewCold, factory: { mac: total, github: got.github }, reach: Math.max(t, ...rows.filter(r => r.x).map(r => r.s0 + r.l)), from: per.from, to: per.to, missing: rows.filter(r => !r.x).map(r => r.name) };
 }
@@ -1329,20 +1363,20 @@ function mergedToLive(from, to, last) {
     return { name, n: taken.length, median: taken.length ? taken[Math.floor((taken.length - 1) / 2)] : null, best: taken[0] };
   });
 }
-const FACTORY_IS = "Computer time adds the typical checks on the Mac and the typical checks on GitHub. Waiting is not in it.";
+const FACTORY_IS = "Computer time is the typical run on the Mac before sending plus GitHub's typical checks on the PR. Waiting is left out where it was recorded.";
 function factoryTime(view, last) {
-  const parts = [["Mac checks", view.factory.mac], ["GitHub checks", view.factory.github]];
+  const parts = [["Mac", view.factory.mac], ["GitHub", view.factory.github]];
   const got = parts.filter(p => p[1]), gone = parts.filter(p => !p[1]).map(p => p[0]);
   const why = last ? "no runs recorded" : "fewer than " + BT.MIN_N + " runs";
-  if (!got.length) return `<small>Computer time</small><small>${why} of the Mac checks and of the GitHub checks</small>`;
+  if (!got.length) return `<small>Computer time</small><small>${why} on the Mac or on GitHub</small>`;
   return `<small>Computer time</small><b>${mss(got.reduce((t, p) => t + Math.round(p[1].median), 0))}</b>` +
-    `<small>${got.map(p => `${p[0]} ${mss(p[1].median)} (${p[1].n} runs)`).join(" + ")}</small>` +
+    `<small>${got.map(p => `${p[0]} ${mss(p[1].median)} (${p[1].n} ${p[1].n === 1 ? "run" : "runs"})`).join(" + ")}</small>` +
     (gone.length ? `<small class="trace-partial">${gone[0]} not counted: ${why}</small>` : "");
 }
 function headlineTimes(view) {
   const last = pickedPeriod().last;
   if (!state.waits) return factoryTime(view, last);
-  const live = mergedToLive(view.from, view.to, last).map(h => `<small>${esc(h.name)}: ${h.n ? `typical ${mss(h.median)}, fastest ${mss(h.best)} · ${h.n} ${h.n === 1 ? "update" : "updates"}` : "no runs yet"}</small>`).join("");
+  const live = mergedToLive(view.from, view.to, last).map(h => `<small>${esc(h.name)}: ${h.n ? `typical ${mss(h.median)}, fastest ${mss(h.best)} · ${h.n} ${h.n === 1 ? "update" : "updates"}` : "no runs recorded"}</small>`).join("");
   return factoryTime(view, last) +
     `<small class="trace-gap">Merged to live (${last ? (last === 1 ? "the newest update of each" : "the newest " + last + " updates of each") : "updates since " + esc(dayLabel(view.from))})</small>${live}`;
 }
@@ -1367,18 +1401,18 @@ function renderTrace() {
   const one = per.last === 1;
   const saved = traceState.cache === "cold" ? "with no cache" : "with the cache used";
   document.getElementById("trace-period-info").textContent = (cmp
-    ? `Dark bars: ${per.name.toLowerCase()} (${per.info.replace("runs from ", "")}). Grey bars: now, the runs in ${inWords()}.${state.waits && per.to !== Infinity ? " Merge has no figure for earlier days." : ""}`
+    ? `Dark bars: ${per.name} (${per.info.replace("runs from ", "")}). Grey bars: now, the runs in ${inWords()}.${state.waits && per.to !== Infinity ? " PR opened to merged has no figure for earlier days." : ""}`
     : per.current ? `The runs in ${inWords()}.`
-    : one ? "The newest run of each stop. The stops are not all from one change." : `The newest ${per.last} runs of each stop.`)
-    + ` Stops 1 and 5 count only runs ${saved}. The cache is work kept from an earlier run so it need not be done again.`;
+    : one ? "The newest run of each stage. They are not all from the same change." : `The newest ${per.last} runs of each stage.`)
+    + ` Build the panels and GitHub's checks on the PR count only runs ${saved}. The cache is work kept from an earlier run so it need not be done again.`;
   document.getElementById("trace-title").textContent = per.current ? "Where the time goes" : "Where the time goes · " + per.name;
-  document.getElementById("trace-sub").textContent = "A change passes through these stops in order. Each bar is " + (one ? "the newest run" : "the typical time") + " of one stop. " + (state.waits ? "Stop 7 covers the whole wait from sent in to merged, so Stops 5 and 6 happen inside it." : "The waiting stops are left out, and so is Stop 7, Merge: its working time is Stops 2 to 5.") + " Pick a stop to see its tasks in the second table.";
+  document.getElementById("trace-sub").textContent = "A change goes through these stages from top to bottom. Each bar is " + (one ? "the newest run" : "the typical time") + " of one stage. " + (state.waits ? "PR opened to merged is the whole time on GitHub, so GitHub's checks and the review happen inside it. " : "") + "Pick a stage to see its tasks below.";
   const len = r => r.l;
   /* Where the time went: the three longest steps. */
   const timed = rows.filter(r => r.l != null && r.kind !== "gap" && r.kind !== "none" && !r.side && !r.out && r.step !== "land");
   const top = timed.slice().sort((p, q) => len(q) - len(p)).slice(0, 3).filter(r => len(r) >= 1);
-  const why = top.length ? "The longest stops for the computers: " + top.map(r => `${esc(r.name.replace(/\s+·\s+run 1$/, ""))} <b>${mss(len(r))}</b>`).join(", ") + "." : "";
-  const partial = view.missing.length ? `Not counted, ${per.last ? "no runs recorded" : "fewer than " + BT.MIN_N + " runs"}: ${esc(view.missing.join(", "))}` : "";
+  const why = top.length ? "The longest stages: " + top.map(r => `${esc(r.name.replace(/\s+·\s+run 1$/, ""))} <b>${mss(len(r))}</b>`).join(", ") + "." : "";
+  const partial = view.missing.length ? `No time shown, ${per.last ? "no runs recorded" : "fewer than " + BT.MIN_N + " runs"}: ${esc(view.missing.join(", "))}` : "";
   const fewNote = view.fewCold ? `<small class="trace-partial">${esc(view.fewCold)}</small>` : "";
   const gaps_ = (partial ? `<small class="trace-partial">${partial}</small>` : "") + fewNote;
   /* The cards at the top already give these two times for the time span. */
@@ -1394,21 +1428,22 @@ function renderTrace() {
   const cols = per ? " per" : "";
   const cell = (c, t) => `<span class="ec-c ${c}" role="cell">${t}</span>`;
   const place = (r, endS) => endS > limit * 0.62 ? `right:calc(${pct(limit - r.s0)} + 9px)` : `left:calc(${pct(endS)} + 9px)`;
-  let html = `<div class="ec-row ec-head${cols}" role="row"><span class="ec-c" role="columnheader">Stop</span><span class="ec-c" role="columnheader">What happens</span><span class="ec-c ec-num" role="columnheader">Starts</span><span class="ec-c ec-num" role="columnheader">${one ? "Time" : "Typical"}</span>${per ? `<span class="ec-c ec-num" role="columnheader">Runs</span><span class="ec-c ec-num" role="columnheader">${cmp ? "Now" : ""}</span>` : ""}<div class="ec-track" role="columnheader">${ticks.map(t => `<span class="ec-axis" style="left:${pct(t)}">${t / 60}${t ? "" : " min"}</span>`).join("")}</div></div>`;
+  let html = `<div class="ec-row ec-head${cols}" role="row"><span class="ec-c" role="columnheader">Where</span><span class="ec-c" role="columnheader">Stage</span><span class="ec-c ec-num" role="columnheader">Starts</span><span class="ec-c ec-num" role="columnheader">${one ? "Time" : "Typical"}</span>${per ? `<span class="ec-c ec-num" role="columnheader">Runs</span><span class="ec-c ec-num" role="columnheader">${cmp ? "Now" : ""}</span>` : ""}<div class="ec-track" role="columnheader">${ticks.map(t => `<span class="ec-axis" style="left:${pct(t)}">${t / 60}${t ? "" : " min"}</span>`).join("")}</div></div>`;
   rows.forEach(r => {
     const mine = per ? ovOf(r.step) : [];
     let bars = "", num = "";
-    if (per) { const cs = mine.reduce((t, o) => t + len(o), 0); num = cell("ec-num", r.x ? r.x.n : "") + cell("ec-num", mine.length ? mss(cs) + (r.x ? ` <small>${r.x.median === cs ? "same" : mss(Math.abs(r.x.median - cs)) + (r.x.median > cs ? " longer" : " shorter")}</small>` : "") : ""); }
+    if (per) { const cs = mine.reduce((t, o) => t + len(o), 0); num = cell("ec-num", r.x ? r.x.n : "") + cell("ec-num", mine.length ? mss(cs) + (r.x ? ` <small>${r.x.median === cs ? "same" : mss(Math.abs(r.x.median - cs)) + (r.x.median > cs ? " faster" : " slower")}</small>` : "") : ""); }
     if (r.kind === "none") bars = per ? "" : `<span class="ec-tag" style="left:9px">${esc(r.note)}</span>`;
     else {
-      bars = `<i class="ec-bar ${r.kind}" style="left:${pct(r.s0)};width:${pct(r.l)}" title="${esc(r.name)}: ${mss(r.s0)} to ${mss(r.s0 + r.l)}${r.x ? (r.x.whole ?". Sent in to merged, " + landingRuns(r.x.n, per.last) : r.x.worked ? "" : per.last ? ". " + lastWords(r.x, per.last) : ". Typical of " + r.x.n + " runs") : ""}"></i>`;
+      bars = `<i class="ec-bar ${r.kind}" style="left:${pct(r.s0)};width:${pct(r.l)}" title="${esc(r.name)}: ${mss(r.s0)} to ${mss(r.s0 + r.l)}${r.x ? (r.x.whole ? ". PR opened to merged, " + landingRuns(r.x.n, per.last) : r.x.worked ? "" : per.last ? ". " + lastWords(r.x, per.last) : ". Typical of " + r.x.n + " runs") : ""}"></i>`;
       const endS = r.s0 + r.l;
       if (r.note) bars += `<span class="ec-tag" style="${place(r, endS)}">${esc(r.note)}</span>`;
     }
     mine.forEach(o => { bars += `<i class="ec-bar ec-ov" style="left:${pct(o.s0)};width:${pct(o.l)}" title="Now, ${esc(o.name)}: ${mss(o.s0)} to ${mss(o.s0 + o.l)}"></i>`; });
     const none = r.kind === "none";
     const on = r.step === traceState.shown;
-    html += `<div class="ec-row ${r.kind}${r.par ? " parallel" : ""}${r.first ? " first" : ""}${cols}${on ? " on" : ""}" role="row" data-step="${r.step}" tabindex="0" aria-selected="${on}">${cell("ec-mp", esc(r.mp))}<b class="ec-c ec-name" role="cell">${esc(r.name)}</b>${cell("ec-num", r.s0 == null ? "" : mss(r.s0))}${cell("ec-num", r.l == null ? (per && none ? `<span class="ec-only">${r.few ? "too few runs" : (r.step === "github" && coldGap(per.to)) || "no runs yet"}</span>` : "") : mss(r.l))}${num}<div class="ec-track" role="cell">${bars}</div></div>`;
+    if (r.group) html += `<div class="ec-group" role="row"><span role="cell">${esc(r.group)}</span></div>`;
+    html += `<div class="ec-row ${r.kind}${r.par ? " parallel" : ""}${r.first ? " first" : ""}${cols}${on ? " on" : ""}" role="row" data-step="${r.step}" tabindex="0" aria-selected="${on}">${cell("ec-mp", esc(r.mp))}<b class="ec-c ec-name" role="cell">${esc(r.name)}<small>${esc(r.does)}</small></b>${cell("ec-num", r.s0 == null ? "" : mss(r.s0))}${cell("ec-num", r.l == null ? (per && none ? `<span class="ec-only">${r.few ? "too few runs" : (r.step === "github" && coldGap(per.to)) || NO_RUNS(r.step)}</span>` : "") : mss(r.l))}${num}<div class="ec-track" role="cell">${bars}</div></div>`;
   });
   chart.style.setProperty("--ec-step", pct(300));
   chart.innerHTML = html;
@@ -1416,16 +1451,16 @@ function renderTrace() {
     el.addEventListener("click", () => selectStage(el.dataset.step));
     el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectStage(el.dataset.step); } });
   });
-  chart.setAttribute("aria-label", `Typical time of each stop${partial ? ", " + partial : ""}, one row a stop${cmp ? ", with now on the same clock" : ""}`);
+  chart.setAttribute("aria-label", `Typical time of each stage${partial ? ", " + partial : ""}, one row a stage${cmp ? ", with now on the same clock" : ""}`);
   /* The key and the notes under the chart. */
   note.innerHTML = `<ul class="ec-key"><li><i class="ec-bar"></i>${cmp ? esc(per.name) : one ? "Newest run" : "Typical time"}</li>${cmp ? '<li><i class="ec-bar ec-ov"></i>Now</li>' : ""}<li><i class="ec-bar ec-key-par"></i>After the merge</li><li>Times are minutes:seconds</li></ul>` +
-    `<p class="trace-key">The marked stops at the bottom start at the merge.${state.waits ? " An update of the layout computers waits for them." : ""} ${per.last ? "" : `A stop needs at least ${BT.MIN_N} runs to show a time. `}"Send and open request" is worked out: the whole run on the Mac less the checks and the comparison with main. Quick file checks and control panels are run by hand.${rows.some(r => r.step === "main" && !r.x) ? " Checks after merging have no figure here." : ""}</p>`;
+    `<p class="trace-key">The website is built in three of these stages: as a trial copy in Tests and build comparison, from main in Build main's comparison copies, and for upload in Build and upload the website.${state.waits ? " An update of the layout computers waits for the shaded stages at the bottom." : ""} ${per.last ? "" : `A stage needs at least ${BT.MIN_N} runs to show a time. `}Commit, push and open the PR is not timed on its own: it is the whole run on the Mac less the checks and tests before it.</p>`;
   renderInside();
 }
 
 /* ==========================================================================
-   INSIDE THE PICKED STOP
-   The second table: the tasks of the stop picked in the stops table, over the same runs.
+   INSIDE THE PICKED STAGE
+   The second table: the tasks of the stage picked in the stages table, over the same runs.
    ========================================================================== */
 const STEP_COLORS = ["#146377", "#aa5628", "#59733a", "#75578d", "#287f80", "#a3314a", "#355593", "#957219", "#474449"];
 /* A length of time on a zoomed axis: seconds, or minutes and seconds from two minutes up. */
@@ -1433,9 +1468,9 @@ const zs = v => (v == null ? "" : v >= 120 ? mss(v) : (Math.round(v * 10) / 10) 
 const niceStep = span => [1, 2, 5, 10, 20, 30, 60, 120, 300, 600].find(x => span / x <= 6) || 600;
 const stampOf = t => t.slice(8, 10) + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(t.slice(5, 7)) - 1] + " " + t.slice(11, 16);
 
-/* The names the scripts use for the stops. */
-const REAL = { static: "make static", panels: "make panels", checks: "make ready, checks step", unit: "make ready, tests step (the golden check)", push: "make ready, push and gate", wait: "Windows slot wait", gate: "make ready, gate step", github: "GitHub PR checks", review: "review or lane", main: "main CI", golden: "golden warm", deploy: "deploy" };
-/* Inside the merge stop: the middle landing's parts, one after another, then main's run, which is not counted. A part
+/* The names the scripts use for the stages. */
+const REAL = { static: "make static", panels: "make panels", checks: "make ready, checks step", unit: "make ready, tests step (the golden check)", push: "make ready: commit, merge, push and pr steps", wait: "make ready, slot and load waits", github: "GitHub PR checks", review: "review or lane", main: "main CI", golden: "golden warm", deploy: "deploy" };
+/* Inside the merge stage: the middle landing's parts, one after another, then main's run, which is not counted. A part
    the feed has no time for is "missing", never 0. */
 function landingZoom() {
   const per = pickedPeriod(), last = per.last, x = BT.landing(null, last, [per.from, per.to]);
@@ -1444,14 +1479,14 @@ function landingZoom() {
     const skipped = p.optional && p.secs === 0;
     return { name: p.name + (skipped ? " · did not run" : ""), key: "landing-" + p.key, text: p.what, l: p.secs, note: "missing" };
   });
-  rows.push({ name: "Checks after merging" + (x.mainTag === "reused" ? ", already passed" : "") + " · not counted", key: "landing-main", text: "The checks GitHub runs after this merge. They start at the merge and are not in the time.", l: x.main, note: "missing" });
+  rows.push({ name: "GitHub's checks on main" + (x.mainTag === "reused" ? ", already passed" : "") + " · not counted", key: "landing-main", text: "The checks GitHub runs after this merge. They start at the merge and are not in the time.", l: x.main, note: "missing" });
   const gone = x.parts.filter(p => p.secs == null).length;
   const note = `${landingIs()} These are the parts of one change, #${x.pr}, ${last === 1 ? "the newest full one" : "the one in the middle"}, so they add up to its time.${gone ? ` ${gone} ${gone === 1 ? "part is" : "parts are"} missing, so the parts add up to less than that.` : ""}`;
   return { rows, note, total: x.median, what: per.current || last ? landingRuns(x.n, last) : `typical of ${x.n} ${x.n === 1 ? "change" : "changes"}, ${per.info.replace("runs from ", "")}` };
 }
 function zoomHead(limit, step, label) {
   const ticks = Array.from({ length: Math.round(limit / step) + 1 }, (_, i) => i * step);
-  return `<div class="ec-row ec-head" role="row"><span class="ec-c" role="columnheader">Stop</span><span class="ec-c" role="columnheader">${label}</span><span class="ec-c ec-num" role="columnheader">Starts</span><span class="ec-c ec-num" role="columnheader">Time</span><div class="ec-track" role="columnheader">${ticks.map(t => `<span class="ec-axis" style="left:${(100 * t / limit).toFixed(2)}%">${zs(t)}</span>`).join("")}</div></div>`;
+  return `<div class="ec-row ec-head" role="row"><span class="ec-c" role="columnheader">Where</span><span class="ec-c" role="columnheader">${label}</span><span class="ec-c ec-num" role="columnheader">Starts</span><span class="ec-c ec-num" role="columnheader">Time</span><div class="ec-track" role="columnheader">${ticks.map(t => `<span class="ec-axis" style="left:${(100 * t / limit).toFixed(2)}%">${zs(t)}</span>`).join("")}</div></div>`;
 }
 /* A station's runs as strings: one row a run, one thin line a step from the run's start, a dot at its end. The steps share a clock
    from zero, so overlapping steps sit in short lanes of their own. */
@@ -1460,7 +1495,8 @@ function historyRuns(station) {
   const sets = feed && feed.station_steps ? feed.station_steps[station] : null;
   if (station === "panels") {
     const pts = ["panels-warm", "panels-cold"].flatMap(id => { const s = BT.series(id); return s ? s.points.map(p => [p[0], p[1], id.slice(7)]) : []; }).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14);
-    return { runs: pts.map(([t, n, c]) => ({ t, total: n, tag: c, lines: [{ name: "make panels, " + c + (c === "cold" && t >= COLD_CACHE_OFF_FROM && t < COLD_CACHE_OFF_TO ? ", cache off" : ""), v: n, color: c === "cold" ? 1 : 0 }] })), keys: ["make panels, warm", "make panels, cold"] };
+    const words = c => c === "cold" ? "no cache" : "cache used";
+    return { runs: pts.map(([t, n, c]) => ({ t, total: n, tag: words(c), lines: [{ name: "make panels, " + words(c) + (c === "cold" && t >= COLD_CACHE_OFF_FROM && t < COLD_CACHE_OFF_TO ? " (switched off)" : ""), v: n, color: c === "cold" ? 1 : 0 }] })), keys: ["make panels, cache used", "make panels, no cache"] };
   }
   if (!sets) return { runs: [], keys: [] };
   const from = station === "checks" ? CC_MS : Date.parse(BT.MARKS[2902]), pts = [];
@@ -1474,7 +1510,7 @@ function historyRuns(station) {
 }
 function historyChart(station, def) {
   const h = historyRuns(station);
-  if (!h.runs.length) return { html: '<p class="trace-key" style="padding:10px 18px">No runs with task times are recorded for this stop.</p>', step: "20%", span: 1, h };
+  if (!h.runs.length) return { html: '<p class="trace-key" style="padding:10px 18px">No runs with task times are recorded for this stage.</p>', step: "20%", span: 1, h };
   const span = Math.max(1, ...h.runs.map(r => r.total)), step = niceStep(span), limit = Math.ceil(span / step) * step;
   const pct = s => (100 * s / limit).toFixed(2) + "%";
   let html = zoomHead(limit, step, "Run (UTC)").replace(">Time<", ">Longest<").replace(">Starts<", "><");
@@ -1488,48 +1524,46 @@ function historyChart(station, def) {
   });
   return { html, step: pct(step), span, h };
 }
-/* The second table's rows for a stop, [what, description, seconds, low, high, n, kind, range note, not timed], and the lines
+/* The second table's rows for a stage, [what, description, seconds, low, high, n, kind, range note, not timed], and the lines
    under it. No rows: the note says why in one line. */
 function insideOf(id, per, def) {
   const row = (name, desc, x, none) => [name, desc, x ? x.median : null, x && x.n > 1 ? x.low : null, x && x.n > 1 ? x.high : null, x ? x.n : null, "m", x ? "one run" : none || "not recorded"];
   const whole = (name, rid) => row(name, "Start to finish.", periodFigure(per, runById(rid).series));
-  /* The steps inside the stop, slowest first, from the log rows each step wrote (the feed's station_steps). */
+  /* The steps inside the stage, slowest first, from the log rows each step wrote (the feed's station_steps). */
   const taskRows = () => {
     const open = per.current || per.last;
     const all = BT.steps(id, open ? state.range : "all", null, open ? null : [per.from, per.to], per.last);
-    const part = { unit: { "changed-tests": "The tests the change touches.", "repeat-red": "Runs the failed tests again.", golden: "The comparison with main, all of it." } }[id] || {};
-    return { shown: (traceState.allTasks ? all : all.slice(0, 15)).map(x => row(x.id, part[x.id] || "", x)), total: all.length };
+    const part = { unit: { "unit-tests": "The tests the change touches.", "changed-tests": "The tests the change touches.", "repeat-red": "Runs the failed tests again.", golden: "Builds the trial copies and compares them with main's." } }[id] || {};
+    return { shown: (traceState.allTasks ? all : all.slice(0, 15)).map(x => row(x.id, part[x.id] || CHECK_INFO[x.id] || "", x)), total: all.length };
   };
-  /* Other series of the feed that belong to this stop; a series with no run in the period is left out. */
+  /* Other series of the feed that belong to this stage; a series with no run in the period is left out. */
   const more = list => list.map(([name, desc, sid, kind]) => [name, desc, periodFigure(per, sid, kind)]).filter(a => a[2]).map(a => row(...a));
-  const BASE = [["Comparison copy, built", "The times it had to be built.", "ready-golden-build", "built"]];
+  const BASE = [["Main's copies, built here", "Runs where they were not already built.", "ready-golden-build", "built"]];
   const EXTRA = {
-    checks: [["Documents only: the quick checks", "All of them, for a change to documents only.", "docs-checks"],
-      ["Website check: early photo step", "Part of building the website as a check.", "site-photo-early"], ["Website check: building the pages", "Part of building the website as a check.", "site-build-pages"],
-      ["Website check: late photo step", "Part of building the website as a check.", "site-photo-late"], ["Website check: search list", "Part of building the website as a check.", "site-search"]],
-    unit: BASE.concat([["Every test, run by hand", "A run of the whole set that passed.", "unit-run"]])
+    checks: [["Documents only: the quick checks", "All of them, for a change to documents only.", "docs-checks"]],
+    unit: BASE.concat([["Every test (make test)", "A run of the whole set that passed, started by an agent.", "unit-run"]])
   };
-  const GOLDEN = BT.GOLDEN_STEPS.map(([step, words]) => ["Comparison copy, building " + words, "Only counted when it had to be built again.", "golden-step-" + step]);
+  const GOLDEN = BT.GOLDEN_STEPS.map(([step, words]) => ["Building the " + words.replace(/^the /, ""), "Each time it was built, from the change or from main.", "golden-step-" + step]);
   const STEP_NOTE = { static: "The checks run at the same time, so their times do not add up to the whole run.", checks: "Each row under the whole run is one check.", unit: "Parts sit inside one another, so the times do not add up to the whole." };
   if (id === "static" || id === "checks" || id === "unit") {
     const inner = taskRows();
     const wholes = id === "static" ? [whole("Whole run", "static-warm")]
-      : [whole(id === "unit" ? "Whole comparison" : "All checks", id)];
-    /* The comparison copy's build steps in build order, and the stop's other series. */
+      : [whole(id === "unit" ? "Whole stage" : "All checks", id)];
+    /* The comparison copy's build steps in build order, and the stage's other series. */
     const after = more((EXTRA[id] || []).concat(id === "unit" ? GOLDEN : []));
-    const note = inner.shown.length ? STEP_NOTE[id] + (inner.shown.length < inner.total ? ` The ${inner.shown.length} slowest of ${inner.total} are listed.` : "") + (id === "static" ? " Run by hand, not part of sending a change." : "")
-      : "No tasks inside this stop have a time for these runs.";
+    const note = inner.shown.length ? STEP_NOTE[id] + (inner.shown.length < inner.total ? ` The ${inner.shown.length} slowest of ${inner.total} are listed.` : "") + (id === "static" ? " An agent runs these while making a change. They are not part of sending it." : "")
+      : "No tasks inside this stage have a time for these runs.";
     return { rows: inner.shown.length || after.length ? wholes.concat(inner.shown, after) : [], note, all: inner.total > 15 ? inner.total : 0 };
   }
   if (id === "panels") {
     const steps = psteps(), measured = ((BT.feed() || {}).panel_steps || {}).measured;
-    if (!steps.some(s => s[3][0] != null)) return { rows: [], note: "No tasks inside this stop have a time." };
+    if (!steps.some(s => s[3][0] != null)) return { rows: [], note: "No tasks inside this stage have a time." };
     const ordered = state.panelSortCold ? steps.slice().sort((a, b) => (b[3][0] || 0) - (a[3][0] || 0)) : steps;
     return {
       rows: [whole("Whole run, cache used", "panels-warm"), whole("Whole run, no cache", "panels-cold")]
         .concat(ordered.map(([name, desc, kind, w]) => [name + (kind === "guard" ? " (check only)" : ""), desc, w[0], w[1], w[2], w[3], "m", w[0] == null ? "not recorded" : "one run"])
           .map((r, i, all) => state.panelSortCold ? r : Object.assign(r, { 10: all.slice(0, i).reduce((t, x) => t + (x[2] || 0), 0) }))),
-      note: `Turns the plan files into everything JMRI and CATS load. If a task or check fails, building the panels stops. Tasks are timed only on runs with the cache used${measured ? ", latest " + BT.dateLabel(measured) : ""}, whatever Which runs says.`,
+      note: `Turns the plan files into everything JMRI and CATS load. Every task runs on every build, and if one fails the build stops. The tasks are timed only on runs with the cache used${measured ? ", latest " + BT.dateLabel(measured) : ""}, whatever the Cache choice above says.`,
       sort: true
     };
   }
@@ -1538,31 +1572,33 @@ function insideOf(id, per, def) {
     const z = landingZoom();
     return {
       rows: z.rows.map(r => [r.name, r.text, r.l, null, null, null, "m", r.note, r.l == null]),
-      older: more([["Whole merge script", "Start to merged.", "land-total"], ["Checks before the queue", "Review, expected time and a broken main copy.", "land-gates"], ["Wait in the merge queue", "Behind other changes.", "land-queue"],
+      older: more([["Whole merge command", "Start to merged.", "land-total"], ["Checks before the queue", "Review, expected time and a broken main copy.", "land-gates"], ["Wait in the merge queue", "Behind other changes.", "land-queue"],
         ["Merged copy checked", "Checks on the change joined with main.", "land-merged-tree"], ["Asking GitHub to merge", "From its turn to the merge being set.", "land-merge"], ["Waiting for checks and merge", "Until GitHub had merged.", "land-ci"], ["After the merge", "Watching main and tidying up.", "land-post-merge"]]),
-      note: z.note, lead: z.total == null ? "" : `${mss(z.total)} from sent in to merged, waiting included: ${z.what}.`, plain: true
+      note: z.note, lead: z.total == null ? "" : `${mss(z.total)} from PR opened to merged, waiting included, ${z.what}.`, plain: true
     };
   }
   if (id === "github" || id === "main") return jobRows(id, per, def);
   const also = id === "push" ? more([["Bringing in main", "Only when both changed the same file.", "ready-merge-main"]])
-    : id === "golden" ? more(BASE.concat(GOLDEN)) : [];
+    : id === "golden" ? more(BASE.concat(GOLDEN))
+    : id === "deploy" ? more([["Inside each build: making the pages", SITE_BUILDS, "site-build-pages"], ["Inside each build: photos, early step", SITE_BUILDS, "site-photo-early"],
+      ["Inside each build: photos, late step", SITE_BUILDS, "site-photo-late"], ["Inside each build: search index", SITE_BUILDS, "site-search"]]) : [];
   if (id === "wait") {
-    const rows = more([["All waiting in one sending", "Start to finish.", "ready-wait"], ["Held: no room", "One hold; short ones are not recorded.", "waits", "capacity"], ["Held: Mac too busy", "One hold; short ones are not recorded.", "waits", "load"]]);
-    return { rows, note: rows.length ? "" : "This stop has no tasks inside it. Its time is in the stops table." };
+    const rows = more([["All waiting in one send", "Added together.", "ready-wait"], ["Held: no room", "One hold. Holds under " + WAIT_MIN + " seconds are not recorded.", "waits", "capacity"], ["Held: Mac too busy", "One hold. Holds under " + WAIT_MIN + " seconds are not recorded.", "waits", "load"]]);
+    return { rows, note: rows.length ? "" : "This stage has no tasks timed inside it. Its time is in the table above." };
   }
   if (id === "review") also.push(...more([["Rounds that check", "One round, start to end.", "review-time", "check"], ["Rounds that fix", "One round, start to end.", "review-time", "fix"], ["Rounds that apply", "One round, start to end.", "review-time", "apply"]]));
   const rows = !def ? [] : def.rows.concat(also);
-  return { rows, note: rows.length ? def.note || "" : "This stop has no tasks inside it. Its time is in the stops table." };
+  return { rows, note: rows.length ? def.note || "" : "This stage has no tasks timed inside it. Its time is in the table above." };
 }
 
 /* The check.yml jobs, in the order they run: [job name in the feed, words, what it does, series of its time]. */
 const JOBS = [
   ["plan", "Choosing the checks", "Worked out which checks a change needs. Part of the repo checks since 31 December 2026.", "ci-plan"],
-  ["schematic-warm", "Schematic cache", "Builds it after a merge when it is missing.", "ci-schematic-warm"],
+  ["schematic-warm", "Drawing the schematic for the cache", "Draws it and keeps it when the cache is missing.", "ci-schematic-warm"],
   ["guards", "Rule checks", "Part of the repo checks since 31 December 2026. Whether the change keeps the standing rules: code style, rulings, retired names and paths, and the documents index.", "ci-guards"],
   ["checks", "Repo checks", "Whether the panels, tables, data and site still match their sources, the change keeps the standing rules, and the tests that guard the rulings pass.", null],
-  ["docs-light", "Light checks", "Runs in place of the tests for a change to documents or other light files.", "ci-docs-light"],
-  ["check", "Final answer", "Reported pass or fail once the others were done. Part of the repo checks since 31 December 2026.", null]
+  ["docs-light", "Light checks (documents only)", "Runs in place of the tests for a change to documents or other light files.", "ci-docs-light"],
+  ["check", "Final pass or fail", "Reported pass or fail once the others were done. Part of the repo checks since 31 December 2026.", null]
 ];
 const STEP_WORDS = [["actions/checkout", "Fetch the code"], ["Set up job", "Start the computer"], ["actions/cache/restore", "Get the saved cache"], ["actions/upload-artifact", "Upload the results"],
   ["pip install", "Install the Python libraries"], ["./factory/check.sh", "Run the checks and tests"], ["bash factory/ci/guards.sh", "Run the rule checks"], ["set -euo pipefail", "Set up the rule checks"], ["git -c ", "Fetch the model railroad skills"]];
@@ -1600,7 +1636,7 @@ function testRun() {
   return `<div class="shards-box"><h4 class="job-sub">Test files and tests</h4><p class="sh-note sh-from">From the newest passing run on the main copy that ran every check: run ${esc(t.run)}, ${esc(String(t.t).replace("T", " ").replace("Z", " UTC"))}${totals}. The groups run at the same time, so their times do not add up to the run's.</p>`
     + (one ? one.jobs.map(j => jobBlock(t, one, j, 0)).join("") : t.shards.map((s, i) => `<details class="sh-shard" name="shard"><summary><span>Test group ${s.shard}${s === slow ? " · slowest" : ""}<em>${count(s.jobs.length, "set")} of checks</em></span><b>${mss(s.wall_s)}</b></summary>${s.jobs.map(j => jobBlock(t, s, j, i)).join("")}</details>`).join("")) + "</div>";
 }
-/* Stops 5 and 8: the whole run, then one row a job; a job's row opens its tasks, and for the tests the files and tests. */
+/* GitHub's checks on the PR and on main: the whole run, then one row a job; a job's row opens its tasks, and for the tests the files and tests. */
 function jobRows(id, per, def) {
   const after = id === "main", t = (BT.feed() || {}).test_shards, newest = t && t.shards && t.shards.length ? Math.max(...t.shards.map(s => s.wall_s)) : null, runs = stepRuns(per);
   const made = (name, desc, x, none) => [name, desc, x ? x.median : null, x && x.n > 1 ? x.low : null, x && x.n > 1 ? x.high : null, x ? x.n : null, "m", x ? "one run" : none || "not recorded", !x];
@@ -1618,12 +1654,12 @@ function jobRows(id, per, def) {
   const rows = def.rows.filter(r => !["Rule checks", "Repo checks", "Waiting for a GitHub computer"].includes(r[0]));
   const rest = def.rows.filter(r => r[0] === "Waiting for a GitHub computer");
   const lead = "Since 31 December 2026 one job chooses the checks, runs them and gives the answer. Before that these were separate jobs. Open a job to see its tasks.";
-  const note = [def.note, after ? "The time of Repo checks is from the main copy; the other jobs and all tasks are timed on the checks of changes." : "", runs.length ? `Jobs and their tasks are timed over the same ${runs.length} runs, the newest in this time. Very short tasks are left out.` : "The feed holds no task times for these runs."].filter(Boolean).join(" ");
+  const note = [def.note, after ? "The time of Repo checks is from main. The other jobs and all tasks are timed on PR checks." : "", runs.length ? `Jobs and their tasks are timed over the same ${runs.length} runs, the newest in this time. Very short tasks are left out.` : "The feed holds no task times for these runs."].filter(Boolean).join(" ");
   return { rows: rows.concat(jobs, state.waits ? rest : []), note, top: lead };
 }
 
 /* plain: a table with no spread columns, for the parts of one change. */
-/* A stop's tasks as one chart: a row a task on one time axis, a bar to its typical time in the task's colour and a thin
+/* A stage's tasks as one chart: a row a task on one time axis, a bar to its typical time in the task's colour and a thin
    line under it from its fastest to its slowest run, with an arrow when the slowest is off the axis. The axis ends past
    the longest typical time, so a slow run never shrinks the bars. r[10] is a task's start when the tasks run one after
    another. keys: the task names of the Each run chart in its colour order, so a task has one colour in both views. */
@@ -1660,9 +1696,9 @@ function renderInside() {
   const def = stationDefs(per).find(d => d.id === id);
   const inner = insideOf(id, per, def);
   const runsOf = per.current ? "runs in " + inWords() : per.last === 1 ? "the newest run" : per.last ? `the newest ${per.last} runs` : per.info;
-  document.getElementById("insp-title").textContent = def ? def.title : "Waiting for room on the Mac";
+  document.getElementById("insp-title").textContent = def ? def.name : "Waiting for room on the Mac";
   document.getElementById("insp-sub").textContent = [def ? def.what.split(" · ")[0] : "", inner.lead || (inner.rows.length ? "Counts " + runsOf : ""), REAL[id] ? "Name in the scripts: " + REAL[id] : ""].filter(Boolean).map(t => t.replace(/\.$/, "")).join(". ") + ".";
-  /* Each run: the newest runs of this stop, one line a task. */
+  /* Each run: the newest runs of this stage, one line a task. */
   const canRuns = ["static", "panels", "checks", "unit"].includes(id) && inner.rows.length > 0;
   if (!canRuns) traceState.hist = false;
   const buttons = (canRuns ? `<button type="button" class="sort-btn" id="insp-hist" aria-pressed="${traceState.hist}">Each run</button>` : "") +
@@ -1671,10 +1707,10 @@ function renderInside() {
   let html = buttons ? `<div class="controls-row">${buttons}</div>` : "";
   if (traceState.hist) {
     const out = historyChart(id, def);
-    html += `<div class="string-wrap" tabindex="0" role="region" aria-label="Recent runs of this stop"><div class="ec" id="insp-runs" role="table" style="--ec-step:${out.step}">${out.html}</div></div>` +
-      `<ul class="ec-key">${out.h.keys.map((k, i) => `<li><i class="ec-bar" style="background:${STEP_COLORS[i % 9]}"></i>${esc(k)}</li>`).join("")}</ul><p class="trace-key">Each line runs from zero to a dot at the length of one task, newest run first. When a task starts is not recorded, so they all start together. The eight slowest tasks are drawn.</p>`;
+    html += `<div class="string-wrap" tabindex="0" role="region" aria-label="Recent runs of this stage"><div class="ec" id="insp-runs" role="table" style="--ec-step:${out.step}">${out.html}</div></div>` +
+      `<ul class="ec-key">${out.h.keys.map((k, i) => `<li><i class="ec-bar" style="background:${STEP_COLORS[i % 9]}"></i>${esc(k)}</li>`).join("")}</ul><p class="trace-key">Each line runs from zero to a dot at the length of one task, newest run first. When a task starts is not recorded, so all are drawn from zero. The eight slowest tasks are drawn.</p>`;
   } else {
-    html += (inner.top ? `<p class="range-note">${esc(inner.top)}</p>` : "") + (inner.rows.length ? buildStepTable(inner.rows, inner.plain, canRuns ? historyRuns(id).keys : null) : "") + (inner.older && inner.older.length ? `<h4 class="job-sub">The merge script's own times</h4>` + buildStepTable(inner.older) : "") + (inner.note ? `<p class="range-note">${esc(inner.note)}</p>` : "");
+    html += (inner.top ? `<p class="range-note">${esc(inner.top)}</p>` : "") + (inner.rows.length ? buildStepTable(inner.rows, inner.plain, canRuns ? historyRuns(id).keys : null) : "") + (inner.older && inner.older.length ? `<h4 class="job-sub">Times of the merge command (make land)</h4>` + buildStepTable(inner.older) : "") + (inner.note ? `<p class="range-note">${esc(inner.note)}</p>` : "");
   }
   body.innerHTML = html;
   const again = (btn, flip) => {
@@ -1695,20 +1731,20 @@ function renderDeck() {
   const have = cards.filter(x => x.c);
   const top = Math.max(2, Math.ceil(Math.max(0, ...have.map(x => x.c.cores || 0))));
   const gauge = (j, c) => {
-    if (!c || c.cores == null) return `<svg width="96" height="76" viewBox="0 0 96 76" role="img" aria-label="${esc(j.label)} processor dial: not recorded in this time span">
+    if (!c || c.cores == null) return `<svg width="96" height="76" viewBox="0 0 96 76" role="img" aria-label="${esc(j.label)} CPU dial: not recorded in this time span">
             <path d="M 10 52 A 38 38 0 0 1 86 52" fill="none" stroke="var(--border-strong)" stroke-width="6" stroke-dasharray="5 4"/>
             <circle cx="48" cy="52" r="4" fill="var(--text-muted)"/>
             <text x="48" y="72" text-anchor="middle" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="12">No data</text>
           </svg>`;
     const a = Math.PI * (1 - Math.min(1, c.cores / top));
-    return `<svg width="96" height="76" viewBox="0 0 96 76" role="img" aria-label="${esc(j.label)}: ${c.cores.toFixed(1)} processor cores busy on average, on a scale of ${top}">
+    return `<svg width="96" height="76" viewBox="0 0 96 76" role="img" aria-label="${esc(j.label)}: ${c.cores.toFixed(1)} cores busy on average, on a scale of ${top}">
             <path d="M 10 52 A 38 38 0 0 1 86 52" fill="none" stroke="var(--border-strong)" stroke-width="6"/>
             <line x1="48" y1="52" x2="${(48 + 34 * Math.cos(a)).toFixed(1)}" y2="${(52 - 34 * Math.sin(a)).toFixed(1)}" stroke="var(--brand)" stroke-width="2.5"/>
             <circle cx="48" cy="52" r="4" fill="var(--brand)"/>
             <text x="48" y="73" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="14" font-weight="700">${c.cores.toFixed(1)} cores</text>
           </svg>`;
   };
-  document.getElementById("cpu-sub").textContent = `"Time you wait" is the time on the clock. "Processor time" is the work all the Mac's processor cores did, added together. The dial shows how many cores were busy on average, from 0 to ${top}. Typical values over the time span.`;
+  document.getElementById("cpu-sub").textContent = `"Clock time" is how long the run took. "CPU time" is the work of all the Mac's cores added together, so it is more than the clock time when several cores work at once. The dial shows how many cores were busy on average, from 0 to ${top}. Typical values over the time span.`;
   document.getElementById("panel-cpu").innerHTML = `
     <div class="cpu-bay-grid">
       ${cards.map(({ j, c }) => `
@@ -1718,8 +1754,8 @@ function renderDeck() {
             <h3>${esc(j.label)}</h3>
             <p>${esc(j.sub)}</p>
             <div class="cpu-meta">
-              <span>Time you wait: <strong>${secs(j.secs)}</strong></span>
-              <span>Processor time: ${c ? `<strong>${secs(c.median)}</strong> (${c.n} runs)` : "<em>not recorded in this time span</em>"}</span>
+              <span>Clock time: <strong>${secs(j.secs)}</strong></span>
+              <span>CPU time: ${c ? `<strong>${secs(c.median)}</strong> (${c.n} runs)` : "<em>not recorded in this time span</em>"}</span>
             </div>
           </div>
         </article>
@@ -1736,7 +1772,7 @@ function renderDeck() {
 /* ==========================================================================
    WIRING
    ========================================================================== */
-/* Picks a stop: marks its row and shows its tasks in the second table. */
+/* Picks a stage: marks its row and shows its tasks in the second table. */
 function selectStage(id) {
   traceState.station = traceState.shown = id;
   traceState.hist = false;
@@ -1754,11 +1790,11 @@ function selectStage(id) {
 /* The wait kinds the feed's "waits" series holds: [kind, name, place, colour]. Only waits of WAIT_MIN seconds or more are in it. */
 const WAIT_MIN = 30;
 const WAIT_KINDS = [["capacity", "Waiting for the Mac to have room", "Mac", "var(--danger)"], ["load", "Waiting for the Mac to be less busy", "Mac", "var(--text-soft)"], ["ci-queue", "Waiting for a GitHub computer", "GitHub", "var(--ok)"]];
-/* The stages of a change in order, none covering another, under the names of the stops table. Merge covers the request's
+/* The stages of a change in order, none covering another, under the names of the stages table. The merge covers the PR's
    checks and the rest, so it is drawn as its parts, from each change's own landing parts: the final checks, the time before
    them and the time after them. [key, name, colour slot; its place in the list where none is given] */
-const STACK = [["checks", "Checks before sending"], ["unit", "Compare with main"], ["push", "Send and open request"],
-  ["github", "Checks on the request"], ["fixes", "Merge: earlier tries and fixes", 7], ["waiting", "Merge: waiting after the checks", 4], ["main", "Checks after merging", 5], ["deploy", "Put website live", 6]];
+const STACK = [["checks", "Checks before sending"], ["unit", "Tests and build comparison"], ["push", "Commit, push and open the PR"],
+  ["github", "GitHub's checks on the PR"], ["fixes", "Before the merge: earlier tries and fixes", 7], ["waiting", "Before the merge: waiting after the checks", 4], ["main", "GitHub's checks on main", 5], ["deploy", "Build and upload the website", 6]];
 const CHECK_PARTS = ["push", "plan", "schematic_warm", "wait", "group", "docs", "gate"];
 /* The segments drawn: with the waiting left out, no waiting segment, and the one that cannot be split is marked. Each
    stage keeps its colour either way. */
@@ -1802,7 +1838,7 @@ function stackDays(from, to) {
     landings.get(k).push([state.waits ? checks : work, fixes, rest - fixes]);
   });
   got.github = new Map(); got.fixes = new Map(); got.waiting = new Map(); got.push = new Map();
-  /* A day with no landing record takes the request's checks from that day's check runs. */
+  /* A day with no landing record takes the PR's checks from that day's check runs. */
   const runs = new Map();
   prRuns().forEach(p => {
     const t = Date.parse(p[0]), k = bucketOf(t, DAY_MS);
@@ -1838,11 +1874,11 @@ function renderStack(now, from) {
   /* What the days from before the landing record are drawn from. */
   const first = (BT.series("landing") || { points: [] }).points[0], since = first ? dayLabel(Date.parse(first[0])) : "";
   const older = days.filter(d => d.stages.github && d.stages.github.fromRuns);
-  const early = (older.length ? ` ${since ? "Before " + since : "Here"}, "Checks on the request" is the typical time of each day's successful check runs on GitHub.` : "")
+  const early = (older.length ? ` ${since ? "Before " + since : "Here"}, GitHub's checks on the PR is the typical time of each day's successful check runs on GitHub.` : "")
     + (older.some(d => d.stages.github.waited) ? " The oldest of those include the wait for a GitHub computer, which was not yet recorded." : "")
     + (state.waits && since && days.some(d => !d.landings) ? ` The time before and after those checks, up to the merge, was first recorded on ${since}.` : "")
-    + (state.waits ? ` "Earlier tries and fixes" runs from opening the request to the last time the change was sent. "Waiting after the checks" is the rest of the merge, a review still open included.` : "");
-  document.getElementById("timeline-how").textContent = `The whole bar is a change from the checks on the Mac to the website update. It adds up each stage's typical time that day, so it is close to but not exactly the typical whole trip.${state.waits ? "" : " Waiting is left out."} A hollow bar is a day with fewer than ${BT.MIN_N} changes merged. Today is not over yet. Days with no record of the checks on the Mac are left out.`
+    + (state.waits ? ` "Earlier tries and fixes" runs from the PR being opened to the last push. "Waiting after the checks" is the rest of the merge, a review still open included.` : "");
+  document.getElementById("timeline-how").textContent = `The whole bar is one change, from the checks on the Mac to the website upload. It adds up each stage's typical time that day, so it is close to the typical time of a whole change but not equal to it.${state.waits ? "" : " Waiting is left out."} A hollow bar is a day with fewer than ${BT.MIN_N} changes merged. Today's bar is not complete. Days with no record of the checks on the Mac are left out.`
     + (lacking.length ? ` A faded bar, starred where there is room, has no record of a stage that day (${lacking.join(", ")}), so it is short.` : "") + early;
   document.getElementById("timeline-key").innerHTML = shown.map(([, name, i]) => `<li><i style="background:${stageColor(i)}"></i>${name}</li>`).join("");
   document.getElementById("timeline-table").innerHTML = `<table class="ledger"><thead><tr><th>Day</th>${shown.map(x => `<th>${x[1]}</th>`).join("")}<th>Added</th></tr></thead><tbody>${days.map(d => `<tr><td>${dayLabel(d.day)}${short(d) ? " *" : ""}</td>${shown.map(([key]) => `<td>${d.stages[key] ? dur(d.stages[key].median) : "no record"}</td>`).join("")}<td>${dur(whole(d))}</td></tr>`).join("")}</tbody></table>`;
@@ -1901,7 +1937,7 @@ function renderTimeline() {
   const heldSecs = (BT.series("waits") || { points: [] }).points.reduce((t, p) => { const at = Date.parse(p[0]); return typeof p[1] === "number" && at >= from && at <= now && WAIT_KINDS.some(k => k[0] === p[2]) ? t + p[1] : t; }, 0);
   document.getElementById("waits-summary").textContent = holds ? `${COMMA(holds)} ${holds === 1 ? "wait" : "waits"} of ${WAIT_MIN} seconds or more ${words}, ${heldSecs < 3600 ? dur(heldSecs) : Math.floor(Math.round(heldSecs / 60) / 60) + " h " + Math.round(heldSecs / 60) % 60 + " min"} added together.` : `No waits of ${WAIT_MIN} seconds or more ${words}.`;
   document.getElementById("waits-best").innerHTML = waits.map(w => esc(w.all ? `${w.name}: ${COMMA(w.all.n)} times, typically ${dur(w.all.median)}.` : `${w.name}: none ${words}.`)).join("<br>")
-    + `<br><small>Each bar is a typical wait that ${unit}, on the computers only; waiting for a review or for you is inside "sent in to merged". Nine waits in ten were shorter than the black line. A hollow bar is fewer than ${MIN} waits.</small>`;
+    + `<br><small>Each bar is a typical wait that ${unit}, on the computers. Waiting for a review or for you is inside PR opened to merged. Nine waits in ten were shorter than the black line. A hollow bar is fewer than ${MIN} waits.</small>`;
   const waitsSvg = document.getElementById("waits-svg");
   waitsSvg.style.minWidth = "0";
   waitsSvg.setAttribute("viewBox", "0 0 340 1");
@@ -2013,7 +2049,7 @@ function renderRange() {
   document.getElementById("feed-built").textContent = feed && typeof feed.built === "string" ? feed.built.replace("T", " ").replace("Z", " UTC") : "not recorded";
   document.getElementById("range-note").textContent = feed ? "" : "The times could not be read.";
   document.getElementById("waits-check").checked = state.waits;
-  document.getElementById("waits-said").textContent = state.waits ? "Waiting is included: these are the times you wait." : "Waiting is left out: these are the times the computers spend working.";
+  document.getElementById("waits-said").textContent = state.waits ? "Waiting is included, so these are the times you wait." : "Waiting is left out, so these are the times the computers spend working.";
   renderTimeline();
   renderCompare();
 }
@@ -2110,7 +2146,7 @@ fitStringline();
 .trace-inside{border-top:2px solid var(--brand);margin-top:10px}
 #compare-body .cmp-n{display:block}
 .range-bar select{max-width:100%}
-/* On a phone each row of the stops chart is the name and time, with its bar on a line of its own, so nothing scrolls sideways. */
+/* On a phone each row of the stages chart is the name and time, with its bar on a line of its own, so nothing scrolls sideways. */
 @media(max-width:700px){
 :is(#trace-chart,#insp-runs).ec{min-width:0}
 :is(#trace-chart,#insp-runs) .ec-row{grid-template-columns:50px minmax(0,1fr) 58px;padding-block:4px}
@@ -2136,7 +2172,10 @@ fitStringline();
 .trace-key{margin:6px 0;font-size:13px;color:var(--text-soft)}
 .ec{min-width:640px;font-variant-numeric:tabular-nums}
 .ec-row{display:grid;grid-template-columns:50px 190px 60px 60px minmax(220px,1fr);align-items:center;min-height:29px;padding:0 10px;border-bottom:1px solid var(--border)}
-.ec-row.per{grid-template-columns:50px 170px 62px 72px 40px 90px minmax(200px,1fr);min-height:40px}
+.ec-row.per{grid-template-columns:58px minmax(230px,310px) 56px 64px 44px 84px minmax(200px,1fr);min-height:40px}
+.ec-name small{display:block;margin:1px 0 7px;font-size:12.5px;font-weight:400;line-height:1.35;color:var(--text-soft)}
+.ec-row.per>.ec-name{padding-top:7px}
+.ec-group{padding:12px 10px 5px;border-bottom:1px solid var(--border);font:700 13px var(--font-mono);color:var(--brand)}
 .ec-row .ec-c{min-width:0}
 .ec-mp{font:12px var(--font-mono);color:var(--text-muted)}
 .ec-name{font-size:14px}
@@ -2168,7 +2207,7 @@ html[data-theme=dark] .ec-row.parallel{background:transparent;box-shadow:inset 4
 .ec-key li{display:flex;align-items:center;gap:7px}
 .ec-key .ec-bar{position:static;width:26px;margin:0;height:10px}
 .ec-key .ec-key-par{background:var(--info-bg);border:1px solid var(--info)}
-/* The picked stop's row. */
+/* The picked stage's row. */
 .ec-num small{display:block;font-size:11px;color:var(--text-muted)}
 .trace-ctl small{flex-basis:100%}
 .ec-row[data-r]{cursor:pointer}
