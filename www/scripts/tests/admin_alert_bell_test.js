@@ -42,13 +42,15 @@ const run = { ok: true, data: { now: calm.data.now, alerts: [
   { t: "2026-12-19T12:35", level: "WARN", text: stand }] } };
 assert.strictEqual(A.networkRows(run, now, "")[0].raised, Date.parse("2026-12-19T12:45"));
 const stDown = ts => ({ ok: true, data: { now: { ts: iso(ts), wan_ok: false, jmri_up: true, status: {} }, alerts: [] } });
-assert.strictEqual(A.networkRows(stDown(now - 120 * MIN), now, "")[0].raised, now - 120 * MIN);
-assert.strictEqual(A.networkRows(stDown(now), now, "")[0].raised, now - 120 * MIN);
+assert.strictEqual(A.networkRows(stDown(now - 14 * MIN), now, "")[0].raised, now - 14 * MIN);
+assert.strictEqual(A.networkRows(stDown(now), now, "")[0].raised, now - 14 * MIN);
 A.networkRows(calm, now, "");
 assert.strictEqual(A.networkRows(stDown(now), now, "")[0].raised, now);
+// A sample past the stale limit raises no fault.
+assert.deepStrictEqual(A.networkRows(stDown(now - 16 * MIN), now, ""), []);
 // A standing outage sits below a newer decision.
 const dnew = { ok: true, data: { decisions: [{ id: "d", at: iso(now - 10 * MIN), title: "Pick" }] } };
-const mix = A.order(A.alertRows(dnew, stDown(now - 120 * MIN), now));
+const mix = A.order(A.alertRows(dnew, stDown(now - 14 * MIN), now));
 assert.deepStrictEqual(mix.map(r => r.type), ["decision", "network"]);
 
 // A feed that failed to read raises nothing; the page shows it stale.
