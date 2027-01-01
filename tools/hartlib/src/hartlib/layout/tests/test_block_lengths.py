@@ -41,7 +41,7 @@ SIDES = {
     "jmri/build/schematic/plan_lengths.py": PLAN,  # the plan file's writer
     "jmri/build/anyrail/levels_facts.py": PLAN,  # the track plan page
     "jmri/build/site/layout_docs_facts.py": PLAN,  # the layout documentation page
-    "tools/hartlib/src/hartlib/layout/railroad.py": PLAN,  # Railroad.block_lengths
+    "tools/hartlib/src/hartlib/layout/railroad_layers.py": PLAN,  # Railroad.block_lengths
     "tools/hartlib/src/hartlib/layout/railroad_invariants.py": PLAN,
     "tools/hartlib/src/hartlib/layout/tables_build.py": OPERATING,  # the Dispatcher's block lengths in tables.xml
     "jmri/layouts/hart/scripts/infer_block_lengths.py": OPERATING,  # speed matching, the measured file's writer

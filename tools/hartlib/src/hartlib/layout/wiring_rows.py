@@ -10,11 +10,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from ..core.files import open_text
-from . import lcos_nodes, permanent_numbers, wiring
+from . import lcos_nodes, permanent_numbers, wires
 from .device_ids import HEAD_PLACES
 from .levels import ALL_TEXTS, Level, either
 from .railroad_facts import LOWER_LEVEL, FactsError
-from .wiring import LOCAL, Kind, Wire
+from .wires import LOCAL, Kind, Wire
 
 if TYPE_CHECKING:
     from . import devices as devices_mod
@@ -133,7 +133,7 @@ class Names:
 
             try:
                 self.merged = (
-                    devices.user_names(self.files) if self.files is not None else wiring.names_beside(self.path)
+                    devices.user_names(self.files) if self.files is not None else wires.names_beside(self.path)
                 )
             except FactsError as exc:
                 if level != LOWER_LEVEL:
@@ -169,7 +169,7 @@ class Names:
         if ident and (self.wanted is None or r["level"] in self.wanted):
             try:
                 device = self(r["level"], ident[len("det:") :] if kind == "detector" else ident, f"{where} {at}")
-                if kind == "head" and row.level == wiring.FIELD:  # a wired head's mast: digicon_rows, wired_heads
+                if kind == "head" and row.level == wires.FIELD:  # a wired head's mast: digicon_rows, wired_heads
                     mast = self(r["level"], ident.rsplit(":", 1)[0], f"{where} {at}")
             except LoadFailed:
                 raise
@@ -210,17 +210,17 @@ def read_rows(path: Path) -> list[dict[str | None, Any]]:
             rows, header = list(reader), reader.fieldnames or []
     except OSError as exc:
         raise FactsError(f"cannot read {path.name}: {exc}") from exc
-    if list(header) != wiring.COLUMNS:
-        raise FactsError(f"{path.name}: columns {list(header)}, not {wiring.COLUMNS}")
+    if list(header) != wires.COLUMNS:
+        raise FactsError(f"{path.name}: columns {list(header)}, not {wires.COLUMNS}")
     return with_ids(rows, Path(path))
 
 
 def _check_words(r: Mapping[str, str], at: str) -> None:
     if r["level"] not in ALL_TEXTS:
         raise BadRow(f"{at}: level is {either()}, not {r['level']!r}")
-    if r["kind"] not in wiring.KINDS:
-        raise BadRow(f"{at}: kind is one of {', '.join(wiring.KINDS)}, not {r['kind']!r}")
-    if r["status"] not in wiring.STATUSES:
+    if r["kind"] not in wires.KINDS:
+        raise BadRow(f"{at}: kind is one of {', '.join(wires.KINDS)}, not {r['kind']!r}")
+    if r["status"] not in wires.STATUSES:
         raise BadRow(f"{at}: status is wired or planned, not {r['status']!r}")
 
 
@@ -230,7 +230,7 @@ def _numbers(row: Row, node: int) -> _Numbers:
     try:
         index = None if kind in LOCAL and not r["index"] else int(r["index"])
         items = [p.strip() for p in r["ports"].split(",")] if r["ports"] else []
-        spans = tuple(wiring.OWN_BOARD.fullmatch(p) for p in items)
+        spans = tuple(wires.OWN_BOARD.fullmatch(p) for p in items)
         odd = [p for p, m in zip(items, spans) if not m and not p.isdigit()]
         if odd:
             raise BadRow(f"{at}: port {odd[0]!r} is a pin 1 to 8, or a pin on another board as OU<1-9>-<1-8>")
@@ -244,8 +244,8 @@ def _numbers(row: Row, node: int) -> _Numbers:
     if kind in LOCAL:
         if index is not None:
             raise BadRow(f"{at}: a {kind} has no JMRI device, so no index")
-    elif index is None or not low <= index < low + wiring.CAP[kind]:
-        raise BadRow(f"{at}: a {kind}'s index is {low} to {low + wiring.CAP[kind] - 1}, not {index}")
+    elif index is None or not low <= index < low + wires.CAP[kind]:
+        raise BadRow(f"{at}: a {kind}'s index is {low} to {low + wires.CAP[kind] - 1}, not {index}")
     return _Numbers(node, index, ports, boards, spans)
 
 
@@ -262,8 +262,8 @@ def _check_naming(row: Row) -> None:
             f"{at}: a {kind} is named by its id, not device (device is a button's, relay's or calibration "
             "relay's label)"
         )
-    elif ident and not ident.startswith(wiring.ID_PREFIX[kind]):
-        raise BadRow(f"{at}: a {kind}'s id starts {wiring.ID_PREFIX[kind]}, not {ident!r}")
+    elif ident and not ident.startswith(wires.ID_PREFIX[kind]):
+        raise BadRow(f"{at}: a {kind}'s id starts {wires.ID_PREFIX[kind]}, not {ident!r}")
 
 
 def _check_detector(row: Row, nums: _Numbers) -> None:
@@ -278,8 +278,8 @@ def _check_detector(row: Row, nums: _Numbers) -> None:
 
 def _check_board(row: Row) -> None:
     r, kind, at = row.cells, row.kind, row.at
-    m = wiring.BOARD.match(r["board"])
-    want = wiring.LCOS[kind]
+    m = wires.BOARD.match(r["board"])
+    want = wires.LCOS[kind]
     if row.keyed:
         raise BadRow(f"{at}: a {kind} is named by its id alone")
     if kind not in LOCAL and not r["id"]:
@@ -307,7 +307,7 @@ def _check_spans(row: Row, nums: _Numbers) -> None:
 
 
 def _check_port_count(row: Row, nums: _Numbers) -> None:
-    kind, ports, want = row.kind, nums.ports, wiring.LCOS[row.kind]
+    kind, ports, want = row.kind, nums.ports, wires.LCOS[row.kind]
     if len(ports) != want.ports or not all(1 <= p <= 8 for p in ports):
         raise BadRow(f"{row.at}: a {kind} takes {want.ports} port(s) of 1 to 8, not {row.cells['ports']!r}")
 
@@ -334,10 +334,10 @@ class Claims:
         line, level, kind, at = row.line, row.level, row.kind, row.at
         if name and (level, kind, name) in self.names:
             raise BadRow(f"{at}: {kind} {name} is line {self.names[level, kind, name]}'s as well")
-        number = (nums.node, wiring.LCOS[kind].word, nums.lcos)
+        number = (nums.node, wires.LCOS[kind].word, nums.lcos)
         if kind not in LOCAL and number in self.numbers:
             raise BadRow(
-                f"{at}: node {nums.node} {wiring.LCOS[kind].word} {nums.lcos} is line {self.numbers[number]}'s as well"
+                f"{at}: node {nums.node} {wires.LCOS[kind].word} {nums.lcos} is line {self.numbers[number]}'s as well"
             )
         own = list(zip(nums.boards, nums.ports))
         if len(set(own)) != len(own):
@@ -371,10 +371,10 @@ class Reading:
             raise BadRow(f"{at}: more fields than columns")
         r = {str(k): str(v or "").strip() for k, v in raw.items()}
         _check_words(r, at)
-        row = Row(r, line, cast(Kind, r["kind"]), wiring.named_by_switches(r))
+        row = Row(r, line, cast(Kind, r["kind"]), wires.named_by_switches(r))
         try:
             nums = _numbers(row, lcos_nodes.address_of(self.nodes, r["node"], at))
-            ident = wiring.own_id(r, r["node"], nums.lcos, at)
+            ident = wires.own_id(r, r["node"], nums.lcos, at)
         except ValueError as exc:
             raise BadRow(str(exc)) from exc
         row_id = r["id"]

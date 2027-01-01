@@ -10,7 +10,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import devices as _devices  # noqa: E402
-from hartlib.layout import layer_files, railroad as R  # noqa: E402
+from hartlib.layout import layer_files, railroad as R, railroad_layers  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from master_edit import change, drop  # noqa: E402
 from railroad_copy import DATA_FILES, REPO, Copy  # noqa: E402
@@ -556,9 +556,9 @@ class SmallHelpers(Copy):
     def test_the_staging_rows_are_read_once(self) -> None:
         """lower_level_devices and switches both start from one read of the lower level's rows of devices.csv."""
         reads = []
-        real = R.read_lower_level_rows
-        self.addCleanup(setattr, R, "read_lower_level_rows", real)
-        R.read_lower_level_rows = lambda path: reads.append(path) or real(path)
+        real = railroad_layers.read_lower_level_rows
+        self.addCleanup(setattr, railroad_layers, "read_lower_level_rows", real)
+        railroad_layers.read_lower_level_rows = lambda path: reads.append(path) or real(path)
         rr = R.Railroad(self.src, upto="inputs")
         self.assertTrue(rr.lower_level_devices)
         self.assertTrue(rr.switches)
