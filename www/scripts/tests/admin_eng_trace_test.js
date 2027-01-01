@@ -26,8 +26,8 @@ assert.ok(/side: !!s\.side, out: !!s\.out/.test(html), "period rows carry out");
 assert.ok(/gh\.x\.n < 20 \|\| \(wx && gh\.x\.n < wx\.n \/ 10\)/.test(html), "few cold runs note");
 const named = html.match(/const reviewName = \(\) => \{[\s\S]*?\n\};/)[0], days = html.match(/const dayLabel = [^\n]*/)[0];
 const review = points => vm.runInNewContext(`const STATION_SERIES = { review: "r" };\n${days}\n${named}\nreviewName()`, { Date, Math, BT: { series: () => points && { points } } });
-assert.strictEqual(review([["2026-12-23T01:55:25Z", 80], ["2026-12-21T23:39:32Z", 68]]), "Waiting for review (to 23 Dec)", "the figure says up to which day it counts");
-assert.strictEqual(review(null), "Waiting for review", "no series, no day");
+assert.strictEqual(review([["2026-12-23T01:55:25Z", 80], ["2026-12-21T23:39:32Z", 68]]), "Review (recorded to 23 Dec)", "the figure says up to which day it counts");
+assert.strictEqual(review(null), "Review", "no series, no day");
 assert.strictEqual((html.match(/reviewName\(\)/g) || []).length, 2, "the stop list and the chart row both use it");
 /* The stacked chart: the parts of one day, none counted twice. */
 const at = h => new Date(t0 + h * 3600000).toISOString();
