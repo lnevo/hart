@@ -13,7 +13,7 @@ from pathlib import Path
 DRAW = Path(__file__).with_name("build_static.js")
 # The same match nav.js base() makes: the ../ (or /) in front of the page's js/nav.js.
 NAV_SRC = re.compile(r"""<script\b[^>]*\bsrc=["']((?:\.\./)*|/)js/nav\.js(?:\?[^"']*)?["']""")
-_EMPTY_JUMP = re.compile(r'(<nav class="(?:jump|contents)" id="page-jump" aria-label="On this page") hidden>(</nav>)')
+_EMPTY_JUMP = re.compile(r'(<nav class="jump" id="page-jump" aria-label="On this page") hidden>(</nav>)')
 
 
 def esc(s: object) -> str:

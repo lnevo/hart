@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/finder.css">
 </head>
 <body>
   <header class="site-header" data-ops-header data-section-nav="about"></header>
@@ -22,9 +23,11 @@
         </div>
       </div>
     </div>
-    <div class="workbench">
-      <div class="pair">
-      <nav class="contents" id="page-jump" aria-label="On this page" hidden></nav>
+    <div class="workbench directory">
+      <div class="rail">
+        <nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>
+        <a class="return" href="#main">Back to top ↑</a>
+      </div>
       <div>
       <div class="folio narrative">
         <div id="about-sections"><p class="muted">Loading…</p></div>
@@ -33,7 +36,6 @@
         <h2 id="more-title"></h2>
         <div class="card-grid" id="more-grid"></div>
       </section>
-      </div>
       </div>
     </div>
   </main>
@@ -84,7 +86,7 @@
         if (data.more_title) heads.push(["more-title", data.more_title]);
         var nav = document.getElementById("page-jump");
         nav.innerHTML = '<p class="jump-label">On this page</p><ul>' + heads.map(function (h) {
-          return '<li><a href="#' + h[0] + '">' + esc(h[1]) + '<svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a></li>';
+          return '<li><a href="#' + h[0] + '">' + esc(h[1]) + "</a></li>";
         }).join("") + "</ul>";
         nav.hidden = !heads.length;
         document.getElementById("more-grid").innerHTML = more
@@ -105,5 +107,6 @@
       }
     });
   </script>
+  <script src="../js/finder.js"></script>
 </body>
 </html>

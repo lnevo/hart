@@ -98,16 +98,19 @@ deploy_facts 1
 # One EXIT trap for the whole run: the staged packages, the PanelPro quit for this deploy, the ssh sockets.
 STAGE_DIR=""   # the staged packages (pi/, win/), built once per run
 PI_STEP=0      # 1 from the checks passing until ship_pi.sh takes over: PanelPro quit for this deploy comes back on any way out
-SHIPPING=0     # 1 once the Pi or Windows copy starts: only then is there a deploy event for the status portal
+SHIPPED=""     # the hosts whose copy started (pi, win, pi+win): only they get a deploy event for the status portal
 on_exit() {
   local code=$?
   deploy_phase_end "$code"
   [[ -z "$STAGE_DIR" ]] || rm -rf "$STAGE_DIR"
   local hosts=""; [[ "$DO_PI" -eq 0 ]] || hosts="pi"; [[ "$DO_WIN" -eq 0 ]] || hosts="${hosts:+$hosts+}win"
-  if [[ "$SHIPPING" -eq 1 ]]; then
+  if [[ -n "$SHIPPED" ]]; then
+    hosts="$SHIPPED"
+    # A Pi that has the deploy keeps its own exit 0 when the run fails later (done=pi, deploy_row.py).
+    local done_hosts=""; [[ "$code" -eq 0 || "${HART_PI_DONE:-0}" -ne 1 || "$DO_PI" -eq 0 ]] || done_hosts="pi"
     # The status portal's deploy event (ADR-040 amendment of 2026-11-30); a failure to write it never changes the deploy's exit.
     "$PY" "$ROOT/tools/hosts/deploy/deploy_row.py" "layout deploy to $hosts exit $code" \
-      "host=$hosts" "exit=$code" "commit=${DEPLOY_COMMIT:-}" "branch=${DEPLOY_BRANCH:-}" 2>/dev/null || true
+      "host=$hosts" "exit=$code" "done=$done_hosts" "commit=${DEPLOY_COMMIT:-}" "branch=${DEPLOY_BRANCH:-}" 2>/dev/null || true
   elif [[ "$DEPLOY_LOCK" -eq 1 ]]; then
     # No deploy event before a copy to a host starts, so the whole deploy's step-timings row is written here (timing.sh).
     hosts="${hosts:-mac}"
@@ -186,13 +189,13 @@ ship_flags=()
 [[ "$DRY_RUN" -eq 0 ]] || ship_flags+=(--dry-run)
 if [[ "$DO_PI" -eq 1 ]]; then
   PI_STEP=0   # ship_pi.sh brings PanelPro back itself, also when it fails
-  [[ "$DRY_RUN" -eq 1 ]] || SHIPPING=1
+  [[ "$DRY_RUN" -eq 1 ]] || SHIPPED="pi"
   deploy_phase pi
   bash "$DEPLOY_STEPS/ship_pi.sh" ${ship_flags[@]+"${ship_flags[@]}"} "$STAGE_DIR/pi"
   export HART_PI_DONE=1
 fi
 if [[ "$DO_WIN" -eq 1 ]]; then
-  [[ "$DRY_RUN" -eq 1 ]] || SHIPPING=1
+  [[ "$DRY_RUN" -eq 1 ]] || SHIPPED="${SHIPPED:+$SHIPPED+}win"
   deploy_phase win
   bash "$DEPLOY_STEPS/ship_win.sh" ${ship_flags[@]+"${ship_flags[@]}"} "$STAGE_DIR/win"
 fi

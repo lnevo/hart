@@ -182,7 +182,7 @@ def named(pattern: str, names: list[str]) -> list[tuple[str, ...]]:
 
 
 def sessions(names: list[str]) -> list[tuple[str, ...]]:
-    # why: plan-usage.json and claude-weekly.json lie beside them; only a name that is a session id may go
+    # why: plan-usage.json lies beside them; only a name that is a session id may go
     return [(name,) for name in names if SESSION_FILE.fullmatch(name)]
 
 

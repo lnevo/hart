@@ -7,13 +7,13 @@ import io
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from . import device_schema as schema
-from . import names, places
+from . import device_changes, names, places
 from .device_describe import assignment_of, describe
 from .device_merge import check_field, check_generated, merge, unmerge
 from .device_read import _carries_dcc, as_typed, device_map_row, field_rows, generated_rows, load, parse
+from .device_row_checks import check_rows
 from .device_rows import DEVICE_COLUMNS, NAME_LAYERS
 from .device_schema import (
     COLUMNS,
@@ -24,15 +24,11 @@ from .device_schema import (
     ROLES,
     DevicesError,
     Files,
-    check_rows,
     key_of,
     name_key,
     places_of,
     row_rank,
 )
-
-if TYPE_CHECKING:
-    from . import device_changes as device_changes_mod
 
 # the columns an old-form device-map row shares with the master; its comment is built, the rest of the master is left out
 _SHARED = tuple(c for c in DEVICE_COLUMNS if c not in ("comment",))
@@ -200,8 +196,6 @@ def outputs_after_rows(
     them for --check); nothing is written here. DevicesError when the writer would touch a row it does not hold,
     override a field cell, drop an ID the field file holds owner's cells for (device_changes.stop lists it and the new
     IDs that may be its device's), or the result does not merge back to what the writer gave."""
-    from . import device_changes  # it reads hartlib.layout.devices
-
     out, changes = _after_rows(writer, new, files)
     if changes is not None:
         device_changes.say(writer, changes, warn)
@@ -210,10 +204,8 @@ def outputs_after_rows(
 
 def _after_rows(
     writer: str, new: Iterable[Mapping[str, str]], files: Files | None
-) -> tuple[dict[Path, str], device_changes_mod.Changes | None]:
+) -> tuple[dict[Path, str], device_changes.Changes | None]:
     """(outputs_after_rows' texts, the write's device_changes.Changes, None for a one-file copy), nothing said."""
-    from . import device_changes  # it reads hartlib.layout.devices
-
     f = files or Files.here()
     if f.field is None:  # a one-file copy: it holds every cell
         return texts(replace_rows([r.cells() for r in load(f)], writer, new), f), None
@@ -246,8 +238,6 @@ def outputs_after(
     built on the owner's field rows, or rows the device maps leave out). What a reader of the master sees for these rows
     is what the writer gave; DevicesError when it is not. `warn`: where the write's ID changes and renames go, once it
     has read back (outputs_after_rows)."""
-    from . import device_changes  # it reads hartlib.layout.devices
-
     f = files or Files.here()
     old_rows = list(old_rows)
     master_rows = [dict(r) for r in master_rows]

@@ -65,14 +65,11 @@
   .prototype #explore .card:first-child { grid-column: 1 / -1; }
   .prototype #explore .card:not(:first-child) .caption {
     position: relative;
-    align-self: stretch;
-    align-items: start;
-    padding: 4.25rem .75rem .9rem;
-    background: linear-gradient(transparent, var(--scrim-deep) 4rem);
+    padding: 3rem .75rem .9rem;
   }
   .prototype #explore .card:not(:first-child) .round {
     position: absolute;
-    top: 3.85rem;
+    bottom: 2.4rem;
     right: .75rem;
     margin: 0;
     width: 1.65rem;

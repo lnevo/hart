@@ -20,7 +20,7 @@ aristech,1970,1997,Aristech Acrylics (Florence KY; company-level),"The first cus
 SHENANGO
 shenango,1929,1936,Davison Coke & Iron,"Davison Coke and Iron bought the old blast furnace site on the east end of Neville Island in 1929 and built coke ovens.",crew.json only,sts-only
 shenango,1936,1962,Pittsburgh Coke & Iron then Pittsburgh Coke & Chemical (about 1942),"The company reorganized in 1936 and was named Pittsburgh Coke & Chemical about 1942.",crew.json; https://digital.library.pitt.edu/islandora/object/pitt:8223.6332.RR,sts-only for 1936
-shenango,1962,2016,Shenango Inc.,"Shenango Furnace bought Pittsburgh Coke & Chemical in 1962 and kept making coke on the island until early 2016.",https://19january2021snapshot.epa.gov/hwcorrectiveactionsites/hazardous-waste-cleanup-shenango-incorporated-neville-island-pennsylvania_.html; https://www.cbsnews.com/amp/pittsburgh/news/coke-plant-shutdown-draws-mixed-emotions,yes
+shenango,1962,2016,Shenango Inc.,"Shenango Furnace bought Pittsburgh Coke & Chemical in 1962 and kept making coke on the island until early 2016.",https://19january2021snapshot.epa.gov/hwcorrectiveactionsites/hazardous-waste-cleanup-shenango-incorporated-neville-island-pennsylvania_.html; https://www.cbsnews.com/pittsburgh/news/coke-plant-shutdown-draws-mixed-emotions/,yes
 Disagreements: repo says Shenango bought only the coke-and-iron works; EPA says the company (repo wording plausible, unsourced). Notes line 2 says PC&C made cement: no source, probably wrong.
 
 CALGON CARBON

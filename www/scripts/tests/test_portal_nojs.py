@@ -253,8 +253,8 @@ class Pages(unittest.TestCase):
         )
         self.assertIn('<a class="card" href="../m.html"><h3>M</h3><p>MB</p></a>', out)
         self.assertNotIn("Loading…", out)
-        self.assertIn('<li><a href="#about-h">H<svg class="forward"', out)
-        self.assertIn('<li><a href="#more-title">More<svg class="forward"', out)
+        self.assertIn('<li><a href="#about-h">H</a></li>', out)
+        self.assertIn('<li><a href="#more-title">More</a></li>', out)
 
     def test_sitemap_lists_each_section_without_script(self) -> None:
         site = {"nav": [{"id": "ops", "label": "Operations", "href": "ops/index.html", "pages": ["ops", "cards"]}]}

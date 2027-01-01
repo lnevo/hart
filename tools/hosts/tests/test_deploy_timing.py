@@ -46,6 +46,16 @@ class DeployTimingRows(GateHarness):
     def phases(self) -> list[tuple[str, str]]:
         return [(step, result) for runner, step, result in self.rows() if runner == LAYOUT]
 
+    def event(self) -> list[str]:
+        (line,) = (self.tmp / "deploy_row.log").read_text(encoding="utf-8").splitlines()
+        return line.split("|")[1:4]
+
+    def test_a_failed_pi_step_names_no_windows_deploy(self) -> None:
+        (self.tmp / "pi_ok").unlink()
+        done = self.deploy("--all")
+        self.assertNotEqual(0, done.returncode)
+        self.assertEqual(["host=pi", f"exit={done.returncode}", "done="], self.event())
+
     def test_a_pi_and_windows_deploy_writes_each_phase_ok(self) -> None:
         done = self.deploy("--all")
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
@@ -77,6 +87,7 @@ class DeployTimingRows(GateHarness):
         self.assertEqual([("win-apply", "failed"), ("win", "failed")], phases[-2:])
         self.assertIn(("pi", "ok"), phases)
         self.assertEqual([], [r for r in self.rows() if r[0] == "deploy"])
+        self.assertEqual(["host=pi+win", "exit=3", "done=pi"], self.event())
 
     def test_the_mac_alone_writes_its_phase_and_the_whole_deploy(self) -> None:
         done = self.deploy()

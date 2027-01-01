@@ -40,7 +40,7 @@ from pathlib import Path
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, Literal, NamedTuple, cast, get_args
 
-from . import device_read, level_masts, levels
+from . import device_read, level_devices, levels
 from . import paths
 
 from . import layer_files, lcos_nodes, permanent_numbers
@@ -433,14 +433,14 @@ RETIRED_MAST_COLUMNS = ["mast", "system_name", "dropped", "notes"]
 def read_retired_masts(path: Path = RETIRED_MASTS) -> dict[str, str]:
     """{mast: system name} of the virtual masts dropped from any level (RETIRED_MAST_COLUMNS), so their ordinals stay
     taken. Stops on other columns, or a row whose mast is empty or listed twice, whose system name is no
-    VirtualSignalMast's (level_masts.virtual_ordinal), or whose ordinal another row has."""
+    VirtualSignalMast's (level_devices.virtual_ordinal), or whose ordinal another row has."""
     rows, header = _dict_rows(path)
     if header != RETIRED_MAST_COLUMNS:
         raise HandListError(f"{path.name}: columns {header}, not {RETIRED_MAST_COLUMNS}")
     out, seen = {}, set()
     for n, r in enumerate(rows, 2):
         m, sysname = (r["mast"] or "").strip(), (r["system_name"] or "").strip()
-        k = level_masts.virtual_ordinal(sysname)
+        k = level_devices.virtual_ordinal(sysname)
         if not m or m in out or k is None or k in seen:
             raise HandListError(
                 f"{path.name} line {n}: {m!r} {sysname!r} is empty, listed twice, not a virtual "

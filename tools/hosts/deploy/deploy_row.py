@@ -55,6 +55,18 @@ def deploy_row(text: str, fields: dict[str, Any]) -> None:
         write_line(event, when, events_dir())
 
 
+def host_rows(text: str, fields: dict[str, Any]) -> None:
+    # why: done=pi is a host that got the whole deploy before a later one failed, so each host has its own result
+    done = fields.get("done")
+    fields = {k: v for k, v in fields.items() if k != "done"}
+    if not done:
+        deploy_row(text, fields)
+        return
+    for host in str(fields.get("host", "")).split("+"):
+        code = 0 if host == done else fields.get("exit")
+        deploy_row(f"layout deploy to {host} exit {code}", {**fields, "host": host, "exit": code})
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if not args:
@@ -66,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"deploy_row.py: error: {err}", file=sys.stderr)
         return 2
     try:
-        deploy_row(args[0], fields)
+        host_rows(args[0], fields)
     except OSError as err:  # why: the log is a record, never a reason for the calling tool to fail
         print(f"events: not written: {err}", file=sys.stderr)
     deploy_lock.flow_rows().deploy_end(fields)  # why: the step-timings row; the timings lane moves it

@@ -7,21 +7,24 @@
       "title": "Pittsburgh & Ohio Valley Railway",
       "kind": "Prototype history",
       "href": "library/pittsburgh-ohio-valley-railway.html",
-      "blurb": "The real steel-plant railroad, 1899–1994, that HART's proto-freelanced Pittsburgh & Chartiers Valley (P&CV) Division succeeds on the layout: what each job did, track names, typical moves, and locomotives, linked to the original posts and photos."
+      "blurb": "The real steel-plant railroad, 1899–1994, that HART's proto-freelanced Pittsburgh & Chartiers Valley (P&CV) Division succeeds on the layout: what each job did, track names, typical moves, and locomotives, linked to the original posts and photos.",
+      "short": "The island's railroad, 1899–1994"
     },
     {
       "id": "voices-of-the-pov",
       "title": "Voices of the P&OV",
       "kind": "Crew stories",
       "href": "library/voices-of-the-pov.html",
-      "blurb": "The crews, trainmasters, and clerks of the P&OV in Mark Connolly's words: sayings, yard-office life, Local 150, and the people remembered."
+      "blurb": "The crews, trainmasters, and clerks of the P&OV in Mark Connolly's words: sayings, yard-office life, Local 150, and the people remembered.",
+      "short": "Crew stories"
     },
     {
       "id": "neville-industry-history",
       "title": "Neville Island coke, cement, and chemical history",
       "kind": "Prototype history",
       "href": "library/neville-island-coke-cement-chemical-history.html",
-      "blurb": "American Steel & Wire through Davison, PC&C, Shenango, Calgon, Kosmos, and Aristech — pig iron to December 1990, coke to 2016."
+      "blurb": "American Steel & Wire through Davison, PC&C, Shenango, Calgon, Kosmos, and Aristech — pig iron to December 1990, coke to 2016.",
+      "short": "The island's plants"
     },
     {
       "id": "neville-plants-lineage",
@@ -35,14 +38,16 @@
       "title": "POHC line industries, McKees Rocks to Washington",
       "kind": "Prototype history",
       "href": "library/pohc-line-industries.html",
-      "blurb": "Pressed Steel Car, Kirwan Heights, Canonsburg pottery and transformers, Washington Steel, and the other plants along Chartiers Creek."
+      "blurb": "Pressed Steel Car, Kirwan Heights, Canonsburg pottery and transformers, Washington Steel, and the other plants along Chartiers Creek.",
+      "short": "Plants along Chartiers Creek"
     },
     {
       "id": "chartiers-valley-railroads",
       "title": "Railroads of the Chartiers Valley",
       "kind": "Prototype history",
       "href": "library/chartiers-valley-railroads.html",
-      "blurb": "Chartiers Branch and PC&Y as two different railroads, then PIR and POHC, plus the Class I connections around McKees Rocks and Duff Junction."
+      "blurb": "Chartiers Branch and PC&Y as two different railroads, then PIR and POHC, plus the Class I connections around McKees Rocks and Duff Junction.",
+      "short": "Chartiers Branch and PC&Y"
     },
     {
       "id": "chartiers-railroads-lineage",
@@ -56,28 +61,40 @@
       "title": "The Kirwan Heights Industrial District",
       "kind": "Prototype history",
       "href": "library/kirwan-heights-industrial-district.html",
-      "blurb": "C. P. Mayer's industrial park on the PRR Chartiers Branch: Mayer Brick, Flannery Bolt staybolts, American Vanadium, Higbee Glass, and Universal Steel, 1903 into the 1950s."
+      "blurb": "C. P. Mayer's industrial park on the PRR Chartiers Branch: Mayer Brick, Flannery Bolt staybolts, American Vanadium, Higbee Glass, and Universal Steel, 1903 into the 1950s.",
+      "short": "Mayer's industrial park"
+    },
+    {
+      "id": "prototype-sources",
+      "title": "History sources",
+      "kind": "Sources",
+      "href": "library/prototype-sources.html",
+      "blurb": "The blogs, museums, newspapers and public records behind these articles and our old photos, with links to the originals we could find online.",
+      "short": "Credits and links"
     },
     {
       "id": "coke-making-in-beehive-ovens",
       "title": "Coke Making in Beehive Ovens",
       "kind": "Film",
       "href": "library/coke-making-in-beehive-ovens.html",
-      "blurb": "A 1973 National Park Service film of a working beehive coke yard at Bretz, West Virginia, and how the men there made coke. Not our coke works, but a fine record of the process."
+      "blurb": "A 1973 National Park Service film of a working beehive coke yard at Bretz, West Virginia, and how the men there made coke. Not our coke works, but a fine record of the process.",
+      "short": "1973 film"
     },
     {
       "id": "pcc-pig-iron-1951",
       "title": "Pittsburgh Coke & Chemical doubles pig iron (1951)",
       "kind": "Clipping",
       "href": "library/pcc-pig-iron-1951.html",
-      "blurb": "New York Times financial page, 6 July 1951: rights offering to raise Neville Island pig iron from 300,000 to 600,000 net tons a year."
+      "blurb": "New York Times financial page, 6 July 1951: rights offering to raise Neville Island pig iron from 300,000 to 600,000 net tons a year.",
+      "short": "Newspaper clipping"
     },
     {
       "id": "coraopolis-record-opinion",
       "title": "Coraopolis Record: “Appreciate The Moment” and “Bring Back The Trolleys”",
       "kind": "Clipping",
       "href": "library/coraopolis-record-opinion.html",
-      "blurb": "Two 2016–17 editorials from the revived Coraopolis Record: Dravo, Standard Steel and PC&C remaking the island, and the Route 23 trolley through Neville Island."
+      "blurb": "Two 2016–17 editorials from the revived Coraopolis Record: Dravo, Standard Steel and PC&C remaking the island, and the Route 23 trolley through Neville Island.",
+      "short": "2016–17 editorials"
     }
   ]
 }

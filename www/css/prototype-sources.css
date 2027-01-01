@@ -6,14 +6,6 @@
   font: 600 1rem/1.35 var(--font-body);
 }
 .source-entry::after { content: "→" / ""; margin-left: .5rem; }
-.reading-head .reading-links { display: flex; flex-wrap: wrap; gap: 0 1.2rem; }
-.prototype .reading-links a.source-entry { min-height: 44px; }
-.reading-links .source-entry::after { margin: 0; }
-.sheet > .source-entry {
-  display: flex;
-  margin: -.6rem 0 1rem;
-  border-bottom: 1px solid var(--rule);
-}
 .source-page .site-footer a[href^="http"]::after { content: " ↗" / " (external)"; }
 .source-page .panorama .hero-inner { padding-block: clamp(1.6rem, 2.6vw, 2.25rem); }
 .source-page .panorama { --banner-edge: max(43%, calc(50% - 6rem)); }

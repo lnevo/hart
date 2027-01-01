@@ -44,14 +44,14 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from . import device_read
+from . import device_read, hand_lists
 from . import paths
 from . import places
 from ..core.errors import FactsError, HartlibError
 from ..core.files import open_text
 from .fact_rows import read_rows
 from .level_devices import HEAD, HEAD_PREFIX
-from .level_devices import BUMPER_PREFIX, BUMPER_TRACK, BUMPER_USER
+from .level_devices import BUMPER_PREFIX, BUMPER_TRACK, BUMPER_USER, virtual_ordinal
 from .levels import ALL_LEVELS, LOWER, MAIN_UPPER
 
 PATH = paths.LAYOUT_DATA / "schematic" / "masts.csv"
@@ -92,14 +92,7 @@ WIRED_HEAD = re.compile(r"IH\d+")  # an LCOS head: signal_coordinator.py publish
 # read.
 SHSM = re.compile(r"IF\$shsm:(\w+):([\w-]+)((?:\(IH[^()]+\))+)")  # a SignalHeadSignalMast over its heads
 
-VIRTUAL = re.compile(r"IF\$vsm:basic:one-low\(\$(\d+)\)")
 VIRTUAL_BASE = {n: n * 1000 for n in ALL_LEVELS}  # a level's virtual mast ordinals run from base + 1 to base + 999
-
-
-def virtual_ordinal(system_name: str) -> int | None:
-    """The ordinal of a virtual mast's system name, None for any other name."""
-    m = VIRTUAL.fullmatch(system_name or "")
-    return int(m.group(1)) if m else None
 
 
 def virtual_level(system_name: str) -> int | None:
@@ -515,8 +508,6 @@ def report_text(live: int, retired: int, found: list[NameBreak], crowded: Sequen
 
 def name_report() -> tuple[str, list[NameBreak], tuple[int, int]]:
     """The report as the data stands, its breaks, and how many masts and retired masts it checked."""
-    from . import hand_lists  # hand_lists imports this module
-
     masts = [r for r in device_read.load() if r.layer == "mast"]
     rows = [
         {"user_name": r.user_name, "role": r.role, "id": r.id, "switch": r.switch, "dir": r.dir, "facing": r.facing}

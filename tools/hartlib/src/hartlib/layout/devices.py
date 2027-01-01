@@ -46,10 +46,9 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
-from collections.abc import Mapping
 from pathlib import Path
 
-from . import places
+from . import level_masts, places
 from .device_describe import assignment_of, describe  # noqa: F401  re-exported
 from .device_merge import (  # noqa: F401  re-exported
     BLOCK_REFS,
@@ -84,6 +83,7 @@ from .device_read import (  # noqa: F401  re-exported (tests clear _read's and _
     part_lines,
     user_names,
 )
+from .device_row_checks import check_rows  # noqa: F401  re-exported
 from .device_rows import (  # noqa: F401  re-exported
     DEVICE_COLUMNS,
     DEVICE_LIST,
@@ -123,7 +123,6 @@ from .device_schema import (  # noqa: F401  re-exported
     Layer,
     Role,
     RowKey,
-    check_rows,
     column_file,
     cp_list,
     field_path,
@@ -193,55 +192,6 @@ def read_dictionary(path: Path) -> dict[str, str]:
     return out
 
 
-# ---------------------------------------------------------------- the checks
-
-
-def _unplaced_problems(r: Mapping[str, str]) -> list[str]:
-    """What a level-less row breaks: it carries its beans (jmri_bean), is a field device by its own system name, and
-    has no cp, role, writer or other level's facts."""
-    from . import jmri_bean  # jmri_bean reads this module's rows
-    from . import tables, tables_sections
-
-    bad = []
-    if not r["jmri_bean"]:
-        return ["level is one of " + ", ".join(LEVELS) + ", or empty for a device kept by its jmri_bean"]
-    if r["assignment"] != "field" or not r["jmri_name"] or r["system_name"] != r["jmri_name"]:
-        bad.append("a level-less device is assignment field with system_name equal to jmri_name")
-    set_cols = [
-        c
-        for c in (
-            "cp",
-            "role",
-            "id",
-            "written_by",
-            "wiring",
-            "part_of",
-            "blocks",
-            "detector",
-            "stop",
-            "switch",
-            "facing",
-            "protects",
-            "dir",
-            "cats_discipline",
-        )
-        if r[c]
-    ]
-    if set_cols:
-        bad.append(f"a level-less device has no {', '.join(set_cols)} (they come with its level)")
-    try:
-        beans = jmri_bean.row_beans(r)
-    except tables_sections.TablesBuildError as exc:
-        return bad + [str(exc).split(": ", 2)[-1]]
-    names = {tables.system_name(el) for _, el in beans}
-    own = {r["jmri_name"], r["layout_block"]} - {""}
-    if r["jmri_name"] not in names:
-        bad.append(f"jmri_bean holds no bean named {r['jmri_name']!r}")
-    if names - own:
-        bad.append(f"jmri_bean holds beans of other names ({', '.join(sorted(names - own))})")
-    return bad
-
-
 # ---------------------------------------------------------------- the check
 
 
@@ -268,8 +218,6 @@ def stale(files: Files | None = None) -> list[str]:
 def mast_name_problems() -> tuple[list[str], str]:
     """The lever-plan breaks of the masts' names (hartlib.layout.level_masts.name_report) as problems, since every mast passed
     when the check came in (data review ruling 11), and what was checked. The report in docs/ is not read here."""
-    from . import level_masts
-
     _, found, (live, retired) = level_masts.name_report()
     return (
         [f"{b.mast}: breaks the {b.rule} rule, expects {b.expects}" for b in found],
