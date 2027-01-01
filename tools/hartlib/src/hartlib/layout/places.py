@@ -51,16 +51,15 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from collections.abc import Callable, Iterable, Mapping
-from typing import TYPE_CHECKING, NamedTuple
+from typing import NamedTuple
 
+from ..core.errors import FactsError
 from ..core.files import read_bytes
 from . import paths
 from . import permanent_numbers
+from .device_files import Files
 from .device_rows import MasterRow, row_cells
 from .levels import LOWER, LOWER_TEXT, MAIN_UPPER
-
-if TYPE_CHECKING:
-    from . import devices as devices_mod
 
 SCHEMATIC = paths.LAYOUT_DATA / "schematic"
 STATIONS = SCHEMATIC / "stations.csv"
@@ -69,13 +68,6 @@ STATION_PREFIX, CP_PREFIX = "st:", "cp:"
 ID = re.compile(r"(st|cp):[a-z0-9]+(?:-[a-z0-9]+)*")
 LIST = ";"  # between the items of a cp cell (hartlib.layout.devices.LIST)
 COLUMN = "cp"  # the column of the device pair and masts.csv that holds place ids
-
-
-def _error(message: str) -> Exception:
-    """A railroad_facts.FactsError (imported here: railroad_facts imports level_masts, which imports this module)."""
-    from .railroad_facts import FactsError
-
-    return FactsError(message)
 
 
 @dataclass(frozen=True, eq=False)
@@ -95,7 +87,7 @@ class Table:
             if not ID.fullmatch(item):
                 return item
             if item not in self.by_id:
-                raise _error(
+                raise FactsError(
                     f"{where + ': ' if where else ''}{item} is no station_id of {STATIONS.name} or cp_id "
                     f"of {INTERLOCKINGS.name}; if that place went on purpose, take it out of the generated rows that "
                     "still name it (devices_generated.csv, masts.csv; delete a row whose device went too), then run "
@@ -149,11 +141,11 @@ def _rows(
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise _error(f"{name}: not UTF-8 text ({exc.reason} at byte {exc.start})") from exc
+        raise FactsError(f"{name}: not UTF-8 text ({exc.reason} at byte {exc.start})") from exc
     reader = csv.DictReader(io.StringIO(text, newline=""))
     missing = [c for c in (id_col, "level", name_col) if c not in (reader.fieldnames or [])]
     if missing:
-        raise _error(f"{name}: no column {', '.join(missing)}")
+        raise FactsError(f"{name}: no column {', '.join(missing)}")
     out = []
     for line, r in enumerate(reader, 2):
         ident, level, given = ((r[c] or "").strip() for c in (id_col, "level", name_col))
@@ -180,11 +172,11 @@ def _table(stations: bytes, interlockings: bytes, numbers: _Numbers | None = Non
         for line, ident, level, name in _rows(fname, data, id_col, name_col, numbers):
             where = f"{fname} line {line} ({name or 'no name'}, level {level or 'empty'})"
             if not name:
-                raise _error(f"{where}: {name_col} is empty")
+                raise FactsError(f"{where}: {name_col} is empty")
             if not ID.fullmatch(ident) or not ident.startswith(prefix):
-                raise _error(f"{where}: {id_col} {ident!r} is not {prefix}<lower-case words joined by ->")
+                raise FactsError(f"{where}: {id_col} {ident!r} is not {prefix}<lower-case words joined by ->")
             if ident in by_id:
-                raise _error(f"{where}: {id_col} {ident} is given twice")
+                raise FactsError(f"{where}: {id_col} {ident} is given twice")
             by_id[ident] = name
             if name not in first:
                 first[name] = (ident, level, where)
@@ -194,7 +186,7 @@ def _table(stations: bytes, interlockings: bytes, numbers: _Numbers | None = Non
             if prefix == CP_PREFIX and held.startswith(STATION_PREFIX) and held_level == level and name not in shadow:
                 shadow[name] = where  # a lower level interlocking named as its station
                 continue
-            raise _error(
+            raise FactsError(
                 f"{where}: {name_col} {name!r} is the name of {shadow.get(name, held_where)} as well (a "
                 "station or control point name is given once; only an interlocking may carry the name of a "
                 "station on its own level)"
@@ -206,7 +198,7 @@ def _bytes(path: Path) -> bytes:
     try:
         return read_bytes(path)
     except OSError as exc:
-        raise _error(f"{path}: cannot read it ({exc.strerror})") from exc
+        raise FactsError(f"{path}: cannot read it ({exc.strerror})") from exc
 
 
 def table(schematic: Path | None = None) -> Table:
@@ -244,14 +236,14 @@ def _switch_places(st_path: Path, il_path: Path, places: Table) -> Mapping[tuple
 
     def ident_of(name: str, fname: str) -> str:
         if name not in by_name:
-            raise _error(f"{fname}: {name!r} is no station or interlocking of {st_path.name} or {il_path.name}")
+            raise FactsError(f"{fname}: {name!r} is no station or interlocking of {st_path.name} or {il_path.name}")
         return by_name[name]
 
     out: dict[tuple[str, str], str] = {}
 
     def put(key: tuple[str, str], ident: str, fname: str) -> None:
         if key in out and out[key] != ident:
-            raise _error(
+            raise FactsError(
                 f"{fname}: switch {key[1]} (level {key[0]}) is in {out[key]} and in {ident}: a switch has one place"
             )
         out[key] = ident
@@ -264,7 +256,7 @@ def _switch_places(st_path: Path, il_path: Path, places: Table) -> Mapping[tuple
     for x in railroad_facts.read_interlockings(il_path, levels=MAIN_UPPER):
         ident = ident_of(x.name, il_path.name)
         if not ident.startswith(CP_PREFIX):
-            raise _error(f"{il_path.name}: interlocking {x.name} (level {x.level}) has a station's name")
+            raise FactsError(f"{il_path.name}: interlocking {x.name} (level {x.level}) has a station's name")
         for s in x.switches:
             put((str(x.level), s), ident, il_path.name)
     return out
@@ -282,7 +274,7 @@ def switch_place(level: str | int, switch: str | int, schematic: Path | None = N
     return switch_places(schematic).get((str(level), str(switch)), "")
 
 
-def lists_beside(source: devices_mod.Files | Path | str | None) -> Path | None:
+def lists_beside(source: Files | Path | str | None) -> Path | None:
     """The schematic folder a file `source` goes with, when it holds its own stations.csv and is not the repo's: the
     file's own folder when that is a schematic folder (masts.csv), else the schematic folder of its data folder (a
     device master: a devices.Files, the master's path, or a data folder). None (the repo's lists) otherwise, so a
@@ -312,7 +304,7 @@ def of(device: MasterRow | Mapping[str, str], schematic: Path | None = None) -> 
         return ""
     m = SWITCH_ID.fullmatch(row["id"])
     if not m:
-        raise _error(
+        raise FactsError(
             f"turnout {row.get('user_name', '?')!r} (level {row['level']}): id {row['id']!r} is not "
             "switch:<n> or dcc:<n>, so it names no switch"
         )
@@ -321,7 +313,7 @@ def of(device: MasterRow | Mapping[str, str], schematic: Path | None = None) -> 
         return ""
     by_id = table(schematic).by_id
     if ident not in by_id:  # switch_places gives only ids of the lists; this guards a stand-in for it
-        raise _error(
+        raise FactsError(
             f"turnout {row.get('user_name', '?')!r} (level {row['level']}): its switch's place {ident!r} "
             "is no id of the lists"
         )

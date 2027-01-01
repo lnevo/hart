@@ -46,8 +46,9 @@ from typing import Any, NamedTuple
 
 from . import paths
 from . import places
-from ..core.errors import HartlibError
+from ..core.errors import FactsError, HartlibError
 from ..core.files import open_text
+from .fact_rows import read_rows
 from .level_devices import HEAD, HEAD_PREFIX
 from .level_devices import BUMPER_PREFIX, BUMPER_TRACK, BUMPER_USER
 from .levels import ALL_LEVELS, LOWER, MAIN_UPPER
@@ -217,39 +218,37 @@ def placed(row: dict) -> bool:
 def read(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -> list[dict[str, Any]]:
     """The rows of `levels` (every level when None), in file order, each with `level` an int, its `line` and `heads`:
     [(system name, user name)] from head_system_names. The whole file is checked whatever `levels` is. Stops with
-    railroad.FactsError (a ValueError), naming the file and the line, on a header that is not FIELDS, a short or long
+    FactsError (a ValueError), naming the file and the line, on a header that is not FIELDS, a short or long
     row, a level not in LEVELS, no mast name or one out of MAST_USER, a mast name a second time (on any level), a dir
     that is not east or west, a leg not in LEGS, a row with some plan facts and not all (or a run that is not two
     ends, or lengths that are not numbers), and on heads that are not system=user pairs of its system name's heads,
     each its level's internal name or a wired LCOS head that is the row's planned physical head at its place (its
     device_system_name's: a field head). A virtual mast (IF$vsm) is in its level's thousand, has no
     heads, the same device_system_name, no switch and no protected block."""
-    from . import railroad  # railroad imports this module, so not at the top
-
     if not isinstance(path, (str, Path)):  # read(levels) by position: say so, never guess
         raise TypeError(f"level_masts.read takes the path, then levels= by keyword, not {path!r}")
     path = Path(path)
     if levels is not None and set(levels) - set(LEVELS):
-        raise railroad.FactsError(
+        raise FactsError(
             f"{path.name}: levels {sorted(set(levels) - set(LEVELS))} are not {', '.join(map(str, LEVELS))}"
         )
     try:
         with open_text(path) as fh:
             header = fh.readline().rstrip("\r\n").split(",")
     except OSError as exc:
-        raise railroad.FactsError(f"{path}: cannot read it ({exc.strerror})") from exc
+        raise FactsError(f"{path}: cannot read it ({exc.strerror})") from exc
     if header != FIELDS:
-        raise railroad.FactsError(f"{path.name} line 1: columns {','.join(header)}, not {','.join(FIELDS)}")
+        raise FactsError(f"{path.name} line 1: columns {','.join(header)}, not {','.join(FIELDS)}")
     rows: list[dict[str, Any]] = []
     first: dict[str, int] = {}  # mast -> its line
     table = places.table(places.lists_beside(path))  # a copy's cp cells by the lists beside it
-    for line, r in railroad.read_rows(path, FIELDS):
+    for line, r in read_rows(path, FIELDS):
         where = f"{path.name} line {line}"
         bad = row_problems(r)
         if bad:
-            raise railroad.FactsError(f"{where}: mast {r['mast'] or '(none)'}: {bad}")
+            raise FactsError(f"{where}: mast {r['mast'] or '(none)'}: {bad}")
         if r["mast"] in first:
-            raise railroad.FactsError(f"{where}: mast {r['mast']} is on line {first[r['mast']]} already")
+            raise FactsError(f"{where}: mast {r['mast']} is on line {first[r['mast']]} already")
         first[r["mast"]] = line
         table.with_names(r, where)  # the cp cell holds place ids (hartlib.layout.places)
         row: dict[str, Any] = {

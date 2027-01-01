@@ -16,6 +16,7 @@ from . import places
 from . import tables
 from . import level_masts
 from ..core.errors import FactsError, HartlibError
+from .device_files import master_path
 from .device_rows import DEVICE_LIST, MASTER_COLUMNS, DeviceRow, MasterRow, device_list, row_cells  # noqa: F401
 from .levels import ALL_LEVELS, LOWER, LOWER_TEXT, MAIN_UPPER, Level, parse_level
 
@@ -126,12 +127,10 @@ class Sources:
     @classmethod
     def under(cls, data: Path = paths.LAYOUT_DATA, tables_xml: Path | None = None) -> Sources:
         """The files at their places under a data folder laid out as jmri/layouts/hart/data/ is."""
-        from . import devices  # devices imports this module, so the import waits for the call
-
         s = data / "schematic"
         return cls(
             switches=data / "switches.csv",
-            devices=devices.master_path(data),
+            devices=master_path(data),
             interlockings=s / "interlockings.csv",
             lcos_nodes=s / "lcos_nodes.csv",
             plan_overrides=layer_files.path("plan_overrides", s),

@@ -84,8 +84,8 @@ owner has its own `paths` module (D12, below).
 
 `hartlib.layout` holds Layout's modules (ADR-044, amended 2026-12-09: four subpackages). The first cluster is
 `wiring`, `wiring_rows`, `lcos_nodes`, `lcos_routes` and `head_lamps`: they read and write `wiring.csv`, Layout's
-master. The second is the device master's modules (`devices`, `device_*`) and the levels (`levels`, `level_devices`,
-`level_masts`). The third is `tables.xml`'s reader and builders (`tables`, `tables_*`) and the Store splitter
+master. The second is the device master's modules (`devices`, `device_*`; `device_files` holds its file names, paths
+and column values and reads no rows) and the levels (`levels`, `level_devices`, `level_masts`). The third is `tables.xml`'s reader and builders (`tables`, `tables_*`) and the Store splitter
 (`store_*`). The fourth is the rest: the railroad's facts and readers (`railroad*`, `fact_rows`, `plan_facts`,
 `station_facts`, `switch_rows`, `track_names`, `places`, `block_*`), the layer files, the hand lists, the parked
 features, the CATS and coordinator conventions and the names. Core keeps `root`, `hand_tables`, `film_pace`,

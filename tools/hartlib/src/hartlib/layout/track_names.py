@@ -53,6 +53,8 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from . import paths
+from .device_files import FIELD_FILE, GENERATED_FILE
+from .fact_rows import read_rows
 from .levels import PLAN_GRAPHS as PLAN_GRAPHS
 from .relabel_places import TrackNameError as TrackNameError, relabel_map
 from ..core.errors import FactsError
@@ -63,7 +65,6 @@ End = tuple[str, str, str]  # a plan run end: (junction, leg, end key)
 TrackFn = Callable[[Any, str, str], Any]  # _map_pref_tracks' fn(value, form, where): the value to keep
 
 SCHEMATIC = paths.LAYOUT_DATA / "schematic"
-FIELD_FILE = "devices_field.csv"  # beside the schematic folder (hartlib.layout.devices.FIELD_FILE)
 NAME_MAIN = "name_main"  # plan_generated.json: the runs of the lower level main lines
 TRACK_PREFIX = "Track "
 _STRAND = re.compile(r"(?P<run>[^#:+]+)(?:#(?P<piece>\d+))?(?::(?P<k>\d+)/(?P<n>\d+))?")
@@ -140,9 +141,7 @@ def repo_inputs(data: Path) -> Path:
         if not (data / rel).exists():
             (data / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(SCHEMATIC / rel, data / rel)
-    from . import devices
-
-    for name in (FIELD_FILE, devices.GENERATED_FILE):  # the generated names of the IDs preferences.json gives
+    for name in (FIELD_FILE, GENERATED_FILE):  # the generated names of the IDs preferences.json gives
         if not (data.parent / name).exists():
             shutil.copyfile(SCHEMATIC.parent / name, data.parent / name)
     return data
@@ -511,8 +510,6 @@ def label_track_keys(path: Path = LABEL_KEYS) -> dict[str, tuple[int, str]]:
     le_band_labels) that list tracks, depth 1 a list of tracks and 2 a list of lists, form WHOLE or BARE.
     TrackNameError naming the file and line on a missing column or cell, a key given twice, or a depth or form not
     one of those."""
-    from .railroad_facts import read_rows  # railroad_facts imports this module, so not at the top
-
     try:
         rows = read_rows(path, LABEL_KEY_COLUMNS)
     except FactsError as exc:
@@ -552,8 +549,6 @@ def names_by_id(
     differ for a block whose generated name changed, and none of those steps reads the keys that hold such names
     (the Layout Editor's label options); hartlib.layout.layer_files.unnamed_preferences, which the device-master check
     runs after device-map, stops on an ID still unnamed."""
-    from . import devices  # devices imports railroad_facts, which imports layer_files and so this
-
     want = set(ids)
     if not want:
         return {}
@@ -564,7 +559,7 @@ def names_by_id(
             got.setdefault(bid, {})[level] = TRACK_PREFIX + name
     rest = want - set(got)
     if rest:
-        gen = _beside(Path(data).parent, devices.GENERATED_FILE, "the generated device rows")
+        gen = _beside(Path(data).parent, GENERATED_FILE, "the generated device rows")
         for r in csv.DictReader(open_text(gen)):
             lv = r.get("level") or ""
             if (
@@ -579,7 +574,7 @@ def names_by_id(
     bad = []
     if missing == STOP:
         bad += [
-            f"{bid} is no block{on} of {FIELD_FILE} or {devices.GENERATED_FILE} (a new export dropped it, or it "
+            f"{bid} is no block{on} of {FIELD_FILE} or {GENERATED_FILE} (a new export dropped it, or it "
             "is mistyped: give the block's id)"
             for bid in sorted(want - set(got))
         ]
