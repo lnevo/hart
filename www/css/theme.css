@@ -195,8 +195,6 @@ html:has(.main-hub) { scroll-behavior: auto; }
 .card-icon .deck .plane { fill: color-mix(in srgb, #3f9186 48%, var(--card)); }
 .card-icon .deck .track { stroke: color-mix(in srgb, #c8501a 82%, var(--text)); stroke-width: 2.3; }
 .card-icon .deck :is(circle, rect).track { fill: #e9a93a; }
-/* The small square of the cut sheet shows both parts and the radius between them. */
-.main-hub .card[href$="cut-book.html"] .card-thumb { object-position: 100% 50%; }
 .entry strong, .entry-text strong, .main-hub #more-grid .card h3 {
   display: block;
   font: 600 1.34rem/1.13 var(--font-display);

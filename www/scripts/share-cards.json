@@ -447,26 +447,6 @@
     }
   },
   "links": {
-    "play/index.html": {
-      "image": "assets/share/link-play-title.jpg",
-      "alt": "The Extra East: HART Railroad title screen in pixel art: Pittsburgh & Chartiers Valley, with a green switcher shoving ore hoppers along the river at dusk in front of the coke works and furnace.",
-      "from": "make_share_cards.py link-play-title (the title canvas on play/index.html)"
-    },
-    "exam/run.html#xw": {
-      "image": "assets/share/link-exam-run-title.jpg",
-      "alt": "The Extra East title screen in pixel art: Kestrel Valley Railroad, Extra East, Ashby to Ironton, 46 miles, with the steam freight and its red caboose on the line below the tan hills.",
-      "from": "make_share_cards.py link-exam-run-title (the title canvas on exam/run.html)"
-    },
-    "benchwork/index.html": {
-      "image": "assets/share/link-benchwork-3d.jpg",
-      "alt": "The main level in 3D with its scenery: track, trees, roads and buildings, with the coke works, the yards and each industry labelled.",
-      "from": "headless Chrome picture of www/benchwork/#full/scenery, cropped; the same file as www/benchwork/benchwork-3d.jpg"
-    },
-    "benchwork/cut-book.html": {
-      "image": "assets/share/link-cut-book.jpg",
-      "alt": "A plywood cut sheet with two parts, H1 and L2, their sizes in inches and the pivot for a 31-inch radius.",
-      "from": "headless Chrome picture of the Sheet E drawing on www/benchwork/cut-book.html; the same file as www/benchwork/cut-book.jpg"
-    },
     "build/index.html#lower-level": {
       "image": "assets/share/link-build-staging.jpg",
       "alt": "A camera-car view along the lower level tracks with a train of passenger cars beside the backdrop.",
@@ -502,46 +482,6 @@
       "alt": "Neville Island and Davis Island from the air, an early view with the plants, the river and the back-channel bridge.",
       "from": "www/assets/media/birdseye-neville-island.jpg (archive: End of Neville Island and Davis Island from the air), focus 50,38"
     },
-    "https://github.com/lnevo/model-railroad-skills": {
-      "image": "assets/share/link-github-model-railroad-skills.jpg",
-      "alt": "GitHub's preview card for the model-railroad-skills repository.",
-      "from": "https://opengraph.githubassets.com/1/lnevo/model-railroad-skills, centre crop"
-    },
-    "https://github.com/lnevo/jmri-cs105-roster-sync": {
-      "image": "assets/share/link-github-jmri-cs105-roster-sync.jpg",
-      "alt": "GitHub's preview card for the jmri-cs105-roster-sync repository.",
-      "from": "https://opengraph.githubassets.com/1/lnevo/jmri-cs105-roster-sync, centre crop"
-    },
-    "https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro": {
-      "image": "assets/share/library-operations-pro-article.jpg",
-      "alt": "Route map of the invented Juniper Falls & Northern: a main line from West Staging through Carrow and Ferris Junction to East Staging, with a branch to Oakhaven and a branch to Northwood.",
-      "from": "drawn from the Map paragraph of external/model-railroad-skills/plugins/operations-pro/examples/showcase/PLAN.md"
-    },
-    "https://github.com/lnevo/model-railroad-skills/tree/main/plugins/car-cards": {
-      "image": "assets/share/library-car-cards-article.jpg",
-      "alt": "The car-cards review page with three photos from the plugin's tests: a flatcar, a CSX hopper and a CSX locomotive, each with fields to correct.",
-      "from": "screenshot of review.html from cards review on the plugin's test photos (www/assets/behind/car-cards/review-page.png)"
-    },
-    "https://github.com/lnevo/model-railroad-skills/tree/main/plugins/schematic-maps": {
-      "image": "assets/share/library-schematic-maps-article.jpg",
-      "alt": "A schematic sheet drawn by the plugin: a yard with ladders either side of a main line, switch numbers beside each turnout.",
-      "from": "plugin sheet for AnyRail example D12 (www/assets/behind/schematic-maps/sheets/D12.svg), rendered and cropped"
-    },
-    "https://github.com/lnevo/stl-studio": {
-      "image": "assets/share/library-stl-studio-article.jpg",
-      "alt": "The STL Studio editor with a column of coloured logic blocks on a dotted grid.",
-      "from": "www/assets/behind/stl-studio/stl-studio-editor.png"
-    },
-    "https://github.com/lnevo/LCOS_ESP32_MQTT_Client": {
-      "image": "assets/share/behind-bridge.jpg",
-      "alt": "A small blue Arduino-based layout control node mounted on a wooden bracket with a network cable plugged in.",
-      "from": "media/photos-layout/IMG_7868.jpg"
-    },
-    "https://github.com/lnevo/crew-call": {
-      "image": "assets/share/link-github-crew-call.jpg",
-      "alt": "GitHub's preview card for the crew-call repository.",
-      "from": "https://opengraph.githubassets.com/1/lnevo/crew-call, centre crop"
-    },
     "https://github.com/lnevo/hart/blob/main/docs/ctc/HART_DIGICON_SYSTEM.md": {
       "image": "assets/share/link-github-hart.jpg",
       "alt": "GitHub's preview card for the railroad's repository.",
@@ -561,26 +501,6 @@
       "image": "assets/share/link-crew-yardmaster.jpg",
       "alt": "South Yard with its track label and a cut of cars.",
       "from": "media/hart-research/wiring-drafts/IMG_8947.png (gallery: South Yard), centre crop"
-    },
-    "crew/dispatcher/index.html": {
-      "image": "assets/share/link-crew-dispatcher.jpg",
-      "alt": "The dispatcher's desk in the layout room.",
-      "from": "media/hart-research/wiring-drafts/IMG_8949.png (gallery: Dispatcher's desk), centre crop"
-    },
-    "crew/colors/index.html": {
-      "image": "assets/share/link-crew-colors.jpg",
-      "alt": "Yard tracks marked with their destination colours.",
-      "from": "media/hart-research/wiring-drafts/IMG_8948.png (gallery: Yard tracks by color), centre crop"
-    },
-    "crew/industries/index.html": {
-      "image": "assets/share/link-crew-industries.jpg",
-      "alt": "Industry buildings along the track with spot markers.",
-      "from": "media/hart-research/wiring-drafts/IMG_8952.png (gallery: The scale; industry buildings along the track), centre crop"
-    },
-    "crew/scale/index.html": {
-      "image": "assets/share/link-crew-scale.jpg",
-      "alt": "The scale house beside the track with the scale operating instructions sheet.",
-      "from": "media/hart-research/wiring-drafts/IMG_8941.png (gallery: Scale house and instructions), centre crop"
     }
   }
 }
