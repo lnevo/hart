@@ -28,9 +28,10 @@ hartlib.root.use("jmri/build/schematic")
 import le_tables as lt  # noqa: E402
 from hartlib.layout import block_lengths, railroad  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
-from hartlib.layout import tables, tables_sections  # noqa: E402
+from hartlib.layout import tables  # noqa: E402
 from hartlib.layout import devices, level_devices  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402
+from schematic import jmri_xml  # noqa: E402
 
 DERIVED = ("path", "properties")  # block paths (PanelPro) and mast properties (discovery): not a bean process's
 LOGIXNG = ("LogixNG", "ConditionalNG", "DigitalMany", "ActionSensor", "ActionTurnout")
@@ -187,7 +188,7 @@ class StagingAlone(unittest.TestCase):
                 self.assertEqual(len(mine), len(level))
                 got = {tables.user_name(els[i]) for i in helix}
                 self.assertLessEqual(got, set(HELIX), diff(mine, level))
-                if key in (tables_sections.BLOCKS, tables_sections.LAYOUT_BLOCKS):
+                if key in (jmri_xml.BLOCKS, jmri_xml.LAYOUT_BLOCKS):
                     self.assertEqual(set(HELIX), got)
 
 

@@ -9,8 +9,10 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from . import schematic_plugin  # noqa: F401  puts the plugin on the path
+from schematic.jmri_xml import BLOCKS, SectionKey, sort_group
 from . import tables
-from .tables_sections import BLOCKS, MASTER_SECTIONS, BeanKey, SectionKey, TablesBuildError, sort_group
+from .tables_sections import MASTER_SECTIONS, BeanKey, TablesBuildError
 
 #
 # A device the owner adds in PanelPro (a test turnout, a DCC accessory) has a device-master row with no level, cp or role

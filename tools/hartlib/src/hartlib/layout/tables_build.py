@@ -1,7 +1,8 @@
 """The parts of the generated tables.xml that come from no drawing: the template, the fixed envelope and the
-device master's beans (ADR-029). The other jobs of the tables build are modules of their own: the sections and the
-Store's order (tables_sections), the panel rewrites a Store makes (tables_normal), the jmri_bean column (jmri_bean),
-the startup LogixNG (startup_logixng), and the discovered Signal Mast Logic and the Digicon boot rule (tables_sml).
+device master's beans (ADR-029). The form of a JMRI tables file, its beans, their order and the startup LogixNG, is
+the public schematic-maps plugin's (schematic.jmri_xml). The other jobs of the tables build are modules of their own:
+the sections (tables_sections), the panel rewrites a Store makes (tables_normal), the jmri_bean column (jmri_bean), and
+the discovered Signal Mast Logic and the Digicon boot rule (tables_sml).
 
 tables.xml is an output. jmri/build/schematic/build_tables.py writes it from:
 
@@ -27,7 +28,7 @@ Store writes each time (tables_normal.ENVELOPE_DROPS: the file history, the "Wri
 the memory values). tables_normal.strip_envelope takes those out of a Store.
 
 Order. Every section's beans, the template's and the master's together, stand in the
-order a JMRI 5.16 Store writes them (tables_sections.jmri_sort: by system name, AlphanumComparator), so a load and
+order a JMRI 5.16 Store writes them (schematic.jmri_xml.jmri_sort: by system name, AlphanumComparator), so a load and
 Store gives the same bytes after tables_normal.normalise_store. The discovered logic keeps the order discovery wrote.
 
 Every failure is a TablesBuildError naming the file, section or row.
@@ -43,29 +44,22 @@ from typing import NamedTuple
 
 from . import block_lengths, railroad
 from . import paths
+from . import schematic_plugin  # noqa: F401  puts the plugin on the path
+from schematic import jmri_xml
+from schematic.core import SchematicError
+from schematic.jmri_xml import BLOCKS, HEADS, LAYOUT_BLOCKS, MASTS, SectionKey, section_key
 from ..core import paths as core_paths
 from . import tables
 from . import devices, level_devices
 from .jmri_bean import kept_beans
-from .tables_normal import EPILOG, PROLOG, ROOT_ATTRS, envelope_items
-from .startup_logixng import START_ACTIONS, start_action, start_logixng
+from .tables_normal import envelope_items
 from .tables_sections import (
-    BLOCKS,
-    HEADS,
-    LAYOUT_BLOCKS,
     MASTER_SECTIONS,
-    MASTS,
     SECTIONS,
     SENSOR_SECTIONS,
     TURNOUT_SECTIONS,
     BeanKey,
-    SectionKey,
     TablesBuildError,
-    alphanum_key,
-    bean_names,
-    finish,
-    section_key,
-    sub,
 )
 
 TEMPLATE = paths.LAYOUT_DATA / "tables_template.xml"
@@ -73,10 +67,16 @@ BLOCK_LENGTHS = paths.LAYOUT_DATA / "block_lengths.csv"
 MM_PER_INCH = 25.4
 
 HEAD_CLASS = "jmri.implementation.configurexml.VirtualSignalHeadXml"
-MAST_CLASS = "jmri.implementation.configurexml.SignalHeadSignalMastXml"
-VIRTUAL_MAST_CLASS = "jmri.implementation.configurexml.VirtualSignalMastXml"
 VIRTUAL_HEAD_NOTE = level_devices.VIRTUAL_NOTE  # a lower level head on an internal name: no field head drives it
-LAYOUT_BLOCK_ATTRS = (("occupiedsense", "2"), ("trackcolor", "gray"), ("occupiedcolor", "red"), ("extracolor", "white"))
+LAYOUT_BLOCK_LOOK = {"occupiedsense": "2", "trackcolor": "gray", "occupiedcolor": "red", "extracolor": "white"}
+START_ACTIONS = ("start-actions", *jmri_xml.DIGITAL_ACTIONS)  # master_beans' key for the startup actions
+STARTUP = jmri_xml.StartNames(
+    level_devices.CLEAR_LOGIXNG,
+    level_devices.CLEAR_CONDITIONAL,
+    level_devices.CLEAR_MANY,
+    level_devices.CLEAR_USER,
+    level_devices.CLEAR_PREFIX,
+)
 HELIX_LEVEL = railroad.LOWER_LEVEL  # the helix blocks' beans' level; a main or upper helix detector binds them
 
 
@@ -93,16 +93,17 @@ def _load(path: Path) -> tables.Tables:
 
 
 def read_template(path: Path = TEMPLATE) -> tables.Tables:
-    """The template, checked: the fixed envelope (PROLOG, EPILOG, ROOT_ATTRS), exactly the SECTIONS in their order,
-    and none of what a Store writes each time (tables_normal.ENVELOPE_DROPS), no panel and no Signal Mast Logic."""
+    """The template, checked: the fixed envelope (schematic.jmri_xml's PROLOG, EPILOG, ROOT_ATTRS), exactly the SECTIONS
+    in their order, and none of what a Store writes each time (tables_normal.ENVELOPE_DROPS), no panel and no Signal
+    Mast Logic."""
     doc = _load(path)
     where = core_paths.rel(path)
-    if doc.prolog != PROLOG or doc.epilog != EPILOG:
+    if doc.prolog != jmri_xml.PROLOG or doc.epilog != jmri_xml.EPILOG:
         raise TablesBuildError(
             f"{where}: the declaration and stylesheet lines, or the final newline, are not the "
-            "fixed envelope (hartlib.layout.tables_normal.PROLOG, EPILOG)"
+            "fixed envelope (schematic.jmri_xml.PROLOG, EPILOG)"
         )
-    if doc.root.tag != "layout-config" or dict(doc.root.attrib) != ROOT_ATTRS:
+    if doc.root.tag != "layout-config" or dict(doc.root.attrib) != jmri_xml.ROOT_ATTRS:
         raise TablesBuildError(f"{where}: the root is not <layout-config> with the schema attributes")
     got = [section_key(el) for el in tables.elements(doc.root)]
     missing = [f"<{t} class={c}>" if c else f"<{t}>" for t, c in SECTIONS if (t, c) not in got]
@@ -234,14 +235,6 @@ def _route(name: str, table: Iterable[tuple[str, SectionKey]], what: str) -> Sec
     )
 
 
-def _named(tag: str, attrs: dict, system: str, user: str, comment: str) -> ET.Element:
-    el = ET.Element(tag, attrs)
-    sub(el, "systemName", system)
-    sub(el, "userName", user)
-    sub(el, "comment", comment)
-    return el
-
-
 # ---------------------------------------------------------------- a bean's shape, by its row's columns
 #
 # master_beans makes every level's beans from their rows' columns alone: the bean's name (bean_name), its comment
@@ -359,47 +352,10 @@ def start_actions(rows: Iterable[Mapping[str, str]]) -> list[ET.Element]:
     if bad:
         raise TablesBuildError("the device master: " + "; ".join(bad))
     return [
-        start_action(layer, action, bean, state)
+        jmri_xml.start_action("sensor" if layer == "occupancy" else layer, action, bean, state)
         for layer, group in groups.items()
         for bean, action, state in sorted(group)
     ]
-
-
-def block_beans(
-    r: Mapping[str, str], name: str, length: float, sensor: str | None, comment: str
-) -> tuple[ET.Element, ET.Element, ET.Element]:
-    """A block row's names-only block, full block (`length`: its operating length in inches) and layout block, the last two on `sensor` (a
-    detector's user name) when it has one."""
-    user = r["user_name"]
-    names_only = ET.Element("block", {"systemName": name})
-    sub(names_only, "systemName", name)
-    sub(names_only, "userName", user)
-    full = _named(
-        "block", {"systemName": name, "length": f"{length * MM_PER_INCH:.1f}", "curve": "0"}, name, user, comment
-    )
-    sub(full, "permissive", "no")
-    lb_attrs = {"systemName": r["layout_block"]}
-    if sensor:
-        sub(full, "occupancysensor", sensor)
-        lb_attrs["occupancysensor"] = sensor
-    lb = ET.Element("layoutblock", {**lb_attrs, **dict(LAYOUT_BLOCK_ATTRS)})
-    sub(lb, "systemName", r["layout_block"])
-    sub(lb, "userName", user)
-    return names_only, full, lb
-
-
-def mast_bean(name: str, user: str, comment: str) -> ET.Element | None:
-    """A mast's bean by its system name: a SignalHeadSignalMast (IF$shsm:, unlit not allowed) or a VirtualSignalMast
-    (IF$vsm:, unlit allowed); None for any other."""
-    if name.startswith("IF$vsm:"):
-        el = _named("virtualsignalmast", {"class": VIRTUAL_MAST_CLASS}, name, user, comment)
-        sub(el, "unlit", allowed="yes")
-    elif name.startswith("IF$shsm:"):
-        el = _named("signalmast", {"class": MAST_CLASS}, name, user, comment)
-        sub(el, "unlit", allowed="no")
-    else:
-        return None
-    return el
 
 
 def master_beans(
@@ -476,21 +432,21 @@ def _layer_beans(r: Mapping[str, str], where: _Where) -> list[tuple[BeanKey, ET.
         if r["role"] == "lcc_alias" and alias_is_turnout(r, ids, at):
             return []
         attrs = turnout_feedback(r, ids, at)
-        return [(_route(name, TURNOUT_SECTIONS, at), _named("turnout", attrs, name, user, row_comment(r)))]
+        return [(_route(name, TURNOUT_SECTIONS, at), jmri_xml.bean("turnout", attrs, name, user, row_comment(r)))]
     if layer in ("fb", "occupancy", "sensor"):
         return [
-            (_route(name, SENSOR_SECTIONS, at), _named("sensor", {"inverted": "false"}, name, user, row_comment(r)))
+            (
+                _route(name, SENSOR_SECTIONS, at),
+                jmri_xml.bean("sensor", {"inverted": "false"}, name, user, row_comment(r)),
+            )
         ]
     if layer == "head":
-        return [(HEADS, _named("signalhead", {"class": HEAD_CLASS}, name, user, row_comment(r, where.places)))]
+        return [(HEADS, jmri_xml.bean("signalhead", {"class": HEAD_CLASS}, name, user, row_comment(r, where.places)))]
     if layer == "mast":
-        el = mast_bean(name, user, row_comment(r))
-        if el is None:
-            raise TablesBuildError(
-                f"the device master: {at}: bean name {name!r} is neither a head mast (IF$shsm:) "
-                "nor a virtual one (IF$vsm:)"
-            )
-        return [(MASTS, el)]
+        try:
+            return [(MASTS, jmri_xml.mast_bean(name, user, row_comment(r)))]
+        except SchematicError as exc:
+            raise TablesBuildError(f"the device master: {exc}") from exc
     if layer != "block":
         raise TablesBuildError(f"the device master: {at}: no bean for layer {layer!r}")
     return _block_layer_beans(r, where)
@@ -509,7 +465,15 @@ def _block_layer_beans(r: Mapping[str, str], where: _Where) -> list[tuple[BeanKe
         raise TablesBuildError(
             f"the device master: {at}: detected by {len(sensors)} occupancy rows ({', '.join(sensors)})"
         )
-    names_only, full, lb = block_beans(r, name, length, sensors[0] if sensors else None, row_comment(r))
+    names_only, full, lb = jmri_xml.block_beans(
+        name,
+        r["layout_block"],
+        user,
+        row_comment(r),
+        length * MM_PER_INCH,
+        sensors[0] if sensors else None,
+        LAYOUT_BLOCK_LOOK,
+    )
     return [(("blocks-names",) + BLOCKS, names_only), (BLOCKS, full), (LAYOUT_BLOCKS, lb)]
 
 
@@ -519,9 +483,10 @@ def base(
     lengths: Mapping[str, float] | None = None,
 ) -> tables.Tables:
     """The template with every level's master beans in it (master_beans) and the startup
-    LogixNG around their startup actions (start_logixng), each section's beans in JMRI order: what the Layout Editor
-    build draws its panels on, adding no bean, from `rows` of the master's text (default its cells). TablesBuildError
-    when a master bean's system or user name is the template's too, or two beans of one kind share a name."""
+    LogixNG around their startup actions (schematic.jmri_xml.start_logixng), each section's beans in JMRI order: what the
+    Layout Editor build draws its panels on, adding no bean, from `rows` of the master's text (default its cells).
+    TablesBuildError when a master bean's system or user name is the template's too, or two beans of one kind share a
+    name."""
     doc = read_template(template)
     rows = [r.cells() for r in devices.load()] if rows is None else list(rows)
     try:
@@ -550,7 +515,7 @@ def base(
         beans.setdefault(key, []).extend(els)
     if ("blocks-names",) + BLOCKS in beans:
         beans.setdefault(BLOCKS, [])
-    held = bean_names(doc.root)
+    held = jmri_xml.bean_names(doc.root)
     clash = sorted(
         {n for els in beans.values() for el in els for n in (tables.system_name(el), tables.user_name(el)) if n in held}
     )
@@ -563,47 +528,12 @@ def base(
         sec = sections[key[1:] if key[0] == "blocks-names" else key]
         if key == BLOCKS:
             continue  # with the names-only pass below
-        _fill(sec, els, beans.get(BLOCKS, []) if key[0] == "blocks-names" else None)
-    if actions:
-        start_logixng(doc.root, actions)
-    finish(doc.root)
-    check_names(doc.root)
+        jmri_xml.fill(sec, els, beans.get(BLOCKS, []) if key[0] == "blocks-names" else ())
+    try:
+        if actions:
+            jmri_xml.start_logixng(doc.root, actions, STARTUP)
+        jmri_xml.finish(doc.root)
+        jmri_xml.check_names(doc.root)
+    except SchematicError as exc:
+        raise TablesBuildError(f"{core_paths.rel(template)} with the device master: {exc}") from exc
     return doc
-
-
-def _fill(sec: ET.Element, beans: list[ET.Element], full_pass: list[ET.Element] | None) -> None:
-    """Put `beans` into `sec` after its settings and with its own beans, all in JMRI order; for the blocks, the
-    names-only pass of every block, then the full pass (`full_pass`), as JMRI writes them."""
-    own = [el for el in tables.elements(sec) if tables.system_name(el)]
-    settings = [el for el in tables.elements(sec) if not tables.system_name(el)]
-    first = sorted(own + beans, key=lambda e: alphanum_key(tables.system_name(e)))
-    second = sorted(full_pass or [], key=lambda e: alphanum_key(tables.system_name(e)))
-    for el in list(sec):
-        sec.remove(el)
-    for el in settings + first + second:
-        sec.append(el)
-
-
-def check_names(root: ET.Element) -> None:
-    """TablesBuildError when two beans of one kind (turnouts, sensors, heads, masts, blocks' full pass, layout
-    blocks, memories) share a system or user name: JMRI would load only one of them."""
-    kinds = {
-        "turnout": tables.turnouts(root),
-        "sensor": tables.sensors(root),
-        "head": tables.signal_heads(root),
-        "mast": tables.masts(root),
-        "block": tables.blocks(root),
-        "layout block": tables.layout_blocks(root),
-        "memory": tables.section(root, "memories", "memory"),
-    }
-    bad = []
-    for kind, els in kinds.items():
-        for getter in (tables.system_name, tables.user_name):
-            seen: dict[str, int] = {}
-            for el in els:
-                n = getter(el)
-                if n:
-                    seen[n] = seen.get(n, 0) + 1
-            bad += [f"{kind} {n!r} x{k}" for n, k in seen.items() if k > 1]
-    if bad:
-        raise TablesBuildError("names given twice: " + ", ".join(sorted(bad)[:10]))

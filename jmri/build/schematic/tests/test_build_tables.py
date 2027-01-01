@@ -27,6 +27,7 @@ import publish_draft as pd  # noqa: E402
 from hartlib.layout import bands, paths  # noqa: E402
 from hartlib.layout import tables, tables_sml  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402
+from schematic.core import SchematicError  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 from repo_read_only import repo_read_only  # noqa: E402
 
@@ -87,7 +88,7 @@ class Generated(unittest.TestCase):
         self.assertEqual("LayoutEditor", list(tables.elements(root))[-1].tag)
         dup = tables.loads(generated()[0]).root
         dup.find("memories").append(tables.section(dup, "memories", "memory")[0].__copy__())
-        with self.assertRaisesRegex(tb.TablesBuildError, "names given twice: .*memory 'IMCURRENTTIME' x2"):
+        with self.assertRaisesRegex(SchematicError, "names given twice: .*memory 'IMCURRENTTIME' x2"):
             bt.check(dup)
 
     def test_a_missing_master_bean_fails_the_invariants(self) -> None:
