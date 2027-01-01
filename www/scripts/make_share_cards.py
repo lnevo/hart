@@ -229,6 +229,7 @@ from share_card_recipes.editor_view import _highlight, ai_electronics  # noqa: E
 from share_card_recipes.forms import ap_exam, ap_exam_run, lcos_sheets, play_neville  # noqa: E402
 from share_card_recipes.opspro import _jfn_svg, opspro_article, opspro_walkthrough  # noqa: E402,F401
 from share_card_recipes.page_figures import (  # noqa: E402
+    agents_job,
     ai_locomotives,
     build_story,
     coraopolis_record,
@@ -260,6 +261,7 @@ CARDS = {
     "ap-exam-run": ap_exam_run,
     "play-neville": play_neville,
     "link-play-title": link_play_title,
+    "behind-agents": agents_job,
     "behind-wiring": wiring_node,
     "behind-jmri-additions": jmri_additions,
     "behind-panel-evolution": panel_evolution,

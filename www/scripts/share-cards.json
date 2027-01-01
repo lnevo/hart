@@ -75,8 +75,8 @@
     },
     "behind/agents.html": {
       "image": "assets/share/behind-agents.jpg",
-      "alt": "Track diagram of the change route: three lanes leave the orient station, run through worktree, build, ready and review, and join on main for land and deploy.",
-      "from": "a drawing of the route diagram behind/agents.html had until 2027-01-01"
+      "alt": "How agents work on HART: a control panel track line with the label WEST set clear above it and a green check mark.",
+      "from": "drawn by make_share_cards.py (behind-agents) from the Follow one job link on behind/agents.html"
     },
     "behind/bridge.html": {
       "image": "assets/share/behind-bridge.jpg",

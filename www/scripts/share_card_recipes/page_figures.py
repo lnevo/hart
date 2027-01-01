@@ -118,3 +118,22 @@ def coraopolis_record() -> Image.Image:
 
     im = Image.open(PORTAL / "assets/history/coraopolis-record_bring-back-the-trolleys.jpg").convert("RGB")
     return kit.card(im.crop((0, 0, im.width, round(im.width * H / W))))
+
+
+def agents_job() -> Image.Image:
+    """behind-agents: the track drawing of the page's Follow one job link, large, under the page's title."""
+    page = "behind/agents.html"
+    found = re.search(r'<a class="ag-job".*?(<svg.*?</svg>)', (PORTAL / page).read_text(encoding="utf-8"), re.S)
+    if found is None:
+        raise CardError(f"{page}: no drawing in the Follow one job link")
+    style = (
+        _page_style(page)
+        + f".story .ag-job{{display:block;box-sizing:border-box;width:{W}px;height:{H}px;padding:64px 70px;border-radius:0}}"
+        + ".t{font:700 88px/1 var(--font-display);letter-spacing:.02em}"
+        + ".s{margin:18px 0 44px;font:30px/1.3 var(--font-body);color:var(--ag-label-2)}"
+    )
+    body = (
+        "<div class=story><div class=ag-job><div class=t>How agents work on HART</div>"
+        f"<div class=s>“Can you move that label?”</div>{found.group(1)}</div></div>"
+    )
+    return kit.card(kit.draw("agents-job", body, style))
