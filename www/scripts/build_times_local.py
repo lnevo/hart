@@ -12,7 +12,13 @@ from build_times_util import number, parse
 VIA_STATION = {"static": "static", "ready": "checks"}
 # why: ready-step rows are the parts of a make ready step; these sit inside the tests step (the golden gate runs inside it since D1220-2b96 A), the rest inside checks
 # why: merge-main sits in the merge step, in no station; its own series is ready-merge-main
-READY_STEP_STATION = {"unit-tests": "unit", "changed-tests": "unit", "repeat-red": "unit", "golden": "unit", "merge-main": ""}
+READY_STEP_STATION = {
+    "unit-tests": "unit",
+    "changed-tests": "unit",
+    "repeat-red": "unit",
+    "golden": "unit",
+    "merge-main": "",
+}
 DOCS_GAP = 120  # why: rows of one docs-only make ready sit seconds apart; a longer gap, another worktree, or a step seen twice, starts a new run
 
 
