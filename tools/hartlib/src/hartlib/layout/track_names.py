@@ -52,7 +52,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from . import paths
+from . import layer_read, paths, permanent_numbers
 from .device_files import FIELD_FILE, GENERATED_FILE
 from .fact_rows import read_rows
 from .levels import PLAN_GRAPHS as PLAN_GRAPHS
@@ -152,8 +152,6 @@ def owner_names(data: Path = SCHEMATIC) -> dict[tuple[str, str], str]:
     track's (block:...) and that gives a user name. Every field row is keyed by its id, so
     an OS block's row (os:...) is there too and is no track. TrackNameError on a missing file or a track name not
     "Track <name>"."""
-    from . import permanent_numbers  # it reads railroad_facts, which imports this module
-
     path = _beside(Path(data).parent, FIELD_FILE, "the owner's rows")
     out, bad = {}, []
     try:
@@ -719,9 +717,7 @@ def pref_ids(section: Mapping[str, Any]) -> set[str]:
 def pref_levels(sheet: str, data: Path = SCHEMATIC) -> set[str]:
     """The levels whose blocks a preferences section `sheet` names: the levels its plan_overrides section draws
     (section_levels; plan_overrides.json in `data`)."""
-    from . import layer_files  # layer_files imports this module
-
-    return section_levels(layer_files.read("plan_overrides", sheet, data))
+    return section_levels(layer_read.read("plan_overrides", sheet, data))
 
 
 def pref_section(

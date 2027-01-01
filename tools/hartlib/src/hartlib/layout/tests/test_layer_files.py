@@ -35,7 +35,7 @@ class RepoFiles(unittest.TestCase):
         self.assertIsInstance(L.read("signals", "lower")["signals"], list)
 
     def test_plugin_reads_the_same_sections(self) -> None:
-        plugin = L.paths.REPO_ROOT / "external/model-railroad-skills/plugins/schematic-maps"
+        plugin = hartlib.root.REPO_ROOT / "external/model-railroad-skills/plugins/schematic-maps"
         if not (plugin / "schematic/layers.py").exists():
             self.skipTest("plugin submodule not checked out")
         with unittest.mock.patch.object(sys, "path", list(sys.path)):

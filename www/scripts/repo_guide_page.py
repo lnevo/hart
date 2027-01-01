@@ -140,6 +140,8 @@ HARTLIB_PARTS = {
     "fact_rows": "railroad",
     "master_lookup": "railroad",
     "station_facts": "railroad",
+    "place_rows": "railroad",
+    "layer_read": "layer_files",
     "level_panels": "bands",
     "plan_facts": "railroad",
     "device_map_facts": "railroad",

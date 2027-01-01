@@ -60,6 +60,7 @@ from . import permanent_numbers
 from .device_files import Files
 from .device_rows import MasterRow, row_cells
 from .levels import LOWER, LOWER_TEXT, MAIN_UPPER
+from .place_rows import control_point_name as control_point_name, read_desk_areas, read_interlockings
 
 SCHEMATIC = paths.LAYOUT_DATA / "schematic"
 STATIONS = SCHEMATIC / "stations.csv"
@@ -111,11 +112,6 @@ class Table:
     def with_ids(self, rows: Iterable[Mapping[str, str]]) -> list[dict]:
         """Copies of `rows` with their cp cells as ids (a row with no cp column copied as it is)."""
         return [dict(r, **{COLUMN: self.ids(r[COLUMN])}) if r.get(COLUMN) else dict(r) for r in rows]
-
-
-def control_point_name(switches: Iterable[str]) -> str:
-    """The name of a main or upper control point: CP and its lowest switch number."""
-    return f"CP {min(switches, key=int)}"
 
 
 class _Numbers(NamedTuple):
@@ -230,8 +226,6 @@ def _files(schematic: Path | None) -> tuple[Path, Path]:
 
 @lru_cache(maxsize=8)
 def _switch_places(st_path: Path, il_path: Path, places: Table) -> Mapping[tuple[str, str], str]:
-    from . import railroad_facts  # it imports level_masts, which imports this module
-
     by_name = places.by_name
 
     def ident_of(name: str, fname: str) -> str:
@@ -248,12 +242,12 @@ def _switch_places(st_path: Path, il_path: Path, places: Table) -> Mapping[tuple
             )
         out[key] = ident
 
-    for a in railroad_facts.read_desk_areas(st_path):
+    for a in read_desk_areas(st_path):
         if a.level == LOWER:
             ident = ident_of(a.name, st_path.name)
             for s in a.switches:
                 put((str(a.level), s), ident, st_path.name)
-    for x in railroad_facts.read_interlockings(il_path, levels=MAIN_UPPER):
+    for x in read_interlockings(il_path, levels=MAIN_UPPER):
         ident = ident_of(x.name, il_path.name)
         if not ident.startswith(CP_PREFIX):
             raise FactsError(f"{il_path.name}: interlocking {x.name} (level {x.level}) has a station's name")
