@@ -49,7 +49,7 @@ RUNS = ("run", "list", "--workflow", "check.yml", "--branch", "main", "--event",
 RUN_FIELDS = "databaseId,status,conclusion,url,headSha"
 SITE_SCRIPT = "www/scripts/deploy_hartrailroad.sh"
 LOCK_HELD = 3
-POLL, MERGE_WAIT, REGISTER_WAIT, RUN_WAIT = 5, 3600, 600, 3600
+POLL, MERGE_WAIT, REGISTER_WAIT, RUN_WAIT, HEAD_WAIT = 5, 3600, 600, 3600, 90
 
 
 def land_dir() -> Path:
@@ -351,9 +351,29 @@ def print_risky(repo: Path, number: int) -> int:
     return 0
 
 
+def pr_at_tip(repo: Path, number: int) -> dict:
+    """The PR, once GitHub shows it at the commit its branch is at: after a push it can show the one before for a while."""
+    end, told = time.monotonic() + HEAD_WAIT, False
+    while True:
+        pr = pr_data(repo, number)
+        if pr.get("state") != "OPEN" or pr.get("isCrossRepository"):
+            return pr
+        tip = next(iter(git(repo, "ls-remote", "origin", f"refs/heads/{pr['headRefName']}").split()), "")
+        head = str(pr.get("headRefOid") or "")
+        if tip in ("", head):
+            return pr
+        shown = f"GitHub still shows PR #{number} at {head[:12]}, and its branch is at {tip[:12]}"
+        if time.monotonic() > end:
+            raise ShipError(f"{shown}: nothing armed; run make land PR={number} again in a minute")
+        if not told:
+            say(f"{shown}: waiting for GitHub to catch up")
+            told = True
+        time.sleep(POLL)
+
+
 def landable(repo: Path, number: int) -> dict:
     """The PR, once nothing but a draft's running check stands in the way of its landing."""
-    pr = pr_data(repo, number)
+    pr = pr_at_tip(repo, number)
     sha = pr.get("headRefOid", "")
     if pr.get("state") != "OPEN" or pr.get("baseRefName") != "main" or not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise ShipError(f"PR #{number} is {pr.get('state')} into {pr.get('baseRefName')}: only an open PR into main")
