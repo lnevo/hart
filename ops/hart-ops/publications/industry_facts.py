@@ -10,7 +10,7 @@ serves it and its operating note. Everything else the spot sheet and the operato
 - traffic(industry_id): the industry's commodities in and out with their STS car codes, as one sentence.
 - parties(station): the offline shippers and receivers of the island industries at one STS party station
   (McKees Rocks-PA, Mckeesport-PA), as STS prints them (rpt_station). Interchange (IX-) shipments are left out:
-  they pass the island and are no island industry's suppliers or customers.
+  they pass the island and are no island industry's suppliers or customers. through_parties(station) gives those.
 - history(industry_id): the texts of industry_history.csv's verified rows, in line order. Public text prints only
   these; rows from STS only or unverified stay in the file (ruling 31 of 2026-11-29).
 
@@ -263,22 +263,33 @@ def traffic(industry_id: str) -> str:
     return text[0].upper() + text[1:]
 
 
-def parties(station: str) -> tuple[list[str], list[str]]:
-    """(suppliers, customers) of the island industries at one STS station, as STS prints them, sorted by name."""
+def _party_names(station: str, here: str, ships: list[dict[str, str]]) -> list[str]:
+    """Who loads or unloads (here) those shipments at the station, as STS prints them, sorted by name."""
     locs = {r["code"]: r for r in _tables()[1]}
-    island = {loc["code"] for row in _tables()[0] for loc in locations(row.industry_id)}
     if not any(r["station_name"] == station for r in locs.values()):
         raise FactsError(f"{LOCATIONS.name}: no location at the station {station!r}")
+    found = _unique(
+        locs[s[here]]["rpt_station"] or locs[s[here]]["remarks"]
+        for s in ships
+        if locs[s[here]]["station_name"] == station
+    )
+    return sorted(found, key=lambda n: re.sub(r"[^a-z0-9 ]", "", n.lower()))
 
-    def names(here: str, there: str) -> list[str]:
-        found = _unique(
-            locs[s[here]]["rpt_station"] or locs[s[here]]["remarks"]
-            for s in _industry_shipments()
-            if s[there] in island and locs[s[here]]["station_name"] == station
-        )
-        return sorted(found, key=lambda n: re.sub(r"[^a-z0-9 ]", "", n.lower()))
 
-    return names("loading_location", "unloading_location"), names("unloading_location", "loading_location")
+def parties(station: str) -> tuple[list[str], list[str]]:
+    """(suppliers, customers) of the island industries at one STS station."""
+    island = {loc["code"] for row in _tables()[0] for loc in locations(row.industry_id)}
+    ships = _industry_shipments()
+    return (
+        _party_names(station, "loading_location", [s for s in ships if s["unloading_location"] in island]),
+        _party_names(station, "unloading_location", [s for s in ships if s["loading_location"] in island]),
+    )
+
+
+def through_parties(station: str) -> tuple[list[str], list[str]]:
+    """(shippers, receivers) at one STS station whose cars only pass the island: the interchange (IX-) shipments."""
+    ships = [s for s in _tables()[2] if s["code"].startswith("IX-")]
+    return _party_names(station, "loading_location", ships), _party_names(station, "unloading_location", ships)
 
 
 def history(industry_id: str) -> list[str]:

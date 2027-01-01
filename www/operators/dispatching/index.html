@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dispatching with CATS — HART</title>
+  <meta name="description" content="How to dispatch the HART Railroad from the CATS board: reading it, lining routes, stacking, fleeting and call-on, with a quick reference.">
+  <link rel="stylesheet" href="../../css/ops.css">
+  <script src="../../js/theme.js"></script>
+  <link rel="stylesheet" href="../../css/theme.css">
+  <link rel="stylesheet" href="../../css/article-history.css">
+  <link rel="stylesheet" href="../../css/operations-pages.css">
+</head>
+<body>
+  <header class="site-header" data-ops-header data-section-nav="operators"></header>
+  <main id="main" class="full-bleed dispatching-page" tabindex="-1">
+    <header class="article-head">
+      <div class="headline feature-head">
+        <nav class="crumb" aria-label="Breadcrumb"><ol><li><a href="../../operators/index.html">Operations</a></li></ol></nav>
+        <h1 id="page-title">Dispatching with CATS</h1>
+        <p class="muted">
+          The dispatcher runs the railroad from a track diagram on screen, using a mouse. The program is CATS, the
+          Crandic Automated Traffic System. This is how to read the board and line trains across it.
+        </p>
+      </div>
+      <figure class="cover"><div class="still"><img fetchpriority="high" src="../../assets/share/operators-dispatching.jpg" width="1200" height="630" data-webp-widths="320,480,640,960" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw" decoding="async"
+             alt="The west end of the CATS board: Brick, Plane and Barn on a black screen, with red, yellow and green signals beside the tracks."></div></figure>
+    </header>
+    <div class="reader">
+      <nav class="guide" id="page-jump" aria-label="On this page">
+        <p class="guide-title">On this page</p>
+        <button hidden class="contents" type="button" aria-expanded="false" aria-controls="sections">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg>Contents
+        </button>
+        <div id="sections">
+          <a href="#board">Reading the board</a>
+          <a href="#route">Lining a route</a>
+          <a href="#choose">Which tool to use</a>
+          <a href="#stack">Stacking routes</a>
+          <a href="#fleet">Fleeting</a>
+          <a href="#callon">Call-on</a>
+          <a href="#other">Other tools</a>
+          <a href="#rules">Rules of thumb</a>
+          <a href="#quick">Quick reference</a>
+        </div>
+        <a class="return" href="#main">Back to top ↑</a>
+      </nav>
+      <article class="story" aria-labelledby="page-title">
+        <section aria-labelledby="board">
+          <h2 id="board" tabindex="-1">Reading the board</h2>
+          <p>The board is a diagram, not a scale map. West is on the left and east is on the right. The lower level is at the top, with Brick, Plane, Barn, East End and Princess along the main. The main level and the Coke Works are below it.</p>
+          <figure class="plate">
+            <a href="../../assets/panels/digicon-ctc.png"><img width="1024" height="216" src="../../assets/panels/digicon-ctc.png" alt="The CATS board: a black track diagram of the lower level with two routes lined in green, arrows showing their direction, and one occupied block in red" loading="lazy"></a>
+            <figcaption>The lower level in August 2026, with two routes lined in green. The other levels have been added since.</figcaption>
+          </figure>
+          <div class="table-wrap" role="region" aria-label="What the board shows" tabindex="0"><table class="data-table">
+            <thead><tr><th scope="col">What you see</th><th scope="col">What it means</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Red track</th><td>A train or car is in that block.</td></tr>
+              <tr><th scope="row">Green track with arrows</th><td>A route is lined, in the direction of the arrows.</td></tr>
+              <tr><th scope="row">Signal color</th><td>Green is a clear path, yellow is approach, red is stop, and white or gray is idle.</td></tr>
+              <tr><th scope="row">White or gray signal</th><td>White means the engineer has a signal there. Gray is on the panel only.</td></tr>
+              <tr><th scope="row">Switch position</th><td>Which way the switch is lined, as reported from the layout.</td></tr>
+            </tbody>
+          </table></div>
+          <p>You ask for a route, and the signal logic picks the aspect from what is occupied and how the switches lie. Every home signal starts the session at Stop and stays there until you line a route past it.</p>
+        </section>
+
+        <section aria-labelledby="route">
+          <h2 id="route" tabindex="-1">Lining a route</h2>
+          <h3>Quick route: the switches are already set</h3>
+          <ol>
+            <li>Check that the block where the train enters is clear and no other route conflicts.</li>
+            <li><strong>Left-click the signal</strong> where the train enters. Aim for the lamp, not the base.</li>
+            <li>The signal colors up, and green arrows show the route to the next control point. A quick route never moves a switch.</li>
+            <li>To take it back, left-click the same signal again. Otherwise it clears behind the train.</li>
+          </ol>
+          <h3>Extended route: CATS sets the switches</h3>
+          <p>Use this for a run through several control points, such as Brick to Princess. CATS calls it an N/X route, for entry and exit.</p>
+          <ol>
+            <li><strong>Right-click the entry signal</strong>, choose <em>Set N/X Route</em>, then <em>Accept</em>. The signal blinks while CATS waits for the other end.</li>
+            <li><strong>Left-click the exit signal.</strong> CATS picks a path, throws the switches, and lines each control point along the way.</li>
+            <li>To shorten it, left-click a signal partway along, or right-click it and choose <em>Cancel N/X Route</em>. That drops everything beyond it.</li>
+          </ol>
+          <p>If CATS refuses, read its message: no path, an occupied block, or a route the other way. Clear the cause before you try again.</p>
+        </section>
+
+        <section aria-labelledby="choose">
+          <h2 id="choose" tabindex="-1">Which tool to use</h2>
+          <div class="table-wrap" role="region" aria-label="Which tool to use" tabindex="0"><table class="data-table">
+            <thead><tr><th scope="col">Situation</th><th scope="col">Use</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">A short move, switches already set</th><td>Quick route</td></tr>
+              <tr><th scope="row">A run past several control points</th><td>Extended (N/X) route</td></tr>
+              <tr><th scope="row">The next move, but the path is still blocked</th><td>Stack the route</td></tr>
+              <tr><th scope="row">A second train close behind, same direction</th><td>Fleeting, once the first route is active</td></tr>
+              <tr><th scope="row">An engine coming back to cars left on the main</th><td>Call-on, or track authority</td></tr>
+              <tr><th scope="row">You are not sure what is out there</th><td>Nothing. Leave the signals at Stop and ask the crew.</td></tr>
+            </tbody>
+          </table></div>
+          <p>When two trains want the same track, the <a href="../../crew/dispatcher/index.html">Dispatcher train list</a> says which goes first.</p>
+        </section>
+
+        <section aria-labelledby="stack">
+          <h2 id="stack" tabindex="-1">Stacking routes</h2>
+          <p>A stacked route waits its turn. When the track ahead clears, CATS lines it for you.</p>
+          <ol>
+            <li>Right-click the entry signal and choose <em>Stack Route</em>.</li>
+            <li>Left-click the exit signal and confirm.</li>
+            <li>Repeat for the next move.</li>
+          </ol>
+          <p>To see or reorder the queue, right-click any signal and choose <em>View/Change Stacked Routes</em>. The top line goes next.</p>
+          <p>Good times to stack: the NVL’s return through Princess while the track there is still busy, or a meet at East End, with the second train’s route waiting behind the first.</p>
+          <p>Do not stack two routes that fight over the same switches, and keep each one between signals that are close together.</p>
+        </section>
+
+        <section aria-labelledby="fleet">
+          <h2 id="fleet" tabindex="-1">Fleeting</h2>
+          <p>Fleeting lines the same route again behind each train, so several trains can follow one another without a click at every signal.</p>
+          <ul>
+            <li><strong>Turn it on:</strong> line the route first, then right-click the signal and choose <em>Turn on Fleeting</em>. It will not work on an idle signal.</li>
+            <li><strong>Turn it off:</strong> right-click and choose <em>Cancel Fleeting</em>.</li>
+            <li><strong>Leave it off</strong> when trains meet, when a move crosses the main, or when you may need the track back quickly.</li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="callon">
+          <h2 id="callon" tabindex="-1">Call-on</h2>
+          <p>Call-on lets one train pass a Stop signal into an occupied block, usually to get back onto cars it left on the main.</p>
+          <ol>
+            <li>Set the switches for the move.</li>
+            <li>Right-click the entrance signal, choose <em>Call-on</em>, then <em>Accept</em>. The signal on the layout shows Restricting.</li>
+          </ol>
+          <p>CATS offers it only when the first block is clear, the next one is occupied, and neither is out of service or under track authority. It ends when the engine enters the first block, or when you cancel it.</p>
+        </section>
+
+        <section aria-labelledby="other">
+          <h2 id="other" tabindex="-1">Other tools</h2>
+          <div class="table-wrap" role="region" aria-label="Other tools" tabindex="0"><table class="data-table">
+            <thead><tr><th scope="col">Tool</th><th scope="col">How</th><th scope="col">What it does</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Throw a switch</th><td>Right-click the switch</td><td>Sets one switch when no route has it locked.</td></tr>
+              <tr><th scope="row">Track authority</th><td>Right-click the track</td><td>Lets a crew work inside set limits without a signaled route.</td></tr>
+              <tr><th scope="row">Out of service</th><td>Right-click the track</td><td>Takes a block off the board.</td></tr>
+              <tr><th scope="row">Train label</th><td>Drag it</td><td>Moves a train’s name to the block it is in.</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+
+        <section aria-labelledby="rules">
+          <h2 id="rules" tabindex="-1">Rules of thumb</h2>
+          <ul>
+            <li><strong>Signals govern.</strong> At Stop, the train stops.</li>
+            <li><strong>If CATS refuses a route, find out why</strong> before you work around it.</li>
+            <li><strong>Never move a switch under a train.</strong></li>
+            <li><strong>Ask the yardmaster</strong> before you throw the Switch 7 crossover at Barn.</li>
+            <li><strong>The engine house and the west end of South Yard have no signals.</strong> Switches 9 to 21 are worked by the yard, not by your routes.</li>
+            <li><strong>After a glitch, use <em>Refresh Screen</em>.</strong> Leave <em>Refresh Layout</em> alone during a session, because it sends the panel’s settings out to the railroad.</li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="quick">
+          <h2 id="quick" tabindex="-1">Quick reference</h2>
+          <div class="table-wrap" role="region" aria-label="Quick reference" tabindex="0"><table class="data-table">
+            <thead><tr><th scope="col">I want to</th><th scope="col">Do this</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Line one signal, switches set</th><td>Left-click the signal</td></tr>
+              <tr><th scope="row">Run Brick to Princess</th><td>Right-click the entry signal, <em>Set N/X Route</em>, left-click the exit</td></tr>
+              <tr><th scope="row">Queue the next move</th><td>Right-click the entry signal, <em>Stack Route</em>, left-click the exit</td></tr>
+              <tr><th scope="row">Send several trains the same way</th><td>Line the route, right-click, <em>Turn on Fleeting</em></td></tr>
+              <tr><th scope="row">Put an engine back on its cars</th><td>Set the switches, right-click, <em>Call-on</em></td></tr>
+              <tr><th scope="row">Take a route back</th><td>Left-click the active signal, or right-click to cancel</td></tr>
+              <tr><th scope="row">See what is waiting</th><td>Right-click any signal, <em>View/Change Stacked Routes</em></td></tr>
+            </tbody>
+          </table></div>
+          <p class="muted small link-line">Related: <a href="../../crew/dispatcher/index.html">Dispatcher train list</a> ·
+            <a href="../../crew/tt23/index.html">Route 23 timetable</a> ·
+            <a href="../../layout/index.html">Layout Explorer</a> ·
+            <a href="../../behind/signals.html">How the signals work</a></p>
+        </section>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer" data-ops-footer></footer>
+  <script src="../../js/nav.js"></script>
+  <script src="../../js/article-history.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      HARTOps.mountChrome("dispatching").catch(function (err) {
+        console.error(err);
+      });
+    });
+  </script>
+</body>
+</html>
