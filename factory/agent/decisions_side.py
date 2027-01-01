@@ -14,6 +14,7 @@ from typing import Any
 import events
 
 ANSWER_DAYS = 3
+PROJECT_FOLDERS = ("wiki/projects", "archive/history/wiki/projects")
 
 
 def answers_file() -> Path:

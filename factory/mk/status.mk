@@ -34,4 +34,4 @@ status-preview:  ## The portal with branches merged: BRANCHES="..."
 	@$(PY) factory/status/preview.py $(call sh_args,BRANCHES) $(if $(value OUT),--out $(call sh_arg,OUT))
 
 capacity:  ## Free, busy or blocked, per pool; CAN=light|edit|heavy
-	@$(PY) factory/agent/capacity.py $(if $(value FOR),--for $(call sh_arg,FOR) )$(if $(value CAN),--can $(call sh_arg,CAN)) $(if $(filter 1 yes true,$(value WAIT)),--wait $(if $(value TIMEOUT),--timeout $(call sh_arg,TIMEOUT))) $(if $(value HOST),--host $(call sh_arg,HOST))
+	@$(PY) factory/agent/capacity_report.py $(if $(value FOR),--for $(call sh_arg,FOR) )$(if $(value CAN),--can $(call sh_arg,CAN)) $(if $(filter 1 yes true,$(value WAIT)),--wait $(if $(value TIMEOUT),--timeout $(call sh_arg,TIMEOUT))) $(if $(value HOST),--host $(call sh_arg,HOST))
