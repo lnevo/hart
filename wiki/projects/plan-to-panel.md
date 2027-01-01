@@ -156,18 +156,21 @@ What a two-head mast shows, with the thrown speed at Medium:
 
 So which direction is even should be the owner's setting in the plugin, with even for eastward as the default.
 
-**Opposing trains: not proven (owner, 2027-01-01).** The CSX-1998 trial suggests that Signal Mast Logic does not hold them apart from siding to siding, but it may be how the logic is meant to work, or a fault of the trial. Nothing is said about it in the plugin until it is tested fully. What was read and seen: the logic looks at the turnouts and blocks between a signal and the next one, and at that next signal's aspect. It knows no direction of traffic (`DefaultSignalMastLogic.java`, `checkStateDetails`, JMRI 5.16). In the trial:
+**Opposing trains: by design** (tested in full on 2027-01-01, at the owner's request). Signal Mast Logic gives automatic block protection (ABS). It checks the turnouts and blocks from a signal to the next one, and that signal's aspect, and it knows no direction of traffic (`DefaultSignalMastLogic.java`, JMRI 5.16). So:
 
-- With Helix Inner empty, Masts 124R and 36RB both showed Clear into it, from its two ends. Once a train was in it, both showed Stop.
-- With an intermediate pair, in one case. Switches 37 and 39 were thrown and a train stood on K-1, moving toward K-2. Mast 36RB still showed a diverging approach into K-2, toward that train.
+- A train is kept out of a block that is occupied.
+- Two trains that have both passed their last signals before a single track can meet in it, each having obeyed every signal. JMRI's [Sections help](https://www.jmri.org/help/en/html/tools/Sections.shtml) treats absolute permissive block as an addition, and its [CTC help](https://www.jmri.org/help/en/package/jmri/jmrit/ctc/CTC.shtml) builds traffic locking on top of ABS signals.
 
-If it is confirmed, what would hold them apart:
+The test used stock JMRI 5.16 on a copy of HART's tables with no network, every combination of two trains' places on Helix Inner (99) and the K-1/K-2 balloon (121). HART's data has no fault. The CSX-1998 trial's one case was no failure: Mast 36RB's diverging approach led to Mast 82 at Stop, which protected the train on K-1. That trial also ran without CATS.
 
-- **Sections and Dispatcher.** "Generate Sections" in the Signal Mast Logic table's Tools menu makes one section for each pair, and "Add Direction Sensors to SML" makes each signal wait for its section to be allocated in its direction. JMRI's [Sections help](https://www.jmri.org/help/en/html/tools/Sections.shtml) describes the sensors. Transits and Dispatcher do the allocating.
-- **JMRI's CTC tool.** Its [traffic locking](https://www.jmri.org/help/en/package/jmri/jmrit/ctc/CTC.shtml) rules can be generated from the Signal Mast Logic.
-- **Not enough:** requiring the opposing signal to be at Stop, in the logic's Signal Masts tab. The first signal goes to Stop behind its own train, and that frees the other.
+| On HART | Holds opposing trains apart? |
+|---------|------------------------------|
+| CATS, CTC desk | Yes: every real mast starts held, and a route against a lined one was refused, in simulated clicks. Two clicks queued with no gap between them were both granted |
+| CATS, ABS desk, or CATS off | No: the same as Signal Mast Logic alone. The crews or the dispatcher agree who goes first |
 
-These were read in JMRI's source and help and not run. HART needs none of them for its placement.
+Of JMRI's own ways, a hold on the opposing mast worked, and so did Sections with direction sensors, once something allocates them. Requiring the opposing mast to be at Stop did not: it clears again behind the first train. Not tested: the live layout, JMRI's Dispatcher and its CTC tool, stacked or cancelled routes.
+
+The plugin's README states it as: the signals give ABS protection, and opposing trains need CTC or a dispatcher.
 
 **What the plan gives and what the owner gives.** The rules read the main line, the interlockings and the longest train. HART lists its main lines in `main_lines.csv` and its interlockings in `interlockings.csv`. The plugin proposes both (`schematic propose`, plugin #123) and the owner corrects them in the plan overrides, which always win:
 
@@ -276,10 +279,10 @@ Stage 3, in three jobs, each with an independent review:
 1. Done: the form of a JMRI tables file, the bean writers, the startup LogixNG and the discovered Signal Mast Logic are in the plugin, with HART's tables unchanged.
 2. Done (#3879, plugin #125): the mast check, the CATS shapes and `discover_sml.py` are in the plugin, with HART's panels unchanged. One discovery on the Mac gave the same Signal Mast Logic. The host package no longer carries the script.
 3. The plugin writes its own tables and CATS bindings for its example from the plan overrides, with internal devices by default, and the example is loaded in JMRI and CATS. This is split into smaller jobs, each kept under about 200,000 tokens of context. The signal system is the plugin user's choice, held as data.
-   - 3a: the command that writes turnouts, sensors, blocks and masts from the plan and the owner's facts.
+   - 3a: the command that writes turnouts, sensors, blocks and masts from the plan and the owner's facts. Built in plugin #127, which waits for its review. Default names are `Switch 6`, `Mast 2R` and `Bumper 8 Spur`. To follow: a form in the plan overrides for splitting a track, giving a piece to another block, and leaving out a mast; and HART's `tables_sections.py` and `tables_build.py` using the plugin's MQTT and LCC section names, head class and feedback attributes.
    - 3b: the panel in the same file.
    - 3c: the CATS bindings.
-   - 3d: the example loaded in JMRI and CATS.
+   - 3d: the example loaded in JMRI and CATS. It also tests one detector shared by several blocks (owner, 2027-01-01: allow it, but test it): whether all its blocks go occupied and clear together, each signal that protects one goes to Stop, and it survives a Store and a reload. JMRI's own dialog refuses such a sharing, and its sensor-to-block lookup returns only the first.
    - 3e: the plugin's README rewritten for someone with an AnyRail plan (owner, 2027-01-01): what it makes, a walk-through of the example, the choices and the limits. The release notes move to a changelog and the option reference to its own page. The collection's README and the plugin's skill follow. The owner sees the draft before it is public.
 
 For the worker: HART's facts reach the mast rules as `mast_rule.Rules` and `mast_plan.Naming`. `LOOP_HALF` is in `schematic.block_layer`, `TAU` in `schematic.core`, and `layer(posts=...)` takes the masts that decide a short link's block. `hartlib.layout.schematic_plugin` puts the plugin on the path, for hartlib's modules and for `publish_draft.py`. Commit the plugin pin before running the tests: some refuse to run while the submodule is off its pin.
