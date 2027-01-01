@@ -282,6 +282,9 @@ html:has(.main-hub) { scroll-behavior: auto; }
 .caption strong { display: block; font: 600 1.55rem/1.1 var(--font-display); text-wrap: pretty; }
 .caption .eyebrow { color: var(--accent-on-dark); }
 .main-hub .spread [data-card-style="tile"] { min-height: 18rem; }
+/* The dispatcher's board: the picture sits high in the tile, so Plane and Barn show clear of the caption. */
+.operations #desk [data-card-style="tile"] .card-thumb { height: 122%; top: -20%; }
+.operations #desk [data-card-style="tile"]::after { background: linear-gradient(transparent 50%, var(--scrim)); }
 .spread .caption strong { font-size: 2rem; font-weight: 700; }
 .main-hub #explore [data-card-style="tile"] { min-height: 18rem; }
 #explore .round { align-self: start; margin-top: .25rem; }
@@ -343,6 +346,8 @@ html:has(.main-hub) { scroll-behavior: auto; }
   .main-hub .views strong { font-size: 1.16rem; }
   .main-hub .spread, .paired { grid-template-columns: minmax(0, 1fr); }
   .main-hub .spread [data-card-style="tile"] { min-height: clamp(14rem, 44vw, 21rem); }
+  .operations #desk [data-card-style="tile"] { min-height: 19rem; }
+  .operations #desk [data-card-style="tile"] .card-thumb { height: 142%; top: -40%; }
   .main-hub .pair { grid-template-columns: minmax(0, 1fr); }
   .main-hub .contents { max-width: none; margin-bottom: 1.2rem; }
   .main-hub .contents ul { display: flex; flex-wrap: wrap; gap: 0 1.55rem; }
