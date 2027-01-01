@@ -9,7 +9,7 @@ TT-23 timetable, the spot sheet, EQ-01 and the station map text. Two kinds of re
   sheet's industry names and anchors from ops/hart-ops/data/industries.csv, a job's `site_note` (a sentence only the
   site prints) and the yardmaster and dispatcher rules appended to their summaries, each industry's traffic
   and spots and each interchange yard's suppliers and customers from industry_facts (rulings 7 and 8 of 2026-11-28), each lineup row's route put before its action, and the schematic's revision and date
-  from the title block, which the caller passes in (hartops.map_revision.fields). The masters come through
+  from the title block, which the caller passes in (hartops.title_block.fields). The masters come through
   hartops.operations only, which imports no hartops.map_revision, so hartops.map_revision can import this module.
 - the rebuild_*.py docx scripts read the jobs, colors and timetable through the functions below. A `docx` object in
   the master holds what only the printed sheet uses (a photo, a map track's permanent number and loads) or wording the sheet prints differently from the site

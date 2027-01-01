@@ -66,7 +66,7 @@ from hartlib.layout import layer_files, track_names  # noqa: E402
 from hartlib.layout import schematic_plugin  # noqa: E402,F401  puts the plugin on the path; plugin() checks it
 from hartlib.core import paths  # noqa: E402
 from hartlib.screenshot import ChromeMissing, find_chrome  # noqa: E402
-from hartops import map_revision  # noqa: E402
+from hartops import title_block  # noqa: E402
 
 REPO = paths.REPO_ROOT
 CACHE = paths.cache_dir("schematic")  # <main checkout>/.cache/hart/schematic, shared by every worktree
@@ -101,13 +101,13 @@ class DrawFailed(PublishError):
         self.returncode = returncode
 
 
-# hartops.map_revision.PAGE_SHEET must name the last input, which sets the page: a test pins it
+# hartops.title_block.PAGE_SHEET must name the last input, which sets the page: a test pins it
 # (test_publish_draft.PageSheet), so no importer stops at import.
 
 
 def page_prefs():
-    """The preferences section that sets the page: the last input's in preferences.json (hartops.map_revision)."""
-    return map_revision.page_prefs(DATA)
+    """The preferences section that sets the page: the last input's in preferences.json (hartops.title_block)."""
+    return title_block.page_prefs(DATA)
 
 
 def _git(*args):
@@ -279,11 +279,11 @@ def apply_host_screen(opts, data=DATA):
     (host_screen.apply, over every section of the file in `data`). Every stop is a host_screen.HostScreenError,
     a preferences file that cannot be read included."""
     try:
-        map_revision.page_prefs(data)  # stops on a sheet.preferences.json beside it
+        title_block.page_prefs(data)  # stops on a sheet.preferences.json beside it
         sections = layer_files.read_file("preferences", data)
     except ValueError as exc:  # LayerFileError is one
         raise host_screen.HostScreenError(f"the page's preferences: {exc}") from exc
-    return host_screen.apply(opts, sections, map_revision.PAGE_SHEET)
+    return host_screen.apply(opts, sections, title_block.PAGE_SHEET)
 
 
 FINGERPRINT = OUT / "schematic-system-draft.fingerprint.json"

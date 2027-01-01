@@ -1,7 +1,7 @@
 """The facts the publications shelf and the station map pages take from elsewhere, filled in when the site is built.
 
 The station maps are drawn from the system schematic, so the site gives them the schematic's revision and date. The
-title block's `revision` and `date` in the page's preferences (page_prefs: the main_upper section of
+title block's `revision` and `date` in the page's preferences (title_block: the main_upper section of
 preferences.json, the last input's; hartlib.layout.layer_files) are the only source. The crew sheets, TT-23 and EQ-01
 take theirs, and their source files, from the crew master. site_files() returns the filled files for
 jmri/build/site/site_package.py; the committed files leave these facts out, and this module writes nothing:
@@ -20,7 +20,6 @@ runs.
 
 from __future__ import annotations
 
-import datetime
 import importlib
 import json
 import re
@@ -31,39 +30,12 @@ from typing import Any
 
 from hartlib.layout import layer_files
 from hartlib.layout import paths
+from .title_block import fields
 
 REPO = paths.REPO_ROOT
 WWW = REPO / "www"
-SCHEMATIC = paths.LAYOUT_DATA / "schematic"
 PUB_LINE = re.compile(r'(<p class="sheet-pub" id="page-pub">)([^<]*)(</p>)')
-PAGE_SHEET = "main_upper"  # the last input (publish_draft.INPUTS): its preferences set the page
 CREW_PUB = REPO / "ops/hart-ops/publications"  # crew_master.py, which builds the site's crew.json
-
-
-def page_prefs(data: Path = SCHEMATIC) -> layer_files.Section:
-    """The preferences section that sets the schematic's page: main_upper's in preferences.json. The plugin would merge
-    a sheet.preferences.json over every input's, so one there stops this (hart keeps the title block in one place)."""
-    sheet = Path(data) / "sheet.preferences.json"
-    if sheet.exists():
-        raise ValueError(
-            f"{sheet.name}: hart keeps the page's preferences in preferences.json's {PAGE_SHEET} section; "
-            "move its keys there and delete it"
-        )
-    return layer_files.Section("preferences", PAGE_SHEET, Path(data))
-
-
-def fields(prefs: layer_files.Section | None = None) -> tuple[str, str]:
-    """(revision, effective) from the title block: ("10", "16 November 2026")."""
-    prefs = prefs or page_prefs()
-    p = prefs.read()
-    rev, date = p.get("revision"), p.get("date")
-    if rev is None or isinstance(rev, bool) or not str(rev).strip():
-        raise ValueError(f"{prefs.name}: no revision in the title block")
-    try:
-        day = datetime.date.fromisoformat(str(date))
-    except ValueError as exc:
-        raise ValueError(f"{prefs.name}: date {date!r} is not YYYY-MM-DD") from exc
-    return str(rev).strip(), f"{day.day} {day:%B %Y}"
 
 
 def pub_line(pub: str, rev: str, effective: str) -> str:

@@ -25,10 +25,10 @@ from .fact_rows import (
     _int as _int,
     _level as _level,
     _where as _where,
-    master_at as master_at,
     natural as natural,
     read_rows as read_rows,
 )
+from .master_lookup import master_at as master_at
 from .switch_rows import (
     HAND_SOURCES as HAND_SOURCES,
     HANDS as HANDS,
