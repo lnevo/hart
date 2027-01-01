@@ -125,7 +125,7 @@ async function page(series, late, early, extra, waits = true) {
   const day = await page([{ id: "landing", source: "CI", points: [["2026-12-29T05:00:00Z", 900, 1, split([0, 0, 0, 0, 0, 0, 0, 0, 900])], [T[1], 300, 2, split([0, 0, 0, 0, 0, 0, 0, 0, 300])]] }]);
   day.run('traceState.pick = "p" + tracePeriods().findIndex(p => p.name.startsWith("Since the 30 Dec")); renderTrace(); selectStage("land")');
   assert.strictEqual(day.run("landingZoom().total"), 300);
-  assert.ok(day.html("trace-period").includes("Since the 30 Dec changes (30 Dec to now)"));
+  assert.ok(day.html("trace-period").includes("Since the 30 Dec changes (30 Dec to now)<"));
   /* Waiting left out (the page's default): working time only, no waiting stop, segment or row. */
   const WHOLE = [6, 5, 4, 3, 2, 1].map((n, i) => [at(n), 300, n, { send: 100, tries: 1, github: 150, main: 40, site: 10, live: 400 }]);
   Object.assign(WHOLE[0][3], { panels: 600 }); WHOLE[0][1] = 900;
@@ -150,6 +150,12 @@ async function page(series, late, early, extra, waits = true) {
   ['data-step="wait"', 'data-step="review"', 'data-step="land"'].forEach(w => assert.ok(!stops.includes(w), w));
   assert.ok(stops.includes("includes waiting"), "the checks after merging are marked");
   assert.ok(!off.html("timeline-key").includes("Before the merge: waiting") && off.html("timeline-key").includes("GitHub's checks on main (includes waiting)"));
+  /* An earlier milestone shows its own measured whole change, what it leaves out, and now beside it. */
+  off.run('traceState.pick = "p" + tracePeriods().findIndex(p => p.name.startsWith("The slowest days")); renderTrace()');
+  assert.ok(off.el("trace-chart").innerHTML.includes("<b>30:07</b> typical of 56 changes, now 5:00"));
+  assert.ok(off.html("trace-head").includes("<b>30:07</b>") && off.html("trace-head").includes("56 of the 482 changes merged then"));
+  assert.ok(off.html("trace-period").includes("(11 to 14 Dec) · 30 min 7 s a change"));
+  off.run('traceState.pick = "p0"; renderTrace()');
   /* Ticked: everything shows again, and the choice is kept. */
   off.el("waits-check").on.change({ target: { checked: true } });
   assert.strictEqual(off.kept.get("hart-build-waits"), "1");

@@ -1239,10 +1239,31 @@ const traceState = { pick: "p0", station: null, shown: "checks", hist: false, ca
 const modeSeries = id => id === "panels-warm" ? "panels-" + traceState.cache : id === "ci-pr-full" || id === "ci-pr-work" ? id + "-" + traceState.cache : id;
 /* The stages that are waiting from end to end, or (land) a span holding the checks and the waiting around them. */
 const WAIT_STOPS = ["wait", "review", "land"];
+/* One whole change in the milestones from before the feed recorded whole changes (24 Dec). Measured once, 2026-12-31, the way
+   www/scripts/build_times_whole.py does it, from the Mac's log, git's merges and GitHub's check runs: the middle change's own total and
+   each group's middle time, in seconds. n of merged changes could be joined up; lacks is what was not logged then. */
+const PAST_WHOLE = {
+  trimmed: { secs: 619, n: 132, merged: 165, groups: { making: { secs: 126, n: 18 }, send: { secs: 100 }, github: { secs: 221 }, after: { secs: 265 } },
+    lacks: "Tests run while working on a change and website updates were not recorded before 22 Dec" },
+  drawing: { secs: 1051, n: 31, merged: 44, groups: { send: { secs: 525 }, github: { secs: 229 }, after: { secs: 281 } },
+    lacks: "Tests run while working on a change and website updates were not recorded then" },
+  setup: { secs: 1082, n: 142, merged: 150, groups: { send: { secs: 371 }, github: { secs: 300 }, after: { secs: 333 } },
+    lacks: "File checks, tests run while working on a change, main's comparison copies and website updates were not recorded then" },
+  slowest: { secs: 1807, n: 56, merged: 482, groups: { send: { secs: 860 }, github: { secs: 346 }, after: { secs: 425 } },
+    lacks: "The Mac's log starts on 13 Dec. File checks, panel builds, tests run while working on a change, main's comparison copies and website updates were not recorded then" }
+};
+/* A period's whole change: its own record, or the one measured for an earlier milestone; null with too few changes. */
+function wholeOf(per) {
+  if (per.past) return per.past;
+  const x = BT.whole([per.from, per.to], per.last);
+  return x && (per.last || x.n >= BT.MIN_N) ? x : null;
+}
+/* What the whole-change figure of an earlier milestone counts and leaves out. */
+const pastNote = x => `The whole change is worked out from ${x.n} of the ${x.merged} changes merged then. ${x.lacks}, so the real total was higher.${x === PAST_WHOLE.setup || x === PAST_WHOLE.slowest ? " Waiting for room on the Mac was first logged on 18 Dec, so before that it is inside Sending the change." : ""}`;
 function tracePeriods() {
   const M = pr => Date.parse(BT.MARKS[pr]), cut = Date.parse(BT.CHECKS_CHANGE.ts);
   const dates = (a, b) => { const x = dayLabel(a), y = dayLabel(b); return x === y ? x : x.split(" ")[1] === y.split(" ")[1] ? x.split(" ")[0] + " to " + y : x + " to " + y; };
-  const P = (name, from, to, prs, when) => ({ name, from, to, info: (when || dates(from, to)) + (prs ? " · " + prs : "") });
+  const P = (name, from, to, prs, when, past) => ({ name, from, to, past, info: (when || dates(from, to)) + (prs ? " · " + prs : "") });
   /* Each stage's newest runs, whatever the Time span selector says. */
   const L = (name, last) => ({ name, last, from: -Infinity, to: Infinity, info: "" });
   return [
@@ -1250,10 +1271,10 @@ function tracePeriods() {
     L("Newest run", 1), L("Newest 5 runs", 5), L("Newest 20 runs", 20),
     /* Still running: every run from the merge of the last change of that day's work. */
     P("Since the 30 Dec changes", M(3758), Infinity, "", "runs from 30 Dec to now"),
-    P("Before the GitHub checks were trimmed", M(2941), M(3120) - 1, "", "runs from 21 to 23 Dec"),
-    P("After the track drawing was worked out once per run", M(2887), M(2935) - 1, "", "runs from 20 to 21 Dec"),
-    P("After GitHub saved its setup and split the tests three ways", M(2626), M(2782) - 1, "", "runs from 14 to 19 Dec"),
-    P("The slowest days, before the fixes", Date.parse("2026-12-11T00:00:00Z"), M(2607) - 1, "", "runs from 11 to 14 Dec")
+    P("Before the GitHub checks were trimmed", M(2941), M(3120) - 1, "", "runs from 21 to 23 Dec", PAST_WHOLE.trimmed),
+    P("After the track drawing was worked out once per run", M(2887), M(2935) - 1, "", "runs from 20 to 21 Dec", PAST_WHOLE.drawing),
+    P("After GitHub saved its setup and split the tests three ways", M(2626), M(2782) - 1, "", "runs from 14 to 19 Dec", PAST_WHOLE.setup),
+    P("The slowest days, before the fixes", Date.parse("2026-12-11T00:00:00Z"), M(2607) - 1, "", "runs from 11 to 14 Dec", PAST_WHOLE.slowest)
   ];
 }
 
@@ -1399,9 +1420,14 @@ function renderTrace() {
   const chart = document.getElementById("trace-chart"), head = document.getElementById("trace-head");
   const note = document.getElementById("trace-note"), pick = document.getElementById("trace-period");
   const periods = tracePeriods();
-  if (pick.options.length) pick.options[0].textContent = periods[0].name;
+  /* A milestone's choice says what a whole change took then. */
+  const optionText = p => {
+    const x = p.last || p.current ? null : wholeOf(p);
+    return p.name + (p.last || p.current ? "" : ` (${p.info.replace("runs from ", "")})${x ? " · " + dur(x.secs) + " a change" : ""}`);
+  };
+  if (pick.options.length) periods.forEach((p, i) => { pick.options[i].textContent = optionText(p); });
   else {
-    pick.innerHTML = periods.map((p, i) => `<option value="p${i}">${esc(p.name)}${p.last || p.current ? "" : " (" + esc(p.info.replace("runs from ", "")) + ")"}</option>`).join("");
+    pick.innerHTML = periods.map((p, i) => `<option value="p${i}">${esc(optionText(p))}</option>`).join("");
     pick.addEventListener("change", () => { traceState.pick = pick.value; renderTrace(); });
     document.getElementById("trace-cache").addEventListener("change", e => { traceState.cache = e.target.value; renderTrace(); });
   }
@@ -1422,6 +1448,8 @@ function renderTrace() {
   document.getElementById("trace-title").textContent = per.current ? "Where the time goes" : "Where the time goes · " + per.name;
   document.getElementById("trace-sub").textContent = "A change goes through these stages from top to bottom. Each bar is " + (one ? "the newest run" : "the typical time") + " of one stage. " + (state.waits ? "PR opened to merged is the whole time on GitHub, so GitHub's checks and the review happen inside it. " : "") + "Pick a stage to see its tasks below.";
   const len = r => r.l;
+  /* One whole change in this period, and for an earlier one the same now. */
+  const told = wholeOf(per), toldNow = cmp ? wholeOf(currentPeriod()) : null;
   /* Where the time went: the three longest steps. */
   const timed = rows.filter(r => r.l != null && r.kind !== "gap" && r.kind !== "none" && !r.side && !r.out && r.step !== "land");
   const top = timed.slice().sort((p, q) => len(q) - len(p)).slice(0, 3).filter(r => len(r) >= 1);
@@ -1430,8 +1458,8 @@ function renderTrace() {
   const fewNote = view.fewCold ? `<small class="trace-partial">${esc(view.fewCold)}</small>` : "";
   const gaps_ = (partial ? `<small class="trace-partial">${partial}</small>` : "") + fewNote;
   /* The cards at the top already give these two times for the time span. */
-  const side = (per.current ? "" : headlineTimes(view)) + gaps_;
-  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${why}</p></div>${side ? `<div class="trace-total">${side}</div>` : ""}</div>${per.current ? "" : `<p class="trace-vs">${FACTORY_IS}</p>`}`;
+  const side = (per.current ? "" : (told ? `<small>Whole change</small><b>${mss(told.secs)}</b><small class="trace-whole">${toldNow ? "now " + mss(toldNow.secs) : ""}</small>` : "") + headlineTimes(view)) + gaps_;
+  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${why}</p></div>${side ? `<div class="trace-total">${side}</div>` : ""}</div>${per.current ? "" : `<p class="trace-vs">${per.past ? pastNote(per.past) + " " : ""}${FACTORY_IS}</p>`}`;
   const longest = timed.filter(r => r.step !== "wait").sort((p, q) => len(q) - len(p))[0];
   if (!state.waits && WAIT_STOPS.includes(traceState.station)) traceState.station = null;
   traceState.shown = traceState.station || (longest ? longest.step : "checks");
@@ -1444,11 +1472,10 @@ function renderTrace() {
   const place = (r, endS) => endS > limit * 0.62 ? `right:calc(${pct(limit - r.s0)} + 9px)` : `left:calc(${pct(endS)} + 9px)`;
   let html = `<div class="ec-row ec-head${cols}" role="row"><span class="ec-c" role="columnheader">Where</span><span class="ec-c" role="columnheader">Stage</span><span class="ec-c ec-num" role="columnheader">Starts</span><span class="ec-c ec-num" role="columnheader">${one ? "Time" : "Typical"}</span>${per ? `<span class="ec-c ec-num" role="columnheader">Runs</span><span class="ec-c ec-num" role="columnheader">${cmp ? "Now" : ""}</span>` : ""}<div class="ec-track" role="columnheader">${ticks.map(t => `<span class="ec-axis" style="left:${pct(t)}">${t / 60}${t ? "" : " min"}</span>`).join("")}</div></div>`;
   /* Each group's working time in one change, and the whole change under the last stage: from each change's own record. */
-  const all = BT.whole([per.from, per.to], per.last), told = all && (per.last || all.n >= BT.MIN_N) ? all : null;
   const groupSum = id => {
-    const x = told && told.groups[id];
+    const x = told && told.groups[id], y = toldNow && toldNow.groups[id];
     if (!x) return "";
-    return `<span class="ec-sum" role="cell">${id === "making" ? `<b>${mss(x.secs)}</b> in the ${x.n} of ${told.n} changes that ran these` : `<b>${mss(x.secs)}</b> in one change${id === "send" ? ", every try" : id === "after" ? ", added together" : ""}`}</span>`;
+    return `<span class="ec-sum" role="cell">${id === "making" ? `<b>${mss(x.secs)}</b> in the ${x.n} of ${told.n} changes that ran these` : `<b>${mss(x.secs)}</b> in one change${id === "send" ? ", every try" : id === "after" ? ", added together" : ""}`}${y ? `, now ${mss(y.secs)}` : ""}</span>`;
   };
   rows.forEach(r => {
     const mine = per ? ovOf(r.step) : [];
@@ -1466,7 +1493,7 @@ function renderTrace() {
     if (r.group) html += `<div class="ec-group" role="row"><span role="cell">${esc(r.group)}</span>${groupSum(r.sum)}</div>`;
     html += `<div class="ec-row ${r.kind}${r.par ? " parallel" : ""}${r.first ? " first" : ""}${cols}${on ? " on" : ""}" role="row" data-step="${r.step}" tabindex="0" aria-selected="${on}">${cell("ec-mp", esc(r.mp))}<b class="ec-c ec-name" role="cell">${esc(r.name)}<small>${esc(r.does)}</small></b>${cell("ec-num", r.s0 == null ? "" : mss(r.s0))}${cell("ec-num", r.l == null ? (per && none ? `<span class="ec-only">${r.few ? "too few runs" : (r.step === "github" && coldGap(per.to)) || NO_RUNS(r.step)}</span>` : "") : mss(r.l))}${num}<div class="ec-track" role="cell">${bars}</div></div>`;
   });
-  html += `<div class="ec-group ec-whole" role="row"><span role="cell">Whole change, every step and every try</span><span class="ec-sum" role="cell">${told ? `<b>${mss(told.secs)}</b> ${told.n === 1 ? "the newest change" : `typical of ${COMMA(told.n)} changes`}` : "not recorded for these runs"}</span></div>`;
+  html += `<div class="ec-group ec-whole" role="row"><span role="cell">Whole change, every step and every try</span><span class="ec-sum" role="cell">${told ? `<b>${mss(told.secs)}</b> ${told.n === 1 ? "the newest change" : `typical of ${COMMA(told.n)} changes`}${toldNow ? `, now ${mss(toldNow.secs)}` : ""}` : "not recorded for these runs"}</span></div>`;
   chart.style.setProperty("--ec-step", pct(300));
   chart.innerHTML = html;
   document.querySelectorAll("#trace-chart .ec-row[data-step]").forEach(el => {
@@ -2198,6 +2225,7 @@ fitStringline();
 .trace-total{text-align:right;font:700 21px var(--font-mono);color:var(--brand)}
 .trace-total .trace-gap{margin-top:8px}
 .trace-total small{display:block;font:700 11px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+.trace-total .trace-whole{margin-bottom:8px;text-transform:none}
 .trace-total .trace-partial{margin-top:2px;font:700 11px var(--font-mono);letter-spacing:.04em;text-transform:none;color:var(--danger-text)}
 .trace-vs b.d-fast{color:var(--ok-text)}
 .trace-vs b.d-slow{color:var(--danger-text)}
@@ -2255,7 +2283,7 @@ html[data-theme=dark] .ec-row.parallel{background:transparent;box-shadow:inset 4
 .ec-dot{position:absolute;display:block;width:9px;height:9px;margin:-3px 0 0 -4px;border-radius:50%}
 .ec-row.hist{grid-template-columns:50px 190px 60px 60px minmax(220px,1fr)}
 /* Header of the trace pane: menu row, its note, the station strip, then the breadcrumb row, each on its own line with one left edge. */
-.trace-ctl{display:grid;grid-template-columns:auto minmax(0,560px);justify-content:start;align-items:center;gap:6px 12px;padding:4px 18px 10px}
+.trace-ctl{display:grid;grid-template-columns:auto minmax(0,760px);justify-content:start;align-items:center;gap:6px 12px;padding:4px 18px 10px}
 .trace-ctl label{font-size:14px;font-weight:700;color:var(--text-soft)}
 .trace-ctl select{width:100%;font-weight:600}
 .trace-ctl small{grid-column:1/-1;font:400 13px/1.45 var(--font-body);color:var(--text-soft);max-width:100ch}
