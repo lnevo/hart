@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How agents work on HART — HART</title>
-  <meta name="description" content="How AI agents work on the HART railroad’s software, how changes are checked and which decisions stay with the owner. As of 30 December 2026.">
+  <meta name="description" content="How AI agents work on the HART railroad’s software, how changes are checked and which decisions stay with the owner. As of 1 January 2027.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/theme.css">
@@ -25,7 +25,7 @@
     .ag-job svg { display: block; width: 100%; }
     .ag-job text { font: bold 22px monospace; fill: var(--ag-yel); text-anchor: middle; }
     .ag-job b { display: block; font: 700 1.3rem/1.2 var(--font-display); letter-spacing: 0.02em; }
-    .ag-job small { display: block; margin-top: 0.2rem; font: 0.95rem/1.4 var(--font-body); color: var(--ag-label-2); }
+    .ag-job small { display: block; margin-top: 0.2rem; font: 0.95rem/1.4 var(--font-body); color: var(--ag-label-2); text-wrap: balance; }
     .ag-job .ag-go { width: 1.5rem; fill: none; stroke: var(--ag-yel); stroke-width: 2; transition: transform 0.15s; }
     .ag-job:is(:hover, :focus-visible) b { text-decoration: underline; }
     .ag-job:is(:hover, :focus-visible) .ag-go { transform: translateX(4px); }
@@ -64,8 +64,8 @@
     .lang-menu button[aria-checked="true"]::after { content: "✓"; margin-left: auto; color: var(--brand); }
     .lang-flag { width: 1.6rem; height: 1.6rem; border-radius: 50%; box-shadow: 0 0 0 1.3px var(--sign-black); }
     .lang-xbuck, .lang-tldr { width: 1.6rem; height: 1.6rem; }
-    .headline .lang-bar { margin: 0.6rem 0 0.9rem; padding: 0.45rem 0.8rem; font-size: 0.92rem; background: var(--note-bg); color: var(--ink); border-left: 4px solid var(--brand-2); }
-    .headline .lang-bar button { font: inherit; font-weight: 600; color: var(--link, var(--brand)); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+    .headline .lang-bar { margin: 0.6rem 0 0.9rem; padding: 0.45rem 0.8rem; font-size: 0.92rem; background: var(--on-media-tint); color: var(--on-media-strong); border-left: 4px solid var(--accent-on-dark); }
+    .headline .lang-bar button { font: inherit; font-weight: 600; color: var(--accent-on-dark); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
     .rr-term { position: relative; border-bottom: 1.5px dotted currentColor; cursor: help; }
     .rr-term:hover::after, .rr-term:focus::after { content: "English: " attr(data-orig); position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 3; white-space: nowrap; font: 600 0.8rem/1.2 var(--font-body); padding: 0.3rem 0.5rem; border-radius: 4px; background: var(--text); color: var(--card); }
   </style>
@@ -77,7 +77,7 @@
     <div class="lang-menu" id="lang-menu" role="menu" aria-label="Language" hidden>
       <button type="button" role="menuitemradio" data-lang="en" aria-checked="true"><svg class="lang-flag" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="24" height="16" fill="var(--flag-white)"/><path d="M0 0h24v1.23H0zM0 2.46h24v1.23H0zM0 4.92h24v1.23H0zM0 7.38h24v1.23H0zM0 9.85h24v1.23H0zM0 12.31h24v1.23H0zM0 14.77h24V16H0z" fill="var(--flag-red)"/><rect width="10.4" height="8.6" fill="var(--flag-blue)"/><g fill="var(--flag-white)"><circle cx="1.8" cy="1.6" r=".55"/><circle cx="4.4" cy="1.6" r=".55"/><circle cx="7" cy="1.6" r=".55"/><circle cx="9.2" cy="1.6" r=".55"/><circle cx="3.1" cy="3.4" r=".55"/><circle cx="5.7" cy="3.4" r=".55"/><circle cx="8.2" cy="3.4" r=".55"/><circle cx="1.8" cy="5.2" r=".55"/><circle cx="4.4" cy="5.2" r=".55"/><circle cx="7" cy="5.2" r=".55"/><circle cx="9.2" cy="5.2" r=".55"/><circle cx="3.1" cy="7" r=".55"/><circle cx="5.7" cy="7" r=".55"/><circle cx="8.2" cy="7" r=".55"/></g></svg><span>English</span></button>
       <button type="button" role="menuitemradio" data-lang="rr" aria-checked="false"><svg class="lang-xbuck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--sign-yellow)" stroke="var(--sign-black)" stroke-width="1.3"/><circle cx="12" cy="12" r="9.6" fill="none" stroke="var(--sign-black)" stroke-width=".7"/><path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6" stroke="var(--sign-black)" stroke-width="2.1"/><text x="5.3" y="14.6" font-size="6.6" font-weight="700" font-family="Arial, Helvetica, sans-serif" fill="var(--sign-black)" text-anchor="middle">R</text><text x="18.7" y="14.6" font-size="6.6" font-weight="700" font-family="Arial, Helvetica, sans-serif" fill="var(--sign-black)" text-anchor="middle">R</text></svg><span>Railroadese</span></button>
-      <button type="button" role="menuitemradio" data-lang="tldr" aria-checked="false"><svg class="lang-tldr" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--brand)" stroke="var(--sign-black)" stroke-width="1.3"/><text x="12" y="14.4" font-size="6.4" font-weight="700" font-family="Arial, Helvetica, sans-serif" fill="var(--flag-white)" text-anchor="middle">TL;DR</text></svg><span>TL;DR</span></button>
+      <button type="button" role="menuitemradio" data-lang="tldr" aria-checked="false"><svg class="lang-tldr" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--brand)" stroke="var(--sign-black)" stroke-width="1.3"/><text x="12" y="14.4" font-size="6.4" font-weight="700" font-family="Arial, Helvetica, sans-serif" fill="var(--on-brand)" text-anchor="middle">TL;DR</text></svg><span>TL;DR</span></button>
     </div>
   </div>
   <main id="main" class="full-bleed" tabindex="-1">
@@ -88,8 +88,8 @@
         <p class="lang-bar" hidden><span aria-hidden="true">🌐</span> <span class="lang-bar-text">Translated from English to Railroadese</span> · <button type="button" class="lang-bar-original" data-lang="en">Show original</button></p>
         <div data-lang-zone="note"><p>
           Claude agents do most of the work on the railroad’s files. An agent is an AI helper that does one job.
-          The owner decides safety, live changes to the railroad, new looks and what gets removed. This page shows
-          the setup on 30 December 2026.
+          The owner decides safety, live changes to the railroad, new looks and the removal of data or features.
+          This page shows the setup on 1 January 2027.
         </p></div>
       </div>
     </div>
@@ -117,7 +117,7 @@
               <text x="98" y="36">WEST</text>
               <path fill="none" stroke="var(--ag-grn)" stroke-width="4" d="M12 24l7 7 14-16"/>
             </svg>
-            <span><b>Follow one job</b><small>“Can you move that label?” One request, from asking to done.</small></span>
+            <span data-lang-zone="job"><b>Follow one job</b><small>“Can you move that label?” One request, from asking to done.</small></span>
             <svg class="ag-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
           </a>
         </div>
@@ -160,7 +160,7 @@
       <p>Agents take hard questions to <code>advisor</code>. If the answer is uncertain, the owner gets the question with a recommended pick. Standing rulings are in <code>wiki/rulings.toml</code> and decisions in <code>wiki/decisions/</code>.</p>
       </section>
 
-      <p class="ag-sources">Sources, as of 30 December 2026: <code>AGENTS.md</code>, <code>wiki/rulings.toml</code>, <code>.claude/agents</code>, <code>.claude/skills</code>, <code>.claude/hooks</code>, <code>.github/workflows/check.yml</code>, <code>.claude/skills/coordinate/merging.md</code>.</p>
+      <p class="ag-sources">Sources, as of 1 January 2027: <code>AGENTS.md</code>, <code>wiki/rulings.toml</code>, <code>.claude/agents</code>, <code>.claude/skills</code>, <code>.claude/hooks</code>, <code>.github/workflows/check.yml</code>, <code>.claude/skills/coordinate/merging.md</code>.</p>
         </div>
       </article>
     </div>
@@ -178,8 +178,9 @@
   </template>
   <template data-rr-zone="note"><p>
         Claude agents do most of the work on the railroad’s files. Here an agent, an AI helper that does one job,
-        is called a crew. This page shows the setup on 30 December 2026.
+        is called a crew. This page shows the setup on 1 January 2027.
       </p></template>
+  <template data-rr-zone="job"><b>Ride along on one job</b><small>“Can you move that label?” One order, from crew call to the main line.</small></template>
   <template data-rr-zone="article">
 
       <section class="ag-sec" id="leads" tabindex="-1">
@@ -220,7 +221,7 @@
       <p>Crews take hard questions to <code>advisor</code>. If the answer is uncertain, the owner gets the question with a recommended pick. General orders are in <code>wiki/rulings.toml</code> and decisions in <code>wiki/decisions/</code>.</p>
       </section>
 
-      <p class="ag-sources">This is the Railroadese translation. The <a href="?lang=en" data-lang="en">English version</a> uses the technical names and lists its sources. Both show the setup on 30 December 2026.</p>
+      <p class="ag-sources">This is the Railroadese translation. The <a href="?lang=en" data-lang="en">English version</a> uses the technical names and lists its sources. Both show the setup on 1 January 2027.</p>
   </template>
   <footer class="site-footer" data-ops-footer></footer>
   <template data-tldr-zone="nav">
@@ -232,6 +233,7 @@
     <a href="#owner">Layout and owner</a>
   </template>
   <template data-tldr-zone="note"><p>The owner runs the railroad. Claude agents do most of the file work.</p></template>
+  <template data-tldr-zone="job"><b>Follow one job</b><small>One request, start to finish.</small></template>
   <template data-tldr-zone="article">
       <section class="ag-sec" id="leads" tabindex="-1">
       <h2>Project leads</h2>
@@ -255,7 +257,7 @@
       </section>
       <section class="ag-sec" id="owner" tabindex="-1">
       <h2>The layout and the owner</h2>
-      <p>One person or agent at a time holds the layout. The owner decides safety, live changes, new looks and what gets removed.</p>
+      <p>One person or agent at a time holds the layout. The owner decides safety, live changes, new looks and the removal of data or features.</p>
       </section>
       <p class="ag-sources">This is the TL;DR. The <a href="?lang=en" data-lang="en">English version</a> has the details.</p>
   </template>
@@ -264,7 +266,7 @@
           bar, original ("Show original") and language ("Language") strings, written in that language; a key it
           leaves out falls back to English.
        2. a menu button in .lang-menu with data-lang="es" and an icon;
-       3. <template data-es-zone="nav|note|article"> blocks with the translated parts. A zone without a template
+       3. <template data-es-zone="nav|note|job|article"> blocks with the translated parts. A zone without a template
           shows the English one.
        Tags with a private-use part (-x-) are English variants; any other tag is offered on a first visit to a browser
        that asks for that language. -->
