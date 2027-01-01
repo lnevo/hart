@@ -63,7 +63,7 @@
       row("Notes", item.comment) +
       '</dl><a href="' +
       base() +
-      "roster/index.html#" +
+      "roster/#" +
       encodeURIComponent(item.id) +
       '">Open in device viewer →</a>';
   }
