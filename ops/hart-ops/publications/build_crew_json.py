@@ -6,7 +6,7 @@
 
 The text is crew_master.build(): the master less its docx-only fields, the spot sheet's industry names and
 anchors from ops/hart-ops/data/industries.csv, and the schematic's revision and date from the title block
-(hartops.map_revision.fields). It first runs crew_schema.problems() and stops on any.
+(hartops.title_block.fields). It first runs crew_schema.problems() and stops on any.
 jmri/build/site/site_package.py takes it from here for the site build and the preview.
 """
 
@@ -25,7 +25,7 @@ use("ops/lib")
 
 use("ops/hart-ops/publications")
 import crew_master  # noqa: E402
-from hartops.map_revision import fields  # noqa: E402
+from hartops.title_block import fields  # noqa: E402
 
 OUT_REL = "data/crew.json"  # its path in the site
 

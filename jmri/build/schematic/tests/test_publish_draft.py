@@ -29,10 +29,10 @@ setUpModule = publish_draft_case.setUpModule
 
 
 class PageSheet(unittest.TestCase):
-    def test_the_last_input_sets_the_page_that_map_revision_names(self) -> None:
-        from hartops import map_revision
+    def test_the_last_input_sets_the_page_that_title_block_names(self) -> None:
+        from hartops import title_block
 
-        self.assertEqual(map_revision.PAGE_SHEET, PD.INPUTS[-1][1])
+        self.assertEqual(title_block.PAGE_SHEET, PD.INPUTS[-1][1])
 
 
 class DrawingChange(unittest.TestCase):

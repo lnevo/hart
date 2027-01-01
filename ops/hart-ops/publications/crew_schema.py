@@ -304,7 +304,7 @@ def problems(master: dict, industries: dict[str, dict]) -> list[str]:
     out += _jobs(master["jobs"], colors, color_ids, map_ids)
     if {"revision", "effective"} & set(master["schematic"]):
         out.append(
-            "schematic: revision and effective come from the title block (hartops.map_revision); "
+            "schematic: revision and effective come from the title block (hartops.title_block); "
             "leave them out of the master"
         )
     return out
