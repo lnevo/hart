@@ -16,7 +16,7 @@ DOWCHEM-PLST,Mckeesport-PA,Staging,IN,"Dow Chemical (Midland, MI)",mediumblue,Do
 DOWCHEM-PRES,Mckeesport-PA,Staging,IN,"Dow Chemical (Midland, MI)",mediumblue,Dow Chemical
 DOWCHEM-STYR,Mckeesport-PA,Staging,IN,"Dow Chemical (Midland, MI)",mediumblue,Dow Chemical
 FERRELLPI-LPG,Mckeesport-PA,Staging,IN,Ferrellgas pipeline terminal,mediumblue,Ferrellgas pipeline terminal
-MARTINMR-AGGR,Mckeesport-PA,Staging,IN,"Martin Marietta (Clairton, PA)",mediumblue,Martin Marietta
+HANSONAG-AGGR,Mckeesport-PA,Staging,IN,"Hanson Aggregates (Connellsville, PA)",mediumblue,Hanson Aggregates
 MEDUSACE-CEMT,Mckeesport-PA,Staging,IN,"Medusa Cement (Charlevoix, MI)",mediumblue,Medusa Cement
 METALSVC-STEL,Mckeesport-PA,Staging,IN,"Metal Service Co. (Apollo, PA)",mediumblue,Metal Service Co.
 RPCOAL-COAL,Mckeesport-PA,Staging,IN,"R&P Coal (Brady Twp, PA)",mediumblue,R&P Coal
@@ -27,19 +27,19 @@ CALGON-IN,Mckeesport-PA,Staging,IN,"Calgon Corp (Columbus, OH)",mediumblue,Calgo
 CALGON-ACAR,Mckeesport-PA,Staging,OUT,"Calgon Corp (Columbus, OH)",mediumblue,Calgon Corp
 HOUGHTON-ACAR,Mckeesport-PA,Staging,OUT,"Houghton Chemical (Allston, MA)",mediumblue,Houghton Chemical
 METALSVC-MACH,Mckeesport-PA,Staging,OUT,"Metal Service Co. (Apollo, PA)",mediumblue,Metal Service Co.
-OWENSOTT-PRES,Mckeesport-PA,Staging,OUT,"Owens-Illinois (Ottawa, IL)",mediumblue,Owens-Illinois
+OWENS-PRES,Mckeesport-PA,Staging,OUT,"Owens-Illinois (Toledo, OH)",mediumblue,Owens-Illinois
 RYERSON-STG-OUT,Mckeesport-PA,Staging,OUT,Ryerson Steel Service,mediumblue,Ryerson Steel Service
 USSTEELE-COKE,Mckeesport-PA,Staging,OUT,"U.S. Steel Edgar Thomson Works (Braddock, PA)",mediumblue,U.S. Steel Edgar Thomson Works
 ALLEGHEN-SCRP,McKees Rocks-PA,Staging,IN,"Allegheny Ludlum (Brackenridge, PA)",orange,Allegheny Ludlum
 ALLEGHEN-SLAB,McKees Rocks-PA,Staging,IN,"Allegheny Ludlum (Brackenridge, PA)",orange,Allegheny Ludlum
 ALLEGHEN-STEL,McKees Rocks-PA,Staging,IN,"Allegheny Ludlum (Brackenridge, PA)",orange,Allegheny Ludlum
-EXXONCH-MMA,McKees Rocks-PA,Staging,IN,"Exxon Chemical (Bayonne, NJ)",orange,Exxon Chemical
+ROHMHAAS-MMA,McKees Rocks-PA,Staging,IN,"Rohm and Haas (Deer Park, TX)",orange,Rohm and Haas
 FERRELLGA-LPG,McKees Rocks-PA,Staging,IN,"Ferrellgas Co (Taneytown, MD)",orange,Ferrellgas Co
 GENLCHEM-HCLA,McKees Rocks-PA,Staging,IN,"General Chemical (Parsippany, NJ)",orange,General Chemical
 GENLC-PHOS-MR,McKees Rocks-PA,Staging,IN,"General Chemical (Parsippany, NJ)",orange,General Chemical
-HILLMAN-COAL,McKees Rocks-PA,Staging,IN,"Hillman Coal (Canton Twp, PA)",orange,Hillman Coal
+EIGHTYFO-COAL,McKees Rocks-PA,Staging,IN,"Eighty Four Mining (Eighty Four, PA)",orange,Eighty Four Mining
 HOUGHTON-CAUS,McKees Rocks-PA,Staging,IN,"Houghton Chemical (Allston, MA)",orange,Houghton Chemical
-KOSMOSCE-CEMT,McKees Rocks-PA,Staging,IN,"Kosmos Cement (Canton, OH)",orange,Kosmos Cement
+KOSMOSCE-CEMT,McKees Rocks-PA,Staging,IN,"Kosmos Cement (Louisville, KY)",orange,Kosmos Cement
 LEHIGHCE-CEMT,McKees Rocks-PA,Staging,IN,"Lehigh Cement (Mitchell, IN)",orange,Lehigh Cement
 MCCONWAY-BILL,McKees Rocks-PA,Staging,IN,"McConway & Torley (Pittsburgh, PA)",orange,McConway & Torley
 MICHIGAN-AGGR,McKees Rocks-PA,Staging,IN,"Michigan Limestone (Rogers City, MI)",orange,Michigan Limestone
@@ -51,7 +51,7 @@ BEMIS-PRES,McKees Rocks-PA,Staging,OUT,"Bemis Company (Flemington, NJ)",orange,B
 CLEVWORK-COKE,McKees Rocks-PA,Staging,OUT,"LTV Steel Cleveland Works (Cleveland, OH)",orange,LTV Steel Cleveland Works
 OWENS-PLST-MR,McKees Rocks-PA,Staging,OUT,"Owens-Illinois (Toledo, OH)",orange,Owens-Illinois
 OWENSTOL-PRES,McKees Rocks-PA,Staging,OUT,"Owens-Illinois (Toledo, OH)",orange,Owens-Illinois
-PITTSFOR-SPRG,McKees Rocks-PA,Staging,OUT,"Pittsburgh Forge (McKees Rocks, PA)",orange,Pittsburgh Forge
+PITTSFOR-SPRG,McKees Rocks-PA,Staging,OUT,"Pittsburgh Forgings (Coraopolis, PA)",orange,Pittsburgh Forgings
 UNIVAR-ACAR,McKees Rocks-PA,Staging,OUT,"Univar (Salem, MA)",orange,Univar
 ALLEGHEN-SLAB-MK,Mckeesport-PA,Staging,IN,"Allegheny Ludlum (Brackenridge, PA)",mediumblue,Allegheny Ludlum
 BETHLEHM-PLAT,Mckeesport-PA,Staging,IN,"Bethlehem Steel (Bethlehem, PA)",mediumblue,Bethlehem Steel
@@ -72,8 +72,8 @@ GRAYBAR-TUBE,Mckeesport-PA,Staging,OUT,"Graybar Electric (St. Louis, MO)",medium
 HEINZ-PHOS,Mckeesport-PA,Staging,OUT,"Heinz (Pittsburgh, PA)",mediumblue,Heinz
 HEINZ-TINP,Mckeesport-PA,Staging,OUT,"Heinz (Pittsburgh, PA)",mediumblue,Heinz
 HOLCIM-CEMT,Mckeesport-PA,Staging,OUT,"Holcim (Buffalo, NY)",mediumblue,Holcim
-KNOUSE-CEMT,Mckeesport-PA,Staging,OUT,"Knouse Foods (Orrtanna, PA)",mediumblue,Knouse Foods
-KNOUSE-IGAS,Mckeesport-PA,Staging,OUT,"Knouse Foods (Orrtanna, PA)",mediumblue,Knouse Foods
+FRANKBRY-CEMT,Mckeesport-PA,Staging,OUT,"Frank Bryan (Pittsburgh, PA)",mediumblue,Frank Bryan
+SIMPLOT-FRZN,Mckeesport-PA,Staging,IN,"J.R. Simplot (Caldwell, ID)",mediumblue,J.R. Simplot
 MCCONWAY-SCRP,Mckeesport-PA,Staging,OUT,"McConway & Torley (Pittsburgh, PA)",mediumblue,McConway & Torley
 OWENSTOL-PLST,Mckeesport-PA,Staging,OUT,"Owens-Illinois (Toledo, OH)",mediumblue,Owens-Illinois
 PENELEC-LAMP,Mckeesport-PA,Staging,OUT,"Penelec (Erie, PA)",mediumblue,Penelec
@@ -96,10 +96,10 @@ CARPENTR-SBAR,McKees Rocks-PA,Staging,OUT,"Carpenter Steel (Reading, PA)",orange
 GE-PHOS,McKees Rocks-PA,Staging,OUT,"GE (Bridgeville, PA)",orange,GE
 GIANTEAG-MEAT,McKees Rocks-PA,Staging,OUT,"Giant Eagle (Pittsburgh, PA)",orange,Giant Eagle
 HOUGH-ACAR-MR,McKees Rocks-PA,Staging,OUT,"Houghton Chemical (Allston, MA)",orange,Houghton Chemical
-KNOUSE-IGAS-MR,McKees Rocks-PA,Staging,OUT,"Knouse Foods (Orrtanna, PA)",orange,Knouse Foods
+MONTEVER-FRZN,McKees Rocks-PA,Staging,OUT,"Monteverde's (Crafton, PA)",orange,Monteverde's
 MCCONWAY-STG-MR,McKees Rocks-PA,Staging,OUT,"McConway & Torley (Pittsburgh, PA)",orange,McConway & Torley
 RYERSON-STG-MR,McKees Rocks-PA,Staging,OUT,Ryerson Steel Service,orange,Ryerson Steel Service
-OWENS-PRES-MR,McKees Rocks-PA,Staging,OUT,"Owens-Illinois (Ottawa, IL)",orange,Owens-Illinois
+OWENS-PRES-MR,McKees Rocks-PA,Staging,OUT,"Owens-Illinois (Toledo, OH)",orange,Owens-Illinois
 STDFORGE-BILL,McKees Rocks-PA,Staging,OUT,Standard Forged Products (McKees Rocks-PA),orange,Standard Forged Products
 SHARON-FORG,McKees Rocks-PA,Staging,OUT,"Sharon Steel (Farrell, PA)",orange,Sharon Steel
 UNIVSS-SLAB,McKees Rocks-PA,Staging,OUT,"Universal Stainless & Alloy (Bridgeville, PA)",orange,Universal Stainless & Alloy

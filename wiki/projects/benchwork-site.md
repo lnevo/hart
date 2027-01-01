@@ -54,6 +54,7 @@ Push 1 is live (#3782, #3786): the main pages, Home 2, Plants and Railroads, the
 
 1. The owner looks at the pages that went live unseen.
 2. Small ones left from the review: Back closes the picture viewer on Photos; credits in the phone's list view on Photos; a wide drawing cannot be enlarged on a phone; the green benchwork bar's small touch targets.
+3. At the next waybill printing, reprint four shipments with the new names (7 pairs on hand): ARIS-CHEM-IN-ROHMHAAS, ARIS-RESIN-OUT-OI-TOLEDO-CSX, STUK-SPRINGS-OUT-PITTS-FORGE and KOSM-CEMENT-IN-KOSMOS.
 
 ## Known
 
