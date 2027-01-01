@@ -68,6 +68,7 @@ The owner agreed this standard on 2026-12-31. HART's rules today are in [ADR-024
 **Open, for stage 2:**
 
 - A source for odd and even milepost numbers by direction. JMRI's help supports only numbering by milepost.
+- The walk that gives a mast its second head (`facing_on_route`) ignores `no_train`: it stops at any track longer than a train, so a track with that cell could cost a mast its second head. HART has no such row.
 - Whether Signal Mast Logic holds opposing trains apart from siding to siding, as absolute permissive block does.
 
 **What the plan gives and what the owner gives.** The rules read the main line, the interlockings and the longest train. HART lists its main lines in `main_lines.csv` and its interlockings in `interlockings.csv`. The plugin should propose both and let the owner correct them:
