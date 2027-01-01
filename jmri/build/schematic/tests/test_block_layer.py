@@ -71,8 +71,8 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         try:  # one file for every kind of its rows: the splits and the track pieces alike
             split, corners = bdm.split_edges(p, found=found), bdm.corner_blocks_of(self.bands, self.corners)
             _home, posts = bdm.home_and_posts(
-                bdm.mast_plan.Drawn(self.bands, self.joined, found, bdm.LEVELS),
-                bdm.mast_plan.HomeRules(cp_of, corners, set(split.values())),
+                bdm.mast_inputs.drawn(self.bands, self.joined, found, bdm.LEVELS),
+                bdm.Rules(cp_of, bdm.mast_inputs.LONG_CM, corners, frozenset(split.values())),
             )
             return bdm.main_upper_layer(self.bands, found, corners, posts, overrides=p)
         finally:

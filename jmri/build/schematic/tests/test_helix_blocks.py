@@ -68,6 +68,10 @@ class HelixTracks(unittest.TestCase):
     `helix` entry of one plan name, its block "Track <plan name>" by the ordinary rule, and the label drawn for it
     from the plugin's track_labels preference."""
 
+    def test_a_bad_helix_file_is_a_map_error(self):
+        with self.assertRaises(MapError):
+            plan_bands.read_helix_tracks(Path("/nonexistent/plan_overrides.json"))
+
     def test_the_committed_plan(self):
         got = plan_bands.read_helix_tracks()
         self.assertEqual(list(got), ["Helix Outer", "Helix Inner"])  # the main_upper helix map's order

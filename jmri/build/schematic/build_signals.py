@@ -54,8 +54,8 @@ from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 
 if TYPE_CHECKING:
-    from mast_plan import VirtualMast
-    from mast_rule import HomeMast
+    from schematic.mast_plan import VirtualMast
+    from schematic.mast_rule import HomeMast
 
 LEVELS = pd.INPUTS  # plan graph in inputs/, section of signals.json
 SCHEMA = "schematic.signals/1"

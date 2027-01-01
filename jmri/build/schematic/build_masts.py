@@ -11,7 +11,7 @@ SCHEMATIC_REQUIRED=1, set in CI), as the other schematic checks do; a write or -
 
 Every level's mast and head rows are build_device_map.py's (one writer):
 the lower level's by the rule in device_map_as_built_masts.py, main and upper's in
-build_device_map.build, both through the one mast process (mast_plan.plan). This script writes masts.csv from those
+build_device_map.build, both through the one mast process (schematic.mast_plan). This script writes masts.csv from those
 rows (file_rows, one transform; the file's rules are hartlib.layout.level_masts), with the plan facts
 (level_masts.PLAN_FIELDS: where the drawing puts each mast) of the lower level's masts, which it reads from the same
 plan (device_map_as_built_masts.lower_level_masts over the device master's rows). It stops when the master's lower level

@@ -95,7 +95,7 @@ Naming rules (ADR-005 grammar, LCOS conventions):
 - Detection on the main line only: main-route tracks and the OS blocks of control point
   switches get a planned detector; yard and industry tracks and the OS blocks of switches in no control point
   get none (their virtual sensor stays, NO_DETECTOR).
-- Masts: the one mast process every level uses (mast_plan.plan; plan_masts): home masts,
+- Masts: the one mast process every level uses (the plugin's schematic.mast_plan.plan; plan_masts): home masts,
   intermediates, and virtual masts (hidden, IF$vsm, ordinals from 2001 on main and 3001 on upper) only where a
   visible mast's route reaches a buffer stop first. What follows is the home mast rule as it stands here.
 - Home signals: one mast where each track from outside a control point meets one of its switches; none on spurs
@@ -118,7 +118,7 @@ Naming rules (ADR-005 grammar, LCOS conventions):
   name, a helix block by its name, a track by its end switches). The JMRI names stay virtual: freezing fixes the
   wiring only.
 - Hand lists keyed by end switches (block_overrides.csv, with a level column, and wiring.csv's main and upper detectors; running track and
-  exit dwarfs are rules, mast_rule.running_tracks and signalled_spurs): columns switch_a,
+  exit dwarfs are rules, schematic.mast_rule's running_tracks and signalled_spurs): columns switch_a,
   switch_b (the owner's switch numbers, lower first; switch_b blank for a spur, whose other end is a
   bumper), `parallel` (1, 2 in plan_tracks.plan_order, only where two tracks run between the same switches) and, in the pins,
   `half` (1, 2: a balloon loop or split track, half 1 at the lower-numbered switch). Each row is resolved to the
@@ -150,12 +150,13 @@ hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS and the pinned plugin
 import block_override_rows  # noqa: E402  OVERRIDES_NAME
 import device_map_as_built_masts  # noqa: E402  the lower level's mast and head rows
-import mast_plan  # noqa: E402  the one mast process for every level
+import mast_inputs  # noqa: E402
 import plan_bands  # noqa: E402  band_level
 from map_error import MapError  # noqa: E402
 from plan_bands import band_levels, read_helix_tracks  # noqa: E402,F401  callers read them from this module too
-from schematic import block_layer  # noqa: E402  the one block process for every level
+from schematic import block_layer, mast_plan  # noqa: E402  the one block and the one mast process for every level
 from schematic.core import SchematicError  # noqa: E402
+from schematic.mast_rule import Rules  # noqa: E402
 from schematic.plan_tracks import Track  # noqa: E402
 from strand_records import LowerLevelMapError  # noqa: E402
 from hartlib.layout import (  # noqa: E402,F401  facts, the master
@@ -373,17 +374,11 @@ def plan_masts(drawing: Drawing, found: list[Track], cp_of: Mapping[str, str]) -
     bands, joined, corners = drawing
     corner_blocks = corner_blocks_of(bands, corners)
     split = split_edges(found=found)
-    home, posts = home_and_posts(
-        mast_plan.Drawn(bands, joined, found, LEVELS),
-        mast_plan.HomeRules(cp_of, corner_blocks, set(split.values())),
-    )
+    drawn = mast_inputs.drawn(bands, joined, found, LEVELS)
+    rules = Rules(cp_of, mast_inputs.LONG_CM, corner_blocks, frozenset(split.values()))
+    home, posts = home_and_posts(drawn, rules)
     lay = main_upper_layer(bands, found, corner_blocks, posts)
-    got = mast_plan.plan(
-        mast_plan.Drawn(bands, joined, found, LEVELS),
-        mast_plan.HomeRules(cp_of, corner_blocks, set(split.values())),
-        mast_plan.Blocks(lay.bands, lay.cm),
-        home=home,
-    )
+    got = mast_plan.plan(drawn, rules, lay, mast_inputs.NAMING, home=home)
     for m in got["home"]:
         m["facing"] = m["track"]
     return Planned(got, corner_blocks, set(split.values()), lay)

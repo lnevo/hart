@@ -32,8 +32,8 @@ import hartlib.root
 
 hartlib.root.use("jmri/build/schematic")
 import build_main_route as main_route
-import direction_breaks
 import le_common as lc
+import plan_directions
 import plan_source
 import plan_switches
 import publish_draft as pd
@@ -275,7 +275,7 @@ def pieces_of(block_ids: Iterable[str]) -> Counter[str]:
 
 
 def switch_rails(nodes: Mapping[str, Mapping[str, Any]]) -> dict[str, int]:
-    """{element: +1 or -1} of the plan's switches, the sign direction_breaks.solve gives each: its leg's side times it
+    """{element: +1 or -1} of the plan's switches, the sign plan_directions.solve gives each: its leg's side times it
     is +1 for a train that leaves by the leg eastward."""
     at = {(*node["xy"], node["z"]): element for element, node in nodes.items()}
     rails = {}
@@ -284,7 +284,7 @@ def switch_rails(nodes: Mapping[str, Mapping[str, Any]]) -> dict[str, int]:
         opts = layer_files.merged(pd.DATA, main=False)[sheet] | {"main_route": None}
         if sheet == "main_upper":
             opts["main_route"] = main_route.route(main_route.Plan(g, node_ref), main_route.read_lines(sheet))
-        for n, rail in direction_breaks.solve(sheet, g, opts, direction_breaks.read(sheet)).items():
+        for n, rail in plan_directions.solve(sheet, g, opts).items():
             node = g["nodes"][n]
             if element := at.get((*node["xy"], node["z"])):
                 rails[element] = rail

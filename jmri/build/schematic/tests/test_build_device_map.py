@@ -302,13 +302,9 @@ class Output(unittest.TestCase):
                     self.assertTrue(x["jmri_name"])
         self.assertEqual(len(set(occ.values())), len(occ))
 
-    def test_apb_intermediates_are_numbered_from_the_milepost(self):
-        """An intermediate signal takes the milepost's number, odd westbound and even eastbound; the main level has
-        no line block split at a turnback, so none of its masts is one."""
+    def test_the_main_level_has_no_apb_intermediates(self):
+        """No line block of it is split at a turnback."""
         self.assertEqual([x["user_name"] for x in rows() if x["comment"].endswith(" | intermediate")], [])
-        self.assertEqual([BD.mast_plan.signal_number(8.49, w, "A") for w in (True, False)], [85, 84])
-        self.assertEqual([BD.mast_plan.signal_number(9.19, w, "B") for w in (True, False)], [91, 92])
-        self.assertEqual([BD.mast_plan.signal_number(9.2, w, "B") for w in (True, False)], [93, 92])
 
     def test_virtual_names(self):
         self.assertEqual(
