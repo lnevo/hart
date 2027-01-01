@@ -10,7 +10,7 @@ The status portal (www.hartrailroad.com/status/work/) and the admin pages show t
 | Code quality | `v3` | yes |
 | Data | `v2-repo` | yes |
 | Website UX | `v2-nightly` | yes, from 2026-12-27 |
-| Agent experience | `v4` | yes, scored since 2026-12-28 |
+| Agent experience | `v5` | yes, scored since 2026-12-28 |
 | Lean factory (counts) | `counts-v2` | yes |
 
 ## The nightly run
@@ -87,13 +87,14 @@ Back from 2026-12-27 (owner) to show how well agents are managed and how easy th
 
 - `factory/agent/report_cards_ax.py` reads this Mac's own logs of the last 24 hours, so it covers Mac sessions only. Only numbers, model names, skill names and guard rule ids leave the Mac.
 - Scored without a first week of numbers only, on targets that need no owner approval (owner, 2026-12-28). The pages say "no score yet" until the first scored night. The last old score, A 9.556 of 2026-12-24, stays only as an old point in the history; label `v3` starts a new line.
+- Opening a web page with the built-in `web-fetch` helper loses nothing (owner, 2027-01-01): agents have no other way to read one. `v4` counted it as a launch without a named agent, so `v5` starts a new line.
 - Two areas of three measures, so each measure weighs the same. The targets say what good looks like and were not fitted to the first readings. Points between two targets are worked out in a straight line; the full tables are in the rubric.
 - A source that cannot be read, or with over 1% of its rows in an unknown shape, shows as not measured.
 
 | Area | Measure | How it is counted | 10 points | 8 points | Why this target |
 |---|---|---|---|---|---|
 | Agents managed well | Helpers that finish | The last reply is a hand-back or an end of turn; workflow helpers and running ones are left out | 99% | 95% | A helper that stops halfway loses its work; 1 in 100 leaves room for one stopped on purpose |
-| Agents managed well | Launches with a named agent | Agents of `.claude/agents/`; the code-review skill's own helpers are left out and counted apart | 90% | 80% | The named agent that fits is the rule; about 1 job in 10 fits none |
+| Agents managed well | Launches with a named agent | Agents of `.claude/agents/`; the code-review skill's own helpers and the web page reader (`web-fetch`) are left out and counted apart | 90% | 80% | The named agent that fits is the rule; about 1 job in 10 fits none |
 | Agents managed well | Sessions whose context reached 85% | Each session's highest context reading | 0% | 5% | A session should hand off or clear before it is that full |
 | Work made easy | `make ready` runs not stopped by the tool itself | A run that fails at start, commit, merge or push counts against it, also when it refuses a wrong argument or meets a merge conflict; a red check or test does not | 99% | 95% | Every agent ships through it, so its own steps should almost never send one back |
 | Work made easy | Session start hooks | Median seconds per session, all hooks added up | 2 s | 5 s | Every session pays this before any work, so it should be hardly noticed |
