@@ -7,6 +7,7 @@ from typing import Any
 
 import build_device_map as bdm
 from schematic import plan_tracks
+from schematic.core import SchematicError
 from hartlib.layout import devices, drawing_keys, level_devices, permanent_numbers
 from hartlib.core import paths as core_paths
 from hartlib.core.files import read_bytes
@@ -89,8 +90,8 @@ def _name_halves(out: Bands, keys: drawing_keys.Keys, bl: ModuleType) -> None:
         if not bdm.band_level(title):
             continue
         try:
-            halves = bdm.loop_halves(band, plan_tracks.runs)
-        except bdm.MapError as exc:
+            halves = bdm.loop_halves(band)
+        except (bdm.MapError, SchematicError) as exc:
             raise CatsPanelError(f"{title}: {exc}") from exc
         for sid, half in halves.items():
             band["strands"][sid]["loop_half"] = half

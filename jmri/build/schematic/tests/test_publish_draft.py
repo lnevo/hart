@@ -177,7 +177,7 @@ class SignalsCheck(unittest.TestCase):
                 self.bs.pd.REPO = real
 
     def test_a_loop_mast_names_the_leg_of_its_half(self) -> None:
-        """The 107 Loop's halves: Loop 1 leaves from leg B, Loop 2 from leg C (mast_rule.LOOP_HALF); a loop edge's
+        """The 107 Loop's halves: Loop 1 leaves from leg B, Loop 2 from leg C (block_layer.LOOP_HALF); a loop edge's
         rows must name one of its legs, other rows none."""
         self.assertEqual((self.bs.loop_leg("Track 107 Loop 1"), self.bs.loop_leg("Track 107 Loop 2")), ("B", "C"))
         with self.assertRaisesRegex(self.bs.SignalsError, "not one of its halves"):

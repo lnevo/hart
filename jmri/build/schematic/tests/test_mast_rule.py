@@ -165,25 +165,5 @@ class HelixTracks(unittest.TestCase):
             plan_bands.read_helix_tracks(Path("/nonexistent/plan_overrides.json"))
 
 
-class BlockOverrideRows(unittest.TestCase):
-    """block_override_rows.resolve_track: a row's end switches and parallel name one track, or the reason."""
-
-    def test_a_row_names_one_track_or_says_why_not(self):
-        import block_override_rows as bor
-
-        found = [
-            track("Track 1-3 1", (("sw", "1"), ("sw", "3")), [("A", "B"), ("C", "A")]),
-            track("Track 1-3 2", (("sw", "1"), ("sw", "3")), [("A", "C"), ("C", "B")]),
-        ]
-        row = {"switch_a": "1", "switch_b": "3", "parallel": "2"}
-        self.assertIs(bor.resolve_track(row, found), found[1])
-        row = {"switch_a": "1", "switch_b": "3", "parallel": ""}
-        self.assertIsNone(bor.resolve_track(row, found))
-        self.assertIn("give parallel", row["problem"])
-        row = {"switch_a": "5", "switch_b": "7", "parallel": ""}
-        self.assertIsNone(bor.resolve_track(row, found))
-        self.assertIn("no track runs Switch 5 to Switch 7", row["problem"])
-
-
 if __name__ == "__main__":
     unittest.main()

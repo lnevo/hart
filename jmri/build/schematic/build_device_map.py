@@ -40,7 +40,7 @@ Outputs:
   a physical device is swapped in by this mapping alone, so no JMRI name ever comes from a draft address or from
   drawing order. Placeholder user names change when the owner names the levels.
 
-Blocks: one block process for every level (block_layer.py): OS
+Blocks: one block process for every level (schematic.block_layer, the plugin's): OS
 blocks, track blocks, halves (block_overrides.csv kind split, every level: the lower level's K-1 and K-2), helix blocks
 named through plan_overrides.json, and parts (the device master's part_of: a piece of track inside another block, by the
 rule or block_overrides.csv). The lower level's rows: device_map_as_built.py.
@@ -91,8 +91,7 @@ Naming rules (ADR-005 grammar, LCOS conventions):
   points facing it, the OS block at its other end (the block boundary is at the mast). On main and upper a part is
   still a JMRI block and layout block of its own, drawn on the panel, whose occupancy sensor is its OS block's
   (hartlib.layout.tables_build.master_beans): no occupancy row or detector of its own. A double crossover's link is part of the corner
-  block of its leg; a part's row is on the level of its OS block's row (127-131 2, drawn on the upper band, in the
-  main level's OS Switch 127).
+  block of its leg; a part's row is on the level of its OS block's row.
 - Detection on the main line only: main-route tracks and the OS blocks of control point
   switches get a planned detector; yard and industry tracks and the OS blocks of switches in no control point
   get none (their virtual sensor stays, NO_DETECTOR).
@@ -123,7 +122,7 @@ Naming rules (ADR-005 grammar, LCOS conventions):
   switch_b (the owner's switch numbers, lower first; switch_b blank for a spur, whose other end is a
   bumper), `parallel` (1, 2 in plan_tracks.plan_order, only where two tracks run between the same switches) and, in the pins,
   `half` (1, 2: a balloon loop or split track, half 1 at the lower-numbered switch). Each row is resolved to the
-  generated track at build time (block_override_rows.resolve_track), so a renumber moves rows with their tracks; a pair that
+  generated track at build time (plan_tracks.find_track), so a renumber moves rows with their tracks; a pair that
   matches no track, or two tracks with no `parallel`, stops the build naming the file, line and candidates. A pin on a
   helix block gives the owner's block name instead (no switches).
 - DCC addresses (device_map_addresses): the one devices_field.csv records, else the one the switch has, else the next
@@ -149,14 +148,13 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS and the pinned plugin
-import block_layer  # noqa: E402  the one block process for every level
 import block_override_rows  # noqa: E402  OVERRIDES_NAME
 import device_map_as_built_masts  # noqa: E402  the lower level's mast and head rows
 import mast_plan  # noqa: E402  the one mast process for every level
 import plan_bands  # noqa: E402  band_level
 from map_error import MapError  # noqa: E402
 from plan_bands import band_levels, read_helix_tracks  # noqa: E402,F401  callers read them from this module too
-from schematic import plan_tracks  # noqa: E402
+from schematic import block_layer  # noqa: E402  the one block process for every level
 from schematic.core import SchematicError  # noqa: E402
 from schematic.plan_tracks import Track  # noqa: E402
 from strand_records import LowerLevelMapError  # noqa: E402
@@ -190,7 +188,6 @@ from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: ca
     as_built_wires,
     frozen_wires,
     helix_pins,
-    loop_placeholder,
     read_mast_nodes,
     read_switch_nodes,
     read_places,
@@ -234,7 +231,6 @@ from device_map_schematic import (  # noqa: E402,F401  the drawing's tracks; re-
     helix_tracks,
     home_and_posts,
     half_blocks,
-    LayerMarks,
     TrackNaming,
     labels_by_level,
     line_role,
@@ -244,7 +240,6 @@ from device_map_schematic import (  # noqa: E402,F401  the drawing's tracks; re-
     overrides_keys,
     read_pins,
     split_edges,
-    split_tracks,
     lower_level_layer,
     xover_corners,
 )
@@ -258,7 +253,6 @@ from device_map_records import (  # noqa: E402,F401  build()'s records; re-expor
     MapOutput,
     MasterCells,
     PlacedMast,
-    Runs,
     Supplied,
     VirtualNames,
     VisibleMast,
@@ -376,14 +370,14 @@ def plan_masts(drawing: Drawing, found: list[Track], cp_of: Mapping[str, str]) -
     """The one mast process over this level's block layer (main_upper_layer) and the owner's block splits. Each
     home mast gains `facing`, the block of the track it faces (its track's: a part is a JMRI block of its own).
     MapError on a double crossover with no corners given."""
-    bands, joined, runs, corners = drawing
+    bands, joined, corners = drawing
     corner_blocks = corner_blocks_of(bands, corners)
     split = split_edges(found=found)
     home, posts = home_and_posts(
         mast_plan.Drawn(bands, joined, found, LEVELS),
         mast_plan.HomeRules(cp_of, corner_blocks, set(split.values())),
     )
-    lay = main_upper_layer(bands, runs, found, LayerMarks(split, corner_blocks, posts))
+    lay = main_upper_layer(bands, found, corner_blocks, posts)
     got = mast_plan.plan(
         mast_plan.Drawn(bands, joined, found, LEVELS),
         mast_plan.HomeRules(cp_of, corner_blocks, set(split.values())),
@@ -420,7 +414,7 @@ class Started(NamedTuple):
 
 
 def _start(drawing: Drawing, inputs: MapInputs, given: Supplied) -> Started:
-    bands, joined, _runs, _corners = drawing
+    bands, joined, _corners = drawing
     helix = helix_tracks() if given.helix is None else given.helix
     places = read_places() if given.places is None else given.places
     by_level = labels_by_level(bands)
@@ -563,9 +557,9 @@ def master_outputs(
     again (a block with no plan length: its last mast rows are kept, and main stops after the write). MapError,
     DevicesError (a FactsError) as those stop."""
     held = [] if held is None else held
-    bands, joined, runs, _corners = drawing
+    bands, joined, _corners = drawing
     f = files or device_files()
-    lower_level = lower_level_generated_rows(bands, joined, runs, f)
+    lower_level = lower_level_generated_rows(bands, joined, f)
     owned, made = owned_rows([*out.rows, *lower_level_switch_rows(f)], [*out.parts, *lower_level], f)
     check_lower_level_bindings(owned, made)
     check_switch_ids(r for r in owned if r["level"] == str(LOWER_LEVEL))
@@ -574,7 +568,7 @@ def master_outputs(
     try:
         every += [
             device_writes.master_row(o, WRITER)
-            for o in device_map_as_built_masts.lower_level_masts(SolvedSheet(bands, joined, runs), every, f)["rows"]
+            for o in device_map_as_built_masts.lower_level_masts(SolvedSheet(bands, joined), every, f)["rows"]
         ]
     except MissingLengths as exc:
         # a new lower level block has no plan length yet: write the rows (plan_lengths.py needs them) with the lower
@@ -642,7 +636,7 @@ def solve() -> Drawing:
 
     _sheet, le_mod, _core = bl.plugin()
     bands, opts = bl.schematic()
-    return Drawing(bands, le_mod.partners(bands), plan_tracks.runs, dx_corners(bands, le_mod, opts))
+    return Drawing(bands, le_mod.partners(bands), dx_corners(bands, le_mod, opts))
 
 
 # ---------------------------------------------------------------- the run

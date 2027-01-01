@@ -7,7 +7,6 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-import block_layer
 from block_override_rows import OVERRIDES_NAME
 from device_map_inputs import (
     PINS,
@@ -35,7 +34,7 @@ from device_map_rows import Device, Wired, check_unique, device_row, owner_over
 from device_map_schematic import builder, helix_tracks, line_role, lower_level_layer
 from hartlib.layout import device_ids, devices, layer_files, level_devices, railroad
 from map_error import MapError
-from block_layer import Runs
+from schematic import block_layer
 from schematic.plan_tracks import Bands, Joined
 
 natural = railroad.natural
@@ -75,11 +74,11 @@ class AsBuiltBlocks(NamedTuple):
 
 
 def lower_level_generated_rows(
-    bands: Bands, joined: Joined, runs: Runs, files: devices.Files, sources: LowerLevelSources = LowerLevelSources()
+    bands: Bands, joined: Joined, files: devices.Files, sources: LowerLevelSources = LowerLevelSources()
 ) -> list[MasterCells]:
     """The lower level's block, part, occupancy and spare rows as generated, for owned_rows: its drawn blocks on
     wiring.csv's detectors."""
-    lay, bi, _found = lower_level_layer(bands, joined, runs, sources.exceptions)
+    lay, bi, _found = lower_level_layer(bands, joined, sources.exceptions)
     trials, ids = lower_level_keys(bands[bi][1], lay, bi)
     helix = helix_tracks()
     helix_map = layer_files.read("plan_overrides", "main_upper", builder().OVERRIDES.parent).get("helix", {})

@@ -13,8 +13,8 @@ sheet (`lower`, `main_upper`, the input names in `publish_draft.INPUTS`). The pl
 (schematic-maps 0.1.49); `plan_overrides.json` holds only the owner's hand edits, and what the three builders write lives in `plan_generated.json` (same sections, T6b); `preferences.json` is split the same way, with the lower level's generated `detail_sheets` in `preferences_generated.json`: `layer_files.merged` is the view every output is drawn from (hand values win), and `layer_files.view` gives the plugin a merged folder under the shared cache; every hart script reads and writes them through `hartlib.layout.layer_files`, which keeps the JSON
 format in one place and stops on a missing section or an old `<sheet>.<kind>.json` left beside the file.
 
-**One block process (level unification step 5 parts 1 and 2, owner 2026-11-20):** `jmri/build/schematic/block_layer.py` makes
-the block layer of every level from the drawing: an OS block per switch (a single crossover's halves each their own,
+**One block process (level unification step 5 parts 1 and 2, owner 2026-11-20):** the schematic-maps plugin's
+`schematic/block_layer.py` makes the block layer of every level from the drawing (`device_map_schematic.py` gives it HART's names, overrides and masts): an OS block per switch (a single crossover's halves each their own,
 `block_overrides.csv` kind `crossover_half`: lower level 7, 23 and 35 by their own detectors; the main level has no crossover since plan 5.6I, and one there would be virtual, keyed by the plan letter of the half's switch, block ID `os:<n>:A` or `os:<n>:B`, named OS
 Switch <n>a and <n>b, half a keeping the switch's numbers in `block_numbering.csv`. Owner, 2026-11-28: "crossovers
 need at least two blocks to set up properly", and a double crossover four, one per corner, as 225's OS Switch
@@ -29,8 +29,8 @@ the lower level helix ends and the main_upper `helix` map, read by `hartlib.layo
 `hartlib.layout.devices.OUT_OF_MAPS`). That is the standard way to put a short piece in an OS
 block. The rule, on every level: a track between two switches under 50 cm (`LINK_CM`) is part of the lower-numbered
 switch's OS block (at a double crossover, the corner block of its leg), but where a home mast stands at a switch's
-points facing it, part of the OS block at its other end, so the block boundary is at the mast (`block_layer
-.masted_block`; a mast at both ends stops the build). On every level a part is a JMRI block, layout block and
+points facing it, part of the OS block at its other end, so the block boundary is at the mast (`block_pieces
+.link_block`; a mast at both ends stops the build). On every level a part is a JMRI block, layout block and
 track on the panel whose occupancy sensor is its OS block's (owner, 2026-11-20; today the main level has 10, the lower level 14).
 Every level's carry their bean names in their rows: main and upper's, like their other blocks, IB:C3:<n> and
 ILB<1000 + n> from `block_numbering.csv` (`hartlib.layout.block_numbering`, naming-layers step 8); the lower level's
@@ -48,7 +48,7 @@ until its ttlSize and drops the pair). `data/schematic/block_overrides.csv` (a `
 at its turnback, the owner's choice, not a rule), kind `track` (the wiring facts where the wiring says otherwise:
 13-15 in OS 15, 23-31 in OS 31, 35-37 in 35a, a part per end for 1-3 and 35-39; `inside` yes on a track row keeps
 the piece inside its OS block) and kind `crossover_half` (the crossover halves with detectors of their own).
-`hartlib.layout.hand_lists.read_block_overrides` reads it (through `block_override_rows.read_block_overrides`, naming-layers step 6) and checks every row's shape for its kind, naming the file and line; it
+`hartlib.layout.hand_lists.read_block_overrides` reads it (through `block_override_rows.read_overrides`, which gives the rows to the plugin) and checks every row's shape for its kind, naming the file and line; it
 replaced `block_exceptions.csv` and `block_splits.csv` (2026-11-21). What a reader sees for a track can differ from its
 plan name: `preferences.json[main_upper]` `track_labels` (the schematic-maps plugin's sheet-wide preference, since
 plugin 0.1.50; keyed by the lower level helix block's ID, which the merged view names) can map a plan name to the label drawn; none is set since 2026-12-28 (owner), so the helix tracks print Helix Outer and Helix Inner. The plugin draws it on every output it makes: the schematic and station sheets (helix letters
@@ -100,7 +100,7 @@ file names stops: rename or remove the field row. `split_store.py` writes only t
 way (10 links). Block lengths: JMRI's block takes the operating length on every level, the measured length in
 `block_lengths_measured.csv` (`infer_block_lengths.py`) where there is one, else `block_lengths.csv`'s `plan_in`
 (`plan_lengths.py`); the drawings, masts and signals take the plan length only (`hartlib.layout.block_lengths`, ADR-039 lane L8). Pinned by
-`tests/test_block_layer.py`.
+`tests/test_block_layer.py` and the plugin's own.
 
 ## Run
 

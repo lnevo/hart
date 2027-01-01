@@ -16,6 +16,7 @@ from device_map_mast_records import BlockNames, RuleError, Seqs, SolvedSheet, Lo
 from hartlib.layout import layer_files, level_masts, railroad
 from mast_plan import Intermediate, MastPlan
 from mast_rule import HomeMast
+from schematic.block_overrides import split_edges
 from schematic.plan_tracks import Band, Leg
 
 VIRTUAL_KIND = "one-low"
@@ -216,7 +217,7 @@ def plan(
     (`no_train`, railroad.no_train_pairs). RuleError when the layer's band is not the lower level band `sheet` holds."""
     import device_map_schematic as dms
 
-    bands, joined, _runs = sheet
+    bands, joined = sheet
     band = layer.band
     inside = {sid: [layer.parts.get(b, b) for b in held] for sid, held in layer.names["blocks"].items()}
     names = {"os": layer.names["os"], "blocks": inside}
@@ -231,7 +232,7 @@ def plan(
         mast_plan.Drawn(bands, joined, found, levels()),
         mast_plan.HomeRules(
             locks,
-            split=block_override_rows.read_block_splits(dms.block_overrides(), found, levels()),
+            split=set(split_edges(found, levels(), block_override_rows.read_overrides(dms.block_overrides())).values()),
             no_train=no_train,
         ),
         mast_plan.Blocks({bi[0]: names}, layer.cm),

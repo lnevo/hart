@@ -14,7 +14,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
-import block_layer  # noqa: E402  the block layer
 from device_map_inputs import Places  # noqa: E402
 from device_map_nodes import Nodes  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
@@ -22,7 +21,7 @@ from hartlib.layout import wiring  # noqa: E402
 from hartlib.layout.hand_lists import MastNode  # noqa: E402
 from mast_plan import Intermediate, VirtualMast  # noqa: E402  the plan's masts
 from mast_rule import HomeMast  # noqa: E402
-from block_layer import Runs  # noqa: E402
+from schematic import block_layer  # noqa: E402
 from schematic.plan_tracks import Bands, Joined, Track  # noqa: E402
 
 Layer = Literal["turnout", "fb", "block", "occupancy", "mast", "head"]  # a device-map row's layer
@@ -170,9 +169,8 @@ class MapOutput(NamedTuple):
 
 class Drawing(NamedTuple):
     """The solved main and upper drawing build() and master_outputs read: the plugin's bands, their connector
-    partners, the runs function and the double crossovers' corners (dx_corners)."""
+    partners and the double crossovers' corners (dx_corners)."""
 
     bands: Bands
     joined: Joined
-    runs: Runs
     corners: dict[str, dict[str, str]]

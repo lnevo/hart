@@ -51,6 +51,7 @@ from hartlib.layout.levels import MAIN_UPPER  # noqa: E402
 import build_device_map as bdm  # noqa: E402
 import build_layout_le as bl  # noqa: E402
 from schematic import plan_tracks  # noqa: E402
+from schematic.block_layer import half_name  # noqa: E402
 from schematic.core import SchematicError  # noqa: E402
 
 PORTS = re.compile(r"^Node: (\d+) (Turnout|Sensor|Signal): (\d+)((?: \| (?:OU|IN): \d+ Ports: [\d,]+)+)$")
@@ -92,10 +93,10 @@ def device_rows(path: Path | None = None) -> list[dict[str, str]]:
 def track_keys(found: list[dict[str, Any]] | None = None) -> dict[str, TrackKey]:
     """{block name: {switch_a, switch_b, parallel, half}} of every main and upper track block, as
     build_device_map.read_pins resolves them: the track's end switches (plan_tracks.track_key, lower first), `parallel`
-    when two tracks share them (1, 2 in plan_tracks.plan_order, as resolve_track reads them back), `half` for a
+    when two tracks share them (1, 2 in plan_tracks.plan_order, as plan_tracks.find_track reads them back), `half` for a
     balloon loop's or a split track's halves."""
     found = bdm.named_tracks() if found is None else found
-    split = bdm.split_tracks(found=found)
+    split = set(bdm.split_edges(found=found).values())
     by_key: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
     for t in found:
         key = plan_tracks.track_key(t)
@@ -107,7 +108,7 @@ def track_keys(found: list[dict[str, Any]] | None = None) -> dict[str, TrackKey]
         for i, t in enumerate(same, 1):
             halves = (1, 2) if (t["loop"] or t["name"] in split) else (None,)
             for half in halves:
-                out[bdm.loop_placeholder(t["name"], half)] = dict(
+                out[half_name(t["name"], half)] = dict(
                     switch_a=a, switch_b=b, parallel=str(i) if len(same) > 1 else "", half=str(half or "")
                 )
     return out

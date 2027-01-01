@@ -27,9 +27,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
-import mast_rule  # noqa: E402  LOOP_HALF
 import block_override_rows  # noqa: E402
-from device_map_inputs import PINS, UID, loop_placeholder  # noqa: E402
+from device_map_inputs import PINS, UID  # noqa: E402
 from device_map_level_keys import helix_ends, line_cp, part_row  # noqa: E402
 from device_map_nodes import DetectorInput, Nodes  # noqa: E402
 from device_map_records import DeviceMapRow, Group, MapBuild, MasterCells, cells  # noqa: E402
@@ -38,6 +37,7 @@ from device_map_schematic import half_blocks, line_role  # noqa: E402
 from hartlib.layout import device_ids, devices, level_devices, names  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from map_error import MapError  # noqa: E402
+from schematic.block_layer import LOOP_HALF, half_name  # noqa: E402
 from schematic.plan_tracks import Track  # noqa: E402
 
 VIRTUAL_TURNOUT = level_devices.TURNOUT_PREFIX  # + switch number: the internal turnout the panels and desks use
@@ -428,7 +428,7 @@ def track_rows(st: MapBuild) -> None:
         if t["name"] in st.lay.parts:  # a link inside an OS block: its part row, no block or detector
             continue
         split = t["name"] in st.split_names
-        for half in sorted(mast_rule.LOOP_HALF.values()) if (t["loop"] or split) else [None]:
+        for half in sorted(LOOP_HALF.values()) if (t["loop"] or split) else [None]:
             track_half_rows(st, t, sws, half, split)
 
 
@@ -448,7 +448,7 @@ def track_half_rows(st: MapBuild, t: Track, sws: list[str], half: int | None, sp
     """The block row and occupancy row of track `t` (or of its `half`): its detector the owner's pin, none off the
     main line, not wired yet for a second half, else the next free block input (track_detector)."""
     ends_cp = sorted({st.cp_of[v] for v in sws if v in st.cp_of}, key=railroad.natural)
-    name, role, level = loop_placeholder(t["name"], half), line_role(t, half), t["level"]
+    name, role, level = half_name(t["name"], half), line_role(t, half), t["level"]
     cp = line_cp(name, level, t, st.places, helix_ends(st.helix))
     pinned = st.nodes.take_pinned(name)
     block = Device(level, cp, "block", name, role, track_id(st, name), trial=trial_of(st, name))

@@ -392,7 +392,7 @@ class Pieces(unittest.TestCase):
 
 
 class ByPiece(unittest.TestCase):
-    """piece_names: what the readers by ID (block_layer, cats_panel, build_masts) take a drawn strand's name from."""
+    """piece_names: what the readers by ID (device_map_schematic, cats_panel, build_masts) take a drawn strand's name from."""
 
     OWNER = {
         ("1", "block:17C-29C"): "S-1",

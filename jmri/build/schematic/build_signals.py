@@ -16,7 +16,7 @@ at an anchor the length from one end of that track to the boundary between the f
 TOLERANCE_CM). A mast that does not fit fails the run, with or without --check. A mast on a balloon loop (an edge with
 both ends at one switch, the 107 Loop) names the switch leg its half leaves from in "leg" (the plugin's signals field,
 schematic-maps 0.1.46), which the plugin needs to tell the two halves apart: a switch's mast the leg it stands at, an
-APB intermediate the leg of the half its block is (mast_rule.LOOP_HALF); no other mast names one.
+APB intermediate the leg of the half its block is (block_layer.LOOP_HALF); no other mast names one.
 
 --check regenerates in memory and compares (exit 1 if a section is stale). When SCHEMATIC_PLUGIN is not set and the
 plugin submodule is not checked out or not at its pinned commit, --check prints SKIPPED and exits 0, so a checkout
@@ -43,13 +43,13 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pinned plugin
 import device_map_as_built_reader as sdm  # noqa: E402  the lower level masts' plan facts, tracks and signal rows
-import mast_rule  # noqa: E402  LOOP_HALF: a balloon loop's half by its leg
 from hartlib.layout import (  # noqa: E402  the signals file; masts.csv; plan lengths
     block_lengths,
     layer_files,
     level_masts,
     railroad,
 )
+from schematic.block_layer import LOOP_HALF  # noqa: E402  a balloon loop's half by its leg
 from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 
@@ -259,7 +259,7 @@ def main_upper_plan() -> MainUpperPlan:
     import build_device_map as bdm
 
     drawing = bdm.solve()
-    bands, joined, _runs, _corners = drawing
+    bands, joined, _corners = drawing
     found = bdm.named_tracks(bands, joined)
     rr = railroad.Railroad(bdm.sources(), upto="inputs")
     sw = railroad.join_main_upper(rr.level_control_points, rr.local_switches, bdm.SWITCHES.name)
@@ -433,14 +433,14 @@ def main_upper_rows() -> list[SignalRow]:
 
 def loop_leg(facing: str) -> str:
     """The switch leg a balloon loop's half leaves from, by the half its block is ("Track 107 Loop 2": its half 2),
-    as mast_rule.LOOP_HALF numbers them: the leg a mast standing on that half names in the signals file ("leg")."""
+    as block_layer.LOOP_HALF numbers them: the leg a mast standing on that half names in the signals file ("leg")."""
     m = re.fullmatch(r".* Loop ([12])", facing)
     if not m:
         raise SignalsError(
             f"{level_masts.PATH.name}: a mast on a balloon loop faces {facing!r}, not one of its "
             "halves (Loop 1, Loop 2)"
         )
-    return {half: leg for leg, half in mast_rule.LOOP_HALF.items()}[int(m.group(1))]
+    return {half: leg for leg, half in LOOP_HALF.items()}[int(m.group(1))]
 
 
 def generate(plugin: Path, graph: str, name: str) -> dict:

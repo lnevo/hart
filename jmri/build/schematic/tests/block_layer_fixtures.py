@@ -1,4 +1,4 @@
-"""Override rows and temporary files for the block_layer tests: wiki/pipelines/schematic-panels.md"""
+"""Owned switch rows and temporary files for the block_layer tests: wiki/pipelines/schematic-panels.md"""
 
 from __future__ import annotations
 
@@ -13,11 +13,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")
-import block_layer as BL  # noqa: E402
 import build_device_map as bdm  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
-
-HEAD = ",".join(BL.block_override_rows.OVERRIDE_COLUMNS) + "\n"
 
 
 def owned_switch_rows(files: devices.Files | None = None, path: Path | None = None) -> list[bdm.MasterCells]:

@@ -66,7 +66,7 @@ class LowerLevelTracks:
                 f"{what}: the lower level track from {a} to {b} holds blocks "
                 f"{', '.join(sorted(set(blocks)))}; give it to the one its gap leaves it in "
                 "(a part row naming that block in the device master: block_overrides.csv, or the rule in "
-                "block_layer.py)"
+                "the schematic plugin's block_layer.py)"
             )
         return blocks[0]
 

@@ -4,7 +4,7 @@ masts() places a home signal where a track from outside a control point meets on
 it governs reaches another signal (mast_routes.reaches_signal; build_device_map.py's module text has the naming and
 head rules), and letters the A and B masts of one number and direction in plan order (plan_tracks.letter_order).
 running_tracks (passing sidings between interlockings) and signalled_spurs (exit dwarfs off a main track) are the
-rules that replaced hand lists. mast_plan.py runs them, over plan_tracks' named tracks and block_override_rows' splits,
+rules that replaced hand lists. mast_plan.py runs them, over plan_tracks' named tracks and block_overrides.csv's splits,
 as the one mast process of every level.
 """
 
@@ -19,6 +19,8 @@ import publish_draft  # noqa: F401  first: it puts the plugin on the path
 from hartlib.layout import railroad
 from map_error import MapError
 from plan_bands import band_level
+from schematic.block_layer import LOOP_HALF
+from schematic.core import TAU
 from schematic.mast_routes import reaches_signal
 from schematic.plan_tracks import (
     Band,
@@ -38,8 +40,6 @@ base = railroad.switch_number
 natural = railroad.natural
 
 LONG_CM = 150.0  # a track inside a control point longer than this can hold a train
-TAU = {"A": -1, "B": 1, "C": 1, "D": -1}  # the plugin's leg sides (schematic.core.TAU)
-LOOP_HALF = {"B": 1, "C": 2}  # a balloon loop's half by the switch leg it leaves from
 LetterOrder = tuple[Any, ...]  # letter_order of a mast's track: sorts a switch's A and B masts
 
 
