@@ -1,6 +1,6 @@
 # From a track plan to JMRI and CATS
 
-Status: active (2026-12-31): stage 1 is done: the track, route and block rules are in the plugin. In stage 2 the signal rules are there too and follow the agreed standard; proposing the main line and the interlockings is next.
+Status: active (2026-12-31): stage 1 is done: the track, route and block rules are in the plugin. In stage 2 the signal rules are there too and follow the agreed standard, and the plugin proposes the main line and the interlockings; trying CSX-1998 is next.
 
 Goal: Someone with an AnyRail plan can build working JMRI tables, a Layout Editor panel and a CATS panel with the public plugin, as HART does. Today the plugin draws the panels, but its Layout Editor file holds no blocks, turnouts, sensors or masts, because the code that makes them is only in HART.
 
@@ -71,10 +71,50 @@ The owner agreed this standard on 2026-12-31. HART's rules today are in [ADR-024
 - The walk that gives a mast its second head (`facing_on_route`) ignores `no_train`: it stops at any track longer than a train, so a track with that cell could cost a mast its second head. HART has no such row.
 - Whether Signal Mast Logic holds opposing trains apart from siding to siding, as absolute permissive block does.
 
-**What the plan gives and what the owner gives.** The rules read the main line, the interlockings and the longest train. HART lists its main lines in `main_lines.csv` and its interlockings in `interlockings.csv`. The plugin should propose both and let the owner correct them:
+**What the plan gives and what the owner gives.** The rules read the main line, the interlockings and the longest train. HART lists its main lines in `main_lines.csv` and its interlockings in `interlockings.csv`. The plugin proposes both (`schematic propose`, plugin #123) and the owner corrects them in the plan overrides, which always win:
 
-- Main line: from the layer or section the plan marks as main, else the owner picks the two ends.
-- Interlockings: main line switches closer together than a train is long form one group. HART's nine interlockings are the test of this.
+- Main line: from the layer or section the plan marks as main, else the owner names the two ends and the plugin finds the shortest way a train can run between them. Each diverging leg on the way counts as a train's length more.
+- Interlockings: main line switches closer together than a train is long form one group, with any switch between them. The groups are parted by the mast rules' own code, so a track that holds a train splits them in both.
+
+**The proposals against HART's lists** (run once, 2026-12-31, on plan 5.6M with a 150 cm train). HART's lists stay its input, and nothing was built from the proposals.
+
+Main line, each sheet from one helix track to the other:
+
+| Sheet | From the two ends | From the plan's marks |
+|-------|-------------------|-----------------------|
+| Lower | All 10 of HART's tracks and no other | The plan marks none (one layer for the whole level) |
+| Main and upper | All 9 of HART's tracks and no other | 6 of the 9. The plan has Switches 101 to 109 on its branch line layer, so tracks 101-105, 105-107 and 107-109 are missing; it has the Aristech siding (115-119-121) on its main line layer, so that comes as main |
+
+Interlockings, with the main line from the two ends:
+
+| HART's | Proposed | Result and reason |
+|--------|----------|-------------------|
+| Plane 5, Barn 7 | The same | Agree |
+| East End 23, 31, 33 | The same | Agree. Switch 31 is off the main, between 23 and 33, 51.5 cm apart |
+| Princess 35, 37, 39 | The same | Agree |
+| CP 107: 107, 109 | The same | Agree |
+| CP 123: 123, 125 | The same | Agree |
+| CP 101: 101, 105 | 101 and 105 apart | The track between them (242.7 cm) holds a train, so the mast rules split this row too. HART keeps one row because it is also the desks' control point and the LCOS node area |
+| CP 115: 115, 121 | 115 and 121 apart | The same, for 252.1 cm |
+| Brick 1, 3 | 1 alone | Operations: Switch 3 is off the main and leads to W-1 and W-2, where trains stand. Nothing in the plan says so |
+
+Six of the nine agree, two differ only as the mast rules already split them, and Brick is a correction for the owner's list. No group was proposed that HART lacks.
+
+The masts the proposed groups give, by name, track and kind:
+
+- Main and upper: the same 32 as HART's list.
+- Lower: 27 of HART's 30 are the same. Without Switch 3, Masts 4LA and 4LB (facing W-1 and W-2) go, a dwarf 2LA faces the short track from Switch 1 to 3, and Mast 2L is called 2LB. With Switch 3 added to the proposed group, all 30 are the same.
+
+**Lead's choice, 2026-12-31:** HART keeps its rows for CP 101, CP 115 and Brick as they are. The owner can still change this.
+
+Two parts of the rule were improved, each for a general reason:
+
+- The plain shortest way failed on both sheets: it took the sidings at Switches 103 and 119, which are a little shorter than the main beside them, and on the lower level it ran through the yard. A main line runs straight through its switches where it can, so a diverging leg now costs a train's length. Any cost tried from half a train to 20 trains gives the same route.
+- Counting only switches joined by one track left 23 and 33 in two groups. The distance is now taken along the way a train runs, through a switch off the main.
+
+Switch 3 was not made to fit. A rule that takes in every switch within a train's length of the main would add it, and also yard and industry switches HART leaves out (29, 103, 119 and 127 among them).
+
+The lengths are the plan's, before a sheet is cut into bands. The comparison was run again with the fix to tracks cut by a connector (plugin #122), with the same result.
 
 **Overrides.** `block_overrides.csv` already holds HART's block exceptions, one row each with its reason: a track split in two, a piece of track in another switch's block, a crossover half with its own detector. Mast exceptions take the same form: a `running` row there says a track counts as running track (the Princess balloon), and the `no_train` cell in `interlockings.csv` (none today) and the owner's mast names in `devices_field.csv` are the others. The plugin also takes rows that leave a home mast out or put an exit dwarf on a spur; HART's reader gets those kinds when a row needs one. The rows stay in HART; the plugin reads them as input.
 
@@ -121,8 +161,8 @@ Stage 1 landed on 2026-12-31: tracks and routes (#3858, plugin #118), block rule
 Stage 2, by the standard above, in this order:
 
 1. Done: `mast_rule.py`, `mast_plan.py` and `direction_breaks.py` moved with HART's masts unchanged. An independent review follows, since this is signal logic.
-2. Done: the four changes of the standard, with one override for HART.
-3. Propose the main line and the interlockings from the plan, and compare them with HART's lists.
+2. Done (#3866 and #3867, plugin #121 and #122): the four changes of the standard, with one override for HART, and a track cut between two bands read whole.
+3. Done (#3868, plugin #123): the main line and the interlockings are proposed from the plan and compared with HART's lists (above).
 4. Try CSX-1998 on a copy of HART's panel, and answer the open points.
 
 For the worker: HART's facts reach the mast rules as `mast_rule.Rules` and `mast_plan.Naming`. `LOOP_HALF` is in `schematic.block_layer`, `TAU` in `schematic.core`, and `layer(posts=...)` takes the masts that decide a short link's block. Commit the plugin pin before running the tests: some refuse to run while the submodule is off its pin.
