@@ -4,7 +4,7 @@
 ci_pass.py --main-red --commit SHA
                             the gate's G0c before any ssh, and the site deploy before it builds: exit 4 and print
                             a STOP line naming the run when the newest push run of check.yml on main for SHA
-                            finished failure, cancelled or timed_out (main is red: fix forward or revert first).
+                            finished with an ending in RED (main is red: fix forward or revert first).
                             Exit 0 and print a "main red check:" line saying why not in every other case (the run
                             passed, is still running, ended another way, there is no run yet, GitHub could not be
                             asked, a bad call or --commit, or a failure of this script): none of them blocks a
@@ -35,7 +35,8 @@ GITHUB_URL = re.compile(
 )
 GH_TIMEOUT = 30
 # The conclusions of a finished push run that make main red: a deploy of that commit stops (--main-red, exit 4).
-RED = ("failure", "cancelled", "timed_out")
+# why: RED of factory/status/merge_stops.py, which stops merges; a copy, as this script runs without the factory
+RED = ("failure", "cancelled", "timed_out", "startup_failure", "action_required")
 MAIN_RED = 4
 # Ends the --main-red line for every case that does not stop a deploy (a run still going, no run yet, GitHub not
 # answering, a failure of this script); the deploy scripts' tests import it.
@@ -311,7 +312,7 @@ def parser() -> _Parser:
     ap.add_argument(
         "--main-red",
         action="store_true",
-        help="exit 4 when main's push run for the commit finished red (failure, cancelled, timed_out)",
+        help=f"exit 4 when main's push run for the commit finished red ({', '.join(RED)})",
     )
     return ap
 
