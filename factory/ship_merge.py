@@ -13,10 +13,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tools/hartlib/src").is_dir()][:1]
-sys.path[:0] = [str(HERE), str(HERE / "repo"), str(HERE / "audit")]
+sys.path[:0] = [str(HERE), str(HERE / "repo"), str(HERE / "audit"), str(HERE / "status")]
 from hartlib.core.paths import main_checkout  # noqa: E402
 from ship_base import ShipError, events_run, gh, git, paths, run, say  # noqa: E402
 import job_record  # noqa: E402
+import merge_stops  # noqa: E402
 import portal_inputs  # noqa: E402
 import ship_locks  # noqa: E402
 import ship_rows  # noqa: E402
@@ -32,9 +33,10 @@ HIDDEN = re.compile(r"<!--.*?(?:-->|\Z)|<pre\b.*?(?:</pre>|\Z)", re.I | re.S)
 FENCE = re.compile(r"\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}(?!.*`)|~{3,})")
 BOTS = ("app/dependabot", "dependabot[bot]")
 FIX_BRANCH = "agent/claude/"
-# why: the levels that stop merges; the rest, and Dependabot's, reach the owner as a notice (owner, 2026-12-31)
-SERIOUS = '.[] | select((.rule.security_severity_level // .rule.severity) | IN("critical", "high", "error"))'
-RED = ("failure", "cancelled", "timed_out", "startup_failure", "action_required")
+# why: the levels that stop merges; the rest, and Dependabot's, do not (owner, 2026-12-31)
+LEVELS = ", ".join(f'"{level}"' for level in merge_stops.SERIOUS)
+SERIOUS = f".[] | select((.rule.security_severity_level // .rule.severity) | IN({LEVELS}))"
+RED = merge_stops.RED
 FAILED = ("failure", "timed_out", "startup_failure")
 MIX_QUERY = (
     "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:100)"
@@ -699,12 +701,7 @@ def land_wait(repo: Path, number: int) -> int:
     if code == 4:
         if starts_red(repo, red):
             text = f"main's check failed on run {red.get('databaseId')} ({red.get('url')}) after PR #{number} merged: main needs a fix before more merges (PR #{number} fixes forward or one PR reverts it)."
-            key = f"main-red:{red.get('databaseId')}"
-            say(
-                f"owner notice already raised for {key}"
-                if ship_rows.noticed(key)
-                else event("notice", text, trigger="main-red", key=key, pr=number)
-            )
+            note(number, text)
             topic = f"main-red-{red.get('databaseId')}"
             with contextlib.suppress(OSError, ValueError):  # why: the next landing it stops gets the job then
                 note(number, job_record.claim(topic, f"main is red after PR #{number} merged") or yours(topic))

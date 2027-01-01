@@ -141,16 +141,6 @@ def landed(number: int) -> None:
     timing_rows.record("land", "landed", seconds, "ok")
 
 
-def noticed(key: str) -> bool:
-    folder = events_dir()
-    if folder is None:
-        return False
-    try:
-        return any(f'"key": "{key}"' in f.read_text(encoding="utf-8") for f in folder.glob("*.jsonl"))
-    except OSError:
-        return False
-
-
 @recorded
 def merge_event(number: int, sha: str, body: str) -> None:
     lane = re.match(r"\s*Lane:\s*(\S+)\s+of\s+(\S+)", body or "")
