@@ -25,6 +25,8 @@
       background: linear-gradient(90deg, color-mix(in srgb, var(--media-bg) 95%, transparent) 0%, color-mix(in srgb, var(--media-bg) 82%, transparent) 24%,
         color-mix(in srgb, var(--media-bg) 64%, transparent) 40%, color-mix(in srgb, var(--media-bg) 4%, transparent) 68%);
     }
+    /* The Backshop banner's sepia; the photo loses its own colours first, which the wiring diagram hardly has. */
+    .room img { filter: grayscale(1) brightness(.98) sepia(.65); }
     .room .page-head { margin-block: 0; border: 0; }
     .room .crumb, .room .crumb a { color: var(--on-media-strong); }
     .room .intro {
