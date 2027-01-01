@@ -211,7 +211,7 @@ class WithoutPillow(unittest.TestCase):
 # why: _build_pages (stage 1b) builds pages at deploy instead of committing them (ADR-036)
 class BuiltPages(unittest.TestCase):
     def setUp(self):
-        patch = mock.patch.object(build, "TRACKED_PAGES", [])
+        patch = mock.patch.object(build, "FILLED_PAGES", [])
         patch.start()
         self.addCleanup(patch.stop)
 

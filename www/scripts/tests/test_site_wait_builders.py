@@ -21,14 +21,13 @@ with unittest.mock.patch.object(sys, "path", list(sys.path)):
 
 class SiteWaitBuildersTest(unittest.TestCase):
     def test_every_builder_of_a_site_view_is_a_builder_row(self) -> None:
-        # why: the site's own list of built files (VIEWS, TRACKED) names each builder; one of them not in the wait list would deploy unchecked
+        # why: the site's own list of built files (VIEWS) names each builder; one of them not in the wait list would deploy unchecked
         with unittest.mock.patch.object(sys, "path", list(sys.path)):
             hartlib.root.use("www/scripts")
             import site_views
-            import site_package
         root = hartlib.root.REPO_ROOT
         writers = set()
-        for make in (*site_views.VIEWS.values(), *site_package.TRACKED.values()):
+        for make in site_views.VIEWS.values():
             source = inspect.getsourcefile(make)
             if source and Path(source).is_relative_to(root):
                 writers.add(Path(source).relative_to(root).as_posix())

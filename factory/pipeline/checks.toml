@@ -295,6 +295,18 @@ quiet_inputs = ["jmri/layouts/hart/data/devices_field.csv",
                 "jmri/layouts/hart/data/schematic/inputs/lower.json",
                 "jmri/layouts/hart/data/schematic/plan_generated.json"]
 
+# The LCOS node grid: its data, and the workbook written from it.
+[[step]]
+name = "node-grid"
+group = "static"
+cmd = ["python3", "docs/wiring/scripts/node_grid_svg.py", "--check"]
+inputs = [
+  "docs/wiring/node_grid.csv",
+]
+outputs = [
+  "docs/wiring/LCOS_Node_Grid.xlsx",
+]
+
 [[step]]
 name = "wiring-v86"
 group = "static"
@@ -650,7 +662,7 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "jmri/layouts/hart/output/signal_head_plan.csv", "docs/wiring/README.md",
                 ".claude/agents/*.md", ".claude/skills/*/SKILL.md",
                 "jmri/layouts/hart/data/schematic/masts.csv", "jmri/layouts/hart/data/schematic/sml_resolved.json",
-                "docs/wiring/lcos-lower-plan.json",
+                "docs/wiring/lcos-lower-plan.json", "docs/wiring/node_grid.csv",
                 "ops/hart-ops/data/industries.csv", "ops/hart-ops/data/HART_Spot_Waybills.csv",
                 "ops/hart-ops/data/crew.json", "ops/hart-ops/data/industry_history.csv",
                 "ops/hart-ops/data/customers.csv", "ops/hart-ops/data/sts_locations.csv",
