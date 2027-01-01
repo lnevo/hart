@@ -45,7 +45,7 @@
       });
       var nav = site.nav || [];
       var groups = nav.map(function (section) {
-        return { label: section.label, hub: section.href, items: [] };
+        return { label: section.label, hub: HARTOps.folderUrl(section.href), items: [] };
       });
       groups.push({ label: "More pages", hub: "", items: [] });
       var byUrl = {};
@@ -72,12 +72,14 @@
         .map(function (g, n) {
           g.id = "sitemap-" + n;
           g.items.sort(function (a, b) {
-            if ((a.url === g.hub) !== (b.url === g.hub)) return a.url === g.hub ? -1 : 1;
+            var hubA = HARTOps.folderUrl(a.url) === g.hub, hubB = HARTOps.folderUrl(b.url) === g.hub;
+            if (hubA !== hubB) return hubA ? -1 : 1;
             return a.title.localeCompare(b.title);
           });
           return '<section class="site-group"><h2 id="' + g.id + '">' + esc(g.label) + '</h2><ul class="sitemap-list">' +
             g.items.map(function (r) {
-              return '<li' + (r.url === g.hub ? ' class="is-hub"' : "") + '><a href="' + esc(HARTOps.base() + r.url) +
+              var url = HARTOps.folderUrl(r.url);
+              return '<li' + (url === g.hub ? ' class="is-hub"' : "") + '><a href="' + esc(HARTOps.base() + url) +
                 '">' + esc(r.title) + "</a></li>";
             }).join("") + "</ul></section>";
         })

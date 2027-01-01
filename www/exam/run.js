@@ -234,14 +234,14 @@ function finish(text,failed){
   }else verdict="Marked up";
   const secs=[...new Set(state.misses.map(m=>m.sec))];
   const missHtml=state.misses.length?state.misses.map(m=>`<details${m.end?" open":""}><summary>${esc(m.title)}</summary><p>${esc(m.why)}</p><p `+
-      `class="src">${esc(srcLabel(m.src))} · <a href="index.html#learn-${m.sec}">Study: `+
+      `class="src">${esc(srcLabel(m.src))} · <a href="./#learn-${m.sec}">Study: `+
       `${esc(SEC[m.sec])}</a></p></details>`).join(""):"<p>No rules missed.</p>";
   scene(failed?hereName():"Ironton",
     failed?"The run ends":state.era==="yard"?"Tied up at Ironton":"In at Ironton",
     `<span class="xw-stamp ${cls}">${verdict}</span><p>${esc(text)}</p>
      <div class="xw-end"><div class="score"><div><b>${failed?"—":fmt(state.clock)}</b><span>${state.era==="yard"?"Tied up at":"In at"}</span></div><div><b>${Math.floor(time/60)}h ${String(time%60).padStart(2,"0")}</b><span>${state.era==="yard"?"On the job":"On the road"}</span></div>${par!==null&&!failed?`<div><b>${Math.floor(par/60)}h ${String(Math.round(par)%60).padStart(2,"0")}</b><span>Fastest legal run${state.hotDelay?", no hot box":""}</span></div>`:""}<div><b>${state.marks}</b><span>Marks</span></div>${state.era==="tto"?`<div><b>${state.fus}/${state.torp}</b><span>Fusees/torpedoes left</span></div>`:""}</div>
      <h3 style="font-family:var(--font-display);margin:10px 0 4px;font-size:20px">Service record</h3><div style="display:flex;flex-direction:column;gap:6px">${missHtml}</div>
-     ${secs.length?`<p style="margin-top:8px">Study next: ${secs.map(s=>`<a href="index.html#learn-${s}">${esc(SEC[s])}</a>`).join(" · ")}</p>`:""}</div>
+     ${secs.length?`<p style="margin-top:8px">Study next: ${secs.map(s=>`<a href="./#learn-${s}">${esc(SEC[s])}</a>`).join(" · ")}</p>`:""}</div>
      <div class="choices" style="flex-direction:row;flex-wrap:wrap"><button class="xw-btn primary" id="again">Run it again</button><button class="xw-btn" id="home">Choose another run</button></div>`);
   const runs=store.get("xw_runs",[]);
   runs.unshift({era:state.era,when:Date.now(),marks:state.marks,time,failed,verdict});

@@ -372,7 +372,7 @@
           document.getElementById(option.getAttribute("aria-controls")).hidden = !selected;
         });
         model.dataset.view = tab.dataset.view;
-        model.href = expand.href = "../benchwork/index.html" + tab.dataset.route;
+        model.href = expand.href = "../benchwork/" + tab.dataset.route;
         model.querySelectorAll("img").forEach(function (img) {
           img.hidden = img.dataset.view !== tab.dataset.view;
         });

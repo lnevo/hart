@@ -15,11 +15,11 @@
   // The archive pages (crew/maps/archive/) keep the earlier hand-drawn maps and link only among themselves.
   let archive = false;
 
-  const mapHref = (id) => u(`crew/maps/${archive ? "archive/" : ""}${id}/index.html`);
+  const mapHref = (id) => u(`crew/maps/${archive ? "archive/" : ""}${id}/`);
   const sheetSrc = (file) => u(`crew/maps/generated-sheets/${file}.svg`);
   // Thumbnail for a map card: the generated sheet, or the hand-drawn picture in the archive.
   const mapThumb = (m) => (archive || !m.sheets || !m.sheets.length ? u(m.img) : sheetSrc(m.sheets[0]));
-  const spotHref = (id) => `${u("crew/industries/index.html")}#${id}`;
+  const spotHref = (id) => `${u("crew/industries/")}#${id}`;
   const colorById = (id) => (data.colors || []).find((c) => c.id === id);
   const mapById = (id) => (data.maps || []).find((m) => m.id === id);
 
@@ -380,7 +380,7 @@
     return (
       '<section class="sheet-sec no-print" aria-labelledby="where-h"><h2 id="where-h">Where you work</h2><div class="map-cards">' +
       join(job.maps, (id) => mapCard(mapById(id))) +
-      `</div><p class="small"><a href="${u("crew/maps/index.html")}">All station maps</a></p></section>`
+      `</div><p class="small"><a href="${u("crew/maps/")}">All station maps</a></p></section>`
     );
   }
 
@@ -391,7 +391,7 @@
       "<summary>Route 23 timetable (TT-23)</summary>" +
       `<div class="back-page"><figure class="back-map print-only"><img src="${esc(u("assets/maps/station_map_diagram_only.png"))}"` +
       ` alt="Subdivision diagram"></figure><div>${ttTable()}` +
-      `<p class="small no-print"><a href="${u("crew/tt23/index.html")}">Full timetable page</a></p></div></div></details>`
+      `<p class="small no-print"><a href="${u("crew/tt23/")}">Full timetable page</a></p></div></div></details>`
     );
   }
 
@@ -424,7 +424,7 @@
       timetableBack(job) +
       `<details class="sheet-more no-print"><summary>All destinations</summary>${colorTable(true)}</details>` +
       actions(printButton("Print 5×8 card") + sourceButton(job.source) +
-        ghostLink("crew/index.html", "All sheets") + ghostLink("briefing/index.html", "Primer"))
+        ghostLink("crew/", "All sheets") + ghostLink("briefing/", "Primer"))
     );
   }
 
@@ -531,13 +531,13 @@
         `<figcaption class="no-print">${whenLive("Tap the map to zoom. ")}${ROTATE_HINT}</figcaption></figure>`
       : join(m.sheets, (id) => sheetFigure(id, m.sheets.length > 1));
     const note = !archive ? "" :
-      `<p class="muted small no-print">Earlier hand-drawn map with the old switch numbers. <a href="${u(`crew/maps/${m.id}/index.html`)}">Current ${esc(m.title)} map</a></p>`;
+      `<p class="muted small no-print">Earlier hand-drawn map with the old switch numbers. <a href="${u(`crew/maps/${m.id}/`)}">Current ${esc(m.title)} map</a></p>`;
 
     root.innerHTML =
       mapJump(m) + note + toggle + figures + mapTracks(m) + (archive ? mapSwitches(m) : "") + connects +
       actions((archive ? printButton("Print map (8×5)") + sourceButton(m.source) : "") +
-        ghostLink(archive ? "crew/maps/archive/index.html" : "crew/maps/index.html", "All maps") +
-        ghostLink("crew/index.html", "Crew sheets"));
+        ghostLink(archive ? "crew/maps/archive/" : "crew/maps/", "All maps") +
+        ghostLink("crew/", "Crew sheets"));
 
     root.querySelectorAll(".seg button").forEach((b) => {
       b.addEventListener("click", () => {
@@ -579,8 +579,8 @@
       join(data.maps, (m) => mapListItem(mapHref(m.id), mapThumb(m), m.title, m.pub + (sc.revision ? ` · Rev ${sc.revision}` : ""), m.now || m.what)) +
       "</ul>" +
       `<h2 class="sub-h">Levels</h2><ul class="map-list">${levels}</ul>` +
-      `<p class="small">The earlier hand-drawn maps, with the old switch numbers, are in the <a href="${u("crew/maps/archive/index.html")}">archive</a>.</p></div></section>` +
-      actions(ghostLink("crew/index.html", "Crew sheets"));
+      `<p class="small">The earlier hand-drawn maps, with the old switch numbers, are in the <a href="${u("crew/maps/archive/")}">archive</a>.</p></div></section>` +
+      actions(ghostLink("crew/", "Crew sheets"));
     wireZoom(root);
   }
 
@@ -594,7 +594,7 @@
       whenLive(' <span class="no-print">Tap to zoom.</span>') + '</figcaption></figure><div><h2 class="sub-h">Station maps</h2><ul class="map-list">' +
       join(data.maps, (m) => mapListItem(mapHref(m.id), u(m.img), m.title, m.pub + (m.revision ? ` · Rev ${m.revision}` : ""), m.what, m.img_webp)) +
       "</ul></div></section>" +
-      actions(sourceButton(o.source, "SM-01 source docx") + ghostLink("crew/maps/index.html", "Current station maps"));
+      actions(sourceButton(o.source, "SM-01 source docx") + ghostLink("crew/maps/", "Current station maps"));
     wireZoom(root);
   }
 
@@ -631,7 +631,7 @@
       `<section class="sheet-sec"><h2>Interchange</h2>` +
       `<p>Blue and orange cover everything beyond the island. These are the customers behind each color, and the ones whose cars only pass through the interchange.</p>` +
       join(data.colors.filter((c) => c.group === "interchange"), offsite) + "</section>" +
-      actions(printButton() + ghostLink("crew/index.html", "Crew sheets"));
+      actions(printButton() + ghostLink("crew/", "Crew sheets"));
     wirePrint(root);
     if (!still) wireCustomers(root, yardCard);
   }
@@ -699,9 +699,9 @@
       `<div class="tt-layout"><div>${ttTable()}</div>` +
       `<section class="sheet-sec"><h2>Special instructions</h2><ol>${listItems(tt.instructions)}` +
       `</ol><p class="muted small">${esc(tt.bulletin)}</p>` +
-      `<p class="small no-print">Where the stations are: <a href="${u("crew/maps/index.html")}">subdivision diagram and station maps</a>.</p></section></div>` +
+      `<p class="small no-print">Where the stations are: <a href="${u("crew/maps/")}">subdivision diagram and station maps</a>.</p></section></div>` +
       actions(printButton() + sourceButton(tt.source, "Source pptx") +
-        ghostLink("crew/dispatcher/index.html", "Dispatcher train list") + ghostLink("crew/index.html", "Crew sheets"));
+        ghostLink("crew/dispatcher/", "Dispatcher train list") + ghostLink("crew/", "Crew sheets"));
     wirePrint(root);
   }
 
@@ -726,7 +726,7 @@
         }) +
         "</section>") +
       actions(printButton() + sourceButton(s.source) +
-        ghostLink("crew/ck1/index.html", "CK1 crew sheet") + ghostLink("crew/index.html", "Crew sheets"));
+        ghostLink("crew/ck1/", "CK1 crew sheet") + ghostLink("crew/", "Crew sheets"));
     wirePrint(root);
   }
 
@@ -740,7 +740,7 @@
   function historyLinks(i) {
     const link = (path, text) => `<a href="${u(path)}">${text}</a>`;
     return i.plants_lane
-      ? `<p><strong>More:</strong> ${link(`plants/index.html#lane-${esc(i.plants_lane)}`, "who ran this plant")} · ` +
+      ? `<p><strong>More:</strong> ${link(`plants/#lane-${esc(i.plants_lane)}`, "who ran this plant")} · ` +
         `${link("library/neville-island-coke-cement-chemical-history.html", "Pittsburgh Coke &amp; Chemical and the island plants")}</p>`
       : "";
   }
@@ -804,7 +804,7 @@
       `<h2 class="sub-h">Interchange</h2>${off}` +
       `<h2 class="sub-h">Yard and desk notes</h2>${desk}` +
       actions(printButton() + sourceButton(sh.source) +
-        ghostLink("briefing/index.html#industries", "Industries") + ghostLink("crew/index.html", "Crew sheets"));
+        ghostLink("briefing/#industries", "Industries") + ghostLink("crew/", "Crew sheets"));
     wirePrint(root);
     // Re-apply the hash now that the anchors exist.
     if (location.hash) {
@@ -837,10 +837,10 @@
   const RENDER = { maps: renderMapsIndex, colors: renderColors, tt23: renderTT23, scale: renderScale, industries: renderIndustries };
 
   function crumbsFor(kind) {
-    const crumbs = [{ href: u("crew/index.html"), label: "Crew sheets" }];
-    if (kind === "map") crumbs.push({ href: u("crew/maps/index.html"), label: "Station maps" });
-    if (kind === "map" && archive) crumbs.push({ href: u("crew/maps/archive/index.html"), label: "Archive" });
-    if (kind === "maps" && archive) crumbs.push({ href: u("crew/maps/index.html"), label: "Station maps" });
+    const crumbs = [{ href: u("crew/"), label: "Crew sheets" }];
+    if (kind === "map") crumbs.push({ href: u("crew/maps/"), label: "Station maps" });
+    if (kind === "map" && archive) crumbs.push({ href: u("crew/maps/archive/"), label: "Archive" });
+    if (kind === "maps" && archive) crumbs.push({ href: u("crew/maps/"), label: "Station maps" });
     return crumbs;
   }
 
@@ -877,7 +877,7 @@
           // The schematic PDF opens without crew.json (or JavaScript).
           links: [
             { href: "crew/maps/schematic/system-schematic.pdf", label: "System schematic (SM-01, PDF)" },
-            { href: "docs/index.html", label: "Publications shelf" },
+            { href: "docs/", label: "Publications shelf" },
           ],
         });
       }
