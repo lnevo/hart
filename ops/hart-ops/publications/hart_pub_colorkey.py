@@ -166,7 +166,7 @@ class KeyPin(NamedTuple):
 def add_abridged_color_key(
     doc: DocxDocument,
     *,
-    heading: str = "Destination Colors",
+    heading: str = "Destinations",
     space_before: float = 6,
     compact: bool = False,
     pin: KeyPin | None = None,

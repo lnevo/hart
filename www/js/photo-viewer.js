@@ -117,7 +117,8 @@
 
   // —— The lightbox ——
   // A modal dialog like the crew map viewer: focus on Close, Tab kept inside, Esc closes, arrows step (not while
-  // typing in a field), and focus goes back to whatever opened it. o: className, titleId (the heading that names the
+  // typing in a field), and focus goes back to whatever opened it. Opening adds a history entry, so the browser's Back
+  // closes the viewer and stays on the page. o: className, titleId (the heading that names the
   // dialog), card (the HTML beside the ‹ › buttons), at(i) (item i of what the page shows now), count() (how many
   // there are) and paint(it, lb) (fills the card for item it).
   function makeLightbox(o) {
@@ -153,12 +154,21 @@
     function open(i) {
       index = i;
       paint();
-      if (!isOpen()) returnTo = document.activeElement;
+      if (!isOpen()) {
+        returnTo = document.activeElement;
+        history.pushState({ lightbox: true }, "");
+      }
       lb.classList.add("open");
       lb.querySelector(".lightbox-close").focus();
     }
 
     function close() {
+      if (!isOpen()) return;
+      history.back(); // drops the entry open() added; popstate then hides the viewer
+    }
+
+    function hide() {
+      if (!isOpen()) return;
       lb.classList.remove("open");
       // The opener may have been redrawn (a save re-renders the grid); then focus stays put.
       if (returnTo && returnTo.focus && document.contains(returnTo)) returnTo.focus();
@@ -179,6 +189,7 @@
       else close();
     }
 
+    window.addEventListener("popstate", hide);
     lb.querySelector(".lightbox-close").addEventListener("click", close);
     lb.addEventListener("click", function (e) {
       if (e.target === lb) close();

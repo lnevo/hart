@@ -142,7 +142,7 @@ def rebuild(out: Path = CANONICAL) -> Path:
 
     _add_lineup(doc)
     _add_priority(doc)
-    add_abridged_color_key(doc, heading="3. Destination Colors", space_before=8, compact=True)
+    add_abridged_color_key(doc, heading="3. Destinations", space_before=8, compact=True)
     add_diagram_and_timetable_page(doc)
 
     doc.save(out)

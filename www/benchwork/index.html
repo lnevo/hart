@@ -54,6 +54,8 @@ button.lightmode:hover,#top .tools button.lightmode:hover{background:#23554b}
 @media(max-width:750px){#top nav{gap:4px}#top nav a{font-size:13px}#top{padding:0 8px;column-gap:4px}}
 @media(max-width:540px){body>header:not(#top){gap:7px;padding:0 8px}#top .bookname{display:none}#top .tools{gap:6px}}
 @media(max-width:370px){#book svg{display:none}#build{font-size:12px}}
+/* Touch targets of 44px on a phone; the buttons keep their size. */
+@media(max-width:540px){header{height:54px}select{min-height:44px}#build{display:flex;align-items:center;min-height:44px}.logo,#book,.lightmode{position:relative}.logo::after,#book::after,.lightmode::after{content:"";position:absolute;inset:-7px -3px}}
 </style>
 </head>
 <body>
