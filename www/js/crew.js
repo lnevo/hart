@@ -659,8 +659,7 @@
       };
       dlg.innerHTML = `<button type="button" class="customer-close" data-close aria-label="Close">×</button>` +
         `<div class="customer-info"><h2 id="customer-name">${esc(short)}</h2>${place || local ? `<p class="customer-place">${esc(place || "Neville Island")}</p>` : ""}` +
-        (c.about ? `<p>${esc(c.about)}</p>` : "") +
-        (c.today ? `<p><strong>Today:</strong> ${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.today)}</a>` : esc(c.today)}.</p>` : "") +
+        story(c) +
         list("ships", "Ships") + list("receives", "Receives") +
         (local ? `<p><a href="${spotHref(local.id)}">Where to spot its cars</a></p>` : "") + `</div>${waybill(name, c, c.bills[n])}`;
       dlg.querySelectorAll("[data-bill]").forEach((b) => b.addEventListener("click", () => {
@@ -719,6 +718,12 @@
     wirePrint(root);
   }
 
+  // A company's story, a blank line between paragraphs, and what became of it, with a link if it is in business.
+  function story(c) {
+    return (c.about ? join(c.about.split("\n\n"), (p) => `<p>${esc(p)}</p>`) : "") +
+      (c.today ? `<p><strong>Today:</strong> ${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.today)}</a>` : esc(c.today)}.</p>` : "");
+  }
+
   // —— Spot sheets (EQ-01) ——
   function industryHtml(i, where) {
     const head = i.trackHead || ["Spot", "Track", "Cars", "In", "Out"];
@@ -726,11 +731,8 @@
       `<section class="panel spot-sheet" id="${esc(i.id)}"><div class="spot-head">${chip(colorById(i.color))}` +
       `<h2>${esc(i.name)}</h2></div><p class="spot-meta">Track ${esc(i.track)} · ${where(i)}` +
       ` · Served by ${esc(i.served)}</p>` +
-      // The company history (industry_history.csv's verified rows), open under the header; off the printed card.
-      // An industry with no verified row shows none.
-      ((i.history || []).length
-        ? `<details class="spot-history no-print" open><summary>About the company</summary><ul>${listItems(i.history)}</ul></details>`
-        : "") +
+      // The company's story (customers.csv), open under the header; off the printed card.
+      `<details class="spot-history no-print" open><summary>About the company</summary>${story(data.customers[i.name])}</details>` +
       `<p class="spot-traffic"><strong>Traffic:</strong> ${esc(i.traffic)}</p>` +
       `<h3>${i.trackHead ? "Tracks" : "Tracks &amp; spots"}</h3>` +
       dataTable("data-table", head.map(esc), i.spots,

@@ -3312,13 +3312,9 @@ html.zoomer-open body {
   color: var(--brand-2);
 }
 
-.spot-history ul {
-  margin: 0.4rem 0 0.1rem;
-  padding-left: 1.1rem;
-}
-
-.spot-history li {
-  margin-bottom: 0.3rem;
+.spot-history p {
+  max-width: 44rem;
+  margin: 0.6rem 0;
 }
 
 .two-col {
