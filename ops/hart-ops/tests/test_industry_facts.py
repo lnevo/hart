@@ -21,6 +21,7 @@ use("ops/hart-ops/publications")
 import crew_master as cm  # noqa: E402
 import industry_facts as f  # noqa: E402
 from crew_schema import problems  # noqa: E402
+from hartops import operations  # noqa: E402
 
 MASTER = cm.load()
 
@@ -32,6 +33,23 @@ class RealMasters(unittest.TestCase):
 
     def test_format_spots(self):
         self.assertEqual(f.format_spots([3, 1, 2, 5]), "1-3, 5")
+
+
+class Customers(unittest.TestCase):
+    """The cards on the Destinations page."""
+
+    def test_every_offsite_name_has_a_card_with_waybills(self):
+        cards = f.customers()
+        names = {n for s in ("Mckeesport-PA", "McKees Rocks-PA") for side in f.parties(s) for n in side}
+        self.assertEqual(names - set(cards), set())
+        self.assertTrue(all(c["bills"] for c in cards.values()))
+
+    def test_every_logo_is_on_the_site(self):
+        logos = REPO_ROOT / "www/assets/logos/customers"
+        self.assertEqual({c["logo"] for c in f.customers().values() if "logo" in c}, {p.stem for p in logos.glob("*")})
+
+    def test_every_row_of_facts_names_a_customer(self):
+        self.assertEqual(set(operations.read_customers()) - set(f.customers()), set())
 
 
 class Mismatch(unittest.TestCase):

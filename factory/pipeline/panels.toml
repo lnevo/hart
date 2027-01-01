@@ -307,6 +307,7 @@ inputs = [
   "ops/hart-ops/data/crew.json",
   "ops/hart-ops/data/industries.csv",
   "ops/hart-ops/data/industry_history.csv",
+  "ops/hart-ops/data/customers.csv",
   "ops/hart-ops/data/sts_locations.csv",
   "ops/hart-ops/data/sts_shipments.csv",
   "ops/hart-ops/data/spot_assignments.csv",

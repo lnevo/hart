@@ -1517,5 +1517,2204 @@
     "alt": "System schematic of the whole layout: lower level, main level and Coke Works, with switch numbers, track names and masts.",
     "revision": "27",
     "effective": "30 December 2026"
+  },
+  "customers": {
+    "A. Stucki Company": {
+      "about": "Swiss engineer Arnold Stucki started this Pittsburgh maker of railroad car parts in 1911. Its real shop was at McKees Rocks, not on the island.",
+      "today": "Still in business",
+      "url": "https://stucki.com/",
+      "logo": "stucki",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "STUK-STEEL-IN-METAL-SVC",
+          "to": "STUK-CRANE",
+          "station": "A. Stucki Company, Crane Track",
+          "spot": "IN/OUT · 1",
+          "color": "green",
+          "car": "XM",
+          "load": "Steel",
+          "other": "Metal Service Co. (Apollo, PA)",
+          "from": "METALSVC-STEL"
+        },
+        {
+          "way": "receives",
+          "code": "STUK-STEEL-IN-ALLEGHENY",
+          "to": "STUK-CRANE",
+          "station": "A. Stucki Company, Crane Track",
+          "spot": "IN/OUT · 1",
+          "color": "green",
+          "car": "FM",
+          "load": "Steel",
+          "other": "Allegheny Ludlum (Brackenridge, PA)",
+          "from": "ALLEGHEN-STEL"
+        },
+        {
+          "way": "receives",
+          "code": "STUK-STEEL-IN-REP-STEEL",
+          "to": "STUK-CRANE",
+          "station": "A. Stucki Company, Crane Track",
+          "spot": "IN/OUT · 1",
+          "color": "green",
+          "car": "GA",
+          "load": "Steel",
+          "other": "Republic Steel (Cleveland, OH)",
+          "from": "REPUBLIC-STEL"
+        },
+        {
+          "way": "receives",
+          "code": "STUK-COILS-IN-RYERSON",
+          "to": "STUK-TEAM",
+          "station": "A. Stucki Company, Team Track",
+          "spot": "IN/OUT · 2",
+          "color": "green",
+          "car": "XM",
+          "load": "General Freight",
+          "other": "Ryerson Steel Service",
+          "from": "RYERSON-COIL"
+        },
+        {
+          "way": "receives",
+          "code": "STUK-PLATE-IN-WASH-STL",
+          "to": "STUK-TEAM",
+          "station": "A. Stucki Company, Team Track",
+          "spot": "IN/OUT · 2",
+          "color": "green",
+          "car": "FM",
+          "load": "Steel Plate",
+          "other": "Washington Steel (Washington, PA)",
+          "from": "WASHSTL-PLAT"
+        },
+        {
+          "way": "receives",
+          "code": "STUK-BILLETS-IN-MCCONWAY",
+          "to": "STUK-TEAM",
+          "station": "A. Stucki Company, Team Track",
+          "spot": "IN/OUT · 2",
+          "color": "green",
+          "car": "GA",
+          "load": "Steel Billets",
+          "other": "McConway & Torley (Pittsburgh, PA)",
+          "from": "MCCONWAY-BILL"
+        },
+        {
+          "way": "ships",
+          "code": "STUK-PARTS-OUT-METAL-SVC",
+          "to": "STUK-TEAM",
+          "station": "A. Stucki Company, Team Track",
+          "spot": "IN/OUT · 2",
+          "color": "green",
+          "car": "XM",
+          "load": "General Freight",
+          "other": "Metal Service Co. (Apollo, PA)",
+          "from": "METALSVC-MACH"
+        },
+        {
+          "way": "ships",
+          "code": "STUK-SPRINGS-OUT-PITTS-FORGE",
+          "to": "STUK-TEAM",
+          "station": "A. Stucki Company, Team Track",
+          "spot": "IN/OUT · 2",
+          "color": "green",
+          "car": "FM",
+          "load": "General Freight",
+          "other": "Pittsburgh Forge (McKees Rocks, PA)",
+          "from": "PITTSFOR-SPRG"
+        },
+        {
+          "way": "ships",
+          "code": "STUK-COILS-OUT-RYERSON",
+          "to": "STUK-TEAM",
+          "station": "A. Stucki Company, Team Track",
+          "spot": "IN/OUT · 2",
+          "color": "green",
+          "car": "GA",
+          "load": "General Freight",
+          "other": "Ryerson Steel Service",
+          "from": "RYERSON-STG-OUT"
+        }
+      ]
+    },
+    "Air Products (Allentown, PA)": {
+      "about": "Makes industrial gases such as oxygen, nitrogen and hydrogen, along with chemicals. It has had its main office in the Lehigh Valley since the 1940s.",
+      "today": "Still in business",
+      "url": "https://www.airproducts.com/",
+      "logo": "air_products",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "IX-ARGON-AIRPROD-GE",
+          "to": "AIRPROD-ARGN",
+          "station": "Air Products (Allentown, PA)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "GE (Bridgeville, PA)",
+          "from": "GE-ARGN"
+        }
+      ]
+    },
+    "Allegheny Ludlum (Brackenridge, PA)": {
+      "about": "Steel company that helped bring stainless steel to market in the United States. It had a large steel works at Brackenridge.",
+      "today": "Now part of ATI",
+      "url": "https://www.atimaterials.com/",
+      "logo": "allegheny_ludlum",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "STUK-STEEL-IN-ALLEGHENY",
+          "to": "ALLEGHEN-STEL",
+          "station": "Allegheny Ludlum (Brackenridge, PA)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "FM",
+          "load": "Steel",
+          "other": "A. Stucki Company, Crane Track",
+          "from": "STUK-CRANE"
+        },
+        {
+          "way": "ships",
+          "code": "IX-SLAB-ALLEGHENY-USA",
+          "to": "ALLEGHEN-SLAB-MK",
+          "station": "Allegheny Ludlum (Brackenridge, PA)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "FM",
+          "load": "Stainless Slab",
+          "other": "Universal Stainless & Alloy (Bridgeville, PA)",
+          "from": "UNIVSS-SLAB"
+        },
+        {
+          "way": "ships",
+          "code": "IX-SCRAP-ALLEGHENY-MCCONWAY",
+          "to": "ALLEGHEN-SCRP",
+          "station": "Allegheny Ludlum (Brackenridge, PA)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "GA",
+          "load": "Scrap Steel",
+          "other": "McConway & Torley (Pittsburgh, PA)",
+          "from": "MCCONWAY-SCRP"
+        }
+      ]
+    },
+    "American Electric Power (Columbus, OH)": {
+      "about": "An electric utility whose power plants have burned coal. It moved its headquarters from New York to Columbus in the early 1980s.",
+      "today": "Still in business",
+      "url": "https://www.aep.com/",
+      "logo": "american_electric_power",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-COAL-CONSOL-AEP",
+          "to": "AMERICAN-COAL",
+          "station": "American Electric Power (Columbus, OH)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "HK",
+          "load": "Coal",
+          "other": "Consol Energy (Pittsburgh, PA)",
+          "from": "CONSOLEN-COAL"
+        }
+      ]
+    },
+    "Aristech Chemical Corp.": {
+      "about": "U.S. Steel spun off its chemical division as Aristech in 1986. The Neville Island plant made plasticizers, which soften vinyl.",
+      "today": "Closed by 2007; the site became a shipping terminal",
+      "logo": "aristech",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "ARIS-PELLETS-IN-DOW",
+          "to": "ARIS-PELLETS",
+          "station": "Aristech Chemical Corp., Pellet Unload",
+          "spot": "INBOUND · 1-3",
+          "color": "yellow",
+          "car": "HP",
+          "load": "Plastic Pellets",
+          "other": "Dow Chemical (Midland, MI)",
+          "from": "DOWCHEM-PHOA"
+        },
+        {
+          "way": "receives",
+          "code": "ARIS-PELLETS-IN-BASF",
+          "to": "ARIS-PELLETS",
+          "station": "Aristech Chemical Corp., Pellet Unload",
+          "spot": "INBOUND · 1-3",
+          "color": "yellow",
+          "car": "HP",
+          "load": "Plastic Pellets",
+          "other": "BASF (Wyandotte, MI)",
+          "from": "BASF-PLST"
+        },
+        {
+          "way": "receives",
+          "code": "ARIS-PELLETS-IN-NOVACOR",
+          "to": "ARIS-PELLETS",
+          "station": "Aristech Chemical Corp., Pellet Unload",
+          "spot": "INBOUND · 1-3",
+          "color": "yellow",
+          "car": "HP",
+          "load": "Plastic Pellets",
+          "other": "Novacor (Indian Orchard, MA)",
+          "from": "NOVACOR-PLST"
+        },
+        {
+          "way": "receives",
+          "code": "ARIS-CHEM-IN-DOW-EA",
+          "to": "ARIS-CHEMICAL",
+          "station": "Aristech Chemical Corp., Chemical Unload",
+          "spot": "INBOUND · 4-5",
+          "color": "yellow",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Dow Chemical (Midland, MI)",
+          "from": "DOWCHEM-PHOA"
+        },
+        {
+          "way": "receives",
+          "code": "ARIS-CHEM-IN-EXXON",
+          "to": "ARIS-CHEMICAL",
+          "station": "Aristech Chemical Corp., Chemical Unload",
+          "spot": "INBOUND · 4-5",
+          "color": "yellow",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Exxon Chemical (Bayonne, NJ)",
+          "from": "EXXONCH-MMA"
+        },
+        {
+          "way": "receives",
+          "code": "ARIS-CHEM-IN-DOW-STY",
+          "to": "ARIS-CHEMICAL",
+          "station": "Aristech Chemical Corp., Chemical Unload",
+          "spot": "INBOUND · 4-5",
+          "color": "yellow",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Dow Chemical (Midland, MI)",
+          "from": "DOWCHEM-PHOA"
+        },
+        {
+          "way": "ships",
+          "code": "ARIS-RESIN-OUT-BEMIS",
+          "to": "ARIS-SHIPPING",
+          "station": "Aristech Chemical Corp., Shipping Door",
+          "spot": "OUTBOUND · 6",
+          "color": "yellow",
+          "car": "XM",
+          "load": "Plastic Resins",
+          "other": "Bemis Company (Flemington, NJ)",
+          "from": "BEMIS-PRES"
+        },
+        {
+          "way": "ships",
+          "code": "ARIS-RESIN-OUT-OI-TOLEDO",
+          "to": "ARIS-SHIPPING",
+          "station": "Aristech Chemical Corp., Shipping Door",
+          "spot": "OUTBOUND · 6",
+          "color": "yellow",
+          "car": "XM",
+          "load": "Plastic Resins",
+          "other": "Owens-Illinois (Toledo, OH)",
+          "from": "OWENSTOL-PRES"
+        },
+        {
+          "way": "ships",
+          "code": "ARIS-RESIN-OUT-OI-OTTAWA",
+          "to": "ARIS-SHIPPING",
+          "station": "Aristech Chemical Corp., Shipping Door",
+          "spot": "OUTBOUND · 6",
+          "color": "yellow",
+          "car": "XM",
+          "load": "Plastic Resins",
+          "other": "Owens-Illinois (Ottawa, IL)",
+          "from": "OWENSOTT-PRES"
+        }
+      ]
+    },
+    "Armco Steel (Middletown, OH)": {
+      "about": "Armco began in Middletown in 1899 as the American Rolling Mill Company. It made steel there, and the mill was renamed AK Steel in 1994.",
+      "today": "Now part of Cleveland-Cliffs",
+      "url": "https://www.clevelandcliffs.com/",
+      "logo": "armco_steel",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-SLAB-WEIRTON-ARMCO",
+          "to": "ARMCO-SLAB",
+          "station": "Armco Steel (Middletown, OH)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "FM",
+          "load": "Stainless Slab",
+          "other": "Weirton Steel (Weirton, WV)",
+          "from": "WEIRTON-SLAB-MR"
+        }
+      ]
+    },
+    "BASF (Wyandotte, MI)": {
+      "about": "German chemical company. It took over the Wyandotte Chemicals site in 1969 and makes resins there for coatings and adhesives.",
+      "today": "Still in business",
+      "url": "https://www.basf.com/us/en",
+      "logo": "basf",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "ARIS-PELLETS-IN-BASF",
+          "to": "BASF-PLST",
+          "station": "BASF (Wyandotte, MI)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "HP",
+          "load": "Plastic Pellets",
+          "other": "Aristech Chemical Corp., Pellet Unload",
+          "from": "ARIS-PELLETS"
+        },
+        {
+          "way": "ships",
+          "code": "IX-PELLETS-BASF-OI-TOL",
+          "to": "BASF-PLST-MR",
+          "station": "BASF (Wyandotte, MI)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "HP",
+          "load": "Plastic Pellets",
+          "other": "Owens-Illinois (Toledo, OH)",
+          "from": "OWENSTOL-PLST"
+        },
+        {
+          "way": "ships",
+          "code": "IX-PELLETS-BASF-OI-TOL-CSX",
+          "to": "BASF-PLST",
+          "station": "BASF (Wyandotte, MI)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "HP",
+          "load": "Plastic Pellets",
+          "other": "Owens-Illinois (Toledo, OH)",
+          "from": "OWENS-PLST-MR"
+        }
+      ]
+    },
+    "Bemis Company (Flemington, NJ)": {
+      "about": "Bemis made plastic packaging, and had a plant in Flemington that it decided to close.",
+      "today": "Now part of Amcor",
+      "url": "https://www.amcor.com/",
+      "logo": "bemis_company",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "ARIS-RESIN-OUT-BEMIS",
+          "to": "BEMIS-PRES",
+          "station": "Bemis Company (Flemington, NJ)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "XM",
+          "load": "Plastic Resins",
+          "other": "Aristech Chemical Corp., Shipping Door",
+          "from": "ARIS-SHIPPING"
+        }
+      ]
+    },
+    "Bethlehem Steel (Bethlehem, PA)": {
+      "about": "Bethlehem Steel filed for bankruptcy in October 2001. International Steel Group bought what was left in 2003.",
+      "today": "Closed in 2003",
+      "logo": "bethlehem_steel",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "IX-PLATE-BETHLEHEM-RYERSON",
+          "to": "BETHLEHM-PLAT",
+          "station": "Bethlehem Steel (Bethlehem, PA)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "FM",
+          "load": "Steel Plate",
+          "other": "Ryerson Steel Service",
+          "from": "RYERSON-STG-MR"
+        }
+      ]
+    },
+    "Calgon Carbon Corporation": {
+      "about": "The plant began by turning coal into activated carbon for gas masks in World War II. Activated carbon cleans water and air.",
+      "today": "Still on the island, owned by Kuraray",
+      "url": "https://www.calgoncarbon.com/",
+      "logo": "calgon",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "CALG-COAL-IN-CONSOL",
+          "to": "CALG-COAL",
+          "station": "Calgon Carbon Corporation, Coal Unload",
+          "spot": "INBOUND · 1-2",
+          "color": "purple",
+          "car": "HK",
+          "load": "Coal",
+          "other": "Consol Energy (Pittsburgh, PA)",
+          "from": "CONSOLEN-COAL"
+        },
+        {
+          "way": "receives",
+          "code": "CALG-COAL-IN-RP",
+          "to": "CALG-COAL",
+          "station": "Calgon Carbon Corporation, Coal Unload",
+          "spot": "INBOUND · 1-2",
+          "color": "purple",
+          "car": "HK",
+          "load": "Coal",
+          "other": "R&P Coal (Brady Twp, PA)",
+          "from": "RPCOAL-COAL"
+        },
+        {
+          "way": "receives",
+          "code": "CALG-COAL-IN-HILLMAN",
+          "to": "CALG-COAL",
+          "station": "Calgon Carbon Corporation, Coal Unload",
+          "spot": "INBOUND · 1-2",
+          "color": "purple",
+          "car": "HT",
+          "load": "Coal",
+          "other": "Hillman Coal (Canton Twp, PA)",
+          "from": "HILLMAN-COAL"
+        },
+        {
+          "way": "ships",
+          "code": "CALG-CARBON-OUT-UNIVAR",
+          "to": "CALG-CARBON",
+          "station": "Calgon Carbon Corporation, Carbon Load",
+          "spot": "OUTBOUND · 3",
+          "color": "purple",
+          "car": "HC",
+          "load": "Activated Carbon",
+          "other": "Univar (Salem, MA)",
+          "from": "UNIVAR-ACAR"
+        },
+        {
+          "way": "ships",
+          "code": "CALG-CARBON-OUT-CORP",
+          "to": "CALG-CARBON",
+          "station": "Calgon Carbon Corporation, Carbon Load",
+          "spot": "OUTBOUND · 3",
+          "color": "purple",
+          "car": "HC",
+          "load": "Activated Carbon",
+          "other": "Calgon Corp (Columbus, OH)",
+          "from": "CALGON-ACAR"
+        },
+        {
+          "way": "ships",
+          "code": "CALG-CARBON-OUT-HOUGHTON",
+          "to": "CALG-CARBON",
+          "station": "Calgon Carbon Corporation, Carbon Load",
+          "spot": "OUTBOUND · 3",
+          "color": "purple",
+          "car": "HC",
+          "load": "Activated Carbon",
+          "other": "Houghton Chemical (Allston, MA)",
+          "from": "HOUGHTON-ACAR"
+        },
+        {
+          "way": "receives",
+          "code": "CALG-CHEM-IN-HOUGHTON",
+          "to": "CALG-CHEMICAL",
+          "station": "Calgon Carbon Corporation, Chemical Unload",
+          "spot": "INBOUND · 4",
+          "color": "purple",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Houghton Chemical (Allston, MA)",
+          "from": "HOUGHTON-CAUS"
+        },
+        {
+          "way": "receives",
+          "code": "CALG-CHEM-IN-GEN-CHEM",
+          "to": "CALG-CHEMICAL",
+          "station": "Calgon Carbon Corporation, Chemical Unload",
+          "spot": "INBOUND · 4",
+          "color": "purple",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "General Chemical (Parsippany, NJ)",
+          "from": "GENLCHEM-HCLA"
+        },
+        {
+          "way": "receives",
+          "code": "CALG-CHEM-IN-DOW",
+          "to": "CALG-CHEMICAL",
+          "station": "Calgon Carbon Corporation, Chemical Unload",
+          "spot": "INBOUND · 4",
+          "color": "purple",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Dow Chemical (Midland, MI)",
+          "from": "DOWCHEM-PHOA"
+        }
+      ]
+    },
+    "Calgon Corp (Columbus, OH)": {
+      "about": "Calgon bought an activated carbon maker in 1965. That business became Calgon Carbon, which has a plant in Columbus that cleans used carbon for drinking water.",
+      "today": "Calgon Carbon is now part of Kuraray",
+      "url": "https://www.calgoncarbon.com/",
+      "logo": "calgon_corp",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "CALG-CARBON-OUT-CORP",
+          "to": "CALGON-ACAR",
+          "station": "Calgon Corp (Columbus, OH)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "HC",
+          "load": "Activated Carbon",
+          "other": "Calgon Carbon Corporation, Carbon Load",
+          "from": "CALG-CARBON"
+        },
+        {
+          "way": "ships",
+          "code": "IX-CARBON-CORP-HOUGHTON",
+          "to": "CALGON-IN",
+          "station": "Calgon Corp (Columbus, OH)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "HC",
+          "load": "Activated Carbon",
+          "other": "Houghton Chemical (Allston, MA)",
+          "from": "HOUGH-ACAR-MR"
+        }
+      ]
+    },
+    "Carpenter Steel (Reading, PA)": {
+      "about": "Maker of stainless and specialty steels, founded in Reading in 1889. It took the name Carpenter Technology in 1968.",
+      "today": "Still in business as Carpenter Technology",
+      "url": "https://www.carpentertechnology.com/",
+      "logo": "carpenter_steel",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-STAINLESS-USA-CARPENTER",
+          "to": "CARPENTR-SBAR",
+          "station": "Carpenter Steel (Reading, PA)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "FM",
+          "load": "Stainless Bar",
+          "other": "Universal Stainless & Alloy (Bridgeville, PA)",
+          "from": "UNIVSS-SBAR"
+        }
+      ]
+    },
+    "Caterpillar (Peoria, IL)": {
+      "about": "Caterpillar makes tractors and other heavy machines. It was formed in 1925 and had its headquarters in Peoria from 1930 until the late 2010s.",
+      "today": "Still in business, with headquarters in Texas",
+      "url": "https://www.caterpillar.com/",
+      "logo": "caterpillar",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-FORGINGS-SFP-CAT",
+          "to": "CATERPIL-FORG",
+          "station": "Caterpillar (Peoria, IL)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "FM",
+          "load": "Forged Components",
+          "other": "Standard Forged Products (McKees Rocks-PA)",
+          "from": "STDFO-FORG-MR"
+        }
+      ]
+    },
+    "Consol Bailey Mine (Greene Co, PA)": {
+      "about": "An underground coal mine in Greene County, opened in 1984. It is part of the largest underground coal mine complex in North America.",
+      "today": "Still mining, now under Core Natural Resources",
+      "url": "https://corenaturalresources.com/",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "COAL-SHEN-BAILEY",
+          "to": "BAILEY-COAL",
+          "station": "Consol Bailey Mine (Greene Co, PA)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "HM",
+          "load": "Coal",
+          "other": "Shenango Inc.",
+          "from": "SHEN-COKE-SHIPPING"
+        }
+      ]
+    },
+    "Consol Energy (Pittsburgh, PA)": {
+      "about": "Coal company with roots in the 1860s. It merged with Pittsburgh Coal in 1945 and moved its head office to western Pennsylvania.",
+      "today": "Now part of Core Natural Resources",
+      "url": "https://corenaturalresources.com/",
+      "logo": "consol_energy",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "CALG-COAL-IN-CONSOL",
+          "to": "CONSOLEN-COAL",
+          "station": "Consol Energy (Pittsburgh, PA)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "HK",
+          "load": "Coal",
+          "other": "Calgon Carbon Corporation, Coal Unload",
+          "from": "CALG-COAL"
+        },
+        {
+          "way": "ships",
+          "code": "IX-COAL-CONSOL-AEP",
+          "to": "CONSOLEN-COAL",
+          "station": "Consol Energy (Pittsburgh, PA)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "HK",
+          "load": "Coal",
+          "other": "American Electric Power (Columbus, OH)",
+          "from": "AMERICAN-COAL"
+        },
+        {
+          "way": "ships",
+          "code": "COAL-SHEN-CONSOL",
+          "to": "CONSOLEN-COAL",
+          "station": "Consol Energy (Pittsburgh, PA)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "HM",
+          "load": "Coal",
+          "other": "Shenango Inc.",
+          "from": "SHEN-COKE-SHIPPING"
+        }
+      ]
+    },
+    "Dow Chemical (Midland, MI)": {
+      "about": "Herbert Henry Dow founded the company in Midland in 1897. He made bromine from underground brine with electric current.",
+      "today": "Still in business as Dow",
+      "url": "https://www.dow.com/",
+      "logo": "dow_chemical",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "ARIS-PELLETS-IN-DOW",
+          "to": "DOWCHEM-PHOA",
+          "station": "Dow Chemical (Midland, MI)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "HP",
+          "load": "Plastic Pellets",
+          "other": "Aristech Chemical Corp., Pellet Unload",
+          "from": "ARIS-PELLETS"
+        },
+        {
+          "way": "ships",
+          "code": "ARIS-CHEM-IN-DOW-EA",
+          "to": "DOWCHEM-PHOA",
+          "station": "Dow Chemical (Midland, MI)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Aristech Chemical Corp., Chemical Unload",
+          "from": "ARIS-CHEMICAL"
+        },
+        {
+          "way": "ships",
+          "code": "ARIS-CHEM-IN-DOW-STY",
+          "to": "DOWCHEM-PHOA",
+          "station": "Dow Chemical (Midland, MI)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Aristech Chemical Corp., Chemical Unload",
+          "from": "ARIS-CHEMICAL"
+        },
+        {
+          "way": "ships",
+          "code": "CALG-CHEM-IN-DOW",
+          "to": "DOWCHEM-PHOA",
+          "station": "Dow Chemical (Midland, MI)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Calgon Carbon Corporation, Chemical Unload",
+          "from": "CALG-CHEMICAL"
+        },
+        {
+          "way": "ships",
+          "code": "IX-RESIN-DOW-OI-OTT",
+          "to": "DOWCHEM-PRES",
+          "station": "Dow Chemical (Midland, MI)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "XM",
+          "load": "Plastic Resins",
+          "other": "Owens-Illinois (Ottawa, IL)",
+          "from": "OWENS-PRES-MR"
+        },
+        {
+          "way": "ships",
+          "code": "IX-CHEM-DOW-KNOUSE",
+          "to": "DOWCHEM-IGAS",
+          "station": "Dow Chemical (Midland, MI)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Knouse Foods (Orrtanna, PA)",
+          "from": "KNOUSE-IGAS-MR"
+        }
+      ]
+    },
+    "DuPont (Wilmington, DE)": {
+      "about": "DuPont began in 1802 as a gunpowder works on the Brandywine River near Wilmington. It grew into a large chemical company.",
+      "today": "Still in business",
+      "url": "https://www.dupont.com/",
+      "logo": "dupont",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-CHEM-EXXON-DUPONT",
+          "to": "DUPONT-MMA",
+          "station": "DuPont (Wilmington, DE)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Exxon Chemical (Bayonne, NJ)",
+          "from": "EXXONCH-MMA"
+        }
+      ]
+    },
+    "Dubuque Packing Co (Dubuque, IA)": {
+      "about": "A meat packer formed in Dubuque in 1891, known for canned hams. It sold its Dubuque plant to FDL Foods in 1982.",
+      "today": "Out of business, and the Dubuque plant was torn down in 2006",
+      "logo": "dubuque_packing_co",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "IX-REEFER-DUBUQUE-GIANT",
+          "to": "DUBUQUE-MEAT",
+          "station": "Dubuque Packing Co (Dubuque, IA)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "RM",
+          "load": "Packaged Meats",
+          "other": "Giant Eagle (Pittsburgh, PA)",
+          "from": "GIANTEAG-MEAT"
+        }
+      ]
+    },
+    "Exxon Chemical (Bayonne, NJ)": {
+      "about": "The chemical arm of Exxon. Its Bayonne plant made additives for oil from the early 1930s to the early 1990s.",
+      "today": "Now part of ExxonMobil",
+      "url": "https://corporate.exxonmobil.com/",
+      "logo": "exxon_chemical",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "ARIS-CHEM-IN-EXXON",
+          "to": "EXXONCH-MMA",
+          "station": "Exxon Chemical (Bayonne, NJ)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Aristech Chemical Corp., Chemical Unload",
+          "from": "ARIS-CHEMICAL"
+        },
+        {
+          "way": "ships",
+          "code": "IX-CHEM-EXXON-DUPONT",
+          "to": "EXXONCH-MMA",
+          "station": "Exxon Chemical (Bayonne, NJ)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "DuPont (Wilmington, DE)",
+          "from": "DUPONT-MMA"
+        }
+      ]
+    },
+    "Ferrellgas": {
+      "about": "A.C. Ferrell started selling bottled gas in Atchison, Kansas, in 1939. The company grew into a national propane dealer.",
+      "today": "Still in business",
+      "url": "https://www.ferrellgas.com/",
+      "logo": "ferrellgas",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "FERR-LPG-IN-TANEYTOWN",
+          "to": "FERR-LPG",
+          "station": "Ferrellgas, LPG Unload",
+          "spot": "INBOUND · 1-2",
+          "color": "red",
+          "car": "TA",
+          "load": "LPG",
+          "other": "Ferrellgas Co (Taneytown, MD)",
+          "from": "FERRELLGA-LPG"
+        },
+        {
+          "way": "receives",
+          "code": "FERR-LPG-IN-PIPE",
+          "to": "FERR-LPG",
+          "station": "Ferrellgas, LPG Unload",
+          "spot": "INBOUND · 1-2",
+          "color": "red",
+          "car": "TA",
+          "load": "LPG",
+          "other": "Ferrellgas pipeline terminal",
+          "from": "FERRELLPI-LPG"
+        }
+      ]
+    },
+    "Ferrellgas Co (Taneytown, MD)": {
+      "about": "Ferrellgas sells and delivers propane to homes, farms and businesses. The company dates from 1939 and has had a branch in Taneytown.",
+      "today": "Still in business",
+      "url": "https://www.ferrellgas.com/",
+      "logo": "ferrellgas_co",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "FERR-LPG-IN-TANEYTOWN",
+          "to": "FERRELLGA-LPG",
+          "station": "Ferrellgas Co (Taneytown, MD)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "TA",
+          "load": "LPG",
+          "other": "Ferrellgas, LPG Unload",
+          "from": "FERR-LPG"
+        }
+      ]
+    },
+    "Ferrellgas pipeline terminal": {
+      "about": "Ferrellgas sells propane to homes, farms and businesses. A.C. and Mabel Ferrell started it in Atchison, Kansas, in 1939.",
+      "today": "Still in business",
+      "url": "https://www.ferrellgas.com/",
+      "logo": "ferrellgas_pipeline_terminal",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "FERR-LPG-IN-PIPE",
+          "to": "FERRELLPI-LPG",
+          "station": "Ferrellgas pipeline terminal",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "TA",
+          "load": "LPG",
+          "other": "Ferrellgas, LPG Unload",
+          "from": "FERR-LPG"
+        }
+      ]
+    },
+    "GE (Bridgeville, PA)": {
+      "about": "General Electric bought this Bridgeville glass plant in 1919. It made glass tubing for light bulbs.",
+      "today": "Bridgeville plant closed in 2017",
+      "logo": "ge",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "IX-LAMPS-GE-PENELEC",
+          "to": "GE-LAMP",
+          "station": "GE (Bridgeville, PA)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "XM",
+          "load": "Fluorescent Lamps",
+          "other": "Penelec (Erie, PA)",
+          "from": "PENELEC-LAMP"
+        },
+        {
+          "way": "ships",
+          "code": "IX-TUBES-GE-GRAYBAR",
+          "to": "GE-TUBE",
+          "station": "GE (Bridgeville, PA)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "XM",
+          "load": "Fluorescent Tubes",
+          "other": "Graybar Electric (St. Louis, MO)",
+          "from": "GRAYBAR-TUBE"
+        },
+        {
+          "way": "receives",
+          "code": "IX-PHOSPHOR-GEN-GE",
+          "to": "GE-PHOS",
+          "station": "GE (Bridgeville, PA)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "HC",
+          "load": "Process Chemicals",
+          "other": "General Chemical (Parsippany, NJ)",
+          "from": "GENLCHEM-PHOS"
+        },
+        {
+          "way": "receives",
+          "code": "IX-ARGON-AIRPROD-GE",
+          "to": "GE-ARGN",
+          "station": "GE (Bridgeville, PA)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Air Products (Allentown, PA)",
+          "from": "AIRPROD-ARGN"
+        }
+      ]
+    },
+    "General Chemical (Parsippany, NJ)": {
+      "about": "General Chemical made sulfuric acid, water treatment chemicals and specialty chemicals. It was based in Parsippany.",
+      "today": "Now part of Chemtrade",
+      "url": "https://www.chemtradelogistics.com/",
+      "logo": "general_chemical",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "CALG-CHEM-IN-GEN-CHEM",
+          "to": "GENLCHEM-HCLA",
+          "station": "General Chemical (Parsippany, NJ)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Calgon Carbon Corporation, Chemical Unload",
+          "from": "CALG-CHEMICAL"
+        },
+        {
+          "way": "ships",
+          "code": "IX-PHOSPHOR-GEN-GE",
+          "to": "GENLCHEM-PHOS",
+          "station": "General Chemical (Parsippany, NJ)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "HC",
+          "load": "Process Chemicals",
+          "other": "GE (Bridgeville, PA)",
+          "from": "GE-PHOS"
+        },
+        {
+          "way": "ships",
+          "code": "IX-PHOSPHOR-GEN-HEINZ",
+          "to": "GENLC-PHOS-MR",
+          "station": "General Chemical (Parsippany, NJ)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "HC",
+          "load": "Process Chemicals",
+          "other": "Heinz (Pittsburgh, PA)",
+          "from": "HEINZ-PHOS"
+        }
+      ]
+    },
+    "Giant Eagle (Pittsburgh, PA)": {
+      "about": "A supermarket chain formed in the Pittsburgh area in 1931, when five families joined their grocery businesses.",
+      "today": "Still in business, with a sale to Kroger agreed in 2026",
+      "url": "https://www.gianteagle.com/",
+      "logo": "giant_eagle",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-REEFER-DUBUQUE-GIANT",
+          "to": "GIANTEAG-MEAT",
+          "station": "Giant Eagle (Pittsburgh, PA)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "RM",
+          "load": "Packaged Meats",
+          "other": "Dubuque Packing Co (Dubuque, IA)",
+          "from": "DUBUQUE-MEAT"
+        }
+      ]
+    },
+    "Graybar Electric (St. Louis, MO)": {
+      "about": "Distributor of electrical and communications supplies, owned by its employees. It moved its head office from New York to the St. Louis area in 1982.",
+      "today": "Still in business",
+      "url": "https://www.graybar.com/",
+      "logo": "graybar_electric",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-TUBES-GE-GRAYBAR",
+          "to": "GRAYBAR-TUBE",
+          "station": "Graybar Electric (St. Louis, MO)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "XM",
+          "load": "Fluorescent Tubes",
+          "other": "GE (Bridgeville, PA)",
+          "from": "GE-TUBE"
+        }
+      ]
+    },
+    "Heinz (Pittsburgh, PA)": {
+      "about": "Heinz made food on Pittsburgh's North Side from the 1890s until 2000. Part of the old plant is now apartments.",
+      "today": "Now part of Kraft Heinz",
+      "url": "https://www.heinz.com/",
+      "logo": "heinz",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-TINPLATE-WHEELING-HEINZ",
+          "to": "HEINZ-TINP",
+          "station": "Heinz (Pittsburgh, PA)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "FC",
+          "load": "General Freight",
+          "other": "Wheeling-Pittsburgh Steel (Wheeling, WV)",
+          "from": "WHEELING-TINP"
+        },
+        {
+          "way": "receives",
+          "code": "IX-PHOSPHOR-GEN-HEINZ",
+          "to": "HEINZ-PHOS",
+          "station": "Heinz (Pittsburgh, PA)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "HC",
+          "load": "Process Chemicals",
+          "other": "General Chemical (Parsippany, NJ)",
+          "from": "GENLC-PHOS-MR"
+        },
+        {
+          "way": "ships",
+          "code": "IX-REEFER-HEINZ-SYSCO",
+          "to": "HEINZ-FRZN",
+          "station": "Heinz (Pittsburgh, PA)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "RM",
+          "load": "Frozen Foods",
+          "other": "Sysco Foods (Harrisburg, PA)",
+          "from": "SYSCO-FRZN"
+        }
+      ]
+    },
+    "Hillman Coal (Canton Twp, PA)": {
+      "bills": [
+        {
+          "way": "ships",
+          "code": "CALG-COAL-IN-HILLMAN",
+          "to": "HILLMAN-COAL",
+          "station": "Hillman Coal (Canton Twp, PA)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "HT",
+          "load": "Coal",
+          "other": "Calgon Carbon Corporation, Coal Unload",
+          "from": "CALG-COAL"
+        }
+      ]
+    },
+    "Holcim (Buffalo, NY)": {
+      "about": "A Swiss cement maker. Its former North American business has a cement terminal in Buffalo.",
+      "today": "North American business became Amrize in 2025",
+      "url": "https://www.amrize.com/",
+      "logo": "holcim",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-CEMENT-LEHIGH-HOLCIM",
+          "to": "HOLCIM-CEMT",
+          "station": "Holcim (Buffalo, NY)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "HC",
+          "load": "Cement",
+          "other": "Lehigh Cement (Mitchell, IN)",
+          "from": "LEHIGHCE-CEMT"
+        }
+      ]
+    },
+    "Houghton Chemical (Allston, MA)": {
+      "about": "Family company, founded in 1927, that makes and distributes antifreeze, glycols and heat transfer fluids. It bought its Allston terminal in 1960.",
+      "today": "Still in business",
+      "url": "https://www.houghton.com/",
+      "logo": "houghton_chemical",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "CALG-CARBON-OUT-HOUGHTON",
+          "to": "HOUGHTON-ACAR",
+          "station": "Houghton Chemical (Allston, MA)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "HC",
+          "load": "Activated Carbon",
+          "other": "Calgon Carbon Corporation, Carbon Load",
+          "from": "CALG-CARBON"
+        },
+        {
+          "way": "ships",
+          "code": "CALG-CHEM-IN-HOUGHTON",
+          "to": "HOUGHTON-CAUS",
+          "station": "Houghton Chemical (Allston, MA)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Calgon Carbon Corporation, Chemical Unload",
+          "from": "CALG-CHEMICAL"
+        },
+        {
+          "way": "receives",
+          "code": "IX-CARBON-CORP-HOUGHTON",
+          "to": "HOUGH-ACAR-MR",
+          "station": "Houghton Chemical (Allston, MA)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "HC",
+          "load": "Activated Carbon",
+          "other": "Calgon Corp (Columbus, OH)",
+          "from": "CALGON-IN"
+        }
+      ]
+    },
+    "John Deere (Moline, IL)": {
+      "about": "John Deere makes farm and construction machines. Its founder moved his plow business to Moline in 1848, and the headquarters are still there.",
+      "today": "Still in business",
+      "url": "https://www.deere.com/",
+      "logo": "john_deere",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-COILS-REP-DEERE",
+          "to": "JOHNDEER-COIL",
+          "station": "John Deere (Moline, IL)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "FC",
+          "load": "General Freight",
+          "other": "Republic Steel (Cleveland, OH)",
+          "from": "REPUBLIC-COIL"
+        }
+      ]
+    },
+    "Knouse Foods (Orrtanna, PA)": {
+      "about": "A cooperative owned by fruit growers, founded in 1949. It makes applesauce, juice and pie fillings, and has a plant in Orrtanna.",
+      "today": "Still in business",
+      "url": "https://www.knouse.com/",
+      "logo": "knouse_foods",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-CEMENT-MEDUSA-KNOUSE",
+          "to": "KNOUSE-CEMT",
+          "station": "Knouse Foods (Orrtanna, PA)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "HC",
+          "load": "Cement",
+          "other": "Medusa Cement (Charlevoix, MI)",
+          "from": "MEDUS-CEMT-MR"
+        },
+        {
+          "way": "receives",
+          "code": "IX-CHEM-DOW-KNOUSE",
+          "to": "KNOUSE-IGAS-MR",
+          "station": "Knouse Foods (Orrtanna, PA)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "TA",
+          "load": "Process Chemicals",
+          "other": "Dow Chemical (Midland, MI)",
+          "from": "DOWCHEM-IGAS"
+        }
+      ]
+    },
+    "Kosmos Cement (Canton, OH)": {
+      "about": "Cement maker that has shipped from its plant in Louisville, Kentucky, since 1905.",
+      "today": "Now part of Eagle Materials",
+      "url": "https://www.kosmoscement.com/",
+      "logo": "kosmos_cement",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "KOSM-CEMENT-IN-KOSMOS",
+          "to": "KOSMOSCE-CEMT",
+          "station": "Kosmos Cement (Canton, OH)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "HC",
+          "load": "Cement",
+          "other": "Kosmos Cement Co., Cement Unload",
+          "from": "KOSM-CEMENT"
+        }
+      ]
+    },
+    "Kosmos Cement Co.": {
+      "about": "Kosmos has made cement near Louisville, Kentucky, since 1905. A terminal in Pittsburgh stored it for local customers.",
+      "today": "Still making cement, now part of Eagle Materials",
+      "url": "https://www.kosmoscement.com/",
+      "logo": "kosmos",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "KOSM-CEMENT-IN-KOSMOS",
+          "to": "KOSM-CEMENT",
+          "station": "Kosmos Cement Co., Cement Unload",
+          "spot": "INBOUND · 1-3",
+          "color": "pink",
+          "car": "HC",
+          "load": "Cement",
+          "other": "Kosmos Cement (Canton, OH)",
+          "from": "KOSMOSCE-CEMT"
+        },
+        {
+          "way": "receives",
+          "code": "KOSM-CEMENT-IN-MEDUSA",
+          "to": "KOSM-CEMENT",
+          "station": "Kosmos Cement Co., Cement Unload",
+          "spot": "INBOUND · 1-3",
+          "color": "pink",
+          "car": "HC",
+          "load": "Cement",
+          "other": "Medusa Cement (Charlevoix, MI)",
+          "from": "MEDUSACE-CEMT"
+        },
+        {
+          "way": "receives",
+          "code": "KOSM-CEMENT-IN-LEHIGH",
+          "to": "KOSM-CEMENT",
+          "station": "Kosmos Cement Co., Cement Unload",
+          "spot": "INBOUND · 1-3",
+          "color": "pink",
+          "car": "HC",
+          "load": "Cement",
+          "other": "Lehigh Cement (Mitchell, IN)",
+          "from": "LEHIGHCE-CEMT"
+        },
+        {
+          "way": "receives",
+          "code": "KOSM-AGG-IN-MI-LIME",
+          "to": "KOSM-AGGREGATE",
+          "station": "Kosmos Cement Co., Aggregate Unload",
+          "spot": "INBOUND · 4",
+          "color": "pink",
+          "car": "GA",
+          "load": "Aggregate",
+          "other": "Michigan Limestone (Rogers City, MI)",
+          "from": "MICHIGAN-AGGR"
+        },
+        {
+          "way": "receives",
+          "code": "KOSM-AGG-IN-US-AGG",
+          "to": "KOSM-AGGREGATE",
+          "station": "Kosmos Cement Co., Aggregate Unload",
+          "spot": "INBOUND · 4",
+          "color": "pink",
+          "car": "GA",
+          "load": "Aggregate",
+          "other": "US Aggregates (Indianapolis, IN)",
+          "from": "USAGG-AGGR"
+        },
+        {
+          "way": "receives",
+          "code": "KOSM-AGG-IN-MARTIN",
+          "to": "KOSM-AGGREGATE",
+          "station": "Kosmos Cement Co., Aggregate Unload",
+          "spot": "INBOUND · 4",
+          "color": "pink",
+          "car": "HC",
+          "load": "Aggregate",
+          "other": "Martin Marietta (Clairton, PA)",
+          "from": "MARTINMR-AGGR"
+        }
+      ]
+    },
+    "LTV Steel Cleveland Works (Cleveland, OH)": {
+      "about": "LTV made steel at this mill in Cleveland. The company went bankrupt in 2000 and stopped work in December 2001.",
+      "today": "Mill now part of Cleveland-Cliffs",
+      "url": "https://www.clevelandcliffs.com/",
+      "logo": "ltv_steel_cleveland_works",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "COKE-CLEV",
+          "to": "CLEVWORK-COKE",
+          "station": "LTV Steel Cleveland Works (Cleveland, OH)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "HM",
+          "load": "Coke",
+          "other": "Shenango Inc.",
+          "from": "SHEN-COKE-SHIPPING"
+        },
+        {
+          "way": "receives",
+          "code": "COKE-CLEV-BULK",
+          "to": "CLEVWORK-COKE",
+          "station": "LTV Steel Cleveland Works (Cleveland, OH)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "HM",
+          "load": "Coke",
+          "other": "Shenango Inc.",
+          "from": "SHEN-COKE-SHIPPING"
+        }
+      ]
+    },
+    "Lehigh Cement (Mitchell, IN)": {
+      "about": "Lehigh opened a cement plant in Mitchell in 1902. A new plant took over there in 2023.",
+      "today": "Now Heidelberg Materials, still making cement in Mitchell",
+      "url": "https://www.heidelbergmaterials.us/",
+      "logo": "lehigh_cement",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "KOSM-CEMENT-IN-LEHIGH",
+          "to": "LEHIGHCE-CEMT",
+          "station": "Lehigh Cement (Mitchell, IN)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "HC",
+          "load": "Cement",
+          "other": "Kosmos Cement Co., Cement Unload",
+          "from": "KOSM-CEMENT"
+        },
+        {
+          "way": "ships",
+          "code": "IX-CEMENT-LEHIGH-HOLCIM",
+          "to": "LEHIGHCE-CEMT",
+          "station": "Lehigh Cement (Mitchell, IN)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "HC",
+          "load": "Cement",
+          "other": "Holcim (Buffalo, NY)",
+          "from": "HOLCIM-CEMT"
+        }
+      ]
+    },
+    "Mapco LP (Memphis, TN)": {
+      "about": "MAPCO was an energy company that moved and sold propane. It bought the Memphis oil refinery in 1981.",
+      "today": "Bought by Williams in 1998",
+      "logo": "mapco_lp",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "IX-LPG-MAPCO-SUBURBAN",
+          "to": "MAPCO-LPG",
+          "station": "Mapco LP (Memphis, TN)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "TA",
+          "load": "LPG",
+          "other": "Suburban Propane (Buffalo, NY)",
+          "from": "SUBURBAN-LPG"
+        }
+      ]
+    },
+    "Martin Marietta (Clairton, PA)": {
+      "about": "Martin Marietta supplies crushed stone, sand and gravel for building and road work.",
+      "today": "Still in business",
+      "url": "https://www.martinmarietta.com/",
+      "logo": "martin_marietta",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "KOSM-AGG-IN-MARTIN",
+          "to": "MARTINMR-AGGR",
+          "station": "Martin Marietta (Clairton, PA)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "HC",
+          "load": "Aggregate",
+          "other": "Kosmos Cement Co., Aggregate Unload",
+          "from": "KOSM-AGGREGATE"
+        }
+      ]
+    },
+    "McConway & Torley (Pittsburgh, PA)": {
+      "about": "A Pittsburgh steel foundry since the 1860s. It built its business on railroad couplers.",
+      "today": "Still casting couplers",
+      "url": "https://mcconway.com/",
+      "logo": "mcconway_torley",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "STUK-BILLETS-IN-MCCONWAY",
+          "to": "MCCONWAY-BILL",
+          "station": "McConway & Torley (Pittsburgh, PA)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "GA",
+          "load": "Steel Billets",
+          "other": "A. Stucki Company, Team Track",
+          "from": "STUK-TEAM"
+        },
+        {
+          "way": "receives",
+          "code": "IX-BILLETS-REP-MCCONWAY",
+          "to": "MCCONWAY-STG-MR",
+          "station": "McConway & Torley (Pittsburgh, PA)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "FM",
+          "load": "Steel Billets",
+          "other": "Republic Steel (Cleveland, OH)",
+          "from": "REPUBLIC-BILL-MK"
+        },
+        {
+          "way": "receives",
+          "code": "IX-SCRAP-ALLEGHENY-MCCONWAY",
+          "to": "MCCONWAY-SCRP",
+          "station": "McConway & Torley (Pittsburgh, PA)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "GA",
+          "load": "Scrap Steel",
+          "other": "Allegheny Ludlum (Brackenridge, PA)",
+          "from": "ALLEGHEN-SCRP"
+        }
+      ]
+    },
+    "Medusa Cement (Charlevoix, MI)": {
+      "about": "Medusa opened its Charlevoix cement plant in the 1960s and sold it in 1998.",
+      "today": "Plant now run by St Marys Cement",
+      "url": "https://www.stmaryscement.com/",
+      "logo": "medusa_cement",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "KOSM-CEMENT-IN-MEDUSA",
+          "to": "MEDUSACE-CEMT",
+          "station": "Medusa Cement (Charlevoix, MI)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "HC",
+          "load": "Cement",
+          "other": "Kosmos Cement Co., Cement Unload",
+          "from": "KOSM-CEMENT"
+        },
+        {
+          "way": "ships",
+          "code": "IX-CEMENT-MEDUSA-KNOUSE",
+          "to": "MEDUS-CEMT-MR",
+          "station": "Medusa Cement (Charlevoix, MI)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "HC",
+          "load": "Cement",
+          "other": "Knouse Foods (Orrtanna, PA)",
+          "from": "KNOUSE-CEMT"
+        }
+      ]
+    },
+    "Metal Service Co. (Apollo, PA)": {
+      "about": "A family company that grinds, mills and cuts steel and titanium for other firms. It once worked in Apollo.",
+      "today": "Now MSI Corporation in Vandergrift, Pennsylvania",
+      "url": "https://msicorporation.com/",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "STUK-STEEL-IN-METAL-SVC",
+          "to": "METALSVC-STEL",
+          "station": "Metal Service Co. (Apollo, PA)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "XM",
+          "load": "Steel",
+          "other": "A. Stucki Company, Crane Track",
+          "from": "STUK-CRANE"
+        },
+        {
+          "way": "receives",
+          "code": "STUK-PARTS-OUT-METAL-SVC",
+          "to": "METALSVC-MACH",
+          "station": "Metal Service Co. (Apollo, PA)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "XM",
+          "load": "General Freight",
+          "other": "A. Stucki Company, Team Track",
+          "from": "STUK-TEAM"
+        }
+      ]
+    },
+    "Michigan Limestone (Rogers City, MI)": {
+      "about": "Founded in 1910, the company dug limestone at the Calcite quarry in Rogers City. The stone is used for steelmaking, roads and railroad ballast.",
+      "today": "Quarry now run by Carmeuse",
+      "url": "https://www.carmeuse.com/na-en",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "KOSM-AGG-IN-MI-LIME",
+          "to": "MICHIGAN-AGGR",
+          "station": "Michigan Limestone (Rogers City, MI)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "GA",
+          "load": "Aggregate",
+          "other": "Kosmos Cement Co., Aggregate Unload",
+          "from": "KOSM-AGGREGATE"
+        }
+      ]
+    },
+    "Novacor (Indian Orchard, MA)": {
+      "about": "A Canadian company that made plastic resins. In the 1990s it was the third largest polystyrene maker in North America.",
+      "today": "Became Nova Chemicals, now part of Borouge International",
+      "url": "https://www.novachem.com/",
+      "logo": "novacor",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "ARIS-PELLETS-IN-NOVACOR",
+          "to": "NOVACOR-PLST",
+          "station": "Novacor (Indian Orchard, MA)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "HP",
+          "load": "Plastic Pellets",
+          "other": "Aristech Chemical Corp., Pellet Unload",
+          "from": "ARIS-PELLETS"
+        }
+      ]
+    },
+    "Owens-Illinois (Ottawa, IL)": {
+      "about": "Maker of glass bottles and jars, formed by a merger in 1929. It also made plastic packaging until 2007.",
+      "today": "Still in business as O-I Glass",
+      "url": "https://www.o-i.com/",
+      "logo": "owens_illinois",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "ARIS-RESIN-OUT-OI-OTTAWA",
+          "to": "OWENSOTT-PRES",
+          "station": "Owens-Illinois (Ottawa, IL)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "XM",
+          "load": "Plastic Resins",
+          "other": "Aristech Chemical Corp., Shipping Door",
+          "from": "ARIS-SHIPPING"
+        },
+        {
+          "way": "receives",
+          "code": "IX-RESIN-DOW-OI-OTT",
+          "to": "OWENS-PRES-MR",
+          "station": "Owens-Illinois (Ottawa, IL)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "XM",
+          "load": "Plastic Resins",
+          "other": "Dow Chemical (Midland, MI)",
+          "from": "DOWCHEM-PRES"
+        }
+      ]
+    },
+    "Owens-Illinois (Toledo, OH)": {
+      "about": "Owens-Illinois made glass and plastic containers. Its headquarters were in downtown Toledo until 2006, and it sold its plastics business in 2007.",
+      "today": "Still in business as O-I Glass in Perrysburg, Ohio",
+      "url": "https://www.o-i.com/",
+      "logo": "owens_illinois",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "ARIS-RESIN-OUT-OI-TOLEDO",
+          "to": "OWENSTOL-PRES",
+          "station": "Owens-Illinois (Toledo, OH)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "XM",
+          "load": "Plastic Resins",
+          "other": "Aristech Chemical Corp., Shipping Door",
+          "from": "ARIS-SHIPPING"
+        },
+        {
+          "way": "receives",
+          "code": "IX-PELLETS-BASF-OI-TOL",
+          "to": "OWENSTOL-PLST",
+          "station": "Owens-Illinois (Toledo, OH)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "HP",
+          "load": "Plastic Pellets",
+          "other": "BASF (Wyandotte, MI)",
+          "from": "BASF-PLST-MR"
+        },
+        {
+          "way": "receives",
+          "code": "IX-PELLETS-BASF-OI-TOL-CSX",
+          "to": "OWENS-PLST-MR",
+          "station": "Owens-Illinois (Toledo, OH)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "HP",
+          "load": "Plastic Pellets",
+          "other": "BASF (Wyandotte, MI)",
+          "from": "BASF-PLST"
+        }
+      ]
+    },
+    "Penelec (Erie, PA)": {
+      "about": "The Pennsylvania Electric Company, formed in 1919 from small power companies, including those serving Erie. It delivers electricity to homes and businesses.",
+      "today": "Still in business as part of FirstEnergy",
+      "url": "https://www.firstenergycorp.com/penelec.html",
+      "logo": "penelec",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-LAMPS-GE-PENELEC",
+          "to": "PENELEC-LAMP",
+          "station": "Penelec (Erie, PA)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "XM",
+          "load": "Fluorescent Lamps",
+          "other": "GE (Bridgeville, PA)",
+          "from": "GE-LAMP"
+        }
+      ]
+    },
+    "Pittsburgh Forge (McKees Rocks, PA)": {
+      "bills": [
+        {
+          "way": "receives",
+          "code": "STUK-SPRINGS-OUT-PITTS-FORGE",
+          "to": "PITTSFOR-SPRG",
+          "station": "Pittsburgh Forge (McKees Rocks, PA)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "FM",
+          "load": "General Freight",
+          "other": "A. Stucki Company, Team Track",
+          "from": "STUK-TEAM"
+        }
+      ]
+    },
+    "R&P Coal (Brady Twp, PA)": {
+      "about": "The Rochester and Pittsburgh Coal Company was formed in 1881 to mine coal in western Pennsylvania. It ran the Helvetia mine in Brady Township, Clearfield County.",
+      "today": "Bought by Consol in 1998",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "CALG-COAL-IN-RP",
+          "to": "RPCOAL-COAL",
+          "station": "R&P Coal (Brady Twp, PA)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "HK",
+          "load": "Coal",
+          "other": "Calgon Carbon Corporation, Coal Unload",
+          "from": "CALG-COAL"
+        }
+      ]
+    },
+    "Republic Steel (Cleveland, OH)": {
+      "about": "A steelmaker with its main office in Cleveland from the 1930s. By 1965 its Cleveland mill was the largest of its eight plants.",
+      "today": "Merged into LTV Steel in 1984, and the mill is now part of Cleveland-Cliffs",
+      "url": "https://www.clevelandcliffs.com/",
+      "logo": "republic_steel",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "STUK-STEEL-IN-REP-STEEL",
+          "to": "REPUBLIC-STEL",
+          "station": "Republic Steel (Cleveland, OH)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "GA",
+          "load": "Steel",
+          "other": "A. Stucki Company, Crane Track",
+          "from": "STUK-CRANE"
+        },
+        {
+          "way": "ships",
+          "code": "IX-COILS-REP-DEERE",
+          "to": "REPUBLIC-COIL",
+          "station": "Republic Steel (Cleveland, OH)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "FC",
+          "load": "General Freight",
+          "other": "John Deere (Moline, IL)",
+          "from": "JOHNDEER-COIL"
+        },
+        {
+          "way": "ships",
+          "code": "IX-BILLETS-REP-SFP",
+          "to": "REPUBLIC-BILL-MK",
+          "station": "Republic Steel (Cleveland, OH)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "FM",
+          "load": "Steel Billets",
+          "other": "Standard Forged Products (McKees Rocks-PA)",
+          "from": "STDFORGE-BILL"
+        },
+        {
+          "way": "ships",
+          "code": "IX-BILLETS-REP-MCCONWAY",
+          "to": "REPUBLIC-BILL-MK",
+          "station": "Republic Steel (Cleveland, OH)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "FM",
+          "load": "Steel Billets",
+          "other": "McConway & Torley (Pittsburgh, PA)",
+          "from": "MCCONWAY-STG-MR"
+        }
+      ]
+    },
+    "Ryerson Steel (Chicago, IL)": {
+      "about": "Chicago company, founded in 1842, that stocks and sells stainless steel, carbon steel and aluminum.",
+      "today": "Still in business",
+      "url": "https://www.ryerson.com/",
+      "logo": "ryerson_steel",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-STAINLESS-USA-RYERSON",
+          "to": "RYERSON-SBAR",
+          "station": "Ryerson Steel (Chicago, IL)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "FM",
+          "load": "Stainless Bar",
+          "other": "Universal Stainless & Alloy (Bridgeville, PA)",
+          "from": "UNIVS-SBAR-MR"
+        }
+      ]
+    },
+    "Ryerson Steel Service": {
+      "about": "Ryerson processes and sells steel and other metals. It began in Chicago in 1842 as an iron business.",
+      "today": "Still in business",
+      "url": "https://www.ryerson.com/",
+      "logo": "ryerson_steel_service",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "STUK-COILS-IN-RYERSON",
+          "to": "RYERSON-COIL",
+          "station": "Ryerson Steel Service",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "XM",
+          "load": "General Freight",
+          "other": "A. Stucki Company, Team Track",
+          "from": "STUK-TEAM"
+        },
+        {
+          "way": "receives",
+          "code": "STUK-COILS-OUT-RYERSON",
+          "to": "RYERSON-STG-OUT",
+          "station": "Ryerson Steel Service",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "GA",
+          "load": "General Freight",
+          "other": "A. Stucki Company, Team Track",
+          "from": "STUK-TEAM"
+        },
+        {
+          "way": "receives",
+          "code": "IX-COILS-WEIRTON-RYERSON",
+          "to": "RYERSON-STG-MR",
+          "station": "Ryerson Steel Service",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "FC",
+          "load": "General Freight",
+          "other": "Weirton Steel (Weirton, WV)",
+          "from": "WEIRTON-COIL"
+        },
+        {
+          "way": "receives",
+          "code": "IX-PLATE-BETHLEHEM-RYERSON",
+          "to": "RYERSON-STG-MR",
+          "station": "Ryerson Steel Service",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "FM",
+          "load": "Steel Plate",
+          "other": "Bethlehem Steel (Bethlehem, PA)",
+          "from": "BETHLEHM-PLAT"
+        }
+      ]
+    },
+    "Sharon Steel (Farrell, PA)": {
+      "about": "Made sheet and strip steel at its Farrell mill for most of the 20th century.",
+      "today": "Shut down in 1992, and NLMK now runs the Farrell plant",
+      "url": "https://us.nlmk.com/en/",
+      "logo": "sharon_steel",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-FORGINGS-SFP-SHARON",
+          "to": "SHARON-FORG",
+          "station": "Sharon Steel (Farrell, PA)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "FM",
+          "load": "Forged Components",
+          "other": "Standard Forged Products (McKees Rocks-PA)",
+          "from": "STDFORGE-FORG"
+        }
+      ]
+    },
+    "Shenango Inc.": {
+      "about": "Shenango Furnace bought the island's coke ovens in 1962. Coke is baked coal, the fuel for blast furnaces.",
+      "today": "Closed in January 2016; the stacks came down in 2018",
+      "logo": "shenango",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "COKE-USS",
+          "to": "SHEN-COKE-SHIPPING",
+          "station": "Shenango Inc.",
+          "spot": "OUTBOUND · OUT",
+          "color": "black",
+          "car": "HM",
+          "load": "Coke",
+          "other": "U.S. Steel Edgar Thomson Works (Braddock, PA)",
+          "from": "USSTEELE-COKE"
+        },
+        {
+          "way": "ships",
+          "code": "COKE-CLEV",
+          "to": "SHEN-COKE-SHIPPING",
+          "station": "Shenango Inc.",
+          "spot": "OUTBOUND · OUT",
+          "color": "black",
+          "car": "HM",
+          "load": "Coke",
+          "other": "LTV Steel Cleveland Works (Cleveland, OH)",
+          "from": "CLEVWORK-COKE"
+        },
+        {
+          "way": "ships",
+          "code": "COKE-USS-BULK",
+          "to": "SHEN-COKE-SHIPPING",
+          "station": "Shenango Inc.",
+          "spot": "OUTBOUND · OUT",
+          "color": "black",
+          "car": "HM",
+          "load": "Coke",
+          "other": "U.S. Steel Edgar Thomson Works (Braddock, PA)",
+          "from": "USSTEELE-COKE"
+        },
+        {
+          "way": "ships",
+          "code": "COKE-CLEV-BULK",
+          "to": "SHEN-COKE-SHIPPING",
+          "station": "Shenango Inc.",
+          "spot": "OUTBOUND · OUT",
+          "color": "black",
+          "car": "HM",
+          "load": "Coke",
+          "other": "LTV Steel Cleveland Works (Cleveland, OH)",
+          "from": "CLEVWORK-COKE"
+        },
+        {
+          "way": "receives",
+          "code": "COKE-RELOAD-SHEN",
+          "to": "SHEN-COKE-SHIPPING",
+          "station": "Shenango Inc.",
+          "spot": "OUTBOUND · OUT",
+          "color": "black",
+          "car": "HM",
+          "load": "Coke",
+          "other": "South Yard",
+          "from": "SOUTH-SCALE"
+        },
+        {
+          "way": "receives",
+          "code": "COAL-SHEN-CONSOL",
+          "to": "SHEN-COKE-SHIPPING",
+          "station": "Shenango Inc.",
+          "spot": "OUTBOUND · OUT",
+          "color": "black",
+          "car": "HM",
+          "load": "Coal",
+          "other": "Consol Energy (Pittsburgh, PA)",
+          "from": "CONSOLEN-COAL"
+        },
+        {
+          "way": "receives",
+          "code": "COAL-SHEN-BAILEY",
+          "to": "SHEN-COKE-SHIPPING",
+          "station": "Shenango Inc.",
+          "spot": "OUTBOUND · OUT",
+          "color": "black",
+          "car": "HM",
+          "load": "Coal",
+          "other": "Consol Bailey Mine (Greene Co, PA)",
+          "from": "BAILEY-COAL"
+        }
+      ]
+    },
+    "Standard Forged Products (McKees Rocks-PA)": {
+      "about": "Maker of forged axles for freight cars, passenger cars and locomotives, with its plant in McKees Rocks.",
+      "today": "Now part of FerroWorks",
+      "url": "https://standardforgedproductsinc.com/",
+      "logo": "standard_forged_products",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "IX-FORGINGS-SFP-CAT",
+          "to": "STDFO-FORG-MR",
+          "station": "Standard Forged Products (McKees Rocks-PA)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "FM",
+          "load": "Forged Components",
+          "other": "Caterpillar (Peoria, IL)",
+          "from": "CATERPIL-FORG"
+        },
+        {
+          "way": "ships",
+          "code": "IX-FORGINGS-SFP-SHARON",
+          "to": "STDFORGE-FORG",
+          "station": "Standard Forged Products (McKees Rocks-PA)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "FM",
+          "load": "Forged Components",
+          "other": "Sharon Steel (Farrell, PA)",
+          "from": "SHARON-FORG"
+        },
+        {
+          "way": "receives",
+          "code": "IX-BILLETS-REP-SFP",
+          "to": "STDFORGE-BILL",
+          "station": "Standard Forged Products (McKees Rocks-PA)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "FM",
+          "load": "Steel Billets",
+          "other": "Republic Steel (Cleveland, OH)",
+          "from": "REPUBLIC-BILL-MK"
+        }
+      ]
+    },
+    "Suburban Propane (Buffalo, NY)": {
+      "about": "Suburban Propane sells and delivers propane to homes and businesses. Mark Anton started it in New Jersey in 1928.",
+      "today": "Still in business",
+      "url": "https://www.suburbanpropane.com/",
+      "logo": "suburban_propane",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-LPG-MAPCO-SUBURBAN",
+          "to": "SUBURBAN-LPG",
+          "station": "Suburban Propane (Buffalo, NY)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "TA",
+          "load": "LPG",
+          "other": "Mapco LP (Memphis, TN)",
+          "from": "MAPCO-LPG"
+        }
+      ]
+    },
+    "Sysco Foods (Harrisburg, PA)": {
+      "about": "Delivers food and supplies to restaurants, schools and hospitals. Its Harrisburg branch grew from Olewine's, a local distributor that Sysco bought in 1988.",
+      "today": "Still in business",
+      "url": "https://www.sysco.com/",
+      "logo": "sysco_foods",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "IX-REEFER-HEINZ-SYSCO",
+          "to": "SYSCO-FRZN",
+          "station": "Sysco Foods (Harrisburg, PA)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "RM",
+          "load": "Frozen Foods",
+          "other": "Heinz (Pittsburgh, PA)",
+          "from": "HEINZ-FRZN"
+        }
+      ]
+    },
+    "U.S. Steel Edgar Thomson Works (Braddock, PA)": {
+      "about": "Andrew Carnegie's steel mill in Braddock, which made its first steel in 1875. Its first product was rails for the Pennsylvania Railroad.",
+      "today": "Still making steel, with U.S. Steel now owned by Nippon Steel",
+      "url": "https://www.ussteel.com/",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "COKE-USS",
+          "to": "USSTEELE-COKE",
+          "station": "U.S. Steel Edgar Thomson Works (Braddock, PA)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "HM",
+          "load": "Coke",
+          "other": "Shenango Inc.",
+          "from": "SHEN-COKE-SHIPPING"
+        },
+        {
+          "way": "receives",
+          "code": "COKE-USS-BULK",
+          "to": "USSTEELE-COKE",
+          "station": "U.S. Steel Edgar Thomson Works (Braddock, PA)",
+          "spot": "STAGING · OUT",
+          "color": "blue",
+          "car": "HM",
+          "load": "Coke",
+          "other": "Shenango Inc.",
+          "from": "SHEN-COKE-SHIPPING"
+        }
+      ]
+    },
+    "US Aggregates (Indianapolis, IN)": {
+      "about": "US Aggregates supplies stone, sand and gravel for roads and building. It is based in Indianapolis and has more than 20 sites in Indiana.",
+      "today": "Still in business",
+      "url": "https://www.usagg.com/",
+      "logo": "us_aggregates",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "KOSM-AGG-IN-US-AGG",
+          "to": "USAGG-AGGR",
+          "station": "US Aggregates (Indianapolis, IN)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "GA",
+          "load": "Aggregate",
+          "other": "Kosmos Cement Co., Aggregate Unload",
+          "from": "KOSM-AGGREGATE"
+        }
+      ]
+    },
+    "Univar (Salem, MA)": {
+      "about": "A chemical distributor, founded in Seattle in 1924.",
+      "today": "Still in business as Univar Solutions",
+      "url": "https://www.univarsolutions.com/",
+      "logo": "univar",
+      "bills": [
+        {
+          "way": "receives",
+          "code": "CALG-CARBON-OUT-UNIVAR",
+          "to": "UNIVAR-ACAR",
+          "station": "Univar (Salem, MA)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "HC",
+          "load": "Activated Carbon",
+          "other": "Calgon Carbon Corporation, Carbon Load",
+          "from": "CALG-CARBON"
+        }
+      ]
+    },
+    "Universal Stainless & Alloy (Bridgeville, PA)": {
+      "about": "Maker of stainless, tool and other specialty steels, set up in 1994 with a plant in Bridgeville.",
+      "today": "Now part of Aperam",
+      "url": "https://www.univstainless.com/",
+      "logo": "universal_stainless_alloy",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "IX-STAINLESS-USA-RYERSON",
+          "to": "UNIVS-SBAR-MR",
+          "station": "Universal Stainless & Alloy (Bridgeville, PA)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "FM",
+          "load": "Stainless Bar",
+          "other": "Ryerson Steel (Chicago, IL)",
+          "from": "RYERSON-SBAR"
+        },
+        {
+          "way": "ships",
+          "code": "IX-STAINLESS-USA-CARPENTER",
+          "to": "UNIVSS-SBAR",
+          "station": "Universal Stainless & Alloy (Bridgeville, PA)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "FM",
+          "load": "Stainless Bar",
+          "other": "Carpenter Steel (Reading, PA)",
+          "from": "CARPENTR-SBAR"
+        },
+        {
+          "way": "receives",
+          "code": "IX-SLAB-ALLEGHENY-USA",
+          "to": "UNIVSS-SLAB",
+          "station": "Universal Stainless & Alloy (Bridgeville, PA)",
+          "spot": "STAGING · OUT",
+          "color": "orange",
+          "car": "FM",
+          "load": "Stainless Slab",
+          "other": "Allegheny Ludlum (Brackenridge, PA)",
+          "from": "ALLEGHEN-SLAB-MK"
+        }
+      ]
+    },
+    "Washington Steel (Washington, PA)": {
+      "about": "Washington Steel made thin stainless steel sheet. It was founded in 1945 and began production in 1947.",
+      "today": "Its Houston, Pennsylvania, mill went to Allegheny Teledyne",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "STUK-PLATE-IN-WASH-STL",
+          "to": "WASHSTL-PLAT",
+          "station": "Washington Steel (Washington, PA)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "FM",
+          "load": "Steel Plate",
+          "other": "A. Stucki Company, Team Track",
+          "from": "STUK-TEAM"
+        }
+      ]
+    },
+    "Weirton Steel (Weirton, WV)": {
+      "about": "Made steel in Weirton from 1909 and was once one of the world's largest makers of tinplate, the steel used for cans.",
+      "today": "Sold in 2004, and its last tinplate mill was idled by Cleveland-Cliffs in 2024",
+      "url": "https://www.clevelandcliffs.com/",
+      "logo": "weirton_steel",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "IX-COILS-WEIRTON-RYERSON",
+          "to": "WEIRTON-COIL",
+          "station": "Weirton Steel (Weirton, WV)",
+          "spot": "STAGING · IN",
+          "color": "blue",
+          "car": "FC",
+          "load": "General Freight",
+          "other": "Ryerson Steel Service",
+          "from": "RYERSON-STG-MR"
+        },
+        {
+          "way": "ships",
+          "code": "IX-SLAB-WEIRTON-ARMCO",
+          "to": "WEIRTON-SLAB-MR",
+          "station": "Weirton Steel (Weirton, WV)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "FM",
+          "load": "Stainless Slab",
+          "other": "Armco Steel (Middletown, OH)",
+          "from": "ARMCO-SLAB"
+        }
+      ]
+    },
+    "Wheeling-Pittsburgh Steel (Wheeling, WV)": {
+      "about": "Steel company formed by a 1968 merger of Wheeling Steel and Pittsburgh Steel. Its head office moved to Wheeling in 1986.",
+      "today": "Closed after its last owner went bankrupt in 2012",
+      "logo": "wheeling_pittsburgh_steel",
+      "bills": [
+        {
+          "way": "ships",
+          "code": "IX-TINPLATE-WHEELING-HEINZ",
+          "to": "WHEELING-TINP",
+          "station": "Wheeling-Pittsburgh Steel (Wheeling, WV)",
+          "spot": "STAGING · IN",
+          "color": "orange",
+          "car": "FC",
+          "load": "General Freight",
+          "other": "Heinz (Pittsburgh, PA)",
+          "from": "HEINZ-TINP"
+        }
+      ]
+    }
   }
 }

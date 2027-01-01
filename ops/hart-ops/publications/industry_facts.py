@@ -46,6 +46,16 @@ DATA = REPO / "ops/hart-ops/data"
 INDUSTRIES, HISTORY, USAGES = operations.INDUSTRIES, operations.INDUSTRY_HISTORY, operations.SPOT_USAGES
 LOCATIONS, SHIPMENTS = operations.STS_LOCATIONS, operations.STS_SHIPMENTS
 SPOTS = DATA / "spot_assignments.csv"
+LOGOS = DATA.parent / "operator_logos/party_logo_map.json"
+# Logo files that are only the company's name in small type: the site's waybill sets the name itself.
+NAME_ONLY = {
+    "hillman_coal",
+    "metal_service_co",
+    "michigan_limestone",
+    "pittsburgh_forge",
+    "r_p_coal",
+    "washington_steel",
+}
 COMMODITIES = DATA / "sts_snapshot/commodities.json"
 
 # The usages STS has no location for: cars wait or are stored there and carry no load.
@@ -290,6 +300,52 @@ def through_parties(station: str) -> tuple[list[str], list[str]]:
     """(shippers, receivers) at one STS station whose cars only pass the island: the interchange (IX-) shipments."""
     ships = [s for s in _tables()[2] if s["code"].startswith("IX-")]
     return _party_names(station, "loading_location", ships), _party_names(station, "unloading_location", ships)
+
+
+def customers() -> dict[str, dict]:
+    """Each shipper and receiver, offsite by the name STS prints and local by its industry name: its facts
+    (customers.csv), its logo, and a waybill for each shipment as the CC/WB form prints it: the empty bill where it
+    loads, the freight bill where it unloads. Both carry its own logo."""
+    locs = {r["code"]: r for r in _tables()[1]}
+    facts = operations.read_customers()
+    logos = json.loads(LOGOS.read_text(encoding="utf-8"))["by_party"]
+    local_ids = {r.name: r.industry_id for r in _tables()[0]}
+
+    def station(loc: dict[str, str]) -> str:
+        return loc["rpt_station"] or loc["remarks"] or loc["station_name"]
+
+    out: dict[str, dict] = {}
+    for s in _tables()[2]:
+        ends = {"ships": locs[s["loading_location"]], "receives": locs[s["unloading_location"]]}
+        for way, here in ends.items():
+            offsite = here["track"] == "Staging"
+            name = station(here) if offsite else here["remarks"]
+            if not offsite and name not in local_ids:
+                continue
+            other = ends["receives" if way == "ships" else "ships"]
+            if name not in out:
+                row = facts.get(name, {})
+                out[name] = {k: row[k] for k in ("about", "today", "url") if row.get(k)}
+                logo = Path(logos.get(name, "")).stem if offsite else local_ids[name]
+                if logo and logo not in NAME_ONLY:
+                    out[name]["logo"] = logo
+                out[name]["bills"] = []
+            spot = ("IN" if way == "ships" else "OUT") if offsite else here["spot"]
+            out[name]["bills"].append(
+                {
+                    "way": way,
+                    "code": s["code"],
+                    "to": here["code"],
+                    "station": station(here),
+                    "spot": f"{here['track'].upper()} · {spot}",
+                    "color": here["color"].removeprefix("medium"),
+                    "car": s["car_code"],
+                    "load": _commodity(s["commodity"]),
+                    "other": station(other),
+                    "from": other["code"],
+                }
+            )
+    return dict(sorted(out.items()))
 
 
 def history(industry_id: str) -> list[str]:
