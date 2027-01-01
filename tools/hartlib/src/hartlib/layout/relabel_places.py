@@ -34,16 +34,21 @@ def _is_place(place: Any) -> bool:
     )
 
 
-def _at_place(place: Any, nodes: Mapping[str, Any]) -> str:
-    if not _is_place(place):
-        raise TrackNameError(f'a relabel place is {{"cm": [x, y], "z": height, "label": number}}, not {place!r}')
-    hits = [
-        str(d.get("label") or n)
+def nodes_at(place: Mapping[str, Any], nodes: Mapping[str, Any]) -> list[str]:
+    """The ids of the plan switches that stand at a place."""
+    return [
+        n
         for n, d in nodes.items()
         if d["kind"] != "end"
         and math.dist([c / PX_PER_CM for c in d["xy"]], place["cm"]) <= PLACE_CM
         and (d.get("z") is None or abs(d["z"] - place["z"]) <= PLACE_Z_CM)
     ]
+
+
+def _at_place(place: Any, nodes: Mapping[str, Any]) -> str:
+    if not _is_place(place):
+        raise TrackNameError(f'a relabel place is {{"cm": [x, y], "z": height, "label": number}}, not {place!r}')
+    hits = [str(nodes[n].get("label") or n) for n in nodes_at(place, nodes)]
     if len(hits) != 1:
         raise TrackNameError(
             f"relabel to {place['label']}: {len(hits)} plan switches ({', '.join(hits) or 'none'}) within "
