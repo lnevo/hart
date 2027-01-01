@@ -19,7 +19,7 @@ is refreshed from it (ADR-016).
 ## Settings
 
 **Send Cars to JMRI → Settings** holds everything that is particular to HART:
-the JMRI address (for the Pi, `HART_JMRI_JSON` in `tools/env/hart.env` without `/json`) and which JMRI
+the JMRI address (on the Pi `http://172.17.0.1:12080`, which is the Pi itself as STS's container sees it) and which JMRI
 location, track and load each STS location, station and commodity stands for.
 **Test connection and load JMRI names** offers JMRI's own names as you type, and
 **Check names against JMRI** marks any that JMRI does not have. Save when done.
@@ -28,7 +28,8 @@ HART's settings are kept in the repo as
 `jmri/layouts/hart/data/sts_jmri_ops_settings.json`, with the JMRI address as
 `RPi-JMRI.local`. To restore
 them, run `python3 tools/hosts/sts_jmri_ops_settings.py restore`, which prints
-the file with `HART_JMRI_JSON` filled in; paste that into the **Settings file**
+the file with `HART_JMRI_JSON` filled in; on the Pi change its `url` to
+`http://172.17.0.1:12080` (the other address does not answer from inside the Pi), then paste it into the **Settings file**
 box at the bottom of the page and save. After changing the settings on the page,
 copy the box into a file and run
 `python3 tools/hosts/sts_jmri_ops_settings.py save <file>`, which writes the repo
