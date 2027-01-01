@@ -66,7 +66,6 @@ TEMPLATE = paths.LAYOUT_DATA / "tables_template.xml"
 BLOCK_LENGTHS = paths.LAYOUT_DATA / "block_lengths.csv"
 MM_PER_INCH = 25.4
 
-HEAD_CLASS = "jmri.implementation.configurexml.VirtualSignalHeadXml"
 VIRTUAL_HEAD_NOTE = level_devices.VIRTUAL_NOTE  # a lower level head on an internal name: no field head drives it
 LAYOUT_BLOCK_LOOK = {"occupiedsense": "2", "trackcolor": "gray", "occupiedcolor": "red", "extracolor": "white"}
 START_ACTIONS = ("start-actions", *jmri_xml.DIGITAL_ACTIONS)  # master_beans' key for the startup actions
@@ -290,9 +289,9 @@ def _gives_bean(row: Mapping[str, str] | None) -> bool:
     return row is not None and row["assignment"] != "none"
 
 
-def turnout_feedback(r: Mapping[str, str], by_id: Mapping[str, Mapping[str, str]], at: str) -> dict[str, str]:
-    """A turnout's (or its LCC alias's) feedback attributes: TWOSENSOR on its two feedback rows (fb:<n>:R as sensor1,
-    fb:<n>:N as sensor2, by user name) when both give beans (`by_id`: every row of its level, by id); DIRECT when
+def turnout_feedback(r: Mapping[str, str], by_id: Mapping[str, Mapping[str, str]], at: str) -> list[str]:
+    """The sensors that report a turnout (or its LCC alias), for schematic.jmri_xml.turnout_bean: the user names of its
+    two feedback rows (fb:<n>:R, then fb:<n>:N) when both give beans (`by_id`: every row of its level, by id); none when
     neither does and the turnout is not a field row (a virtual stand-in). TablesBuildError when only one does, or a
     field turnout has none (the lower level's are wired with both)."""
     number = _switch_number(r, at)
@@ -300,14 +299,13 @@ def turnout_feedback(r: Mapping[str, str], by_id: Mapping[str, Mapping[str, str]
     fb = [by_id.get(i) for i in ids]
     lost = [i for i, f in zip(ids, fb) if not _gives_bean(f)]
     if len(lost) == 2 and r["assignment"] != "field":
-        return {"feedback": "DIRECT", "inverted": "false", "automate": "Off"}
+        return []
     if lost:
         raise TablesBuildError(
             f"the device master: {at}: no feedback bean {', '.join(lost)}; a field turnout has "
             "two, a virtual one two or none"
         )
-    sensor1, sensor2 = (f["user_name"] for f in fb if f is not None)  # neither is lost
-    return {"feedback": "TWOSENSOR", "sensor1": sensor1, "sensor2": sensor2, "inverted": "false", "automate": "Off"}
+    return [f["user_name"] for f in fb if f is not None]  # neither is lost
 
 
 def alias_is_turnout(r: Mapping[str, str], by_id: Mapping[str, Mapping[str, str]], at: str) -> bool:
@@ -431,8 +429,8 @@ def _layer_beans(r: Mapping[str, str], where: _Where) -> list[tuple[BeanKey, ET.
         ids = where.by_id.get(r["level"], {})
         if r["role"] == "lcc_alias" and alias_is_turnout(r, ids, at):
             return []
-        attrs = turnout_feedback(r, ids, at)
-        return [(_route(name, TURNOUT_SECTIONS, at), jmri_xml.bean("turnout", attrs, name, user, row_comment(r)))]
+        el = jmri_xml.turnout_bean(name, user, row_comment(r), turnout_feedback(r, ids, at))
+        return [(_route(name, TURNOUT_SECTIONS, at), el)]
     if layer in ("fb", "occupancy", "sensor"):
         return [
             (
@@ -441,7 +439,8 @@ def _layer_beans(r: Mapping[str, str], where: _Where) -> list[tuple[BeanKey, ET.
             )
         ]
     if layer == "head":
-        return [(HEADS, jmri_xml.bean("signalhead", {"class": HEAD_CLASS}, name, user, row_comment(r, where.places)))]
+        head_class = {"class": jmri_xml.VIRTUAL_HEAD_CLASS}
+        return [(HEADS, jmri_xml.bean("signalhead", head_class, name, user, row_comment(r, where.places)))]
     if layer == "mast":
         try:
             return [(MASTS, jmri_xml.mast_bean(name, user, row_comment(r)))]

@@ -444,7 +444,7 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
   11; `levels` default every level a row has): its layer gives which (`LAYER_BEANS`), `bean_name` the system name
   (`system_name` on a field turnout, else
   `jmri_name`, ADR-028), `row_comment` the comment (`bean_comment` where set, else the wiring columns' `bean_comment()`),
-  `turnout_feedback` TWOSENSOR on the turnout's two `fb:<n>:R|N` rows of its level when both give beans and DIRECT
+  `turnout_feedback` the sensors of the turnout's two `fb:<n>:R|N` rows of its level when both give beans and none
   when neither does on a virtual turnout (a field turnout stops), `alias_is_turnout` no bean for an LCC alias that names its turnout's bean (no turnout row stops), and `start_actions`
   an ActionSensor or ActionTurnout (`jmri_xml.start_action`) for each virtual row with a `start`, under `START_ACTIONS`. A
   block takes the detector of its own level that names it; a helix detector binds the lower level's helix block
@@ -454,15 +454,15 @@ The other jobs of the tables build are modules of their own; callers import each
 `tables_build`:
 
 - `schematic.jmri_xml`, in the public schematic-maps plugin: the form of any JMRI tables file. It has the envelope, the
-  stock sections (`BLOCKS`, `INTERNAL_SENSORS`, `LOGIXNGS` and the rest), the writers of beans and of the startup
+  sections (`BLOCKS`, `MQTT_SENSORS`, `LOGIXNGS` and the rest), the writers of beans and of the startup
   LogixNG, the order a JMRI 5.16 Store writes beans in (`jmri_sort`), and the checks of names given twice
   (`check_names`) and of names a panel uses that no bean has (`unbound`). `schematic.jmri_sml` takes the discovered
   Signal Mast Logic from a Store, merges it, and names a mast with no logic it needs (`missing_logic`). Their errors
   are `SchematicError`.
 - `hartlib.layout.schematic_plugin`: puts the plugin on the path (the submodule, or `SCHEMATIC_PLUGIN`). A module here
   that reads `schematic` imports it first, so the `tables_*`, `store_*` and `jmri_bean` modules need the submodule.
-- `hartlib.layout.tables_sections`: `SECTIONS`, `MASTER_SECTIONS`, the sections of HART's MQTT and LCC connections, the
-  section of a sensor or turnout by its prefix, and `TablesBuildError`.
+- `hartlib.layout.tables_sections`: `SECTIONS`, `MASTER_SECTIONS`, the section of a sensor
+  or turnout by its prefix, and `TablesBuildError`.
 - `hartlib.layout.jmri_bean`: the device master's `jmri_bean` column (a device not on the layout yet): `bean_json` writes
   it, `row_beans` reads it back, `kept_beans` gives the beans to the build.
 - `hartlib.layout.tables_sml`: `DISCOVERED` (`data/schematic/discovered_sml.xml`, the Signal Mast Logic and mast properties
