@@ -1,7 +1,7 @@
 """The sections of the generated tables.xml (ADR-029): SECTIONS in file order, MASTER_SECTIONS the ones whose beans come
-from the device master, and the section of a sensor or turnout by its connection's prefix. The sections every JMRI
-file has, and the order a Store writes their beans in, are the plugin's (schematic.jmri_xml). TablesBuildError is the
-error of every tables build module (tables_build, jmri_bean, tables_sml).
+from the device master, and the section of a sensor or turnout by its connection's prefix. The sections' tags
+and classes, and the order a Store writes their beans in, are the plugin's (schematic.jmri_xml). TablesBuildError is
+the error of every tables build module (tables_build, jmri_bean, tables_sml).
 """
 
 from __future__ import annotations
@@ -15,10 +15,13 @@ from schematic.jmri_xml import (
     INTERNAL_SENSORS,
     INTERNAL_TURNOUTS,
     LAYOUT_BLOCKS,
+    LCC_TURNOUTS,
     LOGICS,
     LOGIXNGS,
     MASTS,
     MEMORIES,
+    MQTT_SENSORS,
+    MQTT_TURNOUTS,
     TIMEBASE,
 )
 from ..core.errors import HartlibError
@@ -31,9 +34,6 @@ class TablesBuildError(HartlibError, ValueError):
 # master_beans' key: a section's key, ("blocks-names",) + BLOCKS (a names-only pass) or tables_build.START_ACTIONS
 BeanKey = tuple["str | None", ...]
 
-MQTT_SENSORS = ("sensors", "jmri.jmrix.mqtt.configurexml.MqttSensorManagerXml")
-LCC_TURNOUTS = ("turnouts", "jmri.jmrix.openlcb.configurexml.OlcbTurnoutManagerXml")
-MQTT_TURNOUTS = ("turnouts", "jmri.jmrix.mqtt.configurexml.MqttTurnoutManagerXml")
 # The sections of the generated file, in order: (tag, class). The template holds exactly these; the Layout Editor
 # build appends the panel after the last.
 SECTIONS = (
