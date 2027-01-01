@@ -16,7 +16,7 @@ Chat is a scratchpad. Decisions that count live here.
 
 **Active projects:** none
 **Open work** (one line each; history is in `git log` and the PRs; the owner's items first):
-- New site look (owner): look over the 49 pages that went live unseen on 2026-12-31; choose whether to take a calmer Backshop banner than the wiring diagram and a livelier photo for the build timeline tile; rename the lower level ride on YouTube, still titled "Staging level FPV" ([project](../archive/history/wiki/projects/benchwork-site.md), done).
+- New site look (owner): look over the 49 pages that went live unseen on 2026-12-31. The Backshop banner stays the wiring diagram (owner, 2027-01-01) ([project](../archive/history/wiki/projects/benchwork-site.md), done).
 - Waybills under the new customer names (owner): print each when it has a shipment ready; the inventory lists them as not printed ([project](../archive/history/wiki/projects/benchwork-site.md)).
 - Cutting plywood (owner): cut N1 and L2 only from plan 5.6M's Sheets A and E; the 5.6L sheets lack the 10 in northwest corner. The installed helix plywood is not measured ([project](../archive/history/wiki/projects/benchwork-site.md)).
 - Main level station maps (owner): a map per control point at minimum. Level unification step 7 ([hand-off](../archive/history/wiki/projects/level-unification-handoff.md)).
