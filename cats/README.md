@@ -15,6 +15,8 @@
 Use **CATS 3.2** with **JMRI 4.24–5.16** ([downloads](http://cats4ctc.wikidot.com/main:downloads)).  
 HART runs JMRI **5.16**, the newest version 3.2 supports. JMRI 5.16 and CATS 3.2 run unpatched on all three hosts since 2026-10-31; compensate around them. JMRI Simple Server (port 2048) starts with each profile so CATS finds its operations server.
 
+On a CATS upgrade, first review where the new version draws its signal lamps by default, with the owner, before changing any lamp offset (owner, 2027-01-01).
+
 ```bash
 ./cats/scripts/fetch_cats_src.sh   # Bitbucket source → tools/cats/src-repo/ (gitignored)
 ./cats/scripts/fetch_cats_3.2.sh   # → tools/cats/release3.2/ (gitignored binaries)
