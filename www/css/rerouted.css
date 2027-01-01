@@ -34,10 +34,6 @@
 .rerouted .opening .section-note { font: 1.14rem/1.6 var(--font-story); color: var(--ink-soft); }
 .rerouted .opening .section-note:first-child { font-size: 1.27rem; color: var(--ink); }
 
-.rerouted .drawing { margin: 1.35rem 0; }
-.rerouted .drawing svg { width: 100%; height: auto; display: block; }
-.rerouted .drawing .route-small { display: none; }
-
 .rerouted .workbench section, .rerouted .workbench section > .pair + .pair,
 .rerouted .workbench .habits + .pair {
   margin-top: var(--gap);
@@ -175,11 +171,6 @@
   .rerouted .habits li:nth-child(2) { border-top: 1px solid var(--rule); }
   .rerouted .opening .section-note { font-size: 1.06rem; }
   .rerouted .opening .section-note:first-child { font-size: 1.14rem; }
-  .rerouted .drawing { margin: 1rem 0; }
-}
-@media (max-width: 720px) {
-  .rerouted .drawing .route-wide { display: none; }
-  .rerouted .drawing .route-small { display: block; }
 }
 @media (max-width: 640px) {
   .rerouted .panorama h1 { font-size: clamp(2rem, 10vw, 3.3rem); }
@@ -196,6 +187,6 @@
   .rerouted .habits li::before { width: 1.9rem; height: 1.9rem; }
 }
 @media print {
-  .rerouted :is(.drawing, .habits li) { break-inside: avoid; }
-  .rerouted :is(.panorama, .route-panel) { print-color-adjust: exact; }
+  .rerouted .habits li { break-inside: avoid; }
+  .rerouted .panorama { print-color-adjust: exact; }
 }
