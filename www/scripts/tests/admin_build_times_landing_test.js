@@ -1,4 +1,4 @@
-// The Merge stop: BT.landing() and the Engineering page's own script, on a made-up feed (run: node admin_build_times_landing_test.js).
+// The PR opened to merged stage: BT.landing() and the Engineering page's own script, on a made-up feed (run: node admin_build_times_landing_test.js).
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
@@ -57,9 +57,9 @@ async function page(series, late, early, extra, waits = true) {
   assert.strictEqual(x.parts.reduce((t, q) => t + q.secs, 0), 900);
   p.run('selectStage("land")');
   assert.ok(p.text("insp-sub").includes("15:00") && p.text("insp-sub").includes("typical of 4 changes, last 24 hours"));
-  assert.ok(p.html("insp-body").includes("It includes the waiting for a review"));
+  assert.ok(p.html("insp-body").includes("It includes waiting for a review"));
   const chart = p.html("insp-body");
-  ["Earlier tries and fixes", "Waiting for a GitHub computer", "Repo checks", "Merge after checks passed", "Documents-only check · did not run", "not counted"].forEach(w => assert.ok(chart.includes(w), w));
+  ["Earlier tries and fixes", "Waiting for a GitHub computer", "Repo checks", "Merge after checks passed", "Light checks (documents only) · did not run", "not counted"].forEach(w => assert.ok(chart.includes(w), w));
 
   /* A missing part and a missing main run say so and carry no 0. */
   const holed = split([50, 5, 20, 0, 30, 300, 0, 25, 170]);
@@ -74,16 +74,16 @@ async function page(series, late, early, extra, waits = true) {
   /* An older feed with no landing series still draws the page, and the frozen land rows are not read. */
   const old = await page([{ id: "land-merged-tree", source: "local log", points: [[at(1), 77, "ran"]] }, { id: "ready-checks", source: "local log", points: [[at(1), 14]] }]);
   assert.strictEqual(old.BT.landing(), null);
-  assert.ok(old.html("instruments").includes("From sent in to merged") && old.html("instruments").includes("not recorded in this time span"));
-  assert.ok(old.html("trace-chart").includes("no runs yet"));
-  assert.ok(old.html("trace-chart").includes("Merge"));
+  assert.ok(old.html("instruments").includes("PR opened to merged") && old.html("instruments").includes("not recorded in this time span"));
+  assert.ok(old.html("trace-chart").includes("no runs recorded"));
+  assert.ok(old.html("trace-chart").includes("PR opened to merged"));
   assert.ok(!old.html("trace-chart").includes("1:17"));
   old.run('selectStage("land")');
   assert.ok(old.html("insp-body").includes("No changes merged"));
 
   /* A feed that arrives after the chart was drawn: the chart is drawn again with its figures. */
   const slow = await page([{ id: "landing", source: "CI", points: LANDINGS }], 5, "renderTrace()");
-  assert.ok(slow.before.includes("Merge") && !slow.before.includes("15:00"), "no early draw to redraw");
+  assert.ok(slow.before.includes("PR opened to merged") && !slow.before.includes("15:00"), "no early draw to redraw");
   assert.ok(slow.html("instruments").includes("15 min 0 s") && slow.html("trace-chart").includes("15:00"), "chart not drawn again");
 
   /* A new time span keeps the picked stop and draws its tasks again. */
@@ -95,10 +95,10 @@ async function page(series, late, early, extra, waits = true) {
   /* The page opens with the longest stop for the computers picked; a stop with nothing inside says so. */
   const two = await page([{ id: "ready-checks", source: "local log", points: [[at(1), 14], [at(2), 14], [at(3), 14], [at(4), 14], [at(5), 14]] },
     { id: "ready-tests", source: "local log", points: [[at(1), 90], [at(2), 90], [at(3), 90], [at(4), 90], [at(5), 90]] }]);
-  assert.ok(two.text("insp-title").includes("Compare with main"));
+  assert.ok(two.text("insp-title").includes("Tests and build comparison"));
   assert.ok(two.html("trace-chart").includes('data-step="unit" tabindex="0" aria-selected="true"'));
   two.run('selectStage("wait")');
-  assert.ok(two.html("insp-body").includes("This stop has no tasks inside it."));
+  assert.ok(two.html("insp-body").includes("This stage has no tasks timed inside it."));
   /* The GitHub stops: a row a job with its tasks, the tests' files under them. */
   const pts = v => [[at(1), v], [at(2), v]];
   const gh = await page([{ id: "ci-pr-slowest-shard", source: "CI", points: pts(50) }, { id: "ci-guards", source: "CI", points: pts(20) }, { id: "ci-shard-1", source: "CI", points: pts(70) }], 0, "", {
@@ -125,25 +125,40 @@ async function page(series, late, early, extra, waits = true) {
   const day = await page([{ id: "landing", source: "CI", points: [["2026-12-29T05:00:00Z", 900, 1, split([0, 0, 0, 0, 0, 0, 0, 0, 900])], [T[1], 300, 2, split([0, 0, 0, 0, 0, 0, 0, 0, 300])]] }]);
   day.run('traceState.pick = "p" + tracePeriods().findIndex(p => p.name.startsWith("Since the 30 Dec")); renderTrace(); selectStage("land")');
   assert.strictEqual(day.run("landingZoom().total"), 300);
-  assert.ok(day.html("trace-period").includes("Since the 30 Dec changes (30 Dec to now)"));
+  assert.ok(day.html("trace-period").includes("Since the 30 Dec changes (30 Dec to now)<"));
   /* Waiting left out (the page's default): working time only, no waiting stop, segment or row. */
+  const WHOLE = [6, 5, 4, 3, 2, 1].map((n, i) => [at(n), 300, n, { send: 100, tries: 1, github: 150, main: 40, site: 10, live: 400 }]);
+  Object.assign(WHOLE[0][3], { panels: 600 }); WHOLE[0][1] = 900;
+  Object.assign(WHOLE[1][3], { static: 20 }); WHOLE[1][1] = 320;
   const work = [{ id: "landing", source: "CI", points: LANDINGS },
     { id: "ci-time", source: "CI", points: [1, 2, 3, 4].map(n => [at(n), 999, "full", "warm", 100, 555, n, null, "full"]) },
+    { id: "change-whole", source: "CI and local log", points: WHOLE },
     { id: "ready-checks", source: "local log", points: [1, 2, 3, 4, 5].map(n => [at(n), 14]) },
     { id: "ci-main", source: "CI", points: [1, 2, 3, 4, 5].map(n => [at(n), 90, "ran"]) }];
   const off = await page(work, 0, "", {}, false);
-  /* 100 s on the Mac plus each landing's working parts on GitHub; the GitHub waiting of 30 s is not in it. */
-  assert.deepStrictEqual(Array.from(off.BT.series("work-time").points, q => q[1]), [545, 445, 545, 545]);
+  /* The middle change's own total, never the sum of the groups' middle times; the making group counts only the changes that ran it. */
+  const all = off.BT.whole([Date.now() - 86400000, Infinity]);
+  assert.deepStrictEqual([all.secs, all.n, all.panels.secs, all.panels.n, all.without.secs, all.live.secs], [300, 6, 900, 1, 300, 400]);
+  assert.deepStrictEqual(["making", "send", "github", "after"].map(g => [all.groups[g].secs, all.groups[g].n]), [[20, 2], [100, 6], [150, 6], [50, 6]]);
+  assert.deepStrictEqual([off.BT.whole([0, Infinity], 1).secs, off.BT.whole([0, 1])], [300, null]);
   const cards = off.html("instruments");
-  assert.ok(cards.includes("Working time from sent in to merged") && cards.includes("9 min 5 s") && !cards.includes("Computer time for each change"));
-  assert.strictEqual(off.text("waits-said"), "Waiting is left out: these are the times the computers spend working.");
+  assert.ok(cards.includes("Computer working time for one change") && cards.includes("5 min 0 s") && cards.includes("Too few changes with a panel build") && !cards.includes("waiting included") && !cards.includes("Merged to website live"));
+  assert.strictEqual(off.text("waits-said"), "Waiting is left out, so these are the times the computers spend working.");
   const stops = off.html("trace-chart");
+  ["<b>0:20</b> in the 2 of 6 changes that ran these", "<b>1:40</b> in one change, every try", "<b>5:00</b> typical of 6 changes", 'data-step="tests"'].forEach(w => assert.ok(stops.includes(w), w));
+  assert.ok(off.html("timeline-key").includes("Whole change, typical that day") && off.html("timeline-svg").includes("<polyline"));
   ['data-step="wait"', 'data-step="review"', 'data-step="land"'].forEach(w => assert.ok(!stops.includes(w), w));
   assert.ok(stops.includes("includes waiting"), "the checks after merging are marked");
-  assert.ok(!off.html("timeline-key").includes("Merge: waiting") && off.html("timeline-key").includes("Checks after merging (includes waiting)"));
+  assert.ok(!off.html("timeline-key").includes("Before the merge: waiting") && off.html("timeline-key").includes("GitHub's checks on main (includes waiting)"));
+  /* An earlier milestone shows its own measured whole change, what it leaves out, and now beside it. */
+  off.run('traceState.pick = "p" + tracePeriods().findIndex(p => p.name.startsWith("The slowest days")); renderTrace()');
+  assert.ok(off.el("trace-chart").innerHTML.includes("<b>30:07</b> typical of 56 changes, now 5:00"));
+  assert.ok(off.html("trace-head").includes("<b>30:07</b>") && off.html("trace-head").includes("56 of the 482 changes merged then"));
+  assert.ok(off.html("trace-period").includes("(11 to 14 Dec) · 30 min 7 s a change"));
+  off.run('traceState.pick = "p0"; renderTrace()');
   /* Ticked: everything shows again, and the choice is kept. */
   off.el("waits-check").on.change({ target: { checked: true } });
   assert.strictEqual(off.kept.get("hart-build-waits"), "1");
-  assert.ok(off.html("instruments").includes("From sent in to merged") && off.html("trace-chart").includes('data-step="land"') && off.html("timeline-key").includes("Merge: waiting"));
+  assert.ok(off.html("instruments").includes("waiting included: 6 min 40 s") && off.html("instruments").includes("PR opened to merged") && off.html("trace-chart").includes('data-step="land"') && off.html("timeline-key").includes("Before the merge: waiting"));
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

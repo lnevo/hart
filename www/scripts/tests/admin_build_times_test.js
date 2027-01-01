@@ -59,8 +59,8 @@ BT.ready.then(() => {
   // Lane T6a: a row per golden gate build step, in build order; a step with no point is empty, not left out.
   const gold = BT.goldenSteps("all", Date.parse("2026-12-25T00:00:00Z"));
   assert.deepStrictEqual(gold.map(g => g.step), ["publications", "site-data", "site", "wiring-deck", "lcos-signal-plan", "card-template"]);
-  assert.deepStrictEqual(gold[2], { id: "golden-step-site", step: "site", label: "Comparison copy, building the full site", median: 160, low: 150, high: 170, n: 2 });
-  assert.deepStrictEqual(gold[0], { id: "golden-step-publications", step: "publications", label: "Comparison copy, building publications", median: null, low: null, high: null, n: 0 });
+  assert.deepStrictEqual(gold[2], { id: "golden-step-site", step: "site", label: "Building the full site", median: 160, low: 150, high: 170, n: 2 });
+  assert.deepStrictEqual(gold[0], { id: "golden-step-publications", step: "publications", label: "Building the publications", median: null, low: null, high: null, n: 0 });
 
   // Quartiles and a wait kind.
   assert.deepStrictEqual(BT.spread([1, 2, 3, 4]), { n: 4, median: 2.5, q1: 1, q3: 3, p90: 4, low: 1, high: 4 });
