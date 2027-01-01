@@ -32,4 +32,3 @@ levels-page,data,jmri/layouts/hart/data/schematic/permanent_numbers.csv
 levels-page,data,jmri/layouts/hart/data/devices_generated.csv
 levels-page,data,jmri/layouts/hart/scripts/speedmatch/routes.json
 levels-page,data,jmri/layouts/hart/data/levels.csv
-levels-page,data,www/build/track-plan.html

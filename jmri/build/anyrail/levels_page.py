@@ -1,11 +1,11 @@
 #!/usr/bin/env hart-python
-"""Build the track plan article (www/build/track-plan.html): each level of the plan, drawn to scale.
+"""Build the track plan article (build/track-plan.html on the site): each level of the plan, drawn to scale.
 
     python3 jmri/build/anyrail/levels_page.py [--levels DIR] [--site HTML] [--artifact HTML [--panel PNG]] [--check]
 
 DIR (default `jmri/build/anyrail/levels/`) holds what levels_svg.py wrote from the plan: a drawing per level (lower.svg, main.svg, and upper.svg if the plan has one) and
-levels_meta.json, which names the plan version printed on the page. The site copy is written by jmri/build/site/site_package.py --tracked, not here; --site HTML writes one elsewhere, and --check
-compares the site copy with what this builds. It is the Build section article; never edit it by hand. Every number on the page comes from levels_meta.json, from
+levels_meta.json, which names the plan version printed on the page. The site build writes the page (jmri/build/site/site_package.py; it is not committed, ADR-036); --site HTML writes a copy elsewhere, and --check
+builds it and writes nothing. It is the Build section article. Every number on the page comes from levels_meta.json, from
 block_lengths.csv and block_lengths_measured.csv (plan and timed block lengths, hartlib.layout.block_lengths) or from the helix tracks (hartlib.layout.railroad.read_helix_tracks:
 plan_overrides.json, and preferences.json's track_labels for the names shown); nothing is typed here. A figure that
 disagrees with another source, or a source that is missing, raises LevelsPageError, which main() prints as the exit
@@ -642,33 +642,29 @@ def panel_section(png: Path) -> str:
     )
 
 
-def check_site(levels: Path, site: Path) -> int | str:
+def check_site(levels: Path) -> int | str:
     if levels == HERE / "levels" and (drawn := levels_svg.main(["--check"])):
         return drawn
     try:
-        text = render(levels)[0]
+        render(levels)
     except LevelsPageError as exc:
         return str(exc)
-    if not site.is_file() or site.read_text() != text:
-        return f"{site} differs from what levels_page.py builds; run jmri/build/site/site_package.py --tracked --only build/track-plan.html"
-    print("levels_page: the site article is current")
+    print("levels_page: the site article builds")
     return 0
 
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--levels", default=str(HERE / "levels"), help="folder levels_svg.py wrote")
-    ap.add_argument("--site", help="the Build article to write, or to compare with under --check")
+    ap.add_argument("--site", help="write the Build article here")
     ap.add_argument("--artifact", help="also write the standalone artifact copy here")
     ap.add_argument("--panel", help="a Layout Editor picture for the artifact copy only")
-    ap.add_argument("--check", action="store_true", help="write nothing; fail if the site article differs")
+    ap.add_argument("--check", action="store_true", help="write nothing; fail if the site article does not build")
     a = ap.parse_args(argv)
     if a.panel and not a.artifact:
         ap.error("--panel goes into the artifact copy only; give --artifact too")
     if a.check:
-        if not a.site:
-            ap.error("--check needs --site: the article to compare")
-        sys.exit(check_site(Path(a.levels), Path(a.site)))
+        sys.exit(check_site(Path(a.levels)))
     try:
         site, art = render(Path(a.levels))
     except LevelsPageError as exc:
@@ -676,9 +672,7 @@ def main(argv: list[str] | None = None) -> None:
     if a.site:
         Path(a.site).write_text(site)
     elif not a.artifact:
-        print(
-            "levels_page: nothing written; the site copy is jmri/build/site/site_package.py --tracked --only build/track-plan.html"
-        )
+        print("levels_page: nothing written; jmri/build/site/site_package.py builds the site's copy")
     if a.artifact:
         # the panel picture goes into the artifact copy only, so a missing one leaves the site article written
         try:

@@ -272,12 +272,12 @@ inputs = [
   "factory/pipeline/panels.toml",
 ]
 
-# The track plan article: its drawings against the owner's plan (SKIPPED where the plan is not), and the article
-# against its drawings and the block lengths.
+# The track plan article: its drawings against the owner's plan (SKIPPED where the plan is not), and that the
+# article builds from its drawings and the block lengths.
 [[step]]
 name = "levels-page"
 group = "static"
-cmd = ["python3", "jmri/build/anyrail/levels_page.py", "--check", "--site", "www/build/track-plan.html"]
+cmd = ["python3", "jmri/build/anyrail/levels_page.py", "--check"]
 inputs = [
   "jmri/layouts/hart/data/schematic/plan.json",
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
@@ -286,7 +286,6 @@ inputs = [
   "jmri/layouts/hart/data/block_lengths_measured.csv",
   "jmri/layouts/hart/scripts/speedmatch/routes.json",
   "jmri/layouts/hart/data/schematic/preferences.json",
-  "www/build/track-plan.html",
 ]
 # not a repo path, so not listed: ext:anyrail-plan (read by levels_svg.py --check, which this step runs first)
 # read through hartlib (the plan graphs: hartlib.layout.layer_files; the device master and its places, which give the block
@@ -661,6 +660,12 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "ops/hart-ops/data/sts_shipments.csv", "ops/hart-ops/data/spot_assignments.csv",
                 "ops/hart-ops/data/spot_usages.csv", "ops/hart-ops/data/sts_snapshot",
                 "jmri/layouts/hart/data/schematic/preferences.json",
+                "jmri/build/anyrail/levels", "jmri/layouts/hart/data/block_lengths.csv",
+                "jmri/layouts/hart/data/block_lengths_measured.csv", "jmri/layouts/hart/data/levels.csv",
+                "jmri/layouts/hart/data/schematic/plan.json", "jmri/layouts/hart/data/schematic/plan_generated.json",
+                "jmri/layouts/hart/data/schematic/inputs/main.json",
+                "jmri/layouts/hart/data/schematic/inputs/lower.json",
+                "jmri/layouts/hart/scripts/speedmatch/routes.json",
                 "wiki/rulings.toml", "archive/rulings-withdrawn.toml", ".claude/commands/done.md", ".claude/workflows/*.js",
                 ".claude/settings.json", "factory/pipeline/checks.toml", "factory/ci/guards.sh"]
 

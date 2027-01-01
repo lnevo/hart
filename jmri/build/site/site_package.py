@@ -88,9 +88,18 @@ def _crew_json() -> str:
         raise ViewError(str(err)) from err
 
 
+def _levels_page() -> str:
+    page = _load_tool("jmri/build/anyrail/levels_page.py")
+    try:
+        return page.render(page.HERE / "levels")[0]
+    except page.LevelsPageError as err:
+        raise ViewError(str(err)) from err
+
+
 # site path -> builder of its checked text
 VIEWS = {
     "data/crew.json": _crew_json,
+    "build/track-plan.html": _levels_page,
     tables_data.OUT_REL.as_posix(): tables_data.view,
     build_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _layout_index_text,
     build_cats_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _cats_index_text,
@@ -112,14 +121,6 @@ def _map_pages() -> dict[str, bytes]:
 
 
 # why: Layout and Documents entries (P-5B2); a producer loads on first use, so the build needs no openpyxl
-def _levels_page() -> str:
-    page = _load_tool("jmri/build/anyrail/levels_page.py")
-    try:
-        return page.render(page.HERE / "levels")[0]
-    except page.LevelsPageError as err:
-        raise ViewError(str(err)) from err
-
-
 def _node_grid() -> str:
     try:
         grid = _load_tool("docs/wiring/scripts/node_grid_svg.py")
@@ -131,7 +132,6 @@ def _node_grid() -> str:
 
 
 TRACKED: dict[str, Callable[[], str | bytes | dict[str, bytes]]] = {
-    "build/track-plan.html": _levels_page,
     "assets/behind/lcos-node-grid.svg": _node_grid,
 }
 

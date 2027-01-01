@@ -64,7 +64,9 @@ DEPLOY_READS = (
     "jmri/layouts/hart/scripts/speedmatch/dashboard/static/",
     "jmri/resources/",
     "jmri/scripts/",
-    "jmri/build/anyrail/levels_page.py",
+    # why: the track plan page is built from these
+    "jmri/build/anyrail/",
+    "jmri/layouts/hart/scripts/speedmatch/routes.json",
     "jmri/build/site/",
     "ops/hart-ops/publications/build_industries_json.py",
     "ops/hart-ops/publications/industries_text.json",
