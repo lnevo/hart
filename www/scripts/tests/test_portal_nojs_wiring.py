@@ -14,7 +14,8 @@ import portal_nojs_wiring as wiring  # noqa: E402
 
 WWW = hartlib.root.REPO_ROOT / "www"
 
-INV = {
+INV: dict = {
+    "levels": ["Lower", "Main", "Upper"],
     "nodes": [
         {
             "id": "C3",
@@ -32,7 +33,7 @@ INV = {
         },
         {"id": "C4", "location": "Peninsula - Upper", "turnouts": [], "signals": ["6LB"], "blockNames": ["Track X"]},
         {"id": "C2", "location": "West - Upper & <b>", "turnouts": [], "signals": [], "blockNames": []},
-    ]
+    ],
 }
 
 

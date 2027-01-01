@@ -50,6 +50,7 @@ tools/env/hart.env
 /www/data/industries.json
 /www/data/crew.json
 /www/build/track-plan.html
+/www/behind/layout-docs.html
 /www/admin/data/rulings.json
 # the build-times feed and the test timings (wiki/projects/timings.md): www/scripts/build_times_feed.py rebuilds them in
 # the main checkout after each landing and keeps a copy of the feed in ~/.cache/hart/build-times/last-feed.json for its

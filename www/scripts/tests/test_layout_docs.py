@@ -1,4 +1,4 @@
-"""The layout documentation page matches its template, block_lengths.csv (one row per detector), the device
+"""The layout documentation page follows its template, block_lengths.csv (one row per detector), the device
 master's names and DCC addresses and the station names; drawing D2 states the same section count, plans P3 and P4 the
 same lengths and the plans the live switch numbers; a rename in the field file renames the track or the switch on the
 page, and a rename in the stations file the station (and stops on a drawing's station label until it is edited);
@@ -22,22 +22,23 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
-hartlib.root.use("www/scripts", "tools/hartlib/src/hartlib/layout/tests")
+hartlib.root.use("www/scripts", "jmri/build/site", "tools/hartlib/src/hartlib/layout/tests")
 import build_layout_docs as ld  # noqa: E402
-from filled_copy import filled_rows, filled_text  # noqa: E402
+import layout_docs_facts as facts  # noqa: E402
+from filled_copy import filled_rows  # noqa: E402
 
-devices = ld.devices
+devices = facts.devices
 
 
-def lower_level_row(layer: str, user_name: str, role: str, **cells: str) -> ld.DeviceRow:
+def lower_level_row(layer: str, user_name: str, role: str, **cells: str) -> facts.DeviceRow:
     """A lower level row of the device master, as master_rows holds it."""
-    return ld.DeviceRow(level=1, layer=layer, user_name=user_name, role=role, **cells)
+    return facts.DeviceRow(level=1, layer=layer, user_name=user_name, role=role, **cells)
 
 
 class LayoutDocs(unittest.TestCase):
     def test_page_reads_nothing_from_the_soq(self):
         # The SOQ is submitted and frozen; the page is maintained on its own.
-        page = ld.PAGE.read_text()
+        page = ld.view()
         self.assertNotIn("docs/ap/electrical", page)
         opened: list[str] = []
         real_open = builtins.open
@@ -47,7 +48,7 @@ class LayoutDocs(unittest.TestCase):
             return real_open(file, *args, **kwargs)
 
         with mock.patch.object(builtins, "open", recording_open), mock.patch.object(io, "open", recording_open):
-            ld.outputs()
+            ld.view()
         self.assertTrue(opened)
         self.assertFalse([f for f in opened if "ap/electrical" in f or "build_soq" in f], opened)
         for rel in set(re.findall(r"\.\./(assets/behind/layout-docs/[\w./-]+)", page)):
@@ -55,7 +56,7 @@ class LayoutDocs(unittest.TestCase):
 
 
 class Labels(unittest.TestCase):
-    """layout_docs_labels.csv: its reader and the checks on its block IDs."""
+    """layout_docs_labels.csv: its reader and the checks on its numbers."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -66,13 +67,9 @@ class Labels(unittest.TestCase):
         self.path.write_text(text, encoding="utf-8")
         return self.path
 
-    def test_reads_labels_by_block_id_in_file_order(self):
-        got = ld.read_labels(
-            self.write('id,label\nblock:5C-7B,Passing siding\nblock:1A-23A,"Main line (west), RS-1"\n')
-        )
-        self.assertEqual(
-            list(got.items()), [("block:5C-7B", "Passing siding"), ("block:1A-23A", "Main line (west), RS-1")]
-        )
+    def test_reads_labels_by_number_in_file_order(self):
+        got = ld.read_labels(self.write('id,label\nN0105,Passing siding\nN0099,"Main line (west), RS-1"\n'))
+        self.assertEqual(list(got.items()), [("N0105", "Passing siding"), ("N0099", "Main line (west), RS-1")])
 
     def test_a_missing_file_stops_naming_it(self):
         with self.assertRaisesRegex(ld.LayoutDocsError, "cannot read the section labels"):
@@ -93,23 +90,23 @@ class Labels(unittest.TestCase):
             with self.subTest(text=text), self.assertRaisesRegex(ld.LayoutDocsError, line):
                 ld.read_labels(self.write(text))
 
-    def test_an_unknown_block_id_stops_the_build(self):
-        text = ld.LABELS_CSV.read_text(encoding="utf-8") + "block:98A-99A,Gone track\n"
-        with self.assertRaisesRegex(ld.LayoutDocsError, r"labels block:98A-99A, no detected section"):
-            ld.outputs(labels=self.write(text))
+    def test_an_unknown_number_stops_the_build(self):
+        text = ld.LABELS_CSV.read_text(encoding="utf-8") + "N9999,Gone track\n"
+        with self.assertRaisesRegex(ld.LayoutDocsError, r"labels N9999, no detected section"):
+            ld.page_text(facts.gather(), labels=self.write(text))
 
     def test_a_section_without_a_label_stops_the_build(self):
-        lines = filled_text(ld.LABELS_CSV).splitlines(keepends=True)
+        lines = ld.LABELS_CSV.read_text(encoding="utf-8").splitlines(keepends=True)
         dropped = [ln for ln in lines if not ln.startswith(ld.SIDING + ",")]
         self.assertEqual(len(dropped), len(lines) - 1)
         with self.assertRaisesRegex(ld.LayoutDocsError, f"no label for section {ld.SIDING}"):
-            ld.outputs(labels=self.write("".join(dropped)))
+            ld.page_text(facts.gather(), labels=self.write("".join(dropped)))
 
     def test_parts_fold_into_their_detector(self):
         def length(bid, sensor, plan, measured=None):
-            return ld.block_lengths.Block(2, "1", bid, bid, sensor, plan, "")
+            return facts.block_lengths.Block(2, "1", bid, bid, sensor, plan, "")
 
-        timed = {"os:1": ld.block_lengths.Measured(2, "os:1", 22.6, "loop1 laps", "2026-11-08", "")}
+        timed = {"os:1": facts.block_lengths.Measured(2, "os:1", 22.6, "loop1 laps", "2026-11-08", "")}
         lengths = [
             length("os:1", "Block 4-2", 9.2, 22.6),
             length("block:1B-3A:1/2", "Block 4-2", 5.0),
@@ -123,21 +120,24 @@ class Labels(unittest.TestCase):
             ("1", "os:9"): lower_level_row("block", "OS Switch 9", "os"),
             ("1", "block:9A-11C"): lower_level_row("block", "Track 9-11", "part", part_of="OS Switch 9"),
         }
-        got = ld.detected_sections({r.id: r for r in lengths}, master, {"OS Switch 1": timed["os:1"]})
+        got = facts.detected_sections({r.id: r for r in lengths}, master, {"OS Switch 1": timed["os:1"]})
         self.assertEqual(
             [(s["id"], s["name"], s["inches"], s["estimate"]) for s in got],
             [("os:1", "OS Switch 1", 22.6, False), ("os:9", "OS Switch 9", 19.5, True)],
         )
         master[("1", "block:9A-11C")] = replace(master[("1", "block:9A-11C")], part_of="OS Switch 1")  # wrong block
-        with self.assertRaises(ld.LayoutDocsError):
-            ld.detected_sections({r.id: r for r in lengths}, master, {"OS Switch 1": timed["os:1"]})
+        with self.assertRaises(facts.PageError):
+            facts.detected_sections({r.id: r for r in lengths}, master, {"OS Switch 1": timed["os:1"]})
 
     def test_plans_label_the_live_switches(self):
-        master = ld.master_rows()
-        ld.check_switch_labels(master)
-        key = (ld.LEVEL, "switch:5")
+        values = facts.gather()
+        ld.check_switch_labels(values)
+        values["switches"]["switch:5"]["number"] = "6"
         with self.assertRaises(ld.LayoutDocsError):
-            ld.check_switch_labels({**master, key: replace(master[key], user_name="Switch 6")})
+            ld.check_switch_labels(values)
+        values["switches"]["switch:5"]["number"] = ""
+        with self.assertRaisesRegex(ld.LayoutDocsError, "not Switch <n>"):
+            ld.check_switch_labels(values)
 
     def test_only_switch_labels_count(self):
         svg = (
@@ -148,73 +148,75 @@ class Labels(unittest.TestCase):
 
     def test_the_dcc_address_is_the_turnouts(self):
         # "DCC Switch N" follows switch number N, not DCC address N: the page states both, from the turnout's row
-        row = ld.master_rows()[(ld.LEVEL, "switch:3")]
-        self.assertIn(f"{row.user_name} (DCC address {row.dcc}) set normal", ld.PAGE.read_text())
+        row = facts.master_rows()[(facts.LEVEL, "switch:3")]
+        self.assertIn(f"{row.user_name} (DCC address {row.dcc}) set normal", ld.view())
 
     def test_the_station_at_a_switch_is_the_smallest_holding_it(self):
-        st = ld.railroad.Station
+        st = facts.railroad.Station
         places = [
             st(2, 1, "Brick", ("1", "3"), "", "BK"),
             st(3, 1, "West Yard", ("3",), "", "BK"),
             st(4, 2, "Upper", ("3",), "", "UP"),
         ]
-        self.assertEqual(ld.station_at(places, "switch:3"), "West Yard")
-        self.assertEqual(ld.station_at(places, "switch:1"), "Brick")
-        with self.assertRaises(ld.LayoutDocsError):
-            ld.station_at(places, "switch:5")
-        with self.assertRaises(ld.LayoutDocsError):
-            ld.station_at(places + [st(5, 1, "Other", ("3",), "", "OT")], "switch:3")
+        self.assertEqual(facts.station_at(places, "switch:3"), "West Yard")
+        self.assertEqual(facts.station_at(places, "switch:1"), "Brick")
+        self.assertEqual(facts.station_at(places, "switch:5"), "")
+        self.assertEqual(facts.station_at(places + [st(5, 1, "Other", ("3",), "", "OT")], "switch:3"), "")
+        values = facts.gather()
+        values["switches"]["switch:5"]["station"] = ""
+        with self.assertRaisesRegex(ld.LayoutDocsError, "no one station"):
+            ld.page_text(values)
 
     def test_the_siding_counts_50_ft_cars_at_the_plans_scale(self):
         self.assertAlmostEqual(ld.car_inches(87.1), 55 * 12 / 87.1)
         self.assertAlmostEqual(ld.car_inches(87.1) - 7.58, 0, places=2)  # 6.9 in of body plus the couplers
-        siding = next(s for s in ld.detected_sections() if s["id"] == ld.SIDING)
-        cars = str(round(float(f"{siding['inches']:.0f}") / ld.car_inches()))
-        self.assertEqual(ld.facts(ld.detected_sections())["SIDING_CARS"], cars)
-        self.assertIn(f"about {cars} cars of 50 ft", ld.PAGE.read_text())
+        values = facts.gather()
+        siding = next(s for s in values["sections"] if s["number"] == ld.SIDING)
+        cars = str(round(float(f"{siding['inches']:.0f}") / ld.car_inches(values["scale_ratio"])))
+        self.assertEqual(ld.facts(values)["SIDING_CARS"], cars)
+        self.assertIn(f"about {cars} cars of 50 ft", ld.view())
 
     def test_a_missing_scale_stops_by_name(self):
-        with mock.patch.object(ld.layer_files, "merged_section", return_value={}):
-            with self.assertRaisesRegex(ld.LayoutDocsError, "lower level scale_ratio") as cm:
-                ld.car_inches()
+        with mock.patch.object(facts.layer_files, "merged_section", return_value={}):
+            with self.assertRaisesRegex(facts.PageError, "lower level scale_ratio") as cm:
+                facts.gather()
         self.assertIsInstance(cm.exception.__cause__, KeyError)
 
     def test_a_detector_needs_one_section(self):
         def length(bid, sensor):
-            return ld.block_lengths.Block(2, "1", bid, bid, sensor, 5.0, "")
+            return facts.block_lengths.Block(2, "1", bid, bid, sensor, 5.0, "")
 
         lengths = {b.id: b for b in (length("block:1A-3A", "Block 4-2"), length("block:3A-5A", "Block 4-2"))}
         master = {
             ("1", "block:1A-3A"): lower_level_row("block", "Track 1-3", "track"),
             ("1", "block:3A-5A"): lower_level_row("block", "Track 3-5", "track"),
         }
-        with self.assertRaisesRegex(ld.LayoutDocsError, "Block 4-2 has two sections, Track 1-3 and Track 3-5"):
-            ld.detected_sections(lengths, master, {})
+        with self.assertRaisesRegex(facts.PageError, "Block 4-2 has two sections, Track 1-3 and Track 3-5"):
+            facts.detected_sections(lengths, master, {})
         master = {k: replace(r, role="part", part_of="OS Switch 1") for k, r in master.items()}
-        with self.assertRaisesRegex(ld.LayoutDocsError, "Block 4-2 has only parts"):
-            ld.detected_sections(lengths, master, {})
-        with self.assertRaisesRegex(ld.LayoutDocsError, "block:1A-3A is no level 1 device"):
-            ld.detected_sections(lengths, {}, {})
+        with self.assertRaisesRegex(facts.PageError, "Block 4-2 has only parts"):
+            facts.detected_sections(lengths, master, {})
+        with self.assertRaisesRegex(facts.PageError, "block:1A-3A is no level 1 device"):
+            facts.detected_sections(lengths, {}, {})
 
     def test_station_names_in_drawings_are_labels(self):
-        master = ld.master_rows()
-        places = ld.railroad.read_stations(ld.railroad.Sources.under().stations)
-        ld.check_station_labels(places, master)  # the drawings today
+        values = facts.gather()
+        ld.check_station_labels(values)  # the drawings today
         with tempfile.TemporaryDirectory() as tmp:
             svg = Path(tmp) / "P9.svg"
             svg.write_text('<svg><text x="1">Plane</text></svg>')
             with self.assertRaises(ld.LayoutDocsError):  # a typed name, untagged
-                ld.check_station_labels(places, master, [svg])
+                ld.check_station_labels(values, [svg])
             svg.write_text('<svg><text x="1" data-station="switch:5">Plane</text><text>siding</text></svg>')
-            ld.check_station_labels(places, master, [svg])
+            ld.check_station_labels(values, [svg])
             svg.write_text('<svg><text data-station="switch:5">Barn</text></svg>')
             with self.assertRaises(ld.LayoutDocsError):  # the wrong station for the switch
-                ld.check_station_labels(places, master, [svg])
+                ld.check_station_labels(values, [svg])
             svg.write_text('<svg><text data-station="switch:5"><tspan x="1">Plane</tspan></text></svg>')
-            ld.check_station_labels(places, master, [svg])  # Inkscape puts the text in a tspan
+            ld.check_station_labels(values, [svg])  # Inkscape puts the text in a tspan
             svg.write_text('<svg><text data-station="switch:5"><tspan x="1">Barn</tspan></text></svg>')
             with self.assertRaises(ld.LayoutDocsError):
-                ld.check_station_labels(places, master, [svg])
+                ld.check_station_labels(values, [svg])
             for typed in (
                 "<text>PLANE</text>",
                 "<text><tspan>Plane</tspan><tspan>West</tspan></text>",
@@ -222,34 +224,35 @@ class Labels(unittest.TestCase):
             ):
                 svg.write_text(f"<svg>{typed}</svg>")
                 with self.assertRaises(ld.LayoutDocsError, msg=typed):  # untagged, in any case
-                    ld.check_station_labels(places, master, [svg])
-            yard = ld.railroad.Station(9, 1, "Yard", ("15",), "", "YD")
+                    ld.check_station_labels(values, [svg])
+            values["stations"].append("Yard")
             svg.write_text("<svg><text>Yard lead</text><desc>The yard of five tracks</desc></svg>")
-            ld.check_station_labels(places + [yard], master, [svg])  # a word in a longer label is no name
+            ld.check_station_labels(values, [svg])  # a word in a longer label is no name
 
     def test_d2_must_state_the_live_count(self):
-        ld.check_d2(len(ld.detected_sections()))
+        count = len(facts.detected_sections())
+        ld.check_d2(count)
         with self.assertRaises(ld.LayoutDocsError):
-            ld.check_d2(len(ld.detected_sections()) + 1)
+            ld.check_d2(count + 1)
 
     def test_plans_must_state_the_live_lengths(self):
-        fact = ld.facts(ld.detected_sections())
+        fact = ld.facts(facts.gather())
         ld.check_plans(fact)
         with self.assertRaises(ld.LayoutDocsError):
             ld.check_plans({**fact, "SIDING_IN": str(int(fact["SIDING_IN"]) + 1)})
 
     def facts_of(self, os_ids, estimate=False):
-        rows = [{"id": i, "inches": 100.0, "estimate": estimate} for i in (ld.RS1, ld.SIDING, *ld.YARD)]
-        return ld.facts(rows + [{"id": i, "inches": 9.0, "estimate": True} for i in os_ids])
+        return ld.facts(self.values_of(os_ids, facts.gather()["switches"], estimate))
+
+    def values_of(self, os_ids, switches, estimate=False):
+        rows = [{"id": "", "number": n, "inches": 100.0, "estimate": estimate} for n in (ld.RS1, ld.SIDING, *ld.YARD)]
+        rows += [{"id": i, "number": i, "inches": 9.0, "estimate": True} for i in os_ids]
+        return {"sections": rows, "switches": switches, "scale_ratio": 87.1}
 
     def test_crossovers_are_in_switch_number_order(self):
-        master = {
-            (ld.LEVEL, f"switch:{n}"): lower_level_row("turnout", f"Switch {u}", "turnout")
-            for n, u in ((7, 107), (23, 9), (35, 35))
-        }
-        rows = [{"id": i, "inches": 100.0, "estimate": False} for i in (ld.RS1, ld.SIDING, *ld.YARD)]
-        rows += [{"id": i, "inches": 9.0, "estimate": True} for i in ("os:7:A-5B", "os:23:A-1A", "os:35:A-33A")]
-        self.assertEqual(ld.facts(rows, master)["CROSSOVERS"], "crossovers at Switches 9, 35 and 107")
+        switches = {f"switch:{n}": {"name": f"Switch {u}", "number": str(u)} for n, u in ((7, 107), (23, 9), (35, 35))}
+        values = self.values_of(("os:7:A-5B", "os:23:A-1A", "os:35:A-33A"), switches)
+        self.assertEqual(ld.facts(values)["CROSSOVERS"], "crossovers at Switches 9, 35 and 107")
 
     def test_crossovers_come_from_the_os_halves(self):
         self.assertEqual(
@@ -289,7 +292,7 @@ class RenameReachesThePage(unittest.TestCase):
         assert hit == len(cls.RENAMES), hit
         cls.files.field.write_text(devices.master_text(rows), encoding="utf-8")
         try:  # the plans unedited: the renamed switch stops
-            ld.outputs(cls.files)
+            ld.page_text(facts.gather(cls.files))
             cls.stopped = ""
         except ld.LayoutDocsError as exc:
             cls.stopped = str(exc)
@@ -298,12 +301,13 @@ class RenameReachesThePage(unittest.TestCase):
             copy = Path(cls.tmp.name) / svg.name
             copy.write_text(re.sub(r"(<text\b[^>]*>)(Sw )?5<", r"\g<1>\g<2>105<", svg.read_text()))
             cls.plans.append(copy)
-        cls.page = ld.outputs(cls.files, plans=cls.plans)[ld.PAGE]
-        cls.live = ld.outputs()[ld.PAGE]  # the same build on the real device master
-        master = ld.master_rows()
-        cls.old = {k: ld.bare(master[k].user_name) for k in cls.RENAMES}
-        cls.new = {k: ld.bare(v) for k, v in cls.RENAMES.items()}
-        cls.yard = [cls.new.get(("1", bid)) or ld.bare(master[("1", bid)].user_name) for bid in ld.YARD]
+        cls.page = ld.page_text(facts.gather(cls.files), plans=cls.plans)
+        cls.live = ld.view()  # the same build on the real device master
+        master = facts.master_rows()
+        cls.old = {k: facts.bare(master[k].user_name) for k in cls.RENAMES}
+        cls.new = {k: facts.bare(v) for k, v in cls.RENAMES.items()}
+        now = facts.permanent_numbers.read()
+        cls.yard = [cls.new.get(("1", now[n].id)) or facts.bare(master[("1", now[n].id)].user_name) for n in ld.YARD]
 
     @classmethod
     def tearDownClass(cls):
@@ -343,7 +347,7 @@ class StationRenameReachesThePage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
-        src = ld.railroad.Sources.under().stations
+        src = facts.railroad.Sources.under().stations
         copy = Path(cls.tmp.name) / src.name
         with src.open(newline="", encoding="utf-8") as f:
             reader = csv.DictReader(f)
@@ -356,8 +360,8 @@ class StationRenameReachesThePage(unittest.TestCase):
             w.writeheader()
             w.writerows(rows)
         cls.copy = copy
-        cls.page = ld.outputs(stations=copy)[ld.PAGE]
-        cls.live = ld.outputs()[ld.PAGE]
+        cls.page = ld.page_text(facts.gather(stations=copy))
+        cls.live = ld.view()
 
     @classmethod
     def tearDownClass(cls):
@@ -369,6 +373,7 @@ class StationRenameReachesThePage(unittest.TestCase):
 
     def test_a_renamed_station_stops_on_a_drawing_label(self):
         # a drawing labelling the station at Switch 5 holds the old name: the build stops until it is edited
+        renamed = facts.gather(stations=self.copy)
         with tempfile.TemporaryDirectory() as tmp:
             label = '<text x="1" data-station="switch:5">{}</text>'
             plans = []
@@ -376,15 +381,15 @@ class StationRenameReachesThePage(unittest.TestCase):
                 copy = Path(tmp) / svg.name
                 copy.write_text(svg.read_text().replace("</svg>", label.format("Plane") + "</svg>"))
                 plans.append(copy)
-            ld.outputs(drawings=plans)  # the live names: it builds
+            ld.page_text(facts.gather(), drawings=plans)  # the live names: it builds
             with self.assertRaisesRegex(ld.LayoutDocsError, "Renamed Plane"):
-                ld.outputs(stations=self.copy, drawings=plans)
+                ld.page_text(renamed, drawings=plans)
             plans[0].write_text(plans[0].read_text().replace(label.format("Plane"), label.format("Renamed Plane")))
             with self.assertRaisesRegex(ld.LayoutDocsError, "Renamed Plane"):  # one drawing still has the old name
-                ld.outputs(stations=self.copy, drawings=plans)
+                ld.page_text(renamed, drawings=plans)
             for p in plans:
                 p.write_text(p.read_text().replace(label.format("Plane"), label.format("Renamed Plane")))
-            self.assertEqual(ld.outputs(stations=self.copy, drawings=plans)[ld.PAGE], self.page)
+            self.assertEqual(ld.page_text(renamed, drawings=plans), self.page)
 
     def test_nothing_else_changes(self):
         page = self.page
@@ -394,9 +399,9 @@ class StationRenameReachesThePage(unittest.TestCase):
 
 
 class MainExitTest(unittest.TestCase):
-    def test_main_exits_with_the_error_and_writes_nothing(self) -> None:
+    def test_main_exits_with_the_error(self) -> None:
         with (
-            mock.patch.object(ld, "outputs", side_effect=ld.LayoutDocsError("build_layout_docs: stop")),
+            mock.patch.object(ld, "view", side_effect=ld.LayoutDocsError("build_layout_docs: stop")),
             mock.patch.object(sys, "argv", ["build_layout_docs.py"]),
             self.assertRaises(SystemExit) as cm,
         ):
