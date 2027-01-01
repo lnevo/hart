@@ -124,7 +124,8 @@
     },
     "museum.midcontinent.org": {
       "name": "Mid-Continent Railway Museum",
-      "group": "local-history-museums"
+      "group": "local-history-museums",
+      "description": "How Pressed Steel Car began and what became of it."
     },
     "nycshs.org": {
       "name": "New York Central System Historical Society",
@@ -328,7 +329,8 @@
     },
     "observer-reporter.com": {
       "name": "Observer-Reporter",
-      "group": "newspapers-journals"
+      "group": "newspapers-journals",
+      "description": "Canonsburg pottery and the Canton Township glass plant."
     },
     "ogj.com": {
       "name": "Oil & Gas Journal",
@@ -349,7 +351,8 @@
     },
     "upi.com": {
       "name": "United Press International",
-      "group": "newspapers-journals"
+      "group": "newspapers-journals",
+      "description": "The sales of Marquette Cement and Washington Steel."
     },
     "westhillsgazette.com": {
       "name": "West Hills Gazette",
@@ -373,7 +376,8 @@
     },
     "encyclopedia.com": {
       "name": "Encyclopedia.com",
-      "group": "companies-plants"
+      "group": "companies-plants",
+      "description": "Company histories, including Universal Stainless."
     },
     "fundinguniverse.com": {
       "name": "FundingUniverse",
@@ -409,6 +413,59 @@
       "name": "Wikipedia",
       "group": "web-archives-reference",
       "description": "How rail lines and factories started and who owned them over the years."
+    },
+    "law.justia.com": {
+      "name": "Justia court cases",
+      "group": "government-courts"
+    },
+    "explorepahistory.com": {
+      "name": "ExplorePAHistory",
+      "group": "local-history-museums"
+    },
+    "mckeesrocksforgings.com": {
+      "name": "McKees Rocks Forgings",
+      "group": "companies-plants"
+    },
+    "archive.triblive.com": {
+      "name": "Tribune-Review",
+      "group": "newspapers-journals"
+    },
+    "nwpastories.com": {
+      "name": "NWPA Stories",
+      "group": "local-history-museums"
+    },
+    "paheritage.wpengine.com": {
+      "name": "Pennsylvania Heritage magazine",
+      "group": "newspapers-journals"
+    },
+    "americanrifleman.org": {
+      "name": "American Rifleman",
+      "group": "newspapers-journals"
+    },
+    "sova.si.edu": {
+      "name": "Smithsonian Institution",
+      "group": "local-history-museums"
+    },
+    "search.library.wisc.edu": {
+      "name": "University of Wisconsin–Madison Libraries",
+      "group": "photos-maps-plans"
+    },
+    "topoquest.com": {
+      "name": "TopoQuest",
+      "group": "photos-maps-plans"
+    },
+    "railroad.net": {
+      "name": "Railroad.net",
+      "group": "railroads-bridges"
+    },
+    "nytimes.com": {
+      "name": "The New York Times",
+      "group": "newspapers-journals"
+    },
+    "stb.gov": {
+      "name": "Surface Transportation Board",
+      "group": "government-courts",
+      "description": "The Pittsburgh & Ohio Valley Railway’s yearly reports from the 1970s."
     }
   },
   "links": {
@@ -1519,6 +1576,136 @@
     },
     "https://en.wikipedia.org/wiki/Washington_Steel_Corporation": {
       "title": "Washington Steel Corporation’s start in 1945"
+    },
+    "https://law.justia.com/cases/federal/district-courts/FSupp/16/329/1457434/": {
+      "title": "Pressed Steel Car’s reorganization in a 1936 court case",
+      "note": "In re Pressed Steel Car Co. of New Jersey, federal court in western Pennsylvania, 8 July 1936"
+    },
+    "https://explorepahistory.com/hmarker.php%3FmarkerId=1-A-1AA.html": {
+      "title": "The 1909 strike at Pressed Steel Car in McKees Rocks"
+    },
+    "https://mckeesrocksforgings.com/about/": {
+      "title": "McKees Rocks Forgings from the 1986 lease to Trinity in 1989",
+      "note": "The company’s own history"
+    },
+    "https://archive.triblive.com/local/carlynton/ge-selling-shuttered-lighting-plant-in-bridgeville-area-for-nearly-100-years/": {
+      "title": "GE’s Bridgeville glass plant for sale after it closed in August 2017",
+      "note": "Tribune-Review, 3 October 2017"
+    },
+    "https://www.sec.gov/Archives/edgar/data/931584/000119312525011290/d861507d8k.htm": {
+      "title": "Aperam’s purchase of Universal Stainless on 23 January 2025"
+    },
+    "https://www.encyclopedia.com/books/politics-and-business-magazines/universal-stainless-alloy-products-inc": {
+      "title": "Universal Stainless began at Armco’s Bridgeville plant in 1994"
+    },
+    "https://nwpastories.com/2017/11/13/cyclops-cytemp-a-short-history-of-steelmaking-in-titusville/": {
+      "title": "Cyclops of Titusville and its 1936 merger with the Bridgeville steel mill",
+      "note": "NWPA Stories, 13 November 2017"
+    },
+    "https://paheritage.wpengine.com/article/radium-city-usa/": {
+      "title": "Standard Chemical’s start in 1911, the Canonsburg mill and Marie Curie’s visit in 1921",
+      "note": "“Radium City, U.S.A.” in Pennsylvania Heritage"
+    },
+    "https://www.americanrifleman.org/content/12-things-i-learned-about-gun-barrels-from-e-r-shaw": {
+      "title": "E.R. Shaw’s gun barrel business in Bridgeville began in the 1950s",
+      "note": "American Rifleman, 13 September 2018"
+    },
+    "https://historicpittsburgh.org/islandora/object/pitt:US-QQS-mss959/viewer": {
+      "title": "Fort Pitt Bridge Works from 1896 to Spang in 1963 and Colonial Steel in 1986–2006",
+      "note": "Heinz History Center, “Guide to the Fort Pitt Bridge Works Records”"
+    },
+    "https://www.upi.com/Archives/1992/03/30/Lukens-to-buy-Washington-Steel/2309701931600/": {
+      "title": "Lukens’s agreement to buy Washington Steel",
+      "note": "United Press International, 30 March 1992"
+    },
+    "https://sova.si.edu/record/nmah.ac.1443": {
+      "title": "Washington Steel’s photos and papers, and who owned the company",
+      "note": "National Museum of American History"
+    },
+    "https://www.observer-reporter.com/news/2019/jun/07/redevelopment-work-to-begin-soon-at-former-brockway-glass-in-canton/": {
+      "title": "Hazel-Atlas in 1907, Brockway and the closing of the Canton Township plant in the 1980s",
+      "note": "Observer-Reporter, 7 June 2019"
+    },
+    "https://search.library.wisc.edu/digital/ASGERY3JZAGEPC8D": {
+      "title": "The riverboat Steel Queen burned at Woods Run on 16 October 1926"
+    },
+    "https://www.govinfo.gov/content/pkg/FR-2023-02-17/html/2023-03471.htm": {
+      "title": "Railroad land and tracks at McKees Rocks",
+      "note": "Surface Transportation Board notice for McKees Rocks Railroad LLC, 17 February 2023"
+    },
+    "https://www.sec.gov/Archives/edgar/data/887637/000095014401004642/g68096ke10-k405.txt": {
+      "title": "RailAmerica’s disposal of the Pittsburgh Industrial Railroad in December 2000",
+      "note": "RailAmerica’s 2000 report"
+    },
+    "https://www.sec.gov/Archives/edgar/data/1012620/000119312508172133/d8k.htm": {
+      "title": "Genesee & Wyoming’s agreement to buy the Ohio Central railroads",
+      "note": "4 August 2008"
+    },
+    "https://www.govinfo.gov/content/pkg/FR-2008-12-30/html/E8-30973.htm": {
+      "title": "Genesee & Wyoming’s control of the Pittsburgh & Ohio Central",
+      "note": "Surface Transportation Board notice, 30 December 2008"
+    },
+    "https://topoquest.com/place/pennsylvania/building/duffs-scully-junction-station/1196606": {
+      "title": "Where Duffs–Scully Junction Station stood near Crafton and Thornburg",
+      "note": "U.S. Geological Survey map on TopoQuest"
+    },
+    "https://railroad.net/neville-island-industrial-railroads-t95416.html": {
+      "title": "Trains waiting for the Neville Island bridge and the CSX run from Demmler",
+      "note": "Railroad.net readers on Pittsburgh & Ohio Central (POHC) trains from McKees Rocks and CSX train D749"
+    },
+    "https://www.govinfo.gov/content/pkg/GOVPUB-RR-90b747ecc96f30f9771c9e1faa1781da/pdf/GOVPUB-RR-90b747ecc96f30f9771c9e1faa1781da.pdf": {
+      "title": "Three Rivers Railway’s purchase of Pittsburgh & Lake Erie lines",
+      "note": "Railroad Retirement Board ruling that describes the Interstate Commerce Commission decision of 24 September 1992"
+    },
+    "https://www.nytimes.com/1982/03/05/business/company-news-lone-star-to-buy-g-w-subsidiary.html": {
+      "title": "Lone Star’s purchase of Marquette from Gulf & Western",
+      "note": "The New York Times, 5 March 1982"
+    },
+    "https://www.sec.gov/Archives/edgar/data/95304/000119312506044595/dex13.htm": {
+      "title": "Chemicals made on Neville Island for BASF",
+      "note": "Sunoco’s 2005 annual report"
+    },
+    "https://www.sec.gov/Archives/edgar/data/936340/000093634015000194/a8-kdteenergy121715.htm": {
+      "title": "DTE’s decision to close Shenango in January 2016",
+      "note": "17 December 2015"
+    },
+    "https://doi.org/10.1021/cen-v036n007.p029": {
+      "title": "How a Neville Island furnace was changed to make two iron alloys",
+      "note": "“Pittsburgh Coke Branches Out”, Chemical & Engineering News, 17 February 1958"
+    },
+    "https://www.stb.gov/wp-content/uploads/R-1//PITTSBURGH%20&%20OHIO%20VALLEY%20RAILWAY%20COMPANY_1970.pdf": {
+      "title": "The Pittsburgh & Ohio Valley Railway’s equipment in 1970",
+      "note": "Yearly report to the Interstate Commerce Commission"
+    },
+    "https://www.stb.gov/wp-content/uploads/R-1//PITTSBURGH%20&%20OHIO%20VALLEY%20RY%20CO._1972.pdf": {
+      "title": "The Pittsburgh & Ohio Valley Railway’s equipment in 1972",
+      "note": "Yearly report to the Interstate Commerce Commission"
+    },
+    "https://www.stb.gov/wp-content/uploads/R-1//PITTSBURGH%20%20&%20OHIO%20VALLEY%20RY%20CO._1973.pdf": {
+      "title": "The Pittsburgh & Ohio Valley Railway’s equipment in 1973",
+      "note": "Yearly report to the Interstate Commerce Commission"
+    },
+    "https://www.stb.gov/wp-content/uploads/R-1//PITTSBURGH%20&%20OHIO%20VALLEY%20RY%20CO._1974.pdf": {
+      "title": "The Pittsburgh & Ohio Valley Railway’s equipment in 1974",
+      "note": "Yearly report to the Interstate Commerce Commission"
+    },
+    "https://www.stb.gov/wp-content/uploads/R-1//PITTSBURGH%20&%20OHIO%20VALLEY%20RY.%20CO._1975.pdf": {
+      "title": "The Pittsburgh & Ohio Valley Railway’s equipment in 1975",
+      "note": "Yearly report to the Interstate Commerce Commission"
+    },
+    "https://www.stb.gov/wp-content/uploads/R-1//PITTSBURGH%20&%20OHIO%20VALLEY%20RY%20CO._1976.pdf": {
+      "title": "The Pittsburgh & Ohio Valley Railway’s equipment in 1976",
+      "note": "Yearly report to the Interstate Commerce Commission"
+    },
+    "https://www.stb.gov/wp-content/uploads/R-1//PITTSBURGH%20&%20OHIO%20VALLEY%20RY%20CO._1977.pdf": {
+      "title": "The Pittsburgh & Ohio Valley Railway’s equipment in 1977",
+      "note": "Yearly report to the Interstate Commerce Commission"
+    },
+    "https://www.epa.gov/hwcorrectiveactioncleanups/epa-rcra-id-pad000824730": {
+      "title": "The end of plasticizer making on Neville Island and Ashland’s purchase in 2007"
+    },
+    "https://museum.midcontinent.org/rollingstock/builders/pressedsteel2.htm": {
+      "title": "Pressed Steel Car from U.S. Industries in 1954 to U.S. Steel in 1956"
     }
   },
   "citations": {
@@ -1532,15 +1719,6 @@
       "title": "Pittsburgh Coke & Chemical’s plan to double pig iron production on Neville Island",
       "note": "The New York Times, 6 July 1951"
     },
-    "Chemical & Engineering News, 17 February 1958, \"Pittsburgh Coke Branches Out\": one Neville Island furnace adapted for ferromanganese and spiegeleisen, about $2.5 million.": {
-      "title": "How a Neville Island furnace was changed to make two iron alloys",
-      "note": "“Pittsburgh Coke Branches Out”, Chemical & Engineering News, 17 February 1958",
-      "group": "Neville Island plants"
-    },
-    "Chemical & Engineering News, 17 February 1958, \"Pittsburgh Coke Branches Out\": one Neville Island furnace adapted for ferromanganese and spiegeleisen.": {
-      "title": "How a Neville Island furnace was changed to make two iron alloys",
-      "note": "“Pittsburgh Coke Branches Out”, Chemical & Engineering News, 17 February 1958"
-    },
     "National Bureau of Standards: Green Bag portland-pozzolan, pozzolan = blast-furnace slag.": {
       "title": "How Green Bag used slag from blast furnaces to make cement",
       "note": "National Bureau of Standards",
@@ -1551,129 +1729,10 @@
       "note": "U.S. Bureau of Mines, “Minerals Yearbook”",
       "group": "Neville Island plants"
     },
-    "New York Times, 5 Mar 1982 — Lone Star buys Marquette from Gulf & Western.": {
-      "title": "Lone Star’s purchase of Marquette from Gulf & Western",
-      "note": "The New York Times, 5 March 1982",
-      "group": "Neville Island plants"
-    },
-    "Sunoco 2005 annual report; EPA RCRA PAD000824730 — BASF tolling, Ashland 2007.": {
-      "title": "Chemicals made on Neville Island for BASF, and the plant’s move to Ashland in 2007",
-      "note": "Sunoco’s 2005 annual report and U.S. Environmental Protection Agency records",
-      "group": "Neville Island plants"
-    },
-    "DTE Energy Form 8-K, 17 Dec 2015; Beaver County Times, 6–7 Jan 2016 (last coke).": {
-      "title": "The last coke made at Shenango in January 2016",
-      "note": "DTE Energy, 17 December 2015, and Beaver County Times, 6–7 January 2016",
-      "group": "Neville Island plants"
-    },
-    "UW-Madison / Howard Shipyards notes: Steel Queen, Pressed Steel Car, burned Woods Run 16 Oct 1926.": {
-      "title": "The riverboat Steel Queen burned at Woods Run on 16 October 1926",
-      "note": "University of Wisconsin–Madison, Howard Shipyards records on Pressed Steel Car",
-      "group": "McKees Rocks factories and railroads"
-    },
-    "UW-Madison / Howard Shipyards: Steel Queen (Pressed Steel Car), burned Woods Run 16 Oct 1926.": {
-      "title": "The riverboat Steel Queen burned at Woods Run on 16 October 1926",
-      "note": "University of Wisconsin–Madison, Howard Shipyards records on Pressed Steel Car"
-    },
-    "STB / Federal Register, 17 Feb 2023 (McKees Rocks Railroad LLC; PAM trackage, MRIE land).": {
-      "title": "Railroad land and tracks at McKees Rocks",
-      "note": "Surface Transportation Board notice for McKees Rocks Railroad LLC, Federal Register, 17 February 2023",
-      "group": "McKees Rocks factories and railroads"
-    },
-    "Federal Register, 17 Feb 2023, McKees Rocks Railroad LLC (PAM trackage; MRIE land).": {
-      "title": "Railroad land and tracks at McKees Rocks",
-      "note": "Surface Transportation Board notice for McKees Rocks Railroad LLC, Federal Register, 17 February 2023"
-    },
-    "In re Pressed Steel Car Co. of New Jersey, 16 F. Supp. 329 (W.D. Pa. 1936) (77B; McKees Rocks and Hegewisch plants).": {
-      "title": "Pressed Steel Car’s McKees Rocks and Hegewisch plants in a 1936 court case",
-      "note": "In re Pressed Steel Car Co. of New Jersey, federal court in western Pennsylvania",
-      "group": "McKees Rocks factories and railroads"
-    },
-    "ExplorePAHistory, McKees Rocks / Pressed Steel Car strike of 1909.": {
-      "title": "The 1909 strike at Pressed Steel Car in McKees Rocks",
-      "note": "ExplorePAHistory",
-      "group": "McKees Rocks factories and railroads"
-    },
-    "McKees Rocks Forgings / Standard Forged Products company history (1986 lease; Trinity 1989; Arcosa 2018); FerroWorks / Stellex 2024.": {
-      "title": "McKees Rocks Forgings from the 1986 lease to FerroWorks and Stellex in 2024",
-      "note": "Standard Forged Products company history, including Trinity in 1989 and Arcosa in 2018",
-      "group": "McKees Rocks factories and railroads"
-    },
-    "Form R-1 annual reports to the Interstate Commerce Commission, Schedule 2801 Inventory of Equipment: Pittsburgh & Ohio Valley Railway, years ended 31 Dec 1970 and 1972 to 1977.": {
-      "title": "The Pittsburgh & Ohio Valley Railway’s equipment in 1970 and 1972–1977",
-      "note": "Yearly lists sent to the Interstate Commerce Commission",
-      "group": "Trains on Neville Island and in the Chartiers Valley"
-    },
-    "RailAmerica 2000 annual report (Pittsburgh Industrial Railroad disposed of December 2000). G&W–Ohio Central 8-K 4 Aug 2008; STB control exemption 30 Dec 2008.": {
-      "title": "The sale of the Pittsburgh Industrial Railroad in December 2000 and the Ohio Central deal in 2008",
-      "note": "RailAmerica’s 2000 report, Genesee & Wyoming on 4 August 2008 and the Surface Transportation Board on 30 December 2008",
-      "group": "Trains on Neville Island and in the Chartiers Valley"
-    },
-    "USGS / TopoQuest, Duffs–Scully Junction Station (Crafton / Thornburg area).": {
-      "title": "Where Duffs–Scully Junction Station stood near Crafton and Thornburg",
-      "note": "U.S. Geological Survey maps on TopoQuest",
-      "group": "Trains on Neville Island and in the Chartiers Valley"
-    },
-    "Railroad.net / railfan notes: CSX D749 Demmler–Neville Island; POHC from McKees Rocks waits for the island bridge.": {
-      "title": "Trains waiting for the Neville Island bridge and the CSX run from Demmler",
-      "note": "Railroad.net readers on Pittsburgh & Ohio Central (POHC) trains from McKees Rocks and CSX train D749",
-      "group": "Trains on Neville Island and in the Chartiers Valley"
-    },
-    "ICC Finance Docket 32055, Three Rivers Railway acquisition of the P&LE (decided 24 September 1992).": {
-      "title": "Three Rivers Railway’s purchase of the Pittsburgh & Lake Erie",
-      "note": "Interstate Commerce Commission decision, 24 September 1992",
-      "group": "Trains on Neville Island and in the Chartiers Valley"
-    },
-    "LampTech / GE Bridgeville plant (Higbee 1907; GE 1918; closed 11 August 2017).": {
-      "title": "Bridgeville’s glass plant from Higbee in 1907 to its closing on 11 August 2017",
-      "note": "LampTech dates General Electric’s purchase to 1918.",
-      "group": "Factories from Kirwan Heights to Washington"
-    },
-    "Universal Stainless 8-K / press, 23 January 2025 (Aperam close); Encyclopedia.com and company history (Universal Stainless 1994 from Armco Bridgeville).": {
-      "title": "Universal Stainless began at Armco’s Bridgeville plant in 1994. Aperam bought it in 2025.",
-      "note": "Encyclopedia.com, company history and Universal Stainless’s announcement on 23 January 2025",
-      "group": "Factories from Kirwan Heights to Washington"
-    },
-    "Historic marker / Cytemp notes: Universal Steel of Bridgeville merged with Cyclops (Titusville) 1936 as Universal-Cyclops.": {
-      "title": "Universal Steel of Bridgeville and Cyclops of Titusville merged in 1936 to form Universal-Cyclops",
-      "note": "Historical marker and Cytemp’s account",
-      "group": "Factories from Kirwan Heights to Washington"
-    },
-    "Pennsylvania Heritage, “Radium City, U.S.A.” (Standard Chemical 1911; Canonsburg mill; Curie 1921).": {
-      "title": "Standard Chemical’s start in 1911, the Canonsburg mill and Curie in 1921",
-      "note": "“Radium City, U.S.A.” in Pennsylvania Heritage",
-      "group": "Factories from Kirwan Heights to Washington"
-    },
-    "American Rifleman, 13 Sep 2018 (E.R. Shaw barrels, Bridgeville, 1950s founding).": {
-      "title": "E.R. Shaw’s gun barrel business in Bridgeville began in the 1950s",
-      "note": "American Rifleman, 13 September 2018",
-      "group": "Factories from Kirwan Heights to Washington"
-    },
-    "Heinz History Center, Guide to the Fort Pitt Bridge Works Records (1896; Spang 1963; Colonial Steel 1986–2006).": {
-      "title": "Fort Pitt Bridge Works from 1896 to Spang in 1963 and Colonial Steel in 1986–2006",
-      "note": "Heinz History Center, “Guide to the Fort Pitt Bridge Works Records”",
-      "group": "Factories from Kirwan Heights to Washington"
-    },
-    "New York Times, 12 Mar 1979 (Blount / WS-B tender for Washington Steel). UPI, 30 Mar 1992 (Lukens). Smithsonian / Bethlehem acquisition of Lukens; 1999 sheet-and-strip closure.": {
-      "title": "The 1979 bid for Washington Steel and the end of sheet and strip production in 1999",
-      "note": "The New York Times on Blount, 12 March 1979. United Press International on Lukens, 30 March 1992. Smithsonian on Bethlehem’s purchase of Lukens.",
-      "group": "Factories from Kirwan Heights to Washington"
-    },
-    "Observer-Reporter (Hazel-Atlas 1907 on the Canton Township site; Brockway later; closed 1980s).": {
-      "title": "Hazel-Atlas in 1907, Brockway and the closing of the Canton Township plant in the 1980s",
-      "note": "Observer-Reporter",
-      "group": "Factories from Kirwan Heights to Washington"
-    },
     "HART, POHC line industries, McKees Rocks to Washington, for GE’s purchase date (1918 or 1919) and the later Universal Stainless history, with its own sources.": {
       "title": "The Bridgeville glass plant sale and the start of Universal Stainless",
       "note": "HART, “POHC line industries, McKees Rocks to Washington”. Accounts date General Electric’s purchase to 1918 or 1919.",
       "group": "Factories from Kirwan Heights to Washington"
-    },
-    "ICC/Valuation, Pittsburgh & Ohio Valley Railway (AS&W-owned; PC&Y interchange; 1918–19 Ordnance commandeer).": {
-      "withUrl": "http://div11-mcr-nmra.info/PRRhist/p_ov.htm"
-    },
-    "Mid-Continent Railway Museum, Pressed Steel Car builder notes (U.S. Industries 1954; U.S. Steel 1956).": {
-      "withUrl": "https://museum.midcontinent.org/rollingstock/builders/pressedsteel1.htm"
     },
     "USS Chemicals Neville Island Plant, “Proud of Our Progress” advertisement, p. 59 of an unidentified Coraopolis-area booklet (Davison 1928; PC&C 1944; Pittsburgh Chemical Company a U.S. Steel division from 1964). On the portal’s Photos page.": {
       "withUrl": "https://www.tumblr.com/pittsburghohiovalleyrailroad"
