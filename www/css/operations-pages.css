@@ -3,6 +3,7 @@
 :is(.terms, .moved) .headline > * { width: 100%; max-width: 44rem }
 .cards-page .cover img { object-position: center 53% }
 .sheets .cover img { object-position: center 70% }
+.dispatching-page .table-wrap { margin: 1rem 0 1.25rem }
 .headline .crumb li:last-child a::after { content: none }
 .headline p a { color: var(--accent-on-dark); text-decoration: underline }
 .headline .sheet-pub { font-size: 1rem; letter-spacing: normal }

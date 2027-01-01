@@ -44,6 +44,7 @@
       {"section": "Real terms and companies (HO scale, P&OV, CSX, POHC, PC&C)", "class": "prototype"},
       {"section": "Jobs, trains and session roles (D749, NVL, Route 23, dispatcher)", "class": "fiction"}]},
     "operators/cards/": {"class": "hobby"},
+    "operators/dispatching/": {"class": "hobby"},
     "photos/": {"class": "mixed", "parts": [
       {"section": "Historical album (each photo credited to its source)", "class": "prototype"},
       {"section": "Layout and Rolling stock albums", "class": "hobby"}]},

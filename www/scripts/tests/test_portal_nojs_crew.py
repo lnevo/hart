@@ -151,7 +151,7 @@ class CrewPages(unittest.TestCase):
             self.assertNotIn(h, out)
         self.assertNotIn('class="jump', out)  # under three sections: no jump row
         self.assertNotIn("sheet-engine", out)
-        self.assertIn("Destination colors", out)
+        self.assertIn("Destinations", out)
         self.assertIn('<th scope="row">Neville</th>', out)
         self.assertIn('href="../../crew/index.html">All sheets</a>', out)
 

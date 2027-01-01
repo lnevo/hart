@@ -154,6 +154,7 @@ def _site_offline(o: dict) -> dict:
         out[k] = v
         if k == "about":
             out["inbound"], out["outbound"] = industry_facts.parties(o["party_station"])
+            out["through_in"], out["through_out"] = industry_facts.through_parties(o["party_station"])
     return out
 
 

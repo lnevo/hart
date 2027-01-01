@@ -396,6 +396,11 @@
       "alt": "A car card and two waybills, the paperwork that sends freight cars around the railroad.",
       "from": "www/assets/cards/car-card-nw-32800.png, waybill-freight-ferrellgas.png, waybill-empty-dow.png (composited)"
     },
+    "operators/dispatching/index.html": {
+      "image": "assets/share/operators-dispatching.jpg",
+      "alt": "The CATS board: Brick, Plane and Barn with signal lamps and track names.",
+      "from": "media/screenshots/cats_dispatcher_20260826_184626.png (crop)"
+    },
     "operators/glossary/index.html": {
       "image": "assets/share/operators-glossary.jpg",
       "alt": "The top of the Glossary page: its title and the first terms defined.",
