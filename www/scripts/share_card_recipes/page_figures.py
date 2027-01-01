@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import make_share_cards as kit
 import repo_guide_page
-from make_share_cards import H, PAPER, PORTAL, REPO, W
+from make_share_cards import H, PAPER, PORTAL, REPO, SOURCES, W
 from share_card_recipes import CardError
 
 if TYPE_CHECKING:  # Pillow is imported inside each recipe, so --list runs without it
@@ -35,9 +35,7 @@ def ai_locomotives() -> Image.Image:
         _page_style(page) + f"body{{background:var(--card)}}.w{{display:flex;align-items:center;justify-content:center;"
         f"width:{W}px;height:{H}px}}.speed-svg{{max-width:none!important;width:auto!important;height:600px!important}}"
     )
-    return kit.card(
-        kit.draw("speed", f"<div class=w>{kit._svg(page, 'speed-svg')}</div>", style, ("css/ops.css", "css/ai.css"))
-    )
+    return kit.card(kit.draw("speed", f"<div class=w>{kit._svg(page, 'speed-svg')}</div>", style, ("css/ops.css",)))
 
 
 def speed_runs() -> Image.Image:
@@ -74,10 +72,13 @@ def build_story() -> Image.Image:
         f".bg{{position:absolute;inset:0;background:url('{island}') center/cover}}"
         ".veil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,61,74,.10),rgba(10,61,74,.38))}"
         ".hub-banner{position:absolute;left:50px;right:50px;top:170px;margin:0;padding:26px 30px 22px;"
-        "box-shadow:0 14px 40px rgba(8,20,28,.45)}.hub-banner svg.route-wide{display:block!important;width:100%;height:auto}"
+        "background:radial-gradient(var(--on-media-tint) 1px,transparent 1px) 0 0/15px 15px,var(--media-bg);"
+        "border:5px solid var(--media-bg-deep);box-shadow:0 14px 40px rgba(8,20,28,.45)}"
+        ".hub-banner svg{display:block;width:100%;height:auto}"
     )
-    body = f'<div class=bg></div><div class=veil></div><figure class="hub-banner route-panel">{kit._svg("ai/index.html", "route-wide")}</figure>'
-    return kit.card(kit.draw("journey", body, style, ("css/ops.css", "css/ai.css")))
+    drawing = (SOURCES / "route-panel.svg").read_text(encoding="utf-8")
+    body = f"<div class=bg></div><div class=veil></div><figure class=hub-banner>{drawing}</figure>"
+    return kit.card(kit.draw("journey", body, style))
 
 
 def wiring_node() -> Image.Image:

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 172">
+  <style>
+    path { fill: none; stroke-linejoin: round; }
+    .dp-track { stroke: var(--on-media-line); stroke-width: 4; }
+    .dp-route { stroke: var(--accent-on-dark); stroke-width: 5; }
+    .dp-lamp { fill: var(--media-bg-deep); stroke: var(--accent-on-dark); stroke-width: 2.5; }
+    text { font-family: var(--font-display); text-anchor: middle; }
+    .dp-name { fill: var(--on-media-strong); font-size: 23px; font-weight: 600; }
+    .dp-label { fill: var(--on-media-hint); font-size: 16px; }
+  </style>
+  <path class="dp-track" d="M110 132H890"/>
+  <path class="dp-route" d="M0 132H82L144 70H856L918 132H1000"/>
+  <circle class="dp-lamp" cx="173" cy="70" r="5.5"/><text class="dp-name" x="173" y="44">LLMs</text>
+  <circle class="dp-lamp" cx="282" cy="70" r="5.5"/><text class="dp-name" x="282" y="44">Prompts</text>
+  <circle class="dp-lamp" cx="391" cy="70" r="5.5"/><text class="dp-name" x="391" y="44">Agents</text>
+  <circle class="dp-lamp" cx="500" cy="70" r="5.5"/><text class="dp-name" x="500" y="44">Skills</text>
+  <circle class="dp-lamp" cx="609" cy="70" r="5.5"/><text class="dp-name" x="609" y="44">MCP</text>
+  <circle class="dp-lamp" cx="718" cy="70" r="5.5"/><text class="dp-name" x="718" y="44">Vibe coding</text>
+  <circle class="dp-lamp" cx="827" cy="70" r="5.5"/><text class="dp-name" x="827" y="44">Automation</text>
+  <text class="dp-label" x="82" y="158">Switch 1</text><text class="dp-label" x="500" y="158">Main line</text><text class="dp-label" x="918" y="158">Switch 2</text>
+</svg>
