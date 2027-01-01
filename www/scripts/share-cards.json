@@ -124,6 +124,24 @@
       "alt": "Diesel locomotives lined up outside the engine house, ready to be assigned to trains.",
       "from": "media/photos-layout/IMG_9288.jpg"
     },
+    "build/files/main-level-foam-cut-sheet.html": {
+      "image": "assets/share/ai-construction.jpg",
+      "alt": "Sheet 1 of the main level framing plan: joists and girders around the helix peninsula, with the legend and notes.",
+      "from": "docs/benchwork/main_level/main_level_joist_construction.pdf page 1 (top of the sheet)",
+      "shared": true
+    },
+    "build/files/main-level-lumber-cut-list.html": {
+      "image": "assets/share/ai-construction.jpg",
+      "alt": "Sheet 1 of the main level framing plan: joists and girders around the helix peninsula, with the legend and notes.",
+      "from": "docs/benchwork/main_level/main_level_joist_construction.pdf page 1 (top of the sheet)",
+      "shared": true
+    },
+    "build/files/main-level-lumber-cut-list-changes.html": {
+      "image": "assets/share/ai-construction.jpg",
+      "alt": "Sheet 1 of the main level framing plan: joists and girders around the helix peninsula, with the legend and notes.",
+      "from": "docs/benchwork/main_level/main_level_joist_construction.pdf page 1 (top of the sheet)",
+      "shared": true
+    },
     "build/files/main-level-plywood-cut-plan.html": {
       "image": "assets/share/ai-construction.jpg",
       "alt": "Sheet 1 of the main level framing plan: joists and girders around the helix peninsula, with the legend and notes.",

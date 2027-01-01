@@ -120,7 +120,7 @@ class Chrome(unittest.TestCase):
         self.assertEqual(
             foot,
             'HART Railroad · Neville Island · <a href="../../about/index.html">About</a>'
-            ' · Follow along: <a href="https://example.org/yt">YouTube</a>',
+            ' · <span class="follow">Follow along: <a href="https://example.org/yt">YouTube</a></span>',
         )
 
     def test_skip_link_targets_main(self) -> None:

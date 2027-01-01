@@ -1,0 +1,128 @@
+# The first-time visitor test: www/scripts/ux_visitor.py, and the two areas it scores on the Website UX card.
+# A visitor model that knows nothing of the site is given an errand or a part of a page; a second model marks its
+# answer against what is written here or against the page itself. An errand, an expected answer, a page list, a model
+# or a weight that changes is a new version: scores of two versions are not compared.
+version = "visitor-1"
+visitor_model = "haiku"
+judge_model = "sonnet"
+width = 1280
+steps = 10
+wrong_turn = 0.1
+why = """The visitor is a small model on purpose: a strong one guesses its way past an unclear label. An errand earns 1
+for a right answer, 0.5 for a partly right one and 0 for none, less 0.1 for each page it opened and had to leave, and
+never less than half of what the answer earned. The answer must quote the page it came from, and the quote is looked up
+there, so an answer from the model's own memory earns nothing."""
+
+[runs]
+errands = 3
+labels = 2
+pages = 2
+
+[[errand]]
+id = "visitor-what"
+who = "someone who followed a link and has never heard of this railroad"
+task = "Find out what this is: what kind of railroad, and what place it is set in."
+expect = "An HO scale model railroad (a layout), set on or inspired by Neville Island, near Pittsburgh, Pennsylvania."
+
+[[errand]]
+id = "visitor-era"
+who = "someone who followed a link and has never heard of this railroad"
+task = "Find out what years the model railroad is set in."
+expect = "Between December 2000 and 2016. The years 2000 and 2016 are both needed for a right answer."
+
+[[errand]]
+id = "visitor-see"
+who = "someone who has never seen this model railroad"
+task = "Find photographs of the model railroad itself. Your answer is the name of the page or album that has them."
+expect = "The Photos page or any of its albums of the layout or the room (the Session night album is one), or another page whose main purpose is pictures of the layout, such as the build timeline."
+
+[[errand]]
+id = "visitor-size"
+who = "a model railroader planning a layout in a spare room"
+task = "Find out how big this layout is."
+expect = "It fills an 18 by 21 foot corner of a basement (about 280 square feet of layout). Either figure is right."
+
+[[errand]]
+id = "crew-first"
+who = "a guest who has been invited to help run trains here for the first time"
+task = "Find out what you should read or do first."
+expect = "Read the New Operator Primer first; its opening part is called 'Your first night', so naming that is right too. Starting with the crew sheet, car cards or station maps alone is partly right."
+
+[[errand]]
+id = "crew-jobs"
+who = "a guest who will run a train here this weekend"
+task = "Find out which job switches the local industries."
+expect = "The Neville Island Turn (NVL), the local out of Scully and South Yard."
+
+[[errand]]
+id = "crew-cards"
+who = "a guest who has been handed a freight car's card and a slip of paper to go with it"
+task = "Find out what the two are for."
+expect = "The car card says what the car is; the waybill says where it goes next."
+
+[[errand]]
+id = "crew-words"
+who = "a guest who was told 'you are on D749 tonight'"
+task = "Find out what D749 is."
+expect = "A train or job on the layout, numbered after a real CSX train. Saying that it is a CSX train or an interchange job is right."
+
+[[errand]]
+id = "modeller-signals"
+who = "a model railroader who builds signal systems"
+task = "Find out how many signal masts this layout has."
+expect = "62. Of these 43 are real signals and 19 are hidden ones at buffer stops, so 43 alone is partly right."
+
+[[errand]]
+id = "modeller-dispatch"
+who = "a model railroader who wants to know how the dispatcher works here"
+task = "Find out what a signal shows before the dispatcher lines a route, and what makes it clear."
+expect = "Home signals are held at Stop until the dispatcher lines a route. Then CATS releases the signal and JMRI's logic picks the aspect."
+
+[[errand]]
+id = "modeller-traffic"
+who = "a model railroader who wants freight cars to have somewhere to go"
+task = "Find out which software decides what the cars carry and where they go."
+expect = "STS, the Shipper-driven Traffic Simulator."
+
+[[errand]]
+id = "modeller-build"
+who = "a model railroader who wants to build a helix"
+task = "Find out how many turns this layout's helix has and how far apart the turns are."
+expect = "About three and a half turns, four inches apart."
+
+[[errand]]
+id = "historian-railroads"
+who = "someone who grew up near Neville Island"
+task = "Find out which railroad switched the plants on the island, and when it stopped."
+expect = "The Pittsburgh & Ohio Valley Railway (P&OV), from 1899 to December 1993 (or January 1994)."
+
+[[errand]]
+id = "historian-plant"
+who = "someone whose parent worked at the coke plant on Neville Island"
+task = "Find out when the coke plant made its last coke, and who owned it at the end."
+expect = "January 2016 (6 January 2016), under DTE Energy, as Shenango. The year alone is partly right."
+
+[[errand]]
+id = "historian-industries"
+who = "a local historian"
+task = "Find out which company bought Aristech Chemical, and when."
+expect = "Sunoco, on 1 January 2001. Mitsubishi's tender in 1990 is also right if the answer says so."
+
+[[errand]]
+id = "historian-sources"
+who = "a local historian who does not trust websites"
+task = "Find out what the dates for the railroads on the Chartiers Branch rest on. Name one source."
+expect = "Any source the site cites for them, such as the ICC valuation report, a Surface Transportation Board or Federal Register notice, or Crumrine's History of Washington County (1882)."
+
+[labels]
+why = "Every link to another page of the site in the main part of these pages, as a reader sees it, in one list."
+paths = ["/", "/history/", "/operators/", "/behind/", "/ai/", "/build/", "/crew/"]
+
+[pages]
+why = "What shows on the screen before any scrolling, on the pages a visitor is most likely to open or be sent."
+paths = [
+  "/", "/history/", "/operators/", "/behind/", "/ai/", "/build/", "/crew/", "/about/", "/photos/", "/plants/",
+  "/railroads/", "/articles/", "/layout/", "/roster/", "/helix/", "/briefing/", "/operators/cards/",
+  "/operators/glossary/", "/behind/signals.html", "/behind/agents.html", "/library/pittsburgh-ohio-valley-railway.html",
+  "/library/neville-island-coke-cement-chemical-history.html", "/library/sts-operations-article.html", "/ai/control.html",
+]

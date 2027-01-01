@@ -205,8 +205,16 @@ def built_pages() -> frozenset[str]:
     return frozenset(site_views.VIEWS)
 
 
+@functools.cache
+def published_files() -> frozenset[str]:
+    """The files the site takes from elsewhere in the repo (jmri/build/site/published-files.json)."""
+    from portal_common import site_sources
+
+    return frozenset(site_sources.documents())
+
+
 def _is_page(page: str, portal: Path) -> bool:
-    return (portal / page).is_file() or page in built_pages()
+    return (portal / page).is_file() or page in built_pages() or page in published_files()
 
 
 def review(pages: list[Path], cards: dict[str, dict], portal: Path = PORTAL) -> tuple[list[str], list[str]]:

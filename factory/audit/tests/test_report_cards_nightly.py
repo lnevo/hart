@@ -100,6 +100,19 @@ class Scoring(unittest.TestCase):
             got = self.score("ux", nightly.ux_measures)
         self.assertEqual((got["value"], got["label"]), (None, "v2-nightly"))
 
+    def test_the_visitor_test_takes_the_place_of_the_two_old_areas(self) -> None:
+        old = {k: 10.0 for tables in RUBRIC["ux"].values() for k in tables}
+        backup = self.score("ux", lambda t, r: (old, {"errors": {"visitor": "MeasureError"}}))
+        self.assertEqual((backup["value"], backup["label"]), (10.0, "v2-nightly"))
+        # why: these tables give a share of 0 two points, as they do for the areas replaced
+        got = self.score("ux", lambda t, r: ({**old, **dict.fromkeys(nightly.VISITOR, 0.0)}, {}))
+        names = [a["area"] for a in got["breakdown"]["areas"]]
+        self.assertEqual((got["value"], got["label"], len(names)), (8.4, "v3-visitor", 10))
+        for area in nightly.VISITOR_REPLACES:
+            self.assertIn(area, RUBRIC["ux"])
+            self.assertNotIn(area, names)
+        self.assertEqual({k for t in RUBRIC["ux_visitor"].values() for k in t}, set(nightly.VISITOR))
+
     def test_a_ux_run_without_pages_or_slices_is_no_score(self) -> None:
         facts = {"content_answered_share": 1, "audience_answered_share": 1}
         full = {"rubric": "ux-6", "slices": {"1": ["/"]}, "pages": ["/"], "areas": [], "facts": facts}
