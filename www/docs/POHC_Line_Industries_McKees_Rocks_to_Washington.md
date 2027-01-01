@@ -128,7 +128,8 @@ The stations were **Glenn, Woodville, Bower Hill, Kirwan, Bridgeville, Mayview, 
     https://historicpittsburgh.org/islandora/object/pitt:US-QQS-mss959/viewer
 14. Industry Today / PTT company history (founded 1929 by W.E. Kerr and Samuel Horelick; Canonsburg 1946; Cooper closure November 1994; Rahangdale 1996). U.S. EPA, Pennsylvania Transformer Technology, Canonsburg (DPC then Pennsylvania Transformer 1947; Cooper 1985; PTT 1996; site history gives McGraw-Edison as 1963).  
     https://web.archive.org/web/20241113173635/https://www.epa.gov/hwcorrectiveactioncleanups/hazardous-waste-cleanup-pennsylvania-transformer-technology-formerly
-15. *New York Times*, 12 Mar 1979 (Blount / WS-B tender for Washington Steel). UPI, 30 Mar 1992 (Lukens). Smithsonian / Bethlehem acquisition of Lukens; *Baltimore Sun*, 8 Jan 1999 (sheet-and-strip closure).  
+15. “WS-B Is Seeking Washington Steel,” *New York Times*, 12 Mar 1979, p. D4 (Blount / WS-B tender for Washington Steel). UPI, 30 Mar 1992 (Lukens). Smithsonian / Bethlehem acquisition of Lukens; *Baltimore Sun*, 8 Jan 1999 (sheet-and-strip closure).  
+    https://www.nytimes.com/1979/03/12/archives/wsb-is-seeking-washington-steel.html  
     https://www.upi.com/Archives/1992/03/30/Lukens-to-buy-Washington-Steel/2309701931600/  
     https://sova.si.edu/record/nmah.ac.1443  
     https://www.baltimoresun.com/1999/01/08/beth-steel-to-close-2-stainless-operations-both-were-lukens-plants-540-stand-to-lose-jobs-metals/
