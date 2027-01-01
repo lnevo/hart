@@ -1,7 +1,7 @@
 (function(){
 "use strict";
 /* The Extra East: HART Railroad title screen: the coke works at dusk, in pixel art. Drawn into
-   #xwTitleCv on the game page (play/index.html) and in the game band on the home page (index.html).
+   #xwTitleCv on the game page (play/index.html) and in the game band on Operations (operators/index.html).
    It stands still when the reader asks for reduced motion or the canvas has data-still (the home page),
    and pauses while scrolled out of view. */
 const $=id=>document.getElementById(id);
