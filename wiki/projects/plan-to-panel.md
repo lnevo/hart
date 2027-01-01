@@ -1,6 +1,10 @@
 # From a track plan to JMRI and CATS
 
-Status: active (2027-01-01): all four stages are done. The plugin writes the JMRI tables, the Layout Editor panel and the CATS panel of a plan, HART builds on it with its panels unchanged, and `make plan-swap` rebuilds HART from a new plan. Left: trying HART's two CATS desks on the real layout with the owner. Both now have CATS's Initial Refresh on (approved 2027-01-01), which the loading test led to: without it a desk misses blocks occupied before CATS starts. The try: occupy the block Mast 6LB protects, start each desk, check the screen and the signal. Not deployed until the owner is ready. Known from the container trial: the ABS desk can freeze while loading when many switches stand thrown, a fault in stock CATS.
+Status: done (2027-01-01)
+
+All four stages are done. The plugin writes the JMRI tables, the Layout Editor panel and the CATS panel of a plan, HART builds on it with its panels unchanged, and `make plan-swap` rebuilds HART from a new plan. Both CATS desks have CATS's Initial Refresh on (#3913), so they show blocks occupied before CATS starts.
+
+The owner closed the project without the try on the real layout, so Initial Refresh is not checked there or with a real MQTT start. In the container trial the ABS desk could freeze while loading when many switches stood thrown, a fault in stock CATS; restarting CATS clears it.
 
 Goal: Someone with an AnyRail plan can build working JMRI tables, a Layout Editor panel and a CATS panel with the public plugin, as HART does.
 
@@ -294,7 +298,7 @@ Stage 3, in three jobs, each with an independent review:
    - 3a: the command that writes turnouts, sensors, blocks and masts from the plan and the owner's facts. Done (plugin #127, version 0.1.84), reviewed. Default names are `Switch 6`, `Mast 2R` and `Bumper 8 Spur`. HART's `tables_sections.py` and `tables_build.py` use its section names, head class and feedback attributes (#3896). The owner's exceptions are in the plan overrides (`exceptions`, plugin #136, 0.1.87): give a track to another block, split one, leave out a mast, an exit dwarf, a running track.
    - 3b: the panel in the same file. Done: plugin #134 (0.1.85), reviewed twice. It also mends a stop on a plan with switches inside a reversing loop (`direction_breaks`).
    - 3c: the CATS bindings (`schematic tables --cats-bindings`) and the signal templates. Done: plugin #135 (0.1.86), reviewed. `signal_logic` chooses who works the signals: `jmri` (the default, CATS only holds) or `cats`.
-   - 3d: the example loaded in JMRI 5.16 and CATS 3.1 in a container with no network. Done: all signal systems, both choices of signal logic, and one detector shared by several blocks work; the README's "What was tested" has the detail. Two faults were fixed in plugin #137. One was that CATS does not read its devices at load unless Initial Refresh is on; HART's two desks do not have it on either.
+   - 3d: the example loaded in JMRI 5.16 and CATS 3.1 in a container with no network. Done: all signal systems, both choices of signal logic, and one detector shared by several blocks work; the README's "What was tested" has the detail. Two faults were fixed in plugin #137. One was that CATS does not read its devices at load unless Initial Refresh is on; HART's two desks have had it on since #3913.
    - 3e: the plugin's README rewritten. Done: plugin #138 (0.1.88), with the option reference and the changelog on their own pages. The owner let it go in without a draft.
 
 For the worker: HART's facts reach the mast rules as `mast_rule.Rules` and `mast_plan.Naming`. `LOOP_HALF` is in `schematic.block_layer`, `TAU` in `schematic.core`, and `layer(posts=...)` takes the masts that decide a short link's block. `hartlib.layout.schematic_plugin` puts the plugin on the path, for hartlib's modules and for `publish_draft.py`. Commit the plugin pin before running the tests: some refuse to run while the submodule is off its pin.
