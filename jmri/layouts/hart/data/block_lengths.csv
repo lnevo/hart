@@ -42,8 +42,8 @@ level,id,plan_in,note
 1,os:7:A-5B,9.2,
 1,os:11,11.1,
 1,os:9,9.2,
-1,block:39B-helix,956.7,"AnyRail 5.6M: the whole helix run, Switch 39 to Switch 101; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 689.0 in up to the -5 cm cut; one block, detector Block 41-2"
-1,block:37B-helix,972.9,"AnyRail 5.6M: the whole helix run, Switch 37 to Switch 125; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 644.6 in up to the -5 cm cut; one block, detector Block 41-1"
+1,block:39B-helix,956.7,"AnyRail plan: the whole helix run, Switch 39 to Switch 101; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 689.0 in up to the -5 cm cut; one block, detector Block 41-2"
+1,block:37B-helix,972.9,"AnyRail plan: the whole helix run, Switch 37 to Switch 125; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 644.6 in up to the -5 cm cut; one block, detector Block 41-1"
 1,block:1B-3A:1/2,5.0,"staging, the plan's length; a part of OS Switch 1, on its detector"
 1,block:1B-3A:2/2,5.0,"staging, the plan's length; a part of OS Switch 3, on its detector"
 1,block:9A-11C,10.3,"staging, the plan's length; a part of OS Switch 9, on its detector"

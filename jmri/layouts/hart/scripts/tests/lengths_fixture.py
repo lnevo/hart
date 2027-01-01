@@ -1,6 +1,6 @@
 """Test copies of the block length files the speed-match tools read (block_lengths.csv and
 block_lengths_measured.csv beside it), written for blocks named as routes.json names them, and the speed-match
-routes' values on the AnyRail plan 5.6M (LOOP1, LOOP2) for tests that run without the plan file (CI never has it);
+routes' values on the AnyRail plan (LOOP1, LOOP2) for tests that run without the plan file (CI never has it);
 test_plan_routes.py holds those to what plan_routes.py reads from the plan where the plan is on the machine."""
 
 import sys

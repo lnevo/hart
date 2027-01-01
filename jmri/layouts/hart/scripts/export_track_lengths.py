@@ -8,7 +8,7 @@ against the block lengths in output/tables.xml.
 tables.xml is generated (ADR-029): jmri/build/schematic/build_tables.py writes the operating lengths into it, and this
 script only reads it.
 
-The two CSVs are the record (hartlib.layout.block_lengths): each block's AnyRail plan 5.6M length (block_lengths.csv) and,
+The two CSVs are the record (hartlib.layout.block_lengths): each block's AnyRail plan length (block_lengths.csv) and,
 for a timed block, its measured length (block_lengths_measured.csv). JMRI's block holds the operating length, in mm:
 the measured one where there is one, else the plan's (ADR-039). The document prints both
 lengths and the one JMRI holds, so it reads both sides (tools/hartlib/src/hartlib/layout/tests/test_block_lengths.py).
@@ -24,7 +24,7 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.layout import block_lengths, railroad  # noqa: E402
+from hartlib.layout import block_lengths, plan_file, railroad  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
@@ -88,7 +88,7 @@ distances and train length checks. JMRI stores them in millimetres in the block
 `length` attribute of `output/tables.xml`, and `--check` fails if the two disagree
 (`./factory/check.sh` runs it).
 
-**Plan in** is the block's length in the AnyRail plan 5.6M, written by
+**Plan in** is the block's length in the AnyRail plan {plan_file.read().version}, written by
 `jmri/build/schematic/plan_lengths.py` into `block_lengths.csv`: a track block's run between the turnout ends,
 an OS block its turnout's product length from the points to the frog end. The
 schematic, the Layout Editor panel and the signal rules use it alone.

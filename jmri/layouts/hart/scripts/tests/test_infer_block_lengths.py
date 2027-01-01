@@ -12,6 +12,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.layout import plan_file  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts")
 import infer_block_lengths as m  # noqa: E402
@@ -90,7 +91,8 @@ class Apply(unittest.TestCase):
 
     def test_the_note_names_the_plan_the_lengths_were_read_from(self):
         result = dict.fromkeys(m.SENSOR_ROWS, (1000.0, 10.0, 5))
-        for name, version in (("HART-56M-Track-noLegacy.any", "5.6M"), ("Lee Nevo Design Version 5.3c.any", "5.3c")):
+        facts = plan_file.read()
+        for name, version in ((Path(facts.file).name, facts.version), ("Lee Nevo Design Version 5.3c.any", "5.3c")):
             with self.subTest(name), mock.patch.object(m.plan_routes, "plan_path", return_value=Path("/x") / name):
                 note = next(r.note for r in m.measured_rows(result)[0] if r.id == "block:33A-35A")
                 self.assertTrue(note.startswith(f"timed share of the AnyRail {version} loop1 loop, "), note)

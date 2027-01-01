@@ -17,7 +17,7 @@ hartlib.root.use("jmri/build/schematic")
 import build_hands as BH  # noqa: E402
 from filled_copy import filled_rows  # noqa: E402
 
-# The hands of plan 5.6M's main level (inputs/main.json), by switch number
+# The hands of the plan's main level (inputs/main.json), by switch number
 RIGHT = "105 109 115 123 127 129 135 141".split()
 LEFT = "101 103 107 111 113 117 119 121 125 131 133 137 139 143 145".split()
 

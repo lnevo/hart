@@ -106,7 +106,7 @@ A rebuilt script reads these and nothing older:
 - The helix is two blocks, Track Helix Outer and Track Helix Inner, named by their plan names in
   `plan_overrides.json` (`hartlib.layout.railroad.read_helix_tracks`; `helix_tracks.csv` is gone). Their McKees
   Rocks and McKeesport labels were placeholders and went on 2026-12-28 (owner).
-- `block_lengths.csv` `plan_in` for block lengths (the AnyRail plan 5.6M).
+- `block_lengths.csv` `plan_in` for block lengths (from the AnyRail plan).
 - The layer files `plan_overrides.json`, `preferences.json` and `signals.json`, read through `hartlib.layout.layer_files`.
 
 ### Generated like the CATS desks and the Layout Editor panel
