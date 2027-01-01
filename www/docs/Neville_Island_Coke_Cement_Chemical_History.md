@@ -336,8 +336,9 @@ Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley
 25. U.S. EPA RCRA PAD000824730 (Sunoco manufacturing ends 31 Mar 2007; Ashland purchase Dec 2007; terminal for BASF).  
     https://www.epa.gov/hwcorrectiveactioncleanups/epa-rcra-id-pad000824730
 
-26. DTE Energy Form 8-K, 17 Dec 2015; *Beaver County Times*, 6–7 Jan 2016 (last coke). AP, May 2018 (stack implosion). West Hills Gazette (Lindy Paving, Nov 2020).  
-    https://www.sec.gov/Archives/edgar/data/936340/000093634015000194/a8-kdteenergy121715.htm
+26. DTE Energy Form 8-K, 17 Dec 2015; “Shutdown Of Coke Plant Draws Mixed Emotions,” KDKA, CBS Pittsburgh, 8 Jan 2016 (last coke). AP, May 2018 (stack implosion). West Hills Gazette (Lindy Paving, Nov 2020).  
+    https://www.sec.gov/Archives/edgar/data/936340/000093634015000194/a8-kdteenergy121715.htm  
+    https://www.cbsnews.com/pittsburgh/news/coke-plant-shutdown-draws-mixed-emotions/
 
 26a. U.S. EPA, *Historical Enforcement and Compliance Data on the Petroleum and Coal Product Manufacturing Industry*: 13 June 1988 CWA plea; Neville Island “produces coke and pig iron using a blast furnace, coke ovens, and other ancillary equipment.”  
     https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=P10157EU.TXT
