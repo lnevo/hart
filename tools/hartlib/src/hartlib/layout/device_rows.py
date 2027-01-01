@@ -57,6 +57,27 @@ MASTER_COLUMNS = (
     "description",
     "jmri_bean",
 )
+NAME_LAYERS = ("turnout", "fb", "block", "occupancy", "mast", "head")
+DEVICE_COLUMNS = (
+    "level",
+    "cp",
+    "layer",
+    "user_name",
+    "system_name",
+    "jmri_name",
+    "node",
+    "dcc",
+    "comment",
+    "trial_name",
+    "notes",
+    "blocks",
+    "detector",
+    "stop",
+    "switch",
+    "facing",
+    "protects",
+    "dir",
+)
 
 
 @dataclass(frozen=True, eq=False)

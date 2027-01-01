@@ -46,10 +46,8 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping
 from pathlib import Path
-from types import MappingProxyType
 
 from . import places
 from .device_describe import assignment_of, describe  # noqa: F401  re-exported
@@ -66,19 +64,33 @@ from .device_merge import (  # noqa: F401  re-exported
     unmerge,
 )
 from .device_read import (  # noqa: F401  re-exported (tests clear _read's and _merged's caches)
+    Index,
     _merged,
     _read,
     allocated_names,
     as_device_rows,
     as_typed,
+    comment_of,
+    device_map_lines,
+    device_map_row,
     field_index,
     field_rows,
     generated_rows,
+    index,
     load,
     load_names,
+    name_of,
     parse,
+    part_lines,
+    user_names,
 )
-from .device_rows import row_cells
+from .device_rows import (  # noqa: F401  re-exported
+    DEVICE_COLUMNS,
+    DEVICE_LIST,
+    MASTER_COLUMNS,
+    NAME_LAYERS,
+    MasterRow,
+)
 from .device_schema import (  # noqa: F401  re-exported
     ASSIGNMENTS,
     CATS_DISCIPLINES,
@@ -128,8 +140,6 @@ from .device_schema import (  # noqa: F401  re-exported
 )
 from .device_writes import (  # noqa: F401  re-exported (device_map_as_built_masts reads _NODE_TEXT)
     _NODE_TEXT,
-    comment_of,
-    device_map_row,
     device_map_rows,
     master_row,
     master_text,
@@ -145,158 +155,10 @@ from .device_writes import (  # noqa: F401  re-exported (device_map_as_built_mas
     write_generated,
     write_one_file,
 )
-from ..core.errors import HartlibError
+from ..core.errors import FactsError, HartlibError  # noqa: F401  re-exported
 from .levels import LevelText  # noqa: F401  re-exported
-from .railroad_facts import (  # noqa: F401  re-exported
-    DEVICE_COLUMNS,
-    DEVICE_LIST,
-    MASTER_COLUMNS,
-    NAME_LAYERS,
-    FactsError,
-    MasterRow,
-)
 
 place = places.of  # a row's place by name: its cp, a turnout's from the switch lists (it has no cp)
-
-
-# ---------------------------------------------------------------- reading
-
-
-def device_map_lines(
-    levels: tuple[str, ...], source: Files | Path | str | None = None
-) -> list[tuple[int, dict[str, str]]]:
-    """(place in the merged view, device-map row; a message names it by Index.where(), never the number) of each row of `levels` outside OUT_OF_MAPS, in master order: the rows the
-    old device map of those levels held, in its form plus `role`, a turnout's cp its place. The one way a reader gets them."""
-    lists = places.lists_beside(source)  # a copy's turnouts take the copy's switch lists
-    return [
-        (r.line, {**device_map_row(r), "cp": place(r, lists), "role": r.role})
-        for r in load(source)
-        if r.level_cell in levels and r.role not in OUT_OF_MAPS
-    ]
-
-
-def user_names(source: Files | Path | str | None = None) -> Mapping[tuple[str, str], str]:
-    """{(level, id): user name} of every row with a level, from the merged view (the owner's name wins): the name
-    store's answer for a device ID. The data files keyed by ID (wiring.csv, block_lengths.csv, block_numbering.csv,
-    block_overrides.csv, mast_cells.csv) read their names here, so a rename in the field file
-    reaches them with no row of theirs changed."""
-    return MappingProxyType({(r.level_cell, r.id): r.user_name for r in load_names(source) if r.level and r.id})
-
-
-def name_of(names: Mapping[tuple[str, str], str], level: str, ident: str, where: str) -> str:
-    """The user name of device `ident` on `level` in `names` (user_names). DevicesError naming `where` (a file and
-    line) when the device master has no such device: an ID the plan no longer has (decision 3: the owner moves the
-    row to the new ID or drops it)."""
-    try:
-        return names[(str(level), ident)]
-    except KeyError as exc:
-        raise DevicesError(
-            f"{where}: {ident} is no level {level} device of the device master (a new export dropped "
-            "it, or the ID is mistyped: give the device's id column)"
-        ) from exc
-
-
-def part_lines(levels: tuple[str, ...], source: Files | Path | str | None = None) -> list[tuple[int, dict[str, str]]]:
-    """(line of the master, row) of each part of `levels` (role part: a piece of track inside another block, part_of
-    naming it), which the device maps leave out (OUT_OF_MAPS), in master order."""
-    return [(r.line, r.cells()) for r in load(source) if r.level_cell in levels and r.role == "part"]
-
-
-@dataclass(frozen=True)
-class Index:
-    """The master's rows by (layer, user name), each with its place in the merged view (an id, never a file line: the
-    view is two files): the one lookup for a reader that holds a device's name and needs its row's facts (role,
-    level, layer). Messages name a row by where(): its key and the file that holds the owner's cells or the
-    builder's. Built by index()."""
-
-    path: Path
-    by_key: Mapping[tuple[str, str], tuple[tuple[int, MasterRow], ...]]
-    lines: tuple[tuple[int, MasterRow], ...]
-    field_keys: frozenset = frozenset()  # the keys devices_field.csv has a row of
-
-    def rows(self, layer: str, name: str) -> tuple[tuple[int, MasterRow], ...]:
-        """(line, row) of every row of `layer` named `name`: one per level the device is on (a helix block is a row
-        on the lower level and one on its main or upper level). DevicesError when there is none."""
-        got = self.by_key.get((layer, name))
-        if not got:
-            raise DevicesError(f"{self.path.name}: no {layer} row {name!r}")
-        return got
-
-    def role(self, layer: str, name: str) -> str:
-        """The role of the `layer` device `name`. DevicesError when it has no row, a row with no role, or rows on two
-        levels that give it different roles (naming their lines)."""
-        got = self.rows(layer, name)
-        roles = {row_role(r, self.where(r)) for _n, r in got}
-        if len(roles) != 1:
-            raise DevicesError(
-                f"{'; '.join(self.where(r) for _n, r in got)}: {layer} {name!r} has "
-                f"roles {', '.join(sorted(roles))}; its rows give it one"
-            )
-        return roles.pop()
-
-    def is_os(self, block: str) -> bool:
-        """Whether block `block` runs through a switch's points (OS_ROLES), by its role."""
-        return self.role("block", block) in OS_ROLES
-
-    def has(self, layer: str, name: str) -> bool:
-        """Whether the master holds a `layer` row named `name` (placed or not)."""
-        return (layer, name) in self.by_key
-
-    def is_unplaced(self, layer: str, name: str) -> bool:
-        """Whether every `layer` row named `name` is a device not on the layout yet (is_unplaced: no level, no role,
-        kept by its jmri_bean). DevicesError when there is no such row."""
-        return all(is_unplaced(r) for _n, r in self.rows(layer, name))
-
-    def where(self, row: MasterRow | Mapping[str, str]) -> str:
-        """ "devices_field.csv: Track 12 (level 1, block)" for the master's row with `row`'s name key, for a message:
-        the field file when it has a row of that row's key (the owner's cells), else the generated file; the generated
-        file's name alone when the master has no such row (a caller's own row, as in a test)."""
-        k = tuple(row_cells(row).get(c, "") for c in NAME_KEY)
-        got = [r for _n, r in self.by_key.get((k[1], k[2]), ()) if r.level_cell == k[0]]  # k is text
-        if not got:
-            return self.path.name
-        return f"{FIELD_FILE if key_of(got[0]) in self.field_keys else self.path.name}: {key_text(k)}"
-
-    def names(self, layer: str, roles: Iterable[str] | None = None, levels: Iterable[str] | None = None) -> list[str]:
-        """The user names of the `layer` rows (of `roles` and `levels` when given), in master order, each once. With
-        `roles`, a device not on the layout yet (is_unplaced: it has no role) is left out."""
-        roles = None if roles is None else frozenset(roles)
-        levels = None if levels is None else frozenset(levels)
-        out: dict[str, None] = {}
-        for n, r in self.lines:
-            if r.layer != layer or (levels is not None and r.level_cell not in levels):
-                continue
-            if roles is not None and (r.level is None or r.role not in roles):  # a row with a level has its role
-                continue
-            out.setdefault(r.user_name, None)
-        return list(out)
-
-
-_INDEXES: dict[int, tuple[tuple[MasterRow, ...], Index]] = {}
-
-
-def index(files: Files | Path | str | None = None) -> Index:
-    """The Index of the master (or of `files`, a copy), built once per file state: load() returns the same rows for
-    the same bytes, and the index is kept with them."""
-    path = Files.of(files).master
-    rows = load(files)
-    kept = _INDEXES.get(id(rows))
-    if kept is not None and kept[0] is rows and kept[1].path == path:
-        return kept[1]
-    lines = tuple((r.line, r) for r in rows)
-    by_key: dict[tuple[str, str], list[tuple[int, MasterRow]]] = {}
-    for n, r in lines:
-        by_key.setdefault((r.layer, r.user_name), []).append((n, r))
-    out = Index(
-        path,
-        MappingProxyType({k: tuple(v) for k, v in by_key.items()}),
-        lines,
-        frozenset(key_of(r) for r in field_rows(files)),
-    )
-    _INDEXES[id(rows)] = (rows, out)
-    while len(_INDEXES) > 8:  # as many file states as _read keeps
-        del _INDEXES[next(iter(_INDEXES))]
-    return out
 
 
 def read_dictionary(path: Path) -> dict[str, str]:

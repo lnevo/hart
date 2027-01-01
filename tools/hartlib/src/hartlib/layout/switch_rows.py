@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-from . import permanent_numbers
+from . import device_read, permanent_numbers
 from ..core.errors import FactsError
 from ..core.files import open_text
 from .device_files import ONE_FILE, master_path
@@ -93,13 +93,11 @@ def switch_names(path: Path) -> Mapping[tuple[str, str], str]:
     """The name store's {(level, id): user name} for switches.csv at `path`: the device master beside it (a pair's
     devices_generated.csv, else a one-file copy's devices.csv: a test's copy), else the repo's
     (hartlib.layout.devices.user_names). FactsError (a DevicesError) on a master that does not load."""
-    from . import devices  # devices imports this module, so the import waits for the call
-
     data = Path(path).parent
     for source in (master_path(data), data / ONE_FILE):
         if source.is_file():
-            return devices.user_names(source)
-    return devices.user_names()  # a copy of switches.csv alone (a test's) names by this repo's master
+            return device_read.user_names(source)
+    return device_read.user_names()  # a copy of switches.csv alone (a test's) names by this repo's master
 
 
 def _no_label_columns(path: Path) -> None:

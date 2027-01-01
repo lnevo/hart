@@ -10,33 +10,12 @@ from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
 
-from . import level_devices
-from .device_rows import DeviceRow, device_list
+from . import device_read, level_devices
+from .device_rows import DEVICE_COLUMNS, NAME_LAYERS, DeviceRow, device_list
 from ..core.errors import FactsError
 from .fact_rows import _level
 from .master_lookup import master_at
 
-NAME_LAYERS = ("turnout", "fb", "block", "occupancy", "mast", "head")
-DEVICE_COLUMNS = (
-    "level",
-    "cp",
-    "layer",
-    "user_name",
-    "system_name",
-    "jmri_name",
-    "node",
-    "dcc",
-    "comment",
-    "trial_name",
-    "notes",
-    "blocks",
-    "detector",
-    "stop",
-    "switch",
-    "facing",
-    "protects",
-    "dir",
-)
 # The device maps' facts in columns of their own, so no code reads them out of the comment or
 # notes, which stay as text for people (device_facts checks them):
 #   blocks     occupancy rows: the blocks its detector serves, LIST separated (a throat and its yard track share one)
@@ -178,13 +157,12 @@ def read_device_map(path: Path) -> DeviceMap:
     `assignment`."""
     out = DeviceMap(path=path)
     seen: dict[tuple[str, str], int] = {}
-    from . import devices
-
-    master = devices.load(path)  # device_map_lines numbers its rows by their place here, from 2
-    master_index = devices.index(path)
+    master = device_read.load(path)  # device_map_lines numbers its rows by their place here, from 2
+    master_index = device_read.index(path)
     block_ids: dict[tuple[str, str], str] = {}
     for line, r in (
-        (n, {c: v.strip() for c, v in row.items()}) for n, row in devices.device_map_lines(level_devices.LEVELS, path)
+        (n, {c: v.strip() for c, v in row.items()})
+        for n, row in device_read.device_map_lines(level_devices.LEVELS, path)
     ):
         r["id"], r["assignment"] = master[line - 2].id, master[line - 2].assignment
         where = master_at(path, r["user_name"], r["level"], r["layer"], master_index)

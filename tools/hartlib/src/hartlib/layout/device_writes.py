@@ -13,8 +13,8 @@ from . import device_schema as schema
 from . import names, places
 from .device_describe import assignment_of, describe
 from .device_merge import check_field, check_generated, merge, unmerge
-from .device_read import as_typed, field_rows, generated_rows, load, parse
-from .device_rows import row_cells
+from .device_read import _carries_dcc, as_typed, device_map_row, field_rows, generated_rows, load, parse
+from .device_rows import DEVICE_COLUMNS, NAME_LAYERS
 from .device_schema import (
     COLUMNS,
     FIELD_FILE,
@@ -30,7 +30,6 @@ from .device_schema import (
     places_of,
     row_rank,
 )
-from .railroad_facts import DEVICE_COLUMNS, NAME_LAYERS, MasterRow
 
 if TYPE_CHECKING:
     from . import device_changes as device_changes_mod
@@ -42,23 +41,6 @@ _NODE_TEXT = re.compile(r"Node: \d+")
 
 
 # ---------------------------------------------------------------- device-map rows and master rows
-
-
-def _carries_dcc(r: Mapping[str, str]) -> bool:
-    return r["role"] == "turnout" and r["assignment"] == "field"
-
-
-def comment_of(row: MasterRow | Mapping[str, str]) -> str:
-    """The JMRI comment of a master row: jmri_comment, else wiring, with the DCC group put in as the JMRI comment has
-    it for a field turnout (hartlib.layout.names.jmri_comment). The one place a reader gets a row's comment."""
-    r = row_cells(row)
-    return r["jmri_comment"] or (names.jmri_comment(r["wiring"], r["dcc"]) if _carries_dcc(r) else r["wiring"])
-
-
-def device_map_row(row: MasterRow | Mapping[str, str]) -> dict[str, str]:
-    """The old-form device-map row of a master row: its comment is comment_of's."""
-    r = row_cells(row)
-    return {c: (comment_of(r) if c == "comment" else r[c]) for c in DEVICE_COLUMNS}
 
 
 def master_row(

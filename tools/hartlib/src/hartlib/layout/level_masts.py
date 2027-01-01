@@ -44,6 +44,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from . import device_read
 from . import paths
 from . import places
 from ..core.errors import FactsError, HartlibError
@@ -514,10 +515,9 @@ def report_text(live: int, retired: int, found: list[NameBreak], crowded: Sequen
 
 def name_report() -> tuple[str, list[NameBreak], tuple[int, int]]:
     """The report as the data stands, its breaks, and how many masts and retired masts it checked."""
-    from . import devices  # devices and hand_lists both import this module
-    from . import hand_lists
+    from . import hand_lists  # hand_lists imports this module
 
-    masts = [r for r in devices.load() if r.layer == "mast"]
+    masts = [r for r in device_read.load() if r.layer == "mast"]
     rows = [
         {"user_name": r.user_name, "role": r.role, "id": r.id, "switch": r.switch, "dir": r.dir, "facing": r.facing}
         for r in masts

@@ -9,6 +9,7 @@ from functools import cached_property
 from pathlib import Path
 from collections.abc import Iterable
 
+from . import device_read
 from . import layer_files
 from . import paths
 from . import permanent_numbers
@@ -197,12 +198,10 @@ def read_lower_level_rows(path: Path) -> list[tuple[int, dict[str, str]]]:
     """(line, row) of the lower level's rows of the device master in NAME_LAYERS (LOWER_LEVEL_COLUMNS, values stripped),
     in master order, unchecked beyond the master's own checks (read_lower_level_devices checks them); a turnout's cp is
     places.of's."""
-    from . import devices
-
     lists = places.lists_beside(path)  # a copy's turnouts take the copy's switch lists
     rows = [
-        (n, r.cells() | {"cp": devices.place(r, lists)})
-        for n, r in enumerate(devices.load(path), 2)
+        (n, r.cells() | {"cp": places.of(r, lists)})
+        for n, r in enumerate(device_read.load(path), 2)
         if r.level_cell == LOWER_LEVEL and r.layer in NAME_LAYERS
     ]
     return [(n, {c: cells[c].strip() for c in LOWER_LEVEL_COLUMNS}) for n, cells in rows]

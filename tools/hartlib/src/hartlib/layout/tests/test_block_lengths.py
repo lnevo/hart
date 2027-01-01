@@ -242,13 +242,13 @@ class Files(unittest.TestCase):
         self.assertEqual((self.tmp / BL.MEASURED_NAME).read_text(encoding="utf-8"), self.mtext)  # nothing written
 
     def test_two_blocks_with_one_name_stop(self) -> None:
-        from hartlib.layout import devices
+        from hartlib.layout import device_read
 
-        rows = [r.cells() for r in devices.load()]
+        rows = [r.cells() for r in device_read.load()]
         for r in rows:
             if r["level"] == "1" and r["id"] == "block:3C-end":
                 r["user_name"] = "Track W-1"
-        with unittest.mock.patch.object(devices, "load", return_value=devices.as_device_rows(rows)):
+        with unittest.mock.patch.object(device_read, "load", return_value=device_read.as_device_rows(rows)):
             self.fails(lambda: BL.plan_blocks(self.plan), "block:3C-end is named 'Track W-1', as block:3B-end is")
 
 
