@@ -14,7 +14,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 from hartlib.layout.relabel_places import PX_PER_CM  # noqa: E402
-from plan_swap import carry, same_answers  # noqa: E402
+from plan_swap import carry, in_old_order, same_answers  # noqa: E402
 
 
 def ladder(*cms: float) -> dict[str, Any]:
@@ -26,7 +26,7 @@ def ladder(*cms: float) -> dict[str, Any]:
     nodes["END"] = {"kind": "end", "sub": "bumper", "xy": [0.0, 0.0]}
     edges = [{"u": a, "up": "B", "v": b, "vp": "A"} for a, b in zip(ids, ids[1:])]
     edges += [{"u": n, "up": "C", "v": "END", "vp": ""} for n in ids]
-    return {"nodes": nodes, "edges": edges}
+    return {"nodes": nodes, "edges": [e | {"id": f"e{i}"} for i, e in enumerate(edges)]}
 
 
 def places(*cms: float) -> list[dict[str, Any]]:
@@ -47,6 +47,15 @@ class CarryTest(unittest.TestCase):
         self.assertEqual(got.moved, {"Switch 2": (places(0, 50)[1], now[1])})
         pieces = {f"N{i}": {"kind": "turnout", "x": str(cm), "y": "0", "z": "0"} for i, cm in enumerate((0, 50, 100))}
         self.assertEqual(same_answers(got.moved.values(), pieces, new["nodes"]), ["--same=N1=S75"])
+
+    def test_a_moved_switch_keeps_its_order_and_its_tracks_keep_their_ids(self) -> None:
+        old, new = ladder(0, 50, 100), ladder(0, 75, 100)
+        ids = [e["id"] for e in old["edges"]]
+        new["nodes"]["S75"] = new["nodes"].pop("S75")
+        new["edges"] = [e | {"id": f"new{i}"} for i, e in enumerate(reversed(new["edges"]))]
+        got = in_old_order(old, new, carry(old, places(0, 50, 100), new, places(0, 50, 100)).names)
+        self.assertEqual(list(got["nodes"]), ["S0", "S75", "S100", "END"])
+        self.assertEqual([e["id"] for e in got["edges"]], ids)
 
     def test_a_switch_with_other_neighbours_is_left_to_the_owner(self) -> None:
         now = places(0, 50, 100)

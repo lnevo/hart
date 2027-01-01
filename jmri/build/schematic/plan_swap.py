@@ -118,6 +118,23 @@ def moved_places(
     }
 
 
+def in_old_order(old: Graph, new: Graph, names: Mapping[str, str]) -> dict[str, Any]:
+    """`new` with each switch and track of `old` in its old place in the file, the tracks with their old ids, so that
+    what is numbered in that order stays as it was. `names`: Carried.names."""
+    # why: a switch's id is its position, so the plugin's --like takes a moved one and its tracks for new
+
+    def track(e: Mapping[str, Any]) -> frozenset[tuple[str, str]]:
+        return frozenset((names.get(e[end], e[end]), e[port]) for end, port in (("u", "up"), ("v", "vp")))
+
+    shared = Counter(track(e) for g in (old, new) for e in g["edges"])
+    ids = {track(e): e["id"] for e in old["edges"] if shared[track(e)] == 2}
+    edges = [{**e, "id": ids.get(track(e), e["id"])} for e in new["edges"]]
+    edge_at = {e["id"]: i for i, e in enumerate(old["edges"])}
+    node_at = {names.get(n, n): i for i, n in enumerate(old["nodes"])}
+    nodes = sorted(new["nodes"].items(), key=lambda item: node_at.get(names.get(item[0], item[0]), len(node_at)))
+    return {**new, "nodes": dict(nodes), "edges": sorted(edges, key=lambda e: edge_at.get(e["id"], len(edge_at)))}
+
+
 def same_answers(
     moved: Iterable[tuple[Place, Place]],
     pieces: Mapping[str, Mapping[str, str]],
@@ -194,6 +211,7 @@ def carry_sheet(sheet: str, changes: Sequence[str], base: str) -> tuple[dict[str
     got = carry(old, old_places, new, places_of(whole[sheet]))
     if got.moved:
         overrides.write_text(layer_files.dumps(whole), encoding="utf-8")
+        path.write_text(json.dumps(in_old_order(old, new, got.names), indent=1), encoding="utf-8")
 
     def where(n: str) -> str:
         node = new["nodes"][n]
@@ -276,6 +294,7 @@ def swap(plan: Path, version: str) -> int:
     code, stop, lines = rebuild(numbers, env)
     owner = []
     if code == 0:
+        hand += [line for line in lines if "--restamp" in line]
         for script in ("jmri/build/anyrail/levels_svg.py", "jmri/layouts/hart/scripts/export_track_lengths.py"):
             code = code or subprocess.run([sys.executable, script], cwd=ROOT, env=env).returncode
     else:

@@ -187,23 +187,18 @@ Detail: [`docs/ops/schematic-system-draft.md`](../../docs/ops/schematic-system-d
 
 The steps for a new AnyRail plan, in order, from the root of a worktree with the plugin submodule checked out (`git submodule update --init external/model-railroad-skills`).
 
-1. **The plan file.** It stays outside the repo. The build reads `ANYRAIL_PLAN`, else the `file` of `jmri/layouts/hart/data/schematic/plan.json`. The version printed on the track plan page is `version` there, or for another file the `Version 5.3c` style text in its name; a name without it stops. For the new plan to stay, change `file` and `version` in `plan.json`, and the `levels` rows (each level's name and about how high it lies, in cm) if the decks moved. The decks, grades and helixes themselves are found in the plan (`jmri/build/anyrail/plan_shape.py`).
-2. **Plan graphs.** `A` is the `.any` file; no XML export is needed. `--like` keeps the node and edge ids of the graph already there; `plan` prints what is new and what is gone. The last command drops the plugin's two lists.
-
-        P=external/model-railroad-skills/plugins/schematic-maps/bin/schematic
-        I=jmri/layouts/hart/data/schematic/inputs
-        $P anyplan "$A" --parts $I/parts.json
-        $P plan "$A" $I/lower.json --z-range -100 -5 --like $I/lower.json
-        $P plan "$A" $I/main.json --z-range -5 100 --like $I/main.json
-        $P anyplan "$A" --cut -5 --stubs $I/lower.json $I/main.json
-        python3 -c 'import json,sys; ds={f: json.load(open(f)) for f in sys.argv[1:]}; [open(f,"w").write(json.dumps({k: v for k, v in d.items() if k not in ("notes", "cuts")}, indent=1)) for f, d in ds.items()]' $I/lower.json $I/main.json
-
-   The two levels part at -5 cm: a helix is cut 5 cm under the level it reaches (`Shape.cut_cm` in `plan_shape.py`; `levels_svg.py` writes the height found to `levels_meta.json` as `cut_cm`).
+1. **`make plan-swap PLAN=<file.any> VERSION=5.6N`** (`jmri/build/schematic/plan_swap.py`). Commit or undo other changes first, so the list of changed files is the plan's alone. It:
+   - sets `file` and `version` in `jmri/layouts/hart/data/schematic/plan.json`. The plan file itself stays outside the repo, and `file` is its path under `~/Documents/Layout`. For a plan kept elsewhere, set `ANYRAIL_PLAN` to it for any command you run by hand;
+   - reads the parts list and the two plan graphs (`inputs/parts.json`, `lower.json`, `main.json`) with the plugin, and keeps the node and edge ids of the track that did not change. The two levels part at -5 cm, since a helix is cut 5 cm under the level it reaches (`Shape.cut_cm` in `plan_shape.py`; `levels_svg.py` writes the height found to `levels_meta.json` as `cut_cm`);
+   - gives each switch that moved its switch number and its permanent number at its new place, when one new switch of the same kind and hand lies between the same neighbours. Any other switch with no place is listed with the ones it may be;
+   - runs `make panels`, writes the block lengths (`plan_lengths.py`) when they are stale, and after a run with no stop writes the level drawings and track lengths;
+   - lists the changed files by folder, the hand edits left and what the owner must answer or approve. It approves nothing and deploys nothing.
+2. **After each hand step or approval, run the same command again.** It starts from the plan on main each time and keeps your hand edits. If the decks moved, change the `levels` rows of `plan.json` too (each level's name and about how high it lies, in cm); the decks, grades and helixes themselves are found in the plan (`jmri/build/anyrail/plan_shape.py`).
 3. **Hand data.** Change what the plan moved. Files are in `jmri/layouts/hart/data/schematic/` unless a path is given. These files name a switch, block or mast by its permanent number (`N0027`, from `permanent_numbers.csv`), so a renumbered switch is one edit, its `label` in the `relabel` edit. A new device is named by its switch number or ID until `make panels` has given it a number.
 
 | File | What a plan moves |
 |------|-------------------|
-| `plan_overrides.json`, `relabel` edits | each switch's position in `places` (`cm`, `z`) and its switch number (`label`, the one place that holds it); one switch must be at each place |
+| `plan_overrides.json`, `relabel` edits | for a switch the command could not place: its position in `places` (`cm`, `z`) and its switch number (`label`, the one place that holds it); one switch must be at each place |
 | `plan_overrides.json`, `levels`, `helix`, `helix_side`, `helix_to`, `end` edits | bands and the switches assigned to them; the helix switches, blocks, sides and ends |
 | `stations.csv`, `interlockings.csv` | the switches and tracks of each station and control point |
 | `sheets.csv` | the stations on each station sheet |
@@ -214,20 +209,19 @@ The steps for a new AnyRail plan, in order, from the root of a worktree with the
 | `../wiring.csv` | the node and pins of a new device; a lower level device with no row stops the build. A renumbered or turned device keeps its row |
 | `factory/data/retired_keys.csv` | a row for each key that went with its device, not one that changed because a switch was renumbered ([Retiring a key](../../factory/data/README.md#retiring-a-key)) |
 
-4. **`make panels`.** With a plan file on the machine, run it once. It rebuilds what its inputs changed; a drawing whose fingerprint still matches is left as it is. A new lower level block gets its length and its masts in the same run.
-5. **Where it still stops.** Do the hand step, then run `make panels` again.
+4. **What `make panels` rebuilds.** It rebuilds what its inputs changed; a drawing whose fingerprint still matches is left as it is. A new lower level block gets its length and its masts in the same run.
+5. **Where it still stops.** Do the hand step, then run the command again.
 
 | Stop | Hand step |
 |------|-----------|
 | A place id is gone from `stations.csv` or `interlockings.csv` | Take it out of the rows of `devices_generated.csv` and `masts.csv` that name it (delete a row whose device went too), then run `python3 jmri/build/schematic/build_device_map.py` |
-| `plan-lengths` says `plan_in` is stale | `python3 jmri/build/schematic/plan_lengths.py` |
-| `permanent-numbers` lists wired or owner-set devices to settle | Ask the owner for each, then run `build_permanent_numbers.py` once with every answer: `--same N0012=30400` or `--retire N0012`. For a block the answer may be its ID in the new plan. The readers then stop on a hand file that gives a retired number: remove the row, or give it the new device's number |
+| `permanent-numbers` lists wired or owner-set devices to settle | Ask the owner for each, then run `build_permanent_numbers.py` once with every answer, added to the command that `make plan-swap` lists for the switches it carried: `--same N0012=30400` or `--retire N0012`. For a block the answer may be its ID in the new plan. The readers then stop on a hand file that gives a retired number: remove the row, or give it the new device's number |
 | `plan_lengths.py` says rows of no drawn block | Delete those rows from `block_lengths.csv` |
 | Discovery says the Layout Editor panel is not the approved one | `HART_TABLES_REVIEW=1 make panels` |
 | `approved-desks` or `approved-live` | The owner's approval (step 8), then run again |
 
 6. **Signal Mast Logic.** `make panels` on the Mac runs discovery itself when it is stale ([SML discovery in a run](#sml-discovery-in-a-run)).
-7. **Track plan page and band panels.** `python3 jmri/build/anyrail/levels_svg.py` writes the level drawings. The site build makes the page from them (`levels_page.py`); it is not committed (ADR-036). If the bands changed, change `BAND_PANELS` in `jmri/layouts/hart/scripts/hide_band_panels.py`; a test holds it to the data.
+7. **Track plan page and band panels.** The command writes the level drawings (`jmri/build/anyrail/levels_svg.py`). The site build makes the page from them (`levels_page.py`); it is not committed (ADR-036). If the bands changed, change `BAND_PANELS` in `jmri/layouts/hart/scripts/hide_band_panels.py`; a test holds it to the data.
 8. **Approvals.** A changed panel or desk goes to the owner (the [panel-approval skill](../../.claude/skills/panel-approval/SKILL.md)); `check_approved.py` records it.
 
 ## Inputs: three layers
