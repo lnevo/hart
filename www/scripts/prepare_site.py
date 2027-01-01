@@ -46,7 +46,6 @@ import page_values  # noqa: E402
 import site_sources  # noqa: E402
 import repo_guide_page  # noqa: E402
 import jmri_additions_page  # noqa: E402
-import agents_page  # noqa: E402
 import system_map_page  # noqa: E402
 import prototype_sources_page  # noqa: E402
 import page_facts  # noqa: E402
@@ -281,15 +280,6 @@ def _leaks_in(suffix: str):
     return scan
 
 
-def _fill_agents_page(dest_root: Path, package: Path | None = None) -> None:
-    # why: the committed page holds no counts, so a count that cannot be read stops the build
-    if (dest_root / agents_page.PAGE_REL).is_file():
-        try:
-            agents_page.write(dest_root, package)
-        except agents_page.PageError as exc:
-            raise PortalBuildError(str(exc)) from exc
-
-
 def _fill_system_map(dest_root: Path) -> None:
     # why: the committed page holds no skill or agent lists, so one that cannot be read stops the build
     if (dest_root / system_map_page.PAGE_REL).is_file():
@@ -326,7 +316,6 @@ def _refresh_tables_page(dest_root: Path, package: Path | None = None) -> None:
             build_tables_browser.write_page(dest_root, package)
         except build_tables_browser.BrowserDataError as exc:  # the page and tables.xml disagree: stop the build
             raise PortalBuildError(str(exc)) from exc
-    _fill_agents_page(dest_root, package)
     _fill_system_map(dest_root)
     _fill_repo_guide(dest_root, package)
     _fill_sources_page(dest_root)
@@ -554,9 +543,6 @@ def _prepare_pages(args: argparse.Namespace) -> int:
             out = dest / rel
             out.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2((package if rel.as_posix() in manifest else PORTAL) / rel, out)
-        if agents_page.PAGE_REL in rels:
-            page_values.write(package, ["agents"])
-            _fill_agents_page(dest, package)
         _fill_station_maps(dest, rels)
         _fill_system_map(dest)
         _fill_repo_guide(dest)

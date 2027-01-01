@@ -8,7 +8,6 @@ import json
 import subprocess
 from pathlib import Path
 
-import agents_facts
 import jmri_additions_facts
 import layout_docs_facts
 import repo_guide_facts
@@ -22,14 +21,12 @@ PAGES: dict[str, tuple[str, Callable[[], object]]] = {
     "jmri-additions": ("behind/jmri-additions.html", jmri_additions_facts.gather),
     "repository-guide": ("library/repository-guide.html", repo_guide_facts.gather),
     "layout-docs": ("behind/layout-docs.html", layout_docs_facts.gather),
-    "agents": ("behind/agents.html", agents_facts.gather),
 }
 # what a gather raises when the checkout cannot give the values; the page that reads them decides what that stops
 ERRORS = (
     tables_data.BrowserDataError,
     tables_facts.PageError,
     jmri_additions_facts.PageError,
-    agents_facts.PageError,
     layout_docs_facts.PageError,
     subprocess.CalledProcessError,
     OSError,

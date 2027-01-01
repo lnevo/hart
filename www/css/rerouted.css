@@ -152,35 +152,6 @@
 }
 .rerouted .examples li:first-child::before { top: .6rem; }
 
-.rerouted .ending { grid-template-rows: auto 1fr; }
-.rerouted .ending .ai-adv { grid-area: 1 / 2 / 3 / 3; margin-bottom: 0; }
-.rerouted .example {
-  display: block;
-  align-self: start;
-  padding: .9rem;
-  margin-top: .6rem;
-  color: var(--on-media-strong);
-  background: radial-gradient(var(--on-media-tint) 1px, transparent 1px) 0 0 / 15px 15px, var(--media-bg);
-  border: 5px solid var(--media-bg-deep);
-  box-shadow: inset 0 0 0 1px var(--accent-on-dark);
-  text-decoration: none;
-}
-.rerouted .example .panel-title { display: block; font: 700 1.08rem/1.2 var(--font-display); }
-.rerouted .example > svg { display: block; width: 100%; margin-block: .5rem; }
-.rerouted .example text { font: bold 25px monospace; fill: var(--accent-on-dark); text-anchor: middle; }
-.rerouted .example span {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .45rem;
-  padding-top: .6rem;
-  border-top: 1px solid var(--on-media-line);
-  color: var(--accent-on-dark);
-  font-size: .95rem;
-  font-weight: 600;
-}
-.rerouted .example:is(:hover,:focus-visible) span { text-decoration: underline; }
-
 @media (min-width: 1500px) {
   .land { width: 50%; }
   .rerouted .panorama::after {
@@ -193,11 +164,6 @@
 }
 @media (max-width: 880px) {
   .rerouted .pair :is(h2,h3)::before { display: inline-block; vertical-align: middle; margin: 0 .75rem .2rem 0; }
-  .rerouted .ending .ai-adv { grid-area: auto; }
-  .rerouted .example { display: grid; grid-template-columns: minmax(0, 1fr) 40%; align-items: center; gap: .75rem; margin-top: 1.25rem; }
-  .rerouted .example > svg { grid-area: 1 / 2 / 3 / 3; margin: 0; }
-  .rerouted .example .panel-title { align-self: end; font-size: 1.35rem; }
-  .rerouted .example span { align-self: start; }
 }
 @media (max-width: 760px) {
   .rerouted .panorama { min-height: clamp(18rem, 40vw, 22rem); align-items: end; }
@@ -229,14 +195,8 @@
   .plates .card + .card { margin-top: .85rem; }
   .rerouted .habits li { padding-left: 2.65rem; }
   .rerouted .habits li::before { width: 1.9rem; height: 1.9rem; }
-  .rerouted .example { padding: .75rem; gap: .5rem; grid-template-columns: minmax(0, 1fr) 46%; }
-  .rerouted .example .panel-title { font-size: 1.22rem; }
-}
-@media (max-width: 365px) {
-  .rerouted .example { display: block; }
-  .rerouted .example > svg { margin-block: .7rem; }
 }
 @media print {
-  .rerouted :is(.example, .drawing, .habits li) { break-inside: avoid; }
-  .rerouted :is(.panorama, .example, .route-panel) { print-color-adjust: exact; }
+  .rerouted :is(.drawing, .habits li) { break-inside: avoid; }
+  .rerouted :is(.panorama, .route-panel) { print-color-adjust: exact; }
 }

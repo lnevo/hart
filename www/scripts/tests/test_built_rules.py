@@ -1,11 +1,10 @@
-"""The rule page's data and the Agents page's counts come from the source files: wiki/projects/rerail.md, W6c."""
+"""The rule page's data comes from the source files: wiki/projects/rerail.md, W6c."""
 
 import json
 import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import tomllib
 import unittest
 from pathlib import Path
@@ -16,7 +15,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
-import agents_page  # noqa: E402
 import prepare_site  # noqa: E402
 import site_views  # noqa: E402
 
@@ -62,43 +60,6 @@ class RulePageData(unittest.TestCase):
         self.assertEqual(drawn[-1], ["Other", [["R999", "a rule no heading lists"]]])
         lines = [line for _, items in drawn for line in items]
         self.assertEqual(sorted(lines), sorted([r["id"], r["text"]] for r in data["ruling"] + data["withdrawn"]))
-
-
-class AgentsPageCounts(unittest.TestCase):
-    def test_every_count_is_filled_from_the_source_files(self) -> None:
-        source = (WWW / agents_page.PAGE_REL).read_text(encoding="utf-8")
-        typed = (
-            r"\b\d+(?:</b><span>| (?:named|saved|short|fast|quick|numbered|kinds|hooks|checks|inspections|derails|"
-            r"agent files|general orders|rulings|orders)\b)|<h[23]>[^<]*\(\d+\)|<b>[^<]*· \d+</b>"
-        )
-        self.assertEqual(re.findall(typed, source), [])
-        rows = toml("wiki/rulings.toml")["ruling"]
-        steps = toml("factory/pipeline/checks.toml")["step"]
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / agents_page.PAGE_REL
-            out.parent.mkdir(parents=True)
-            out.write_text(source, encoding="utf-8")
-            agents_page.write(Path(tmp))
-            page = out.read_text(encoding="utf-8")
-        self.assertNotIn("{{", page)
-        agents = len(list((ROOT / ".claude/agents").glob("*.md")))
-        skills = len(list((ROOT / ".claude/skills").glob("*/SKILL.md"))) + 1
-        workflows = len(list((ROOT / ".claude/workflows").glob("*.js")))
-        settings = (ROOT / ".claude/settings.json").read_text(encoding="utf-8")
-        hooks = set(re.findall(r"run_hook\.sh\\\" (\w+)\.py", settings))
-        for text in (
-            f"<b>{agents}</b><span>named agents</span>",
-            f"<b>{skills}</b><span>skills, with /done</span>",
-            f"<b>{workflows}</b><span>saved workflow{'s' * (workflows != 1)}</span>",
-            f"<b>{len(hooks)}</b><span>hooks</span>",
-            f"<b>{len(steps)}</b><span>checks</span>",
-            f"<b>{len(rows)}</b><span>rulings</span>",
-        ):
-            self.assertIn(text, page)
-
-    def test_an_unknown_count_stops_the_build(self) -> None:
-        with self.assertRaisesRegex(agents_page.PageError, "nothing"):
-            agents_page.fill("{{nothing}}", {})
 
 
 if __name__ == "__main__":
