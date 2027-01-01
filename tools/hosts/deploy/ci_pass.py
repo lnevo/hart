@@ -312,7 +312,7 @@ def parser() -> _Parser:
     ap.add_argument(
         "--main-red",
         action="store_true",
-        help="exit 4 when main's push run for the commit finished red (failure, cancelled, timed_out)",
+        help=f"exit 4 when main's push run for the commit finished red ({', '.join(RED)})",
     )
     return ap
 

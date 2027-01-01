@@ -18,8 +18,6 @@ UNFINISHED = ("running", "blocked", "review", "queued")
 QUESTION_HEADINGS = re.compile(r"^##+\s+(?:waiting on the owner|questions for the owner|open for the owner)\s*$", re.I)
 NOT_PROSE = re.compile(r"(#|-|\||\*|>|Status:|Claimed:|ETA:|Goal:)")
 BULLET = re.compile(r"^(?:-|\d+\.)\s+")
-# why: check.yml's job "check" is the required status check; another failed check only warns
-REQUIRED_CHECK = "check"
 Trend = Literal["up", "down", "flat", "first"]
 GITHUB_NOTICE_TEXT = (
     "The status portal could not read GitHub: PR and check states here are behind. "

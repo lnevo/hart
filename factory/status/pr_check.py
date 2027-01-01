@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any, Literal
 
-REQUIRED = "check"
+REQUIRED = "check"  # why: the required job of check.yml; another failed check only warns
 # why: CANCELLED and STALE never pass on their own, so nothing may wait on them
 FAILING = frozenset({"FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR", "CANCELLED", "STALE"})
 PASSED = frozenset({"SUCCESS", "NEUTRAL", "SKIPPED"})
