@@ -19,7 +19,7 @@ Owner's answers, the same evening:
 - **Four layers.** A reader turns a plan into the track graph. The owner's facts are added from files. The model works out blocks, devices and masts. Writers make the sheet, the JMRI tables with the Layout Editor panel, and the CATS panel. A new plan format adds a reader and changes nothing else.
 - **Code moves once.** In the stage that moves a piece, HART starts to call the plugin's and its own copy is deleted.
 - **The plugin holds no HART facts.** Names, numbers, lengths and rule settings arrive as input.
-- **One set of signal rules, in code.** The same plan and overrides always give the same masts. There are no styles to choose from.
+- **One set of signal rules, in code.** The same plan and overrides always give the same masts. There are no placement styles to choose from.
 
 ## What moves
 
@@ -43,13 +43,35 @@ Paths are in `jmri/build/schematic/` unless given. "Tied by" is what has to be c
 
 ## Signal placement
 
-The rules are in [ADR-024](../decisions/ADR-024-signals-by-rule.md). The sorting below is the lead's reading of it and the code. ADR-024 names no published source for the prototype rules, so stage 2 finds one for each before the plugin states it as practice.
+The owner agreed this standard on 2026-12-31. HART's rules today are in [ADR-024](../decisions/ADR-024-signals-by-rule.md). No HART mast moves because of it: where HART differs, it uses an override.
 
-| Kind | Rules |
+**Basis, in this order:** the US federal signal rules (49 CFR Part 236) for where a signal stands, prototype practice where they are silent, and JMRI for its own limits. The signal logic is JMRI's stock Signal Mast Logic, from its own discovery.
+
+| Rule | Basis |
 |------|-------|
-| JMRI needs it | A mast stands at a block boundary. A crossover has two blocks, a double crossover four. Stock discovery makes the logic. A route to a buffer stop gets a hidden mast to end at. In JMRI's `basic` system only a two-head mast shows the diverging aspects |
-| Prototype practice | Home signals at the limits of an interlocking. Two heads where a route can diverge. High masts from running track, dwarfs from yards and leads. Intermediates numbered by milepost, odd one way and even the other |
-| A default, which an override can change | 150 cm holds a train. Links under 50 cm join a switch's block. Mast number is the switch number plus one. Names, line codes and the milepost origin. The `basic` signal system. No mast whose routes reach no other signal |
+| A home signal on every track that enters an interlocking | [236.806](https://www.law.cornell.edu/cfr/text/49/236.806): "at the entrance to a route or block" |
+| Block signals at block boundaries | [236.804](https://www.law.cornell.edu/cfr/text/49/236.804); JMRI allows a mast only at a block boundary or an end bumper |
+| Intermediates in pairs | [Absolute permissive block, 1921](https://jonroma.net/media/signaling/railway-signaling/1921/Absolute%20Permissive%20Block%20Signal%20System.pdf): opposite or staggered |
+| Blocks at least a train long (150 cm on HART) | [236.24](https://www.law.cornell.edu/cfr/text/49/236.24) uses braking distance; [models mostly go by train length](https://circuits4tracks.daxack.ca/tips/SignallingPrimer.php). The length is the owner's setting |
+| Dwarfs off the main | The same primer: allowed at interlockings |
+| Signal number is the switch number plus one, L or R | Union Switch & Signal numbering, in JMRI's signaling help |
+| Two heads where a route can diverge | JMRI's `basic` shows the diverging aspects only on two heads |
+| A hidden mast at a bumper | JMRI only: Signal Mast Logic needs somewhere to end. It is not a signal |
+
+**Changes from HART's rules, in the plugin:**
+
+1. A track inside an interlocking that holds a train splits it into two interlockings. [236.753](https://www.law.cornell.edu/cfr/text/49/236.753) sets the limits at the opposing home signals. The special rule for such a track goes.
+2. A home signal whose routes reach no other signal is placed. Leaving it out is an override.
+3. An exit dwarf on a spur outside an interlocking has no source, so it is an override. HART has none today.
+4. New: the plugin reports a home signal on the main with no signal governing the approach to it, except when leaving a yard or station ([236.310](https://www.law.cornell.edu/cfr/text/49/236.310)).
+
+**What the signals show** is a separate choice and moves no mast. The plugin offers three of JMRI's stock systems: `basic` (the default), CSX-1998 (eastern speed signaling) and BNSF-1996 (western route signaling). HART stays on `basic`. Stage 2 tries CSX-1998 on a copy of HART's panel. JMRI's AAR-1946 is left out because its two-head mast cannot show a diverging route up to a Stop.
+
+**Open, for stage 2:**
+
+- Whether change 2 adds any mast on HART, which would then need its override.
+- A source for odd and even milepost numbers by direction. JMRI's help supports only numbering by milepost.
+- Whether Signal Mast Logic holds opposing trains apart from siding to siding, as absolute permissive block does.
 
 **What the plan gives and what the owner gives.** The rules read the main line, the interlockings and the longest train. HART lists its main lines in `main_lines.csv` and its interlockings in `interlockings.csv`. The plugin should propose both and let the owner correct them:
 
@@ -92,5 +114,5 @@ Changes to the signal code get an independent review. Plugin changes go in the p
 
 ## Next
 
-1. Stage 1, first job: the track, band and route code.
-2. Stage 1, second job: the block rules and their overrides.
+1. Stage 1, second job: the block rules and their overrides. The first job, tracks and routes, landed on 2026-12-31 (#3858, plugin #118).
+2. Stage 2: the signal rules, by the standard above.
