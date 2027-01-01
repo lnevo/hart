@@ -1,6 +1,6 @@
 # Benchwork and the new site look
 
-Status: active (2026-12-31)
+Status: done (2027-01-01)
 Goal: The benchwork pages repeat each other and hide the 3D view; give each thing one home, and carry the look the owner likes to the main pages.
 
 ## Done
