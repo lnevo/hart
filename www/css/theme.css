@@ -301,29 +301,12 @@ html:has(.main-hub) { scroll-behavior: auto; }
 .main-hub #more-grid .card p { margin-top: .28rem; }
 .main-hub #more-grid .card::after { grid-area: 1 / 2 / 3 / 3; align-self: center; }
 
-/* The side list of a page, beside its text (About and Rerouted). */
+/* The side list of a page, beside its text (Rerouted). */
 .main-hub .pair {
   display: grid;
   grid-template-columns: minmax(11rem, 22%) minmax(0, 1fr);
   gap: 0 var(--gap);
 }
-.main-hub .contents { max-width: 12rem; }
-.main-hub .contents ul { list-style: none; margin: 0; padding: 0; }
-.main-hub .contents a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 2.6rem;
-  gap: .45rem;
-  border-top: 1px solid var(--rule);
-  font-weight: 600;
-  font-size: .96rem;
-  text-decoration: none;
-}
-.main-hub .contents a:is(:hover,:focus-visible) { text-decoration: underline; }
-.main-hub .contents li:last-child { border-bottom: 1px solid var(--rule); }
-.main-hub .contents .forward { transform: rotate(90deg); width: .9rem; height: .9rem; }
-.main-hub.about .workbench { --gap: clamp(1.6rem, 4.4vw, 3.15rem); padding-top: var(--gap); }
 
 @media (max-width: 1000px) {
   .views strong { font-size: 1.25rem; }
@@ -349,15 +332,10 @@ html:has(.main-hub) { scroll-behavior: auto; }
   .operations #desk [data-card-style="tile"] { min-height: 19rem; }
   .operations #desk [data-card-style="tile"] .card-thumb { height: 142%; top: -40%; }
   .main-hub .pair { grid-template-columns: minmax(0, 1fr); }
-  .main-hub .contents { max-width: none; margin-bottom: 1.2rem; }
-  .main-hub .contents ul { display: flex; flex-wrap: wrap; gap: 0 1.55rem; }
-  .main-hub .contents a, .main-hub .contents li:last-child { border: 0; }
 }
 @media (max-width: 760px) {
   .photos, .main-hub #more-grid { grid-template-columns: minmax(0, 1fr); }
   .main-hub .photos [data-card-style="tile"], .main-hub #explore [data-card-style="tile"] { min-height: clamp(11rem, 48vw, 15rem); }
-  .main-hub .contents ul { justify-content: space-between; gap: 0 .45rem; }
-  .main-hub .contents a { font-size: .88rem; gap: .14rem; }
 }
 @media (max-width: 640px) {
   [data-section-nav] .brand { font-size: 1.45rem; }
@@ -407,7 +385,6 @@ html:has(.main-hub) { scroll-behavior: auto; }
   .main-hub .detail { font-size: .93rem; }
   .chapter-end { margin-top: .9rem; }
   .reading { margin-top: 1.25rem; }
-  .main-hub .contents { margin-bottom: .75rem; }
 }
 @media (max-width: 395px) {
   .sections a { font-size: .82rem; }
@@ -421,7 +398,4 @@ html:has(.main-hub) { scroll-behavior: auto; }
 @media print {
   .chapter[hidden] { display: block !important; }
   .main-hub .card { break-inside: avoid; }
-}
-@media (max-width: 365px) {
-  .main-hub .contents .forward { display: none; }
 }
