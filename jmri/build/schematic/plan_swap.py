@@ -10,6 +10,7 @@ plan is always the one on main."""
 from __future__ import annotations
 
 import argparse
+import copy
 import csv
 import json
 import math
@@ -35,6 +36,7 @@ import plan_switches
 import publish_draft as pd
 from hartlib.layout import layer_files, levels, permanent_numbers, plan_file
 from hartlib.layout.relabel_places import PX_PER_CM, nodes_at
+from plan_switches import Switch, Switches
 
 ROOT = hartlib.root.REPO_ROOT
 PANELS = ["make", "panels"]
@@ -45,11 +47,29 @@ NUMBER = re.compile(r"\bN\d{4}")
 
 Graph = Mapping[str, Any]
 Place = dict[str, Any]
-Around = tuple[str, int, dict[str, tuple[str, str]]]  # kind, hand, {leg: (what it leads to, that one's leg)}
 
 
 class SwapError(Exception):
     pass
+
+
+class Pieces(NamedTuple):
+    """The switches of both plans, each plan whole, with the GUIDs AnyRail keeps on them."""
+
+    old: Switches  # by permanent number
+    new: Switches  # by AnyRail element
+    nodes: Mapping[str, Mapping[str, Any]]  # the new plan's, by element, as in a plan graph
+
+    def at_places(self, places: Iterable[Place]) -> dict[str, Switch]:
+        """{switch: its piece} of the old plan's places."""
+        nodes = piece_nodes(self.old)
+        return {place_name(p): self.old[ids[0]] for p in places if len(ids := nodes_at(p, nodes)) == 1}
+
+    def at_nodes(self, graph: Graph) -> dict[str, Switch]:
+        """{node id: its piece} of a graph of the new plan."""
+        at = {(*d["xy"], d["z"]): self.new[element] for element, d in self.nodes.items()}
+        switches = {n: d for n, d in graph["nodes"].items() if d["kind"] != "end"}
+        return {n: at[key] for n, d in switches.items() if (key := (*d["xy"], d["z"])) in at}
 
 
 class Carried(NamedTuple):
@@ -73,21 +93,14 @@ def spot(node: Mapping[str, Any]) -> list[float]:
     return [round(c / PX_PER_CM, 1) for c in node["xy"]]
 
 
+def differ(a: Place, b: Place) -> bool:
+    return (a["cm"], a["z"]) != (b["cm"], b["z"])
+
+
 def found(places: Sequence[Place], graph: Graph) -> dict[str, str]:
     """{node id: switch} of the places with one switch."""
     hits = {place_name(p): nodes_at(p, graph["nodes"]) for p in places}
     return {ids[0]: name for name, ids in hits.items() if len(ids) == 1}
-
-
-def around(node: str, graph: Graph, names: Mapping[str, str]) -> Around:
-    legs = {}
-    for e in graph["edges"]:
-        for a, leg, b, far in ((e["u"], e["up"], e["v"], e["vp"]), (e["v"], e["vp"], e["u"], e["up"])):
-            if a == node:
-                end = graph["nodes"][b]
-                legs[leg] = names.get(b) or ((end.get("sub") or "cut") if end["kind"] == "end" else "?"), far
-    d = graph["nodes"][node]
-    return d["kind"], d["hand"], legs
 
 
 def nearest(node: Mapping[str, Any], ids: Iterable[str], nodes: Mapping[str, Mapping[str, Any]]) -> list[str]:
@@ -95,50 +108,85 @@ def nearest(node: Mapping[str, Any], ids: Iterable[str], nodes: Mapping[str, Map
     return sorted(ids, key=lambda n: math.dist(at, [*spot(nodes[n]), nodes[n]["z"]]))[:MAY_BE]
 
 
-def carry(old: Graph, old_places: Sequence[Place], new: Graph, places: Sequence[Place]) -> Carried:
-    """Gives each of `places` with no switch the one new switch of the same kind and hand between the same neighbours,
-    one of them numbered, and writes its position in the place. `moved` has those an earlier run placed too."""
-    was, now = found(old_places, old), found(places, new)
-    at = {name: n for n, name in was.items()}
-    missing = {place_name(p): p for p in places if place_name(p) not in now.values()}
-    while True:
-        still = {n: name for n, name in was.items() if name in now.values()}
-        free = {n: around(n, new, now) for n, d in new["nodes"].items() if d["kind"] != "end" and n not in now}
-        old_around = {name: around(at[name], old, still) for name in missing if name in at}
-        fits = {
-            name: [n for n in free if free[n] == like]
-            for name, like in old_around.items()
-            if any(to in still.values() for to, _leg in like[2].values())
-        }
-        claims = Counter(n for ids in fits.values() for n in ids)
-        sure = {name: ids[0] for name, ids in fits.items() if len(ids) == 1 and claims[ids[0]] == 1}
-        if not sure:
-            break
-        for name, n in sure.items():
-            node = new["nodes"][n]
-            missing.pop(name).update(cm=spot(node), z=round(node["z"], 1))
-            now[n] = name
-    lost = {name: fits.get(name, []) for name in missing}
-    for name, like in old_around.items():
-        alike = [n for n in free if free[n][:2] == like[:2]]
-        lost[name] = lost[name] or nearest(old["nodes"][at[name]], alike, new["nodes"])
-    return Carried(moved_places(old, old_places, new, places), lost, list(free), was | now)
-
-
-def moved_places(
-    old: Graph, old_places: Sequence[Place], new: Graph, places: Sequence[Place]
-) -> dict[str, tuple[Place, Place]]:
-    was, now = found(old_places, old), found(places, new)
-    both = set(was.values()) & set(now.values())
-    was, now = ({n: name for n, name in names.items() if name in both} for names in (was, now))
-    old_around = {name: around(n, old, was) for n, name in was.items()}
-    stays = {name for n, name in now.items() if around(n, new, now) == old_around[name]}
-    before = {place_name(p): p for p in old_places}
-    return {
-        name: (before[name], p)
-        for p in places
-        if (name := place_name(p)) in stays and (before[name]["cm"], before[name]["z"]) != (p["cm"], p["z"])
+def homes(old_at: Mapping[str, Switch], new_at: Mapping[str, Switch], pieces: Pieces) -> dict[str, str]:
+    """{switch: the id in the new graph of its AnyRail piece}, by GUID, kind and hand. `old_at`: {switch: its piece};
+    `new_at`: {node id: its piece}. A GUID that is missing, or on two pieces of a plan, gives none."""
+    copies = [Counter(map(plan_switches.piece, plan.values())) for plan in (pieces.old, pieces.new)]
+    node_of = {plan_switches.piece(s): n for n, s in new_at.items()}
+    sure = {
+        name: node_of[key]
+        for name, s in old_at.items()
+        if s.guid and (key := plan_switches.piece(s)) in node_of and all(c[key] == 1 for c in copies)
     }
+    return {name: n for name, n in sure.items() if plan_switches.same_type(old_at[name], new_at[n])}
+
+
+def may_be_same(was: Switch | None, now: Switch | None, pieces: Pieces) -> bool:
+    """Whether the piece `now` at a switch's place may be that switch, whose piece was `was`: no GUID shows that it is
+    another switch of the old plan, or that the switch stands elsewhere in the new one."""
+    a, b = (plan_switches.piece(s) if s and s.guid else None for s in (was, now))
+    old, new = ({plan_switches.piece(s) for s in plan.values() if s.guid} for plan in (pieces.old, pieces.new))
+    return a == b or (a not in new and b not in old)
+
+
+def carry(old: Graph, old_places: Sequence[Place], new: Graph, places: Sequence[Place], pieces: Pieces) -> Carried:
+    """Gives each of `places` the switch of the new plan with its AnyRail GUID, and writes its position in the place. A
+    place changed since the old plan, by hand or by an earlier run, keeps the switch it stands at, unless a GUID shows
+    that it is another's. `moved` has the switches an earlier run carried too."""
+    at = {name: n for n, name in found(old_places, old).items()}
+    here = {name: n for n, name in found(places, new).items()}
+    own = {place_name(p): p for p in old_places}
+    old_at, new_at = pieces.at_places(old_places), pieces.at_nodes(new)
+    home = homes(old_at, new_at, pieces)
+    at_home = {n: name for name, n in home.items()}
+    left = {place_name(p): p for p in places}
+    now: dict[str, str] = {}  # {node id in the new graph: switch}
+    was: dict[str, str] = {}  # {switch: the switch of the old plan it is; "" for a new one}
+    lost = []
+
+    def settle(name: str, node: str, old_name: str) -> None:
+        now[node], was[name] = name, old_name
+
+    def go_home(name: str) -> None:
+        node, place = new["nodes"][home[name]], own[name]
+        if nodes_at(place, new["nodes"]) != [home[name]]:
+            place = {"cm": spot(node), "z": round(node["z"], 1)}
+        left[name].update(cm=place["cm"], z=place["z"])
+        settle(name, home[name], name)
+
+    for name in left:
+        if name in home and here.get(name) == home[name]:
+            settle(name, home[name], name)
+    for name in [n for n, p in left.items() if n not in was and n in own and not differ(own[n], p)]:
+        if name in home:
+            go_home(name)
+        elif name in here and may_be_same(old_at.get(name), new_at.get(here[name]), pieces):
+            settle(name, here[name], name)
+        else:
+            lost.append(name)
+    changed = [n for n in left if n not in was and n not in lost]
+    for name in sorted(changed, key=lambda n: here.get(n) not in at_home):
+        node = here[name] if name in here and here[name] not in now else ""
+        old_name = name if name in own and name not in was.values() else ""
+        if node in at_home:
+            settle(name, node, at_home[node])
+        elif node and (not old_name or may_be_same(old_at.get(name), new_at.get(node), pieces)):
+            settle(name, node, old_name)
+        elif not node and old_name in home:
+            go_home(name)
+        else:
+            lost.append(name)
+
+    unnumbered = [n for n, d in new["nodes"].items() if d["kind"] != "end" and n not in now]
+    may_be: dict[str, list[str]] = {name: [] for name in lost}
+    for name in [n for n in lost if n in at]:
+        gone = old["nodes"][at[name]]
+        alike = [n for n in unnumbered if all(new["nodes"][n][k] == gone[k] for k in ("kind", "hand"))]
+        may_be[name] = nearest(gone, alike, new["nodes"])
+    names = {n: name for name, n in at.items() if name not in was} | now
+    names |= {at[old_name]: name for name, old_name in was.items() if old_name in at}
+    moved = {n: (own[o], p) for n, p in left.items() if (o := was.get(n)) and differ(own[o], p)}
+    return Carried(moved, may_be, unnumbered, names)
 
 
 def in_old_order(old: Graph, new: Graph, names: Mapping[str, str]) -> dict[str, Any]:
@@ -158,25 +206,26 @@ def in_old_order(old: Graph, new: Graph, names: Mapping[str, str]) -> dict[str, 
     return {**new, "nodes": dict(nodes), "edges": sorted(edges, key=lambda e: edge_at.get(e["id"], len(edge_at)))}
 
 
-def piece_nodes(pieces: Mapping[str, Mapping[str, str]]) -> dict[str, dict[str, Any]]:
-    """{permanent number: its switch, as in a plan graph} of switch_pieces.csv's rows by number."""
+def old_switches(text: str) -> dict[str, Switch]:
+    """{permanent number: its switch, without its legs} of the text of switch_pieces.csv."""
+    rows = {r["number"]: r for r in csv.DictReader(text.splitlines())}
     return {
-        number: {"kind": row["kind"], "xy": [float(row[c]) * PX_PER_CM for c in "xy"], "z": float(row["z"])}
-        for number, row in pieces.items()
+        number: Switch(r["guid"], r["element"], r["kind"], r["hand"], *(float(r[c]) for c in "xyz"), legs={})
+        for number, r in rows.items()
     }
 
 
-def same_answers(
-    moved: Iterable[tuple[Place, Place]],
-    pieces: Mapping[str, Mapping[str, str]],
-    nodes: Mapping[str, Mapping[str, Any]],
-) -> list[str]:
-    """The `--same` answers of build_permanent_numbers.py for the moved switches. `pieces`: the old plan's
-    switch_pieces.csv by number; `nodes`: the new plan's switches by AnyRail element (plan_switches.read)."""
-    old_nodes = piece_nodes(pieces)
+def piece_nodes(switches: Switches) -> dict[str, dict[str, Any]]:
+    """`switches` as in a plan graph."""
+    return {n: {"kind": s.kind, "xy": [s.x * PX_PER_CM, s.y * PX_PER_CM], "z": s.z} for n, s in switches.items()}
+
+
+def same_answers(moved: Iterable[tuple[Place, Place]], pieces: Pieces) -> list[str]:
+    """The `--same` answers of build_permanent_numbers.py for the moved switches."""
+    old_nodes = piece_nodes(pieces.old)
     answers = []
     for before, after in moved:
-        numbers, elements = nodes_at(before, old_nodes), nodes_at(after, nodes)
+        numbers, elements = nodes_at(before, old_nodes), nodes_at(after, pieces.nodes)
         if len(numbers) != 1 or len(elements) != 1:
             raise SwapError(f"{place_name(after)}: numbers {numbers} and plan pieces {elements}, not one of each")
         answers.append(f"--same={numbers[0]}={elements[0]}")
@@ -234,16 +283,18 @@ def describe(node: Mapping[str, Any]) -> str:
     return f"{node['label']}, a {hand}{node['kind']} at {spot(node)}, height {node['z']:g} cm"
 
 
-def carry_sheet(sheet: str, changes: Sequence[str], base: str) -> Sheet:
+def carry_sheet(sheet: str, changes: Sequence[str], base: str, pieces: Pieces) -> Sheet:
     """Carries one sheet's switch numbers."""
     path = pd.DATA / levels.PLAN_GRAPHS[sheet]
     old, new = json.loads(at_base(path, base)), json.loads(path.read_text(encoding="utf-8"))
     overrides = layer_files.path("plan_overrides")
     whole = json.loads(overrides.read_text(encoding="utf-8"))
     old_places = places_of(json.loads(at_base(overrides, base))[sheet])
-    got = carry(old, old_places, new, places_of(whole[sheet]))
-    if got.moved:
+    as_read = copy.deepcopy(whole)
+    got = carry(old, old_places, new, places_of(whole[sheet]), pieces)
+    if whole != as_read:
         overrides.write_text(layer_files.dumps(whole), encoding="utf-8")
+    if got.moved:
         path.write_text(json.dumps(in_old_order(old, new, got.names), indent=1), encoding="utf-8")
     before = {name: old["nodes"][n] for n, name in found(old_places, old).items()}
     hand = []
@@ -268,10 +319,10 @@ def carry_sheet(sheet: str, changes: Sequence[str], base: str) -> Sheet:
     return Sheet(got.moved, [p for p in old_places if place_name(p) in got.lost], hand)
 
 
-def hand_files_naming(lost: Sequence[Place], pieces: Mapping[str, Mapping[str, str]], numbers: str) -> list[str]:
-    """Each hand file with a permanent number that goes if the `lost` switches are gone. `pieces`, `numbers`: the last
-    plan's switch_pieces.csv by number and the text of its permanent_numbers.csv."""
-    nodes = piece_nodes(pieces)
+def hand_files_naming(lost: Sequence[Place], switches_before: Switches, numbers: str) -> list[str]:
+    """Each hand file with a permanent number that goes if the `lost` switches are gone. `switches_before`: the last
+    plan's, by number; `numbers`: the text of its permanent_numbers.csv."""
+    nodes = piece_nodes(switches_before)
     switches = {number for place in lost for number in nodes_at(place, nodes)}
     going = switches | {
         row["number"]
@@ -335,30 +386,34 @@ def swap(plan: Path, version: str) -> int:
     ).stdout.strip()
     name_plan(plan, version)
     changes = read_graphs(plan, base)
+    pieces = Pieces(old_switches(at_base(permanent_numbers.PIECES, base)), *plan_switches.read(plan))
     hand: list[str] = []
     moved: list[tuple[Place, Place]] = []
     lost: list[Place] = []
     for sheet, lines in changes.items():
-        got = carry_sheet(sheet, lines, base)
+        got = carry_sheet(sheet, lines, base, pieces)
         for name, (before, after) in got.moved.items():
             print(f"{name} moved {math.dist(before['cm'], after['cm']):.1f} cm: numbers carried over")
         moved += got.moved.values()
         lost += got.lost
         hand += got.hand
-    pieces = {r["number"]: r for r in csv.DictReader(at_base(permanent_numbers.PIECES, base).splitlines())}
     if lost:
-        hand += hand_files_naming(lost, pieces, at_base(permanent_numbers.NUMBERS, base))
+        hand += hand_files_naming(lost, pieces.old, at_base(permanent_numbers.NUMBERS, base))
     env = os.environ | {"ANYRAIL_PLAN": str(plan)}
     numbers: list[str] = []
     if moved:
-        same = same_answers(moved, pieces, plan_switches.read(plan)[1])
-        numbers = ["python3", "jmri/build/schematic/build_permanent_numbers.py", *same]
+        numbers = ["python3", "jmri/build/schematic/build_permanent_numbers.py", *same_answers(moved, pieces)]
     code, stop, lines = rebuild(numbers, env)
     owner = []
     if code == 0:
         hand += [line for line in lines if "--restamp" in line]
-        for script in ("jmri/build/anyrail/levels_svg.py", "jmri/layouts/hart/scripts/export_track_lengths.py"):
-            code = code or subprocess.run([sys.executable, script], cwd=ROOT, env=env).returncode
+        to_run = ["jmri/build/anyrail/levels_svg.py", "jmri/layouts/hart/scripts/export_track_lengths.py"]
+        while to_run and code == 0:
+            script = to_run.pop(0)
+            code = subprocess.run([sys.executable, script], cwd=ROOT, env=env).returncode
+        if code:
+            skipped = "".join(f"; {s} was not run" for s in to_run)
+            hand.append(f"stopped at {script}; its message is above{skipped}")
     else:
         owner = [line for line in lines if "--retire N" in line]
         if owner and numbers:
