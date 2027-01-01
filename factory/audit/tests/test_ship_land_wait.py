@@ -51,7 +51,7 @@ class LandWait(LandCase):
             f"auto-merge armed on #5 at {SHA[:12]}; GitHub merges once `check` passes",
             f"Merged #5: {sha}",
             "worktree: PR branch unknown, none removed",
-            "main checkout: fast-forwarded 1 commit(s) to origin/main; build-times feed refreshed",
+            "main checkout: fast-forwarded 1 commit(s) to origin/main",
             "golden warm: skipped, golden_warm.py is missing",
             f"site deploy: deployed {sha[:12]}",
             f"land of #5 ended with exit 0: merged {sha}, main green",

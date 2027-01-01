@@ -642,6 +642,25 @@ exit 1
             self.rows(log),
         )
 
+    def test_feed_sends_one_file_and_only_behind_the_login(self):
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        feed = self.repo / "www/admin/data/build-times.json"
+        self.portal_stubs()
+        missing = self.deploy("--feed")
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn("feed: not sent", missing.stderr)
+        feed.parent.mkdir(parents=True, exist_ok=True)
+        feed.write_text("{}")
+        for answer, copies in (("200", 0), ("401", 1)):
+            self.portal_stubs(status=answer)
+            sent = len(self.network())
+            done = self.deploy("--feed")
+            self.assertEqual(done.returncode, 1 - copies, done.stderr)
+            lines = [ln for ln in self.network()[sent:] if "build-times.json" in ln]
+            self.assertEqual(len(lines), copies, lines)
+            self.assertNotIn("--delete", "".join(lines))
+
     # ---- the site deploy asks /admin/ for a login before it copies ----
 
     ADMIN = "https://www.hartrailroad.com/admin/"

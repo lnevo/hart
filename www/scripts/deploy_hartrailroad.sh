@@ -18,6 +18,8 @@
 # Only top-level *.json files in data/ go up; any other file there needs the script changed.
 # --portal-pages copies only the pages (the build without data/) to status/ and leaves status/data/ alone. Nothing starts it:
 # for the owner only (the build reads the Pi). An agent finding cron stopped or pages wrong reads the log, tells the owner. Locks, checks login.
+# --feed copies one file, the build-times feed of the admin pages (admin/data/build-times.json), once admin/ asks for a
+# login; the hourly housekeeping runs it. It takes no lock: one file, put in place whole, that the site deploy keeps.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(git -C "$ROOT" rev-parse --show-toplevel)"
@@ -48,16 +50,18 @@ FORCE=""
 ALLOW_BEHIND=""
 PORTAL=""
 PAGES=""
+FEED=""
 for arg in "$@"; do
   case "$arg" in
     --force) FORCE="--allow-drop" ;;
     --allow-behind) ALLOW_BEHIND=1 ;;
     --portal) PORTAL=1 ;;
     --portal-pages) PORTAL=1; PAGES=1 ;;
+    --feed) FEED=1 ;;
     --status)
       if [[ -f "$MANIFEST" ]]; then cat "$MANIFEST"; else echo "No deploy record at $MANIFEST"; fi
       exit 0 ;;
-    *) echo "usage: $0 [--force] [--allow-behind] [--status] [--portal | --portal-pages]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--force] [--allow-behind] [--status] [--portal | --portal-pages | --feed]" >&2; exit 2 ;;
   esac
 done
 
@@ -73,6 +77,14 @@ source "$LOGIN_CHECK"
 if ! declare -F need_login >/dev/null; then
   echo "Refusing to deploy: $LOGIN_CHECK does not define need_login, the login check, so nothing is built or copied. Restore it from git." >&2
   exit 1
+fi
+
+if [[ -n "$FEED" ]]; then
+  feed="$ROOT/admin/data/build-times.json"
+  [[ -s "$feed" ]] || { echo "feed: not sent, $feed is missing or empty" >&2; exit 1; }
+  need_login "${HART_ADMIN_URL:-https://www.hartrailroad.com/admin/}" "copy the build-times feed"
+  "$RSYNC" -az --chmod=F644 "$feed" "${DEST}admin/data/build-times.json"
+  exit 0
 fi
 
 # One deploy at a time across every worktree: rsync --delete from two builds would interleave.

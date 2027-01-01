@@ -52,8 +52,18 @@ class Feed(unittest.TestCase):
             calls.append(list(args))
             return HK.run_cmd(args, cwd, timeout) if args[0] == "git" else subprocess.CompletedProcess(args, 0, "", "")
 
-        self.assertEqual(HK.refresh_feed(self.tree, run), ["build-times feed: refreshed in the main checkout"])
-        self.assertEqual(calls[-1][1], str(script))
+        self.assertEqual(HK.refresh_feed(self.tree, run), ["build-times feed: refreshed and sent to the website"])
+        self.assertEqual(calls[-2][1], str(script))
+        self.assertEqual(calls[-1][1:], [str(self.repo / "www/scripts/deploy_hartrailroad.sh"), "--feed"])
+
+        def unsent(args: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
+            return (
+                subprocess.CompletedProcess(args, 1, "", "no login") if args[0] == "bash" else run(args, cwd, timeout)
+            )
+
+        self.assertEqual(
+            HK.refresh_feed(self.tree, unsent), ["build-times feed: refreshed, not sent (exit 1: no login)"]
+        )
 
     def test_a_feed_that_fails_is_one_line_and_never_raises_and_any_branch_refreshes(self) -> None:
         script = self.repo / "www/scripts/build_times_feed.py"
@@ -73,6 +83,10 @@ class Feed(unittest.TestCase):
         self.assertTrue(
             HK.refresh_feed(self.tree, raises)[0].startswith("build-times feed: not refreshed (TimeoutExpired")
         )
+
+        def run_sent(args: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(args, 0, "", "") if args[0] == "bash" else HK.run_cmd(args, cwd, timeout)
+
         git("checkout", "-q", "-b", "side", cwd=self.repo)
         (self.repo / "a.txt").write_text("edit\n", encoding="utf-8")  # why: the feed is gitignored, so neither stops it
-        self.assertEqual(HK.refresh_feed(self.tree), ["build-times feed: refreshed in the main checkout"])
+        self.assertEqual(HK.refresh_feed(self.tree, run_sent), ["build-times feed: refreshed and sent to the website"])

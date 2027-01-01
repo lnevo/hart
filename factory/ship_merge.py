@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tools/hartlib/src").is_dir()][:1]
 sys.path[:0] = [str(HERE), str(HERE / "repo"), str(HERE / "audit")]
 from hartlib.core.paths import main_checkout  # noqa: E402
-from ship_base import PY, ShipError, events_run, gh, git, paths, run, say  # noqa: E402
+from ship_base import ShipError, events_run, gh, git, paths, run, say  # noqa: E402
 import job_record  # noqa: E402
 import portal_inputs  # noqa: E402
 import ship_locks  # noqa: E402
@@ -47,7 +47,6 @@ PR_FIELDS = (
 )
 RUNS = ("run", "list", "--workflow", "check.yml", "--branch", "main", "--event", "push")
 RUN_FIELDS = "databaseId,status,conclusion,url,headSha"
-FEED_SCRIPT = "www/scripts/build_times_feed.py"
 SITE_SCRIPT = "www/scripts/deploy_hartrailroad.sh"
 LOCK_HELD = 3
 POLL, MERGE_WAIT, REGISTER_WAIT, RUN_WAIT = 5, 3600, 600, 3600
@@ -485,9 +484,7 @@ def fast_forward(main: Path) -> str:
             return f"main checkout: not fast-forwarded: it has {ahead} commit(s) not on origin/main"
         if int(behind):
             git(main, "merge", "-q", "--ff-only", "origin/main")
-        if (main / FEED_SCRIPT).is_file():  # why: the feed is gitignored, so its rebuild leaves the checkout clean
-            run(main, PY, FEED_SCRIPT, timeout=300)
-        return f"main checkout: fast-forwarded {behind} commit(s) to origin/main; build-times feed refreshed"
+        return f"main checkout: fast-forwarded {behind} commit(s) to origin/main"
     except ShipError as exc:
         return f"main checkout: not fast-forwarded ({str(exc).splitlines()[0]})"
 

@@ -43,10 +43,11 @@ The views made from railroad data, and the committed files built from it, are ga
 
 ## Amendment 2026-12-25: the build-times feed
 
-- **Owner, 2026-12-25:** the main checkout must not show the feed files as changed. `www/admin/data/build-times.json` is untracked and gitignored, and `www/admin/data/test-timings.json` (never committed) is gitignored. `www/scripts/build_times_feed.py` rebuilds both in the main checkout after each landing (`factory/ship_merge.py`, `factory/agent/housekeeping.py`), so the fast-forward no longer needs a rule for a changed feed.
+- **Owner, 2026-12-25:** the main checkout must not show the feed files as changed. `www/admin/data/build-times.json` is untracked and gitignored, and `www/admin/data/test-timings.json` (never committed) is gitignored. `www/scripts/build_times_feed.py` rebuilds both in the main checkout every hour (`factory/agent/housekeeping.py`; until 2026-12-31 after each landing too), so the fast-forward no longer needs a rule for a changed feed.
 - The feed is not a `site_views.py` view: it is built from GitHub runs and the local logs, and its older points come from the feed before it. Each build keeps a copy in `~/.cache/hart/build-times/last-feed.json` (`www/scripts/build_times_last.py`) and reads it when the feed file is missing; the first build with no file and no copy starts from the last committed feed in git.
 - The site build copies the newer of the checkout's feed and the kept copy into the build; with neither, the deploy's `rsync --delete` keeps the live copy (`--filter='P /admin/data/build-times.json'`). `serve_portal.py` and `make site-data` copy it into `www/` for the local preview. No page reads `test-timings.json`, so it is not published.
 - **2026-12-26:** the per-test log and `test-timings.json` are gone (rerail W7b); the two mentions above are history.
+- **Owner, 2026-12-31:** `make land` no longer rebuilds the feed. The hourly housekeeping rebuilds it and sends that one file to the website (`deploy_hartrailroad.sh --feed`), so the pages are at most about an hour old whatever merged.
 
 ## Amendment 2026-12-30: the repository guide's generated regions
 
