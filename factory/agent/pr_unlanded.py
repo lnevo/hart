@@ -111,7 +111,7 @@ def waits_on(pr: Mapping[str, Any], known: Facts) -> str:
         reasons.append(f"owner question {question}")
     if any(label.get("name") == "hold" for label in pr.get("labels") or []):
         reasons.append("its hold label")
-    reasons += [j["blocked_on"]["why"] for j in pr_jobs(pr, known.jobs) if j["blocked_on"].get("why")]
+    reasons += [job_record.blocked_why(j) for j in pr_jobs(pr, known.jobs) if j["blocked_on"].get("why")]
     return "; ".join(r for r in reasons if r)
 
 

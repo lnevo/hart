@@ -1,6 +1,8 @@
 # Housekeeping put to rest (2026-12-09)
 
-Status: watching (all lanes merged 2026-12-09; closes after 14 daily runs with no leftovers, about 2026-12-23)
+Status: done (2027-01-01)
+
+This page is a record of December 2026. Later work replaced some files it names: `lane_truth.py`, `reconcile.py`, `worktrees.py` and `progress_prune.py` are gone.
 
 Goal: Housekeeping stops needing the owner or a cleanup round. Worktrees, dashboard rows, ETAs, owner questions and the unowned project all close from what is true (PR state, worktree, live session), not from an agent remembering to close them. The card scores what is left over, not work in flight.
 

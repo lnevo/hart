@@ -122,7 +122,7 @@ def api(now: datetime) -> Pool:
         return Pool("blocked", why, typed, "the balance or the launch log cannot be used", at)
     day = budget_forecast.daily(launches, now, reading)
     typed += f" ({plan_usage.ago(now.timestamp() - at)} ago)"
-    read = f"{typed}, less the ${reading.balance - day.left:.2f} the launcher logged since then, counted now"
+    read = f"{typed}, less the ${reading.balance - day.left:.2f} spent since then, counted now"
     running = api_pace._running(api_pace.jobs_dir(), now)
     room = min(day.budget, api_pace.default_total_cap()) - day.spent - sum(running.values())
     why = f"{api_pace.usage_line(now, reading, launches).removeprefix('API: ')}; {len(running)} job(s) running"
