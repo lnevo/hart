@@ -54,6 +54,7 @@ import orient_deploy  # noqa: E402
 from orient_deploy import BASE, GIT_TIMEOUT, first_line, summarize_deploy  # noqa: E402
 import git_cmd  # noqa: E402
 import merge_stops  # noqa: E402
+import session_registry  # noqa: E402
 import tab_title  # noqa: E402
 import job_record  # noqa: E402
 import project_pages  # noqa: E402
@@ -208,15 +209,24 @@ def at_home(t: Tree) -> bool:
 
 
 def lead_lines() -> list[str]:
-    """ "Leads: <project> <name>, since <time>; ...", or LEADS_NONE, then the active pages with no lead."""
+    """ "Leads: <project> <name>, since <time>; ...", or LEADS_NONE, then the pages whose lead's session
+    has ended and the active pages with no lead."""
     found = job_record.leads()
     live = tab_title.live_records()  # why: the title the owner reads, with the [ref] of the session
     shown = [
         f"{x.words(x.project)} {tab_title.label(x.name, True, live)}, since {job_record.local(x.since):%Y-%m-%d %H:%M}"
         for x in found
     ]
-    lone = sorted(project_pages.active(ROOT_MAIN).keys() - {x.project for x in found})
-    return ["Leads: " + "; ".join(shown) if shown else LEADS_NONE] + [
+    active = project_pages.active(ROOT_MAIN).keys()
+    lone = sorted(active - {x.project for x in found})
+    running = session_registry.running_sessions()  # why: None when the registry cannot be read, so nobody is marked
+    gone = [x for x in found if x.project in active and running is not None and not x.of(running, running)]
+    ended = [
+        f"  warning: {x.words(x.project)}'s lead {x.name} is not running; make takeover PROJECT={x.project}"
+        + (f' PART="{x.part}"' if x.part else "")
+        for x in gone
+    ]
+    return ["Leads: " + "; ".join(shown) if shown else LEADS_NONE, *ended] + [
         f"  warning: wiki/projects/{slug}.md is active with no lead; make takeover PROJECT={slug}" for slug in lone
     ]
 
