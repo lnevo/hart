@@ -13,8 +13,6 @@ LAND_ENV = "HART_LAND_LOGS"  # why: ship_merge.land_dir(): <N>.log and <N>.resul
 LOG_FRESH = (
     7200  # why: make land-wait gives up after 1 h on the checks and 1 h on the merge, and writes the log as it goes
 )
-# why: CANCELLED and STALE never pass on their own, and land_wait.py would wait on them until it stalls
-FAILING = frozenset({"FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR", "CANCELLED", "STALE"})
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
 

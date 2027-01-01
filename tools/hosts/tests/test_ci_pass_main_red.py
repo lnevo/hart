@@ -20,8 +20,8 @@ from ci_pass_fixtures import (
 
 
 class MainRedTest(GhRepoCase):
-    """--main-red (the gate's G0c): exit 4 only for a finished push run on main that ended failure, cancelled or
-    timed_out; exit 0 with the reason for every other case, a bad commit and a bug here included."""
+    """--main-red (the gate's G0c): exit 4 only for a finished push run on main with an ending in RED;
+    exit 0 with the reason for every other case, a bad commit and a bug here included."""
 
     URL = f"https://github.com/{SLUG}/actions/runs/{RUN_ID}"
     NOT_BLOCKING = ci_pass.NOT_BLOCKING
@@ -105,13 +105,13 @@ class MainRedTest(GhRepoCase):
         self.assertEqual(0, self.red()[0])
 
     def test_another_ending_goes_on(self) -> None:
-        for conclusion in ("startup_failure", "neutral", "skipped", "action_required", "stale", None):
+        for conclusion in ("neutral", "skipped", "stale", None):
             with self.subTest(conclusion=conclusion):
                 self.newest(conclusion=conclusion)
                 rc, out = self.red()
                 self.assertEqual(0, rc, out)
                 self.assertIn(
-                    f"ended {conclusion} ({self.URL}), not failure, cancelled, timed_out; {self.NOT_BLOCKING}", out
+                    f"ended {conclusion} ({self.URL}), not {', '.join(ci_pass.RED)}; {self.NOT_BLOCKING}", out
                 )
 
     def test_no_run_yet_for_the_commit_does_not_block(self) -> None:

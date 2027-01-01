@@ -11,6 +11,7 @@ import events
 import gh_gate
 import git_batch
 import github_prs
+import merge_stops
 import work_model
 from work_model import DAYS, PROJECTS, REF, Run
 
@@ -67,8 +68,8 @@ def local(ts: str | None) -> str:
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().isoformat(timespec="seconds")
 
 
-# why: a cancelled, skipped or neutral run says nothing about main; the last pass or fail does.
-NO_VERDICT = frozenset({"cancelled", "skipped", "neutral"})
+# why: a skipped or neutral run says nothing about main; the last pass or fail does, by make land's own rule
+VERDICT = frozenset({"success", *merge_stops.RED})
 
 
 MAIN_CI_CACHE = Path.home() / ".cache" / "hart" / "status" / "main-ci-cache.json"
@@ -122,7 +123,7 @@ def main_ci_with(run: Run, now: datetime | None) -> dict[str, Any] | None:
         return None
     if not isinstance(runs, list) or not runs:
         return None
-    done = [r for r in runs if r.get("status") == "completed" and r.get("conclusion") not in NO_VERDICT]
+    done = [r for r in runs if r.get("status") == "completed" and r.get("conclusion") in VERDICT]
     mins = sorted(
         (
             datetime.fromisoformat(r["updatedAt"].replace("Z", "+00:00"))
@@ -130,6 +131,7 @@ def main_ci_with(run: Run, now: datetime | None) -> dict[str, Any] | None:
         ).total_seconds()
         / 60
         for r in done
+        if r["conclusion"] != "cancelled"  # why: a cut run is no build time
     )
     last = runs[0]
     last_done = done[0] if done else {}
