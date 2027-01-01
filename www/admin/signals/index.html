@@ -1307,17 +1307,21 @@ function hartDeploysInfo() {
     rows: hosts.map(([k, name]) => [name, (last[k].exit === 0 ? "Passed" : "Failed") + " · " + (hartWhen(last[k].at) || "·")]) };
 }
 
-// Days a saved copy may age: a month between operating sessions is normal, 90 days is not (owner, 2026-12-30)
+// Days a saved copy may age: a month between operating sessions is normal, 90 days is not (owner, 2026-12-30).
+// The roster and Operations count only while the Pi holds changes to them that are not saved
 const HART_BACKUP_WARN_DAYS = 30, HART_BACKUP_BAD_DAYS = 90;
 function hartBackupsInfo() {
   const hq = hartLive.hq;
   const ages = hq && hq.ok ? hq.data.backup_ages : null;
   if (!ages || typeof ages !== "object") return hartNoReading();
   const rows = [["sts", "STS snapshot"], ["pi_tables", "Pi tables"], ["roster", "DecoderPro roster"], ["operations", "Operations Pro"]]
-    .filter(([k]) => ages[k] && typeof ages[k].age_seconds === "number").map(([k, name]) => [name, Math.floor(ages[k].age_seconds / 86400)]);
+    .filter(([k]) => ages[k] && typeof ages[k].age_seconds === "number").map(([k, name]) => [name, Math.floor(ages[k].age_seconds / 86400), k]);
   if (!rows.length) return hartNoReading();
+  const unsaved = Array.isArray(hq.data.pi_unsaved) ? hq.data.pi_unsaved : null;
+  const counts = k => !unsaved || !({ roster: 1, operations: 1 })[k] || unsaved.includes(k === "operations" ? "ops" : k);
   const oldest = Math.max(...rows.map(r => r[1]));
-  return { value: "Oldest " + oldest + " d", state: oldest > HART_BACKUP_BAD_DAYS ? "bad" : oldest > HART_BACKUP_WARN_DAYS ? "warn" : "ok",
+  const late = Math.max(0, ...rows.filter(r => counts(r[2])).map(r => r[1]));
+  return { value: "Oldest " + oldest + " d", state: late > HART_BACKUP_BAD_DAYS ? "bad" : late > HART_BACKUP_WARN_DAYS ? "warn" : "ok",
     rows: rows.map(([n, d]) => [n, d + " d ago"]) };
 }
 

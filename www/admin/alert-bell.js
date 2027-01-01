@@ -113,9 +113,11 @@
     if (!cur) return rows;
     var ts = typeof cur.ts === "string" ? Date.parse(cur.ts) : NaN;
     var at = isNaN(ts) ? now : ts;
-    if (cur.wan_ok === false) fault(rows, "wan", "INTERNET", "DOWN", at, base);
-    if (cur.jmri_up === false) fault(rows, "jmri", "JMRI", "DOWN", at, base);
-    if (cur.status && typeof cur.status === "object") {
+    // a sample past STALE_MS says nothing about now, so it raises no fault; the bell says the feed is stale
+    var fresh = now - at <= STALE_MS;
+    if (fresh && cur.wan_ok === false) fault(rows, "wan", "INTERNET", "DOWN", at, base);
+    if (fresh && cur.jmri_up === false) fault(rows, "jmri", "JMRI", "DOWN", at, base);
+    if (fresh && cur.status && typeof cur.status === "object") {
       Object.keys(cur.status).forEach(function (k) {
         if (typeof cur.status[k] === "string" && BAD_STATUS.test(cur.status[k])) fault(rows, "link-" + k, upper(k) + " LINK", "DOWN", at, base);
       });
@@ -265,6 +267,7 @@
     if (list.length === 0) els.meta.textContent = state.stale ? "Feed stale" : "No active alerts";
     else if (unack > 0) els.meta.textContent = unack + " unacknowledged";
     else els.meta.textContent = "All acknowledged";
+    if (list.length && state.stale) els.meta.textContent += " · Feed stale";
 
     els.list.replaceChildren();
     if (!list.length) {
