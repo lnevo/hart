@@ -1,6 +1,6 @@
 """What a PanelPro Store adds to or rewrites in a tables file without changing it, taken out so a Store and the
-generated file compare as bytes (ADR-029): the fixed envelope (PROLOG, EPILOG, ROOT_ATTRS; ENVELOPE_DROPS, which
-strip_envelope takes out), the block paths JMRI derives, and the rewrites of a Layout Editor panel (normalise_panel).
+generated file compare as bytes (ADR-029): what a Store writes each time (ENVELOPE_DROPS, which strip_envelope
+takes out), the block paths JMRI derives, and the rewrites of a Layout Editor panel (normalise_panel).
 normalise_store applies all of them; the Store pull uses it on both sides.
 """
 
@@ -10,17 +10,10 @@ import re
 import struct
 import xml.etree.ElementTree as ET
 
+from . import schematic_plugin  # noqa: F401  puts the plugin on the path
+from schematic.jmri_xml import finish
 from . import tables
-from .tables_sections import finish
 
-PROLOG = (
-    b'<?xml version="1.0" encoding="UTF-8"?>\n<?xml-stylesheet href="/xml/XSLT/panelfile-5-5-5.xsl" type="text/xsl"?>\n'
-)
-EPILOG = b"\n"
-# the root's schema attribute as ElementTree reads it (it writes the xmlns:xsi declaration back from the name)
-ROOT_ATTRS = {
-    "{http://www.w3.org/2001/XMLSchema-instance}noNamespaceSchemaLocation": "http://jmri.org/xml/schema/layout-5-5-5.xsd"
-}
 # What a PanelPro Store writes on every run, which the generated file never holds (strip_envelope).
 ENVELOPE_DROPS = ("filehistory", "the 'Written by' comment", "timebase@time", "memory@value")
 

@@ -12,9 +12,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import level_devices  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
-from hartlib.layout import startup_logixng  # noqa: E402
-from hartlib.layout import tables, tables_build as tb, tables_sections as ts, tables_sml  # noqa: E402
-from tables_build_fixtures import LENGTHS, STORE, blank, rows  # noqa: E402
+from hartlib.layout import tables, tables_build as tb, tables_sections as ts  # noqa: E402
+from schematic import jmri_sml, jmri_xml  # noqa: E402
+from tables_build_fixtures import LENGTHS, blank, rows  # noqa: E402
 
 
 def main_rows() -> list[dict]:
@@ -153,7 +153,7 @@ class ShapeByColumn(unittest.TestCase):
             "IS:X", tb.bean_name(blank(layer="occupancy", assignment="field", system_name="M2S4101", jmri_name="IS:X"))
         )
         self.assertEqual("IT:HART:C3:101", tb.bean_name(main_rows()[0]))  # system_name is the planned M2T3408
-        turnouts = self.named(self.beans(), ts.INTERNAL_TURNOUTS)
+        turnouts = self.named(self.beans(), jmri_xml.INTERNAL_TURNOUTS)
         self.assertEqual(["IT:HART:C3:101"], list(turnouts))
         self.assertNotIn("M2T3408", self.named(self.beans(), ts.MQTT_TURNOUTS))
 
@@ -164,7 +164,7 @@ class ShapeByColumn(unittest.TestCase):
             ("TWOSENSOR", "FB Switch 1 R", "FB Switch 1 N"),
             (lower_level.get("feedback"), lower_level.get("sensor1"), lower_level.get("sensor2")),
         )
-        main = self.named(beans, ts.INTERNAL_TURNOUTS)["IT:HART:C3:101"]
+        main = self.named(beans, jmri_xml.INTERNAL_TURNOUTS)["IT:HART:C3:101"]
         self.assertEqual({"feedback": "DIRECT", "inverted": "false", "automate": "Off"}, dict(main.attrib))
         one = [
             dict(r, assignment="virtual", jmri_name="IS:HART:C3:FB101N", jmri_comment="x")
@@ -210,21 +210,25 @@ class ShapeByColumn(unittest.TestCase):
             bean_comment="x",
         )
         beans = self.beans([twin])
-        full = {tables.system_name(b): b.findtext("occupancysensor") for b in beans[ts.BLOCKS]}
+        full = {tables.system_name(b): b.findtext("occupancysensor") for b in beans[jmri_xml.BLOCKS]}
         self.assertEqual(("BS Switch 1", "BS Helix Outer"), (full["IB:AUTO:0033"], full["IB23"]))
 
     def test_feedback_rows_are_found_on_the_turnouts_own_level(self) -> None:
         """A main switch numbered like a lower level one would not take the lower level's feedback rows."""
         twin = [dict(r, id=r["id"].replace("101", "1")) if r["layer"] in ("turnout", "fb") else r for r in main_rows()]
-        main = self.named(tb.master_beans(rows() + twin, ALL_LENGTHS, ("1", "2")), ts.INTERNAL_TURNOUTS)
+        main = self.named(tb.master_beans(rows() + twin, ALL_LENGTHS, ("1", "2")), jmri_xml.INTERNAL_TURNOUTS)
         self.assertEqual("DIRECT", main["IT:HART:C3:101"].get("feedback"))
 
     def test_an_lcc_alias_naming_its_turnouts_bean_gives_none(self) -> None:
         beans = self.beans()
-        self.assertEqual(1, sum(1 for e in beans[ts.INTERNAL_TURNOUTS] if tables.system_name(e) == "IT:HART:C3:101"))
+        self.assertEqual(
+            1, sum(1 for e in beans[jmri_xml.INTERNAL_TURNOUTS] if tables.system_name(e) == "IT:HART:C3:101")
+        )
         self.assertIn("MTT100", self.named(beans, ts.LCC_TURNOUTS))  # the lower level's alias is a bean of its own
         own = [dict(r, jmri_name="IT:HART:C3:DCC101") if r["id"] == "dcc:101" else r for r in main_rows()]
-        self.assertIn("IT:HART:C3:DCC101", self.named(tb.master_beans(own, ALL_LENGTHS, ("2",)), ts.INTERNAL_TURNOUTS))
+        self.assertIn(
+            "IT:HART:C3:DCC101", self.named(tb.master_beans(own, ALL_LENGTHS, ("2",)), jmri_xml.INTERNAL_TURNOUTS)
+        )
 
     def test_a_turnout_with_no_switch_id_stops(self) -> None:
         bad = [dict(r, id="") if r["id"] == "switch:101" else r for r in main_rows()]
@@ -235,38 +239,38 @@ class ShapeByColumn(unittest.TestCase):
         beans = self.beans()
         self.assertEqual(
             "Main and upper level, internal",
-            self.named(beans, ts.INTERNAL_TURNOUTS)["IT:HART:C3:101"].findtext("comment"),
+            self.named(beans, jmri_xml.INTERNAL_TURNOUTS)["IT:HART:C3:101"].findtext("comment"),
         )
-        full = {tables.system_name(b): b for b in beans[ts.BLOCKS]}
+        full = {tables.system_name(b): b for b in beans[jmri_xml.BLOCKS]}
         self.assertEqual("Main and upper level, internal", full["IB:C3:0001"].findtext("comment"))  # not "Peninsula"
         self.assertEqual("Brick CP, Switch 1", full["IB:AUTO:0033"].findtext("comment"))  # wiring columns
         self.assertEqual("x", tb.row_comment(blank(layer="sensor", bean_comment="x", jmri_comment="y")))
 
     def test_a_block_gives_three_beans_and_a_part_its_blocks_sensor(self) -> None:
         beans = self.beans()
-        names = [tables.system_name(b) for b in beans[("blocks-names",) + ts.BLOCKS]]
+        names = [tables.system_name(b) for b in beans[("blocks-names",) + jmri_xml.BLOCKS]]
         self.assertIn("IB:C3:0001", names)
-        full = {tables.system_name(b): b for b in beans[ts.BLOCKS]}
+        full = {tables.system_name(b): b for b in beans[jmri_xml.BLOCKS]}
         self.assertEqual(
             ("254.0", "BS Switch 101"),
             (full["IB:C3:0075"].get("length"), full["IB:C3:0075"].findtext("occupancysensor")),
         )
-        lbs = {tables.system_name(b): b for b in beans[ts.LAYOUT_BLOCKS]}
+        lbs = {tables.system_name(b): b for b in beans[jmri_xml.LAYOUT_BLOCKS]}
         self.assertEqual("BS Switch 101", lbs["ILB1075"].get("occupancysensor"))
 
     def test_a_helix_block_is_staging_s_bean_on_the_main_or_upper_sensor(self) -> None:
         beans = self.beans()
-        full = [b for b in beans[ts.BLOCKS] if tables.user_name(b) == "Track Helix Outer"]
+        full = [b for b in beans[jmri_xml.BLOCKS] if tables.user_name(b) == "Track Helix Outer"]
         self.assertEqual(
             [("IB23", "BS Helix Outer")], [(tables.system_name(b), b.findtext("occupancysensor")) for b in full]
         )
         alone = tb.master_beans(rows() + [LOWER_LEVEL_HELIX] + main_rows(), ALL_LENGTHS, ("1",))  # lower level alone
-        full = [b for b in alone[ts.BLOCKS] if tables.user_name(b) == "Track Helix Outer"]
+        full = [b for b in alone[jmri_xml.BLOCKS] if tables.user_name(b) == "Track Helix Outer"]
         self.assertEqual([None], [b.find("occupancysensor") for b in full])
-        self.assertNotIn(startup_logixng.START_ACTIONS, alone)
+        self.assertNotIn(tb.START_ACTIONS, alone)
 
     def test_a_virtual_row_with_a_start_is_set_when_the_tables_load(self) -> None:
-        actions = self.beans()[startup_logixng.START_ACTIONS]
+        actions = self.beans()[tb.START_ACTIONS]
         got = [
             (a.tag, a.findtext("systemName"), a.findtext("namedBean/name"), a.findtext("state/enum")) for a in actions
         ]
@@ -381,28 +385,8 @@ class CommentOrder(unittest.TestCase):
 
 
 class MissingLogic(unittest.TestCase):
-    def test_head_masts_need_a_source_and_virtual_masts_a_mention(self) -> None:
-        root = tables.loads(STORE).root
-        self.assertEqual([], tables_sml.missing_logic(root))
-        box = root.find("signalmastlogics")
-        box.remove(box.find("signalmastlogic"))
-        self.assertEqual(["Mast 6LB", "Mast 4LA"], tables_sml.missing_logic(root))
-
     def test_the_committed_tables_miss_none(self) -> None:
-        self.assertEqual([], tables_sml.missing_logic(tables.read(paths.REPO_TABLES_XML)))
-
-
-class Order(unittest.TestCase):
-    def test_jmri_order(self) -> None:
-        self.assertEqual(
-            ["IH432", "IH9990", "IH:HART:C1:2L_Bottom", "IH:HART:C1:2L_Top", "IH:HART:C1:24L"],
-            ts.jmri_order(["IH:HART:C1:24L", "IH9990", "IH:HART:C1:2L_Top", "IH432", "IH:HART:C1:2L_Bottom"]),
-        )
-        self.assertEqual(
-            ["IS:SML_MODE", "IS:TRACK_POWER", "ISCLOCKRUNNING"],
-            ts.jmri_order(["ISCLOCKRUNNING", "IS:TRACK_POWER", "IS:SML_MODE"]),
-        )
-        self.assertEqual(["IB24", "IB:AUTO:0001"], ts.jmri_order(["IB:AUTO:0001", "IB24"]))
+        self.assertEqual([], jmri_sml.missing_logic(tables.read(paths.REPO_TABLES_XML)))
 
 
 if __name__ == "__main__":

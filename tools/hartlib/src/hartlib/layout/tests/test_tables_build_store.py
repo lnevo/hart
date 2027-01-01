@@ -18,9 +18,9 @@ from hartlib.layout import (  # noqa: E402
     tables,
     tables_build as tb,
     tables_normal,
-    tables_sections as ts,
     tables_sml,
 )
+from schematic import jmri_xml  # noqa: E402
 from tables_build_fixtures import STORE  # noqa: E402
 
 
@@ -39,55 +39,13 @@ class Discovered(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
 
-    def test_a_store_round_trips_through_the_file(self) -> None:
-        store = tables.loads(STORE).root
-        doc = tables_sml.discovered_from_store(store)
-        path = self.tmp / "d.xml"
-        self.assertTrue(tables_sml.write_discovered(doc, path))
-        self.assertFalse(tables_sml.write_discovered(doc, path))  # unchanged bytes: not written again
-        logics, props = tables_sml.read_discovered(path)
-        self.assertEqual(["Mast 6LB"], [x.get("source") for x in logics])
-        self.assertEqual(["Mast 6LB"], list(props))
-        target = tables.loads(STORE).root
-        for m in tables.masts(target):
-            p = m.find("properties")
-            if p is not None:
-                m.remove(p)
-        box = target.find("signalmastlogics")
-        box.remove(box.find("signalmastlogic"))
-        tables_sml.merge_discovered(target, logics, props)
-        mast = tables.masts(target)[0]
-        self.assertEqual(["systemName", "userName", "properties", "unlit"], [c.tag for c in tables.elements(mast)])
-        self.assertEqual(["logicDelay", "signalmastlogic"], [c.tag for c in tables.elements(box)])
-
-    def test_a_store_without_logic_stops(self) -> None:
-        root = tables.loads(STORE).root
-        box = root.find("signalmastlogics")
-        box.remove(box.find("signalmastlogic"))
-        with self.assertRaisesRegex(tb.TablesBuildError, "no Signal Mast Logic"):
-            tables_sml.discovered_from_store(root)
-
-    def test_logic_naming_a_mast_the_tables_lack_stops(self) -> None:
-        logics, props = tables_sml.read_discovered_root(tables_sml.discovered_from_store(tables.loads(STORE).root), "x")
-        target = tables.loads(STORE).root
-        box = target.find("signalmastlogics")
-        box.remove(box.find("signalmastlogic"))
-        sm = target.find("signalmasts")
-        sm.remove(sm.find("virtualsignalmast"))
-        with self.assertRaisesRegex(tb.TablesBuildError, "names masts the tables do not hold \\(Mast 4LA\\)"):
-            tables_sml.merge_discovered(target, logics, props)
-
-    def test_a_bad_discovered_file_stops(self) -> None:
-        for body, why in (
-            ("<other />", "not <discovered-sml>"),
-            ("<discovered-sml><signalmastlogic /></discovered-sml>", "source ''"),
-            ("<discovered-sml><x /></discovered-sml>", "neither signalmastlogic"),
-            ("<discovered-sml><mastproperties mast='M' /></discovered-sml>", "exactly one"),
-        ):
-            with self.subTest(why=why), self.assertRaisesRegex(tb.TablesBuildError, why):
-                tables_sml.read_discovered_root(ET.fromstring(body), "d.xml")
+    def test_a_discovered_file_that_is_missing_or_of_another_form_stops(self) -> None:
         with self.assertRaisesRegex(tb.TablesBuildError, "cannot read it"):
             tables_sml.read_discovered(self.tmp / "none.xml")
+        other = self.tmp / "other.xml"
+        other.write_text("<other />")
+        with self.assertRaisesRegex(tb.TablesBuildError, "other.xml: the root is <other>"):
+            tables_sml.read_discovered(other)
 
     def test_the_committed_file_names_only_masts_of_the_tables(self) -> None:
         logics, props = tables_sml.read_discovered()
@@ -98,52 +56,11 @@ class Discovered(unittest.TestCase):
         self.assertEqual(set(), (named | set(props)) - masts)
 
 
-SORTABLE = b"""<?xml version="1.0" encoding="UTF-8"?>
-<layout-config>
-  <sensors class="x">
-    <defaultInitialState>unknown</defaultInitialState>
-    <sensor><systemName>ISCLOCKRUNNING</systemName></sensor>
-    <sensor><systemName>IS:SML_MODE</systemName></sensor>
-    <sensor><systemName>IS:HART:C3:B:101</systemName></sensor>
-  </sensors>
-  <blocks class="y">
-    <defaultspeed>Normal</defaultspeed>
-    <block systemName="IB:AUTO:0001"><systemName>IB:AUTO:0001</systemName></block>
-    <block systemName="IB24"><systemName>IB24</systemName></block>
-    <block systemName="IB:AUTO:0001" length="1.0"><systemName>IB:AUTO:0001</systemName><permissive>no</permissive></block>
-    <block systemName="IB24" length="2.0"><systemName>IB24</systemName><permissive>no</permissive>
-      <path block="IB:AUTO:0001" /></block>
-  </blocks>
-  <LogixNGs>
-    <Thread><id>0</id></Thread>
-    <LogixNG><systemName>IQ:AUTO:0001</systemName></LogixNG>
-    <LogixNG><systemName>IQ$HART:C3:X</systemName></LogixNG>
-    <InitializationTable />
-  </LogixNGs>
-</layout-config>
-"""
-
-
 class StoreOrder(unittest.TestCase):
-    def test_beans_take_jmri_order_and_settings_stay(self) -> None:
-        root = tables.loads(SORTABLE).root
-        ts.jmri_sort(root)
-        internal = root.find("sensors")
-        self.assertEqual(
-            ["defaultInitialState", "IS:HART:C3:B:101", "IS:SML_MODE", "ISCLOCKRUNNING"],
-            [tables.system_name(e) or e.tag for e in tables.elements(internal)],
-        )
-        blocks = [(tables.system_name(e), bool(e.get("length"))) for e in root.find("blocks").findall("block")]
-        self.assertEqual([("IB24", False), ("IB:AUTO:0001", False), ("IB24", True), ("IB:AUTO:0001", True)], blocks)
-        self.assertEqual(
-            ["Thread", "IQ$HART:C3:X", "IQ:AUTO:0001", "InitializationTable"],
-            [tables.system_name(e) or e.tag for e in tables.elements(root.find("LogixNGs"))],
-        )
-
     def test_the_generated_file_is_in_store_order(self) -> None:
         doc = tables.loads(paths.REPO_TABLES_XML.read_bytes())
-        ts.jmri_sort(doc.root)
-        tb.finish(doc.root)
+        jmri_xml.jmri_sort(doc.root)
+        jmri_xml.finish(doc.root)
         self.assertEqual(paths.REPO_TABLES_XML.read_bytes(), doc.tobytes())
 
 
@@ -158,7 +75,7 @@ class RoundTrip(unittest.TestCase):
             ET.SubElement(b, "path", block="IB1")
         ET.SubElement(root, "filehistory")
         root.append(ET.Comment("Written by JMRI version 5.16"))
-        tb.finish(root)
+        jmri_xml.finish(root)
         return doc.tobytes()
 
     def test_a_store_of_the_generated_file_normalises_to_its_bytes(self) -> None:
@@ -261,7 +178,7 @@ class Envelope(unittest.TestCase):
 
     def test_the_generated_file_has_the_fixed_envelope(self) -> None:
         doc = tables.load(paths.REPO_TABLES_XML)
-        self.assertEqual((tables_normal.PROLOG, tables_normal.EPILOG), (doc.prolog, doc.epilog))
+        self.assertEqual((jmri_xml.PROLOG, jmri_xml.EPILOG), (doc.prolog, doc.epilog))
         self.assertEqual([], tables_normal.envelope_items(doc.root))
 
 

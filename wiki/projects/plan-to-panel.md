@@ -1,6 +1,6 @@
 # From a track plan to JMRI and CATS
 
-Status: active (2026-12-31): stage 1 is done: the track, route and block rules are in the plugin. In stage 2 the signal rules are there too and follow the agreed standard, and the plugin proposes the main line and the interlockings. CSX-1998 has been tried on a copy of HART's panel; the tables are next.
+Status: active (2026-12-31): stage 1 is done: the track, route and block rules are in the plugin. In stage 2 the signal rules are there too and follow the agreed standard, and the plugin proposes the main line and the interlockings. CSX-1998 has been tried on a copy of HART's panel. Stage 3 has begun: the form of the JMRI tables file is in the plugin.
 
 Goal: Someone with an AnyRail plan can build working JMRI tables, a Layout Editor panel and a CATS panel with the public plugin, as HART does. Today the plugin draws the panels, but its Layout Editor file holds no blocks, turnouts, sensors or masts, because the code that makes them is only in HART.
 
@@ -29,15 +29,17 @@ Paths are in `jmri/build/schematic/` unless given. "Tied by" is what has to be c
 |-------|-------|---------|
 | Done: tracks, routes, block rules | `plan_tracks.py`, `mast_routes.py`, `block_layer.py`, `block_pieces.py` and `block_overrides.py`, now in the plugin's `schematic/` | HART keeps `plan_bands.py` and `block_override_rows.py`, which read its files |
 | Done: signal rules, and which way each switch faces | `mast_rule.py`, `mast_plan.py` and `direction_breaks.py`, now in the plugin's `schematic/` | HART keeps `mast_inputs.py` (the length that holds a train, line codes, hidden mast names), `plan_directions.py` (reads its breaks and plans) and `virtual_mast_names.py` (the hidden masts' system names) |
-| A switch's own ID in a `.any` file | `plan_switches.py` | `le_common` only |
-| Order and form of a JMRI tables file | `tables_sections.py`, `tables_normal.py` in `hartlib.layout` | Little; to confirm |
-| Turnout, sensor, block and mast beans | Part of `tables_build.py` in `hartlib.layout` | Mixed with the device master and its comments; needs a split |
-| Mast slot checks | `le_checks.py` | `level_masts` |
-| Signal Mast Logic discovery in JMRI | `discover_sml.py`, part of `run_sml_discover.sh` in `jmri/layouts/hart/scripts/` | HART's profile and host scripts |
+| Done: order and form of a JMRI tables file | `tables_sections.py` and the envelope constants of `tables_normal.py` in `hartlib.layout`, now in the plugin's `schematic/jmri_xml.py` | HART keeps `SECTIONS`, the sections of its MQTT and LCC connections, and their prefixes |
+| Done: turnout, sensor, block and mast beans, and the startup LogixNG | The bean writers of `tables_build.py`, and `startup_logixng.py`, in the same file | HART keeps what reads the device master, and the LogixNG's names (`level_devices.CLEAR_*`) |
+| Done: discovered Signal Mast Logic taken from a Store, merged, and its gaps found | `tables_sml.py` in `hartlib.layout`, now in the plugin's `schematic/jmri_sml.py` | HART keeps the discovered file's place and the Digicon boot rule |
+| Done: the check that the names a panel uses are beans | Part of `le_tables.py`, now `jmri_xml.unbound` | HART keeps its block numbering, the yard ladder, and the check that the lower level draws only its own blocks |
+| Job 2: mast slot checks | `check_masts` and `check_unplaced` in `le_checks.py` | `level_masts` |
+| Job 2: CATS shapes | `split_system_name`, `turnout_routes` and `occupancy_spec` in `cats_panel_shapes.py`, the stock templates by mast type in `cats_panel_facts.py`, the closed and thrown leg in `cats_panel.py` | HART's desk facts |
+| Job 2: Signal Mast Logic discovery in JMRI | `discover_sml.py` in `jmri/layouts/hart/scripts/` | HART's profile and host scripts, which stay |
 
-**Stays in HART:** the LCOS nodes, wiring and Digicon heads, the device master and its permanent numbers, the swap of virtual devices for physical ones, the Store split, approvals, publishing and deploys.
+**Stays in HART:** the rest of `tables_normal.py` (it compares a Store for the Store split), `plan_switches.py`, `run_sml_discover.sh`, nearly all of `cats_panel*.py` and `le_names.py`, the LCOS nodes, wiring and Digicon heads, the device master and its permanent numbers, the swap of virtual devices for physical ones, the Store split, approvals, publishing and deploys.
 
-**To settle before stage 3:** the CATS bindings (`cats_panel*.py`), and the parts of `le_names.py` and `le_tables.py` that any railroad needs.
+**Settled before stage 3** (2027-01-01): what is general in the CATS bindings and in `le_tables.py` is listed in the table. Nothing in `le_names.py` moves.
 
 ## Signal placement
 
@@ -184,10 +186,18 @@ Answers go in plain files the owner can edit and keep in git.
 | 1 | Tracks, bands, routes and block rules | HART builds its blocks with the plugin's code and its own copy is gone |
 | 2 | Signal rules, and the proposed main line and interlockings | The same for masts. The proposals are compared with HART's lists, and each difference is an override |
 | 3 | The JMRI tables: turnouts, sensors, blocks, masts and discovery; the general part of the CATS bindings | The same for tables. The made-up example also loads in JMRI and CATS |
+| 4 | A plan swap as one command, and the plan version in one place (owner, 2027-01-01) | See [below](#stage-4-a-plan-swap-as-one-command) |
 
 Every stage: HART's panels do not change, and no rule exists in both places. A plugin file over 800 lines (`le.py`, `le_labels.py`, `draw.py`, `le_band.py`) is split when a stage works in it, not before.
 
 Changes to the signal code get an independent review. Plugin changes go in the plugin's own public repository, with no HART detail.
+
+## Stage 4: a plan swap as one command
+
+Owner, 2027-01-01: add it as the next stage. It starts after stage 3; its design is still to be agreed with the owner.
+
+1. **One command.** It takes the `.any` file and its version, does steps 1 and 2 of [A new plan](../pipelines/schematic-panels.md#a-new-plan), runs `make panels`, and lists only the hand edits and the owner's approvals that are left. Approvals stay with the owner. Try it on a plan that moves switches or stations; 5.6L, a small change, took an agent about 5 minutes by the written steps.
+2. **The plan version in one place.** The change to 5.6K (#3768) touched 58 files. Some were drawing changes; others may only name the version. First find out which. History keeps its old version names.
 
 ## Later: blocks defined in the AnyRail file
 
@@ -210,4 +220,10 @@ Stage 2, by the standard above, in this order:
 3. Done (#3868, plugin #123): the main line and the interlockings are proposed from the plan and compared with HART's lists (above).
 4. Done: CSX-1998 tried on a copy of HART's panel, and the questions on milepost numbers and opposing trains answered (above). One open point is left, on `no_train`.
 
-For the worker: HART's facts reach the mast rules as `mast_rule.Rules` and `mast_plan.Naming`. `LOOP_HALF` is in `schematic.block_layer`, `TAU` in `schematic.core`, and `layer(posts=...)` takes the masts that decide a short link's block. Commit the plugin pin before running the tests: some refuse to run while the submodule is off its pin.
+Stage 3, in three jobs, each with an independent review:
+
+1. Done: the form of a JMRI tables file, the bean writers, the startup LogixNG and the discovered Signal Mast Logic are in the plugin, with HART's tables unchanged.
+2. The mast check (`check_masts`, `check_unplaced`), the CATS shapes and `discover_sml.py`.
+3. The plugin writes its own tables and CATS bindings for its example from the plan overrides, with internal devices by default, and the example is loaded in JMRI and CATS. This is split into smaller jobs, each kept under about 200,000 tokens of context. The signal system is the plugin user's choice, held as data.
+
+For the worker: HART's facts reach the mast rules as `mast_rule.Rules` and `mast_plan.Naming`. `LOOP_HALF` is in `schematic.block_layer`, `TAU` in `schematic.core`, and `layer(posts=...)` takes the masts that decide a short link's block. `hartlib.layout.schematic_plugin` puts the plugin on the path, for hartlib's modules and for `publish_draft.py`. Commit the plugin pin before running the tests: some refuse to run while the submodule is off its pin.

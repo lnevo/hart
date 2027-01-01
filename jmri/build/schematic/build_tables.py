@@ -57,10 +57,12 @@ hartlib.root.use("jmri/build/schematic")
 import build_layout_le as ble  # noqa: E402  the Layout Editor build (and hartlib on the path)
 import band_panels  # noqa: E402  the band panels copied from the built panel
 import publish_draft as pd  # noqa: E402  the plugin's cache
+from schematic import jmri_sml, jmri_xml  # noqa: E402
+from schematic.core import SchematicError  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
-from hartlib.layout import tables, tables_normal, tables_sections, tables_sml  # noqa: E402
+from hartlib.layout import tables, tables_normal, tables_sml  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402
 
 OUT = paths.REPO_TABLES_XML
@@ -70,20 +72,26 @@ EXIT_NO_PLUGIN = 3  # the plugin is missing or off its pin: the deploy names the
 def generate(discovered: tuple | None = None, with_logic: bool = True) -> tuple[bytes, dict]:
     """(tables bytes, counts) from the sources (module text). `discovered`: (logics, properties) to use in place of
     the discovered file's. `with_logic` False: the discovery base, with no Signal Mast Logic and no mast properties
-    (the discovered file is not read). tb.TablesBuildError or ble.BuildError on anything that stops it."""
+    (the discovered file is not read). tb.TablesBuildError, ble.BuildError or the plugin's SchematicError on anything
+    that stops it."""
     data, P, _names, bands = ble.build(as_live=True)
     doc = tables.loads(data)
     root = doc.root
-    if doc.prolog != tables_normal.PROLOG or doc.epilog != tables_normal.EPILOG:
+    if doc.prolog != jmri_xml.PROLOG or doc.epilog != jmri_xml.EPILOG:
         raise tb.TablesBuildError("the Layout Editor build changed the envelope")
     band_panels.add(root, P, bands, ble.plugin()[1].CHROME)
     if with_logic:
         logics, props = discovered if discovered is not None else tables_sml.read_discovered(tables_sml.DISCOVERED)
     else:
         logics, props = [], {}
-    tables_sml.merge_discovered(root, logics, props)
+    try:
+        jmri_sml.merge_discovered(root, logics, props)
+    except SchematicError as exc:
+        raise tb.TablesBuildError(
+            f"{core_paths.rel(tables_sml.DISCOVERED)}: {exc} (jmri/layouts/hart/scripts/run_sml_discover.sh)"
+        ) from exc
     if with_logic:
-        gaps = tables_sml.missing_logic(root)
+        gaps = jmri_sml.missing_logic(root)
         if gaps:
             raise tb.TablesBuildError(
                 f"{len(gaps)} mast(s) with no discovered logic they need ({', '.join(gaps)}): "
@@ -91,8 +99,8 @@ def generate(discovered: tuple | None = None, with_logic: bool = True) -> tuple[
             )
     digicon = tables_sml.digicon_masts(root)
     flipped, already = tables_sml.disable_digicon(root, digicon)
-    tables_sections.jmri_sort(root)  # the order a Store writes (ADR-029 gate 2)
-    tb.finish(root)
+    jmri_xml.jmri_sort(root)  # the order a Store writes (ADR-029 gate 2)
+    jmri_xml.finish(root)
     check(root)
     out = doc.tobytes()
     if tables.loads(out).tobytes() != out:
@@ -207,7 +215,7 @@ def check(root) -> None:
     held = tables_normal.envelope_items(root)
     if held:
         raise tb.TablesBuildError(f"the output holds {', '.join(held)}")
-    tb.check_names(root)
+    jmri_xml.check_names(root)
     names = {tables.system_name(el) for sec in tables.elements(root) for el in tables.elements(sec)}
     want = {tb.bean_name(r.cells()) for r in devices.load() if r.level and r.assignment != "none"}
     lost = sorted(want - names)
@@ -261,12 +269,12 @@ def main(argv=None) -> int:
         try:
             discovered = new_doc = None
             if args.discovered_from:
-                new_doc = tables_sml.discovered_from_store(tables.load(args.discovered_from).root)
-                discovered = tables_sml.read_discovered_root(new_doc, str(args.discovered_from))
+                new_doc = jmri_sml.discovered_from_store(tables.load(args.discovered_from).root)
+                discovered = jmri_sml.read_discovered(new_doc, str(args.discovered_from))
             data, counts = generate(discovered, with_logic=not (args.discovery_base or args.base_hash))
             hide_now = band_panels.HIDE_SCRIPT.read_text(encoding="ascii")
             hide = band_panels.hide_script_text(hide_now)
-        except (tb.TablesBuildError, ble.BuildError, devices.DevicesError) as exc:
+        except (tb.TablesBuildError, SchematicError, ble.BuildError, devices.DevicesError) as exc:
             print(f"build_tables.py: {exc}", file=sys.stderr)
             return 2
         except OSError as exc:

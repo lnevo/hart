@@ -1,7 +1,8 @@
 """The main and upper virtual turnouts' startup positions: build_device_map.startup_thrown picks the switches whose main
 route runs through the diverging leg (written as the turnout rows' start, naming-layers step 9),
-hartlib.layout.tables_build.start_actions and hartlib.layout.startup_logixng.start_logixng write an ActionTurnout per turnout into
-the startup LogixNG (naming-layers step 11), and hartlib.layout.level_devices reads them back and refuses anything else."""
+hartlib.layout.tables_build.start_actions and the plugin's schematic.jmri_xml.start_logixng write an ActionTurnout per
+turnout into the startup LogixNG (naming-layers step 11), and hartlib.layout.level_devices reads them back and refuses
+anything else."""
 
 from __future__ import annotations
 
@@ -18,9 +19,9 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import level_devices as L  # noqa: E402
-from hartlib.layout import startup_logixng  # noqa: E402
-from hartlib.layout import tables_sections, tables_build as tb  # noqa: E402
+from hartlib.layout import tables_build as tb  # noqa: E402  (and the plugin on the path)
 from plugin_needed import skip_or_fail  # noqa: E402
+from schematic import jmri_xml  # noqa: E402
 
 BLOCKS = ["107-109", "OS225a"]
 SENSORS = [L.SENSOR_PREFIX + b for b in BLOCKS]
@@ -28,7 +29,7 @@ SENSORS = [L.SENSOR_PREFIX + b for b in BLOCKS]
 
 def tables_root() -> ET.Element:
     root = ET.Element("layout-config")
-    for tag, cls in (tables_sections.LOGIXNGS, tables_sections.CONDITIONALNGS, tables_sections.DIGITAL_ACTIONS):
+    for tag, cls in (jmri_xml.LOGIXNGS, jmri_xml.CONDITIONALNGS, jmri_xml.DIGITAL_ACTIONS):
         ET.SubElement(root, tag, {"class": cls})
     return root
 
@@ -55,8 +56,8 @@ def actions(turnouts: dict[str, str]) -> list[ET.Element]:
 class StartupActions(unittest.TestCase):
     def test_round_trip(self):
         root = tables_root()
-        startup_logixng.start_logixng(
-            root, actions({L.TURNOUT_PREFIX + "109": "closed", L.TURNOUT_PREFIX + "227": "thrown"})
+        jmri_xml.start_logixng(
+            root, actions({L.TURNOUT_PREFIX + "109": "closed", L.TURNOUT_PREFIX + "227": "thrown"}), tb.STARTUP
         )
         self.assertEqual(
             L.turnout_states(root), {L.TURNOUT_PREFIX + "109": "Closed", L.TURNOUT_PREFIX + "227": "Thrown"}
@@ -72,19 +73,10 @@ class StartupActions(unittest.TestCase):
         with self.assertRaisesRegex(tb.TablesBuildError, "only a virtual detector or turnout"):
             tb.start_actions([dict(row("turnout", "M2T408", "closed"), assignment="field")])
 
-    def test_the_frame_stops_on_a_template_with_no_logixng_section_or_its_names(self):
-        root = ET.Element("layout-config")
-        with self.assertRaisesRegex(tb.TablesBuildError, "no LogixNGs, LogixNGConditionalNGs"):
-            startup_logixng.start_logixng(root, actions({}))
-        root = tables_root()
-        startup_logixng.start_logixng(root, actions({}))
-        with self.assertRaisesRegex(tb.TablesBuildError, "holds the startup LogixNG's names"):
-            startup_logixng.start_logixng(root, actions({}))
-
     def test_a_toggle_or_a_field_turnout_is_refused_on_read(self):
         for turnout, state in ((L.TURNOUT_PREFIX + "109", "Toggle"), ("MT408", "Closed")):
             root = tables_root()
-            startup_logixng.start_logixng(root, actions({L.TURNOUT_PREFIX + "109": "closed"}))
+            jmri_xml.start_logixng(root, actions({L.TURNOUT_PREFIX + "109": "closed"}), tb.STARTUP)
             act = next(a for a in root.find("LogixNGDigitalActions") if a.tag == "ActionTurnout")
             act.find("namedBean/name").text = turnout
             act.find("state/enum").text = state

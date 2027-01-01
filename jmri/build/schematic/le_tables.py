@@ -23,7 +23,8 @@ from hartlib.layout import block_numbering  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
-from hartlib.layout import tables_build as tb  # noqa: E402  a row's bean name
+from hartlib.layout import tables_build as tb  # noqa: E402  a row's bean name (and the plugin on the path)
+from schematic import jmri_xml  # noqa: E402
 from hartlib.layout import level_devices  # noqa: E402  the startup LogixNG's names
 from hartlib.layout.levels import MAIN_UPPER  # noqa: E402
 from hartlib.layout.railroad_facts import MasterRow  # noqa: E402
@@ -244,26 +245,6 @@ def stale_block_beans(path: Path = DEVICE_MAP, numbering_path: Path = NUMBERING)
     ]
 
 
-def band_blocks(nm: BandNames) -> set[str]:
-    """Every block one band's names (`nm`: the plugin's names of a band) give its track: its OS blocks, a double
-    crossover's corner blocks and each track's blocks."""
-    return (
-        set(nm["os"].values())
-        | {b for v in nm.get("xover_blocks", {}).values() for b in v.values()}
-        | {b for v in nm["blocks"].values() for b in v}
-    )
-
-
-def bean_names(root: ET.Element) -> dict[str, set[str]]:
-    """{turnouts, blocks, masts}: the names a panel can bind in tables `root` (a turnout's system or user name, a
-    layout block's user name, a mast's system or user name)."""
-    return dict(
-        turnouts=set(tables.by_any_name(tables.turnouts(root))),
-        blocks={tables.user_name(b) for b in tables.layout_blocks(root)},
-        masts=set(tables.mast_system_names(root)),
-    )
-
-
 def drawn_blocks(P: DrawnPanel, bands: set[int]) -> set[str]:
     """The blocks the plugin drew on `bands` (band indexes): its track segments' and turnouts' legs'."""
     return {s["block"] for s in P.segments if s.get("band") in bands and s.get("block")} | {
@@ -280,7 +261,7 @@ def check_level_blocks(
     (a stale row: numbered_blocks), each has its device-master row's jmri_name and layout_block, current with the
     numbering (level_block_beans), and each block bean of tables `root` is bound to an occupancy sensor (its detector
     row's, or its OS block's for a part). BuildError names them."""
-    lower_level_blocks = {b for k in lower_level_keys for b in band_blocks(names[k])}
+    lower_level_blocks = {b for k in lower_level_keys for b in jmri_xml.band_blocks(names[k])}
     drawn = {b for b in P.blocks if b not in lower_level_blocks}
     retired = set(numbering().retired)
     if drawn & retired:
@@ -313,30 +294,17 @@ def check_bound(
 ) -> None:
     """One check for every level, on the tables the panel is drawn on (`root`: the base, which holds every level's
     beans, base_name names it): each turnout, block and mast a band's names bind (`names`: {band key: names}) is a
-    bean of `root`; the lower level bands (`lower_level_keys`, band indexes `lower_level_ix`: their names are the lower
-    level device map's) draw only blocks their names hold; and each block the panel draws (P.blocks) is a bean of
-    `root`. BuildError names each by band."""
+    bean of `root`, and so is each block the panel draws (schematic.jmri_xml.unbound); the lower level bands
+    (`lower_level_keys`, band indexes `lower_level_ix`: their names are the lower level device map's) draw only blocks
+    their names hold. BuildError names each by band."""
     if lower_level_keys - set(names):
         raise BuildError(
             f"the lower level bands {sorted(lower_level_keys - set(names))} are not among the bands named {sorted(names)}"
         )
-    have = bean_names(root)
-    bad = []
-    for key, nm in names.items():
-        lost = [
-            f"turnouts {sorted(t for t in set(nm['turnouts'].values()) if t not in have['turnouts'])}",
-            f"blocks {sorted(b for b in band_blocks(nm) if b not in have['blocks'])}",
-            f"masts {sorted(m['mast'] for m in nm.get('masts', []) if m['mast'] not in have['masts'])}",
-        ]
-        lost = [x for x in lost if not x.endswith(" []")]
-        if lost:
-            bad.append(f"{key}: {', '.join(lost)}")
-    own = {b for k in lower_level_keys for b in band_blocks(names[k])}
+    bad = jmri_xml.unbound(root, names, P.blocks)
+    own = {b for k in lower_level_keys for b in jmri_xml.band_blocks(names[k])}
     stray = sorted(drawn_blocks(P, lower_level_ix) - own)
     if stray:
         bad.append(f"{', '.join(sorted(lower_level_keys))} draws blocks its names do not hold: {stray}")
-    drawn = sorted(set(P.blocks) - have["blocks"])
-    if drawn:
-        bad.append(f"the panel draws blocks {drawn}")
     if bad:
         raise BuildError(f"names the panel binds that are no bean of {base_name}: " + "; ".join(bad))

@@ -11,17 +11,18 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.layout import tables, tables_normal, tables_sections  # noqa: E402
+from hartlib.layout import tables, tables_sections  # noqa: E402
 from hartlib.layout import store_plan as sp  # noqa: E402
 from hartlib.layout import store_split as ss  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402
+from schematic import jmri_xml  # noqa: E402
 from store_split_fixtures import bean, doc, kinds, plan  # noqa: E402
 
 
 class NewTemplate(unittest.TestCase):
     def tdoc(self) -> tables.Tables:
         root = doc(template=True)
-        return tables.Tables(root=root, prolog=tables_normal.PROLOG, epilog=tables_normal.EPILOG)
+        return tables.Tables(root=root, prolog=jmri_xml.PROLOG, epilog=jmri_xml.EPILOG)
 
     def test_changes_land_in_place(self) -> None:
         routes = (
@@ -71,12 +72,12 @@ class ReadTemplate(unittest.TestCase):
             p = Path(d) / "t.xml"
             root = copy.deepcopy(base.root)
             routes = ET.SubElement(root, "routes", {"class": "jmri.managers.configurexml.DefaultRouteManagerXml"})
-            tb.finish(root)
+            jmri_xml.finish(root)
             p.write_bytes(tables.Tables(root=root, prolog=base.prolog, epilog=base.epilog).tobytes())
             tb.read_template(p)
             root.remove(routes)
             root.append(copy.deepcopy(root.find("memories")))
-            tb.finish(root)
+            jmri_xml.finish(root)
             p.write_bytes(tables.Tables(root=root, prolog=base.prolog, epilog=base.epilog).tobytes())
             with self.assertRaises(tb.TablesBuildError):
                 tb.read_template(p)
@@ -89,7 +90,7 @@ def with_version(root: ET.Element, major: str, minor: str = "16") -> ET.Element:
         sec.remove(kid)
     for tag, text in (("major", major), ("minor", minor), ("test", "0")):
         ET.SubElement(sec, tag).text = text
-    tb.finish(root)
+    jmri_xml.finish(root)
     return root
 
 
@@ -103,7 +104,7 @@ def with_threads(root: ET.Element, *names: str) -> ET.Element:
         t = ET.SubElement(sec, "Thread")
         ET.SubElement(t, "id").text = name[0]  # a thread keeps its id when others come and go
         ET.SubElement(t, "name").text = name
-    tb.finish(root)
+    jmri_xml.finish(root)
     return root
 
 

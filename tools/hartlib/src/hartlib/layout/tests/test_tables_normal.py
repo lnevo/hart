@@ -12,7 +12,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables, tables_normal as tn  # noqa: E402
-from hartlib.layout.tables_sections import finish  # noqa: E402
+from schematic.jmri_xml import finish  # noqa: E402
 from xml_need import need  # noqa: E402
 
 

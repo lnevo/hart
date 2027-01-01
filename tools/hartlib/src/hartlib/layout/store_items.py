@@ -10,6 +10,8 @@ from collections.abc import Iterable, Mapping
 
 from . import devices, level_devices
 from . import parked
+from . import schematic_plugin  # noqa: F401  puts the plugin on the path
+from schematic import jmri_xml
 from . import tables, tables_normal, tables_sections
 from ..core.errors import HartlibError
 from .store_keys import (
@@ -105,13 +107,13 @@ def repeated_settings(*roots: ET.Element | None) -> frozenset[tuple]:
         if root is None:
             continue
         for sec in tables.elements(root):
-            if sec.tag == PANEL or tables_sections.section_key(sec) not in KNOWN_SECTIONS:
+            if sec.tag == PANEL or jmri_xml.section_key(sec) not in KNOWN_SECTIONS:
                 continue
             here: dict[str, list[ET.Element]] = {}
             for el in _settings(sec):
                 here.setdefault(el.tag, []).append(el)
             for tag, els in here.items():
-                copies.setdefault((tables_sections.section_key(sec), tag), []).append(els)
+                copies.setdefault((jmri_xml.section_key(sec), tag), []).append(els)
     out = set()
     for (sk, tag), groups in copies.items():
         if max(len(g) for g in groups) < 2:
@@ -159,7 +161,7 @@ def index(root: ET.Element, what: str, by_content: frozenset[tuple] = frozenset(
         if sec.tag == PANEL:
             put(PanelKey("panel", sec.get("name") or ""), sec)
             continue
-        sk = tables_sections.section_key(sec)
+        sk = jmri_xml.section_key(sec)
         if sk not in KNOWN_SECTIONS:
             put(SectionKey("section", *sk), sec)
             continue
@@ -169,7 +171,7 @@ def index(root: ET.Element, what: str, by_content: frozenset[tuple] = frozenset(
             if el.tag == LOGIC:
                 put(LogicKey("logic", el.get("source") or tables.text(el, "sourceSignalMast")), el)
             elif name:
-                put(BeanKey("bean", sk, el.tag, tables_sections.sort_group(el), name), el)
+                put(BeanKey("bean", sk, el.tag, jmri_xml.sort_group(el), name), el)
         for key, el in _setting_keys(sec, sk, by_content):
             put(key, el)
     return out
@@ -181,7 +183,7 @@ def index_section(sec: ET.Element, sk: SecKey, by_content: frozenset[tuple] = fr
     for el in tables.elements(sec):
         name = tables.system_name(el)
         if name:
-            out[BeanKey("bean", sk, el.tag, tables_sections.sort_group(el), name)] = el
+            out[BeanKey("bean", sk, el.tag, jmri_xml.sort_group(el), name)] = el
     out.update(_setting_keys(sec, sk, by_content))
     return out
 

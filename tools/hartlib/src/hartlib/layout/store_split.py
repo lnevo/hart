@@ -54,7 +54,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from . import devices
-from . import tables, tables_sections
+from . import schematic_plugin  # noqa: F401  puts the plugin on the path
+from schematic import jmri_xml
+from . import tables
 from .store_items import LOGIC, PANEL, SplitError, index, index_section, label, normalised, value  # noqa: F401
 from .store_keys import (  # noqa: F401
     BY_CONTENT,
@@ -200,13 +202,13 @@ def new_template(
             sec.attrib.update(keep)
             continue
         _put_item(sec, item, by_content)
-    tables_sections.jmri_sort(root)
-    tables_sections.finish(root)
+    jmri_xml.jmri_sort(root)
+    jmri_xml.finish(root)
     return doc
 
 
 def _sections(root: ET.Element) -> dict[SecKey, ET.Element]:
-    return {tables_sections.section_key(s): s for s in tables.elements(root) if s.tag != PANEL}
+    return {jmri_xml.section_key(s): s for s in tables.elements(root) if s.tag != PANEL}
 
 
 def _put_section(root: ET.Element, store_top: list[ET.Element], key: SectionKey, s: ET.Element | None) -> None:
@@ -361,7 +363,7 @@ def show(i: Item) -> list[str]:
         if el is None:
             return []
         c = copy.deepcopy(el)
-        tables_sections.finish(c)
+        jmri_xml.finish(c)
         return ET.tostring(c, encoding="unicode").splitlines()
 
     before = i.repo if i.repo is not None else i.base
