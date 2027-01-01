@@ -35,9 +35,10 @@ LEAN = {
 # why: the names of Agent experience's nightly numbers, scored or not; a missing one shows as not measured
 AX = {
     "helpers_finished_share": "Helpers that finish",
-    "named_agent_launch_share": "Launches with a named agent, review forks left out",
-    "helper_launches": "Helper launches, review forks left out",
+    "named_agent_launch_share": "Launches with a named agent, review forks and web page readers left out",
+    "helper_launches": "Helper launches, review forks and web page readers left out",
     "review_fork_launches": "Code review forks",
+    "web_reader_launches": "Web page readers",
     "sessions_context_full_share": "Sessions whose context reached 85%",
     "engineers_context_full_share": "Cloud and Windows Engineers at 85% context or more, last reading",
     "ready_own_steps_pass_share": "make ready runs not stopped by the tool itself",
