@@ -54,6 +54,7 @@ Push 1 is live (#3782, #3786): the main pages, Home 2, Plants and Railroads, the
 
 1. The owner looks at the pages that went live unseen.
 2. Small ones left from the review: Back closes the picture viewer on Photos; credits in the phone's list view on Photos; a wide drawing cannot be enlarged on a phone; the green benchwork bar's small touch targets.
+3. STS customers (owner, 21:52): eight changes are in the masters and on the Mac's STS. At the next ops session setup the owner looks at them there. Then, with the owner's yes: back up the Pi, rename on the live STS in place (a retire is refused while cars stand there), take the snapshot and land the PR. It stays a draft until then, or the site runs ahead of STS. The script is in Railroad org/jobs/sts-customers.
 
 ## Known
 
