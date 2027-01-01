@@ -52,7 +52,6 @@ JMRI Start Up scripts (profile PerformScript):
   (unhold_signal_masts.py retired: Held belongs to CATS CTC — hold at
    load, unhold when a route is lined; masts boot Unheld anyway)
   (refreshed by sync_hart_package.sh --pi)
-  One-shot SML Discover (PanelPro, then Store): discover_sml.py
 
 Do NOT run PanelPro and CATS at the same time on this profile.
 PanelPro AutoIdentify desktop icon launches PanelPro by itself (not autostarted at login).

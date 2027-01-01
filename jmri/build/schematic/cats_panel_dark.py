@@ -13,8 +13,8 @@ from cats_panel_shapes import (
     block_entry,
     level_band,
     level_bands,
-    occupancy_spec,
 )
+from schematic.cats_devices import occupancy_spec
 from cats_panel_bound import Bands, BlockBinding, BlockKey, IoSpec
 from cats_panel_naming import (
     _band_of,

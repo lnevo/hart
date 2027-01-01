@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# One-shot PanelPro SML Discover on this checkout's tables.xml, Store to a temporary file, then quit.
+# One-shot PanelPro SML Discover on this checkout's tables.xml, Store to a temporary file, then quit. What runs
+# inside PanelPro is the schematic plugin's jython/discover_sml.py.
 # The Store's Signal Mast Logic and mast properties go to jmri/layouts/hart/data/schematic/discovered_sml.xml
 # (the one writer of that file) and jmri/build/schematic/build_tables.py writes tables.xml from it (ADR-029:
 # tables.xml is an output; the Store itself is never kept). Discovery runs from an empty list: the
@@ -15,7 +16,7 @@ source "$ROOT/tools/hosts/profile_tables_guard.sh"
 source "$ROOT/tools/hosts/panelpro_session.sh"
 refuse_hart_tables "run PanelPro on tables.xml"
 pp_profile
-SCRIPT="$ROOT/jmri/layouts/hart/scripts/discover_sml.py"
+SCRIPT="$ROOT/external/model-railroad-skills/plugins/schematic-maps/jython/discover_sml.py"
 MARKER="${HART_SML_DISCOVER_MARKER:-/tmp/hart_sml_discover.done}"
 LOG="${HART_SML_DISCOVER_LOG:-/tmp/hart_sml_discover_panelpro.log}"
 
@@ -47,17 +48,17 @@ rm -f "$MARKER"
 STORED="$(mktemp "${TMPDIR:-/tmp}/hart_sml_discover.XXXXXX")"
 PP_TMP_FILES+=("$STORED")
 
-export HART_SML_DISCOVER_STORE=1
-export HART_SML_DISCOVER_EXIT=1
-export HART_SML_DISCOVER_MARKER="$MARKER"
-export HART_SML_DISCOVER_FILE="$STORED"
-export HART_SML_DISCOVER_WAIT="${HART_SML_DISCOVER_WAIT:-180}"
+export SML_DISCOVER_STORE=1
+export SML_DISCOVER_EXIT=1
+export SML_DISCOVER_MARKER="$MARKER"
+export SML_DISCOVER_FILE="$STORED"
+export SML_DISCOVER_WAIT="${HART_SML_DISCOVER_WAIT:-180}"
 
 echo "Launching PanelPro for SML Discover (MQTT to the Pi broker)..."
 pp_launch "$LOG"
 
 rc=0
-pp_wait_marker "$MARKER" "${HART_PANELPRO_TIMEOUT:-$((HART_SML_DISCOVER_WAIT + 60))}" 2 || rc=$?
+pp_wait_marker "$MARKER" "${HART_PANELPRO_TIMEOUT:-$((SML_DISCOVER_WAIT + 60))}" 2 || rc=$?
 if (( rc == 1 )); then
   echo "PanelPro exited before SML Discover finished. Log: $LOG" >&2
   tail -40 "$LOG" >&2 || true

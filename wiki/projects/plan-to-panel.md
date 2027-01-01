@@ -1,6 +1,6 @@
 # From a track plan to JMRI and CATS
 
-Status: active (2027-01-01): stage 1 is done: the track, route and block rules are in the plugin. In stage 2 the signal rules are there too and follow the agreed standard, and the plugin proposes the main line and the interlockings. CSX-1998 and BNSF-1996 have been tried on a copy of HART's panel. Stage 3 has begun: the form of the JMRI tables file is in the plugin.
+Status: active (2027-01-01): stage 1 is done: the track, route and block rules are in the plugin. In stage 2 the signal rules are there too and follow the agreed standard, and the plugin proposes the main line and the interlockings. CSX-1998 and BNSF-1996 have been tried on a copy of HART's panel. Stage 3 has begun: the form of the JMRI tables file, the mast check, the CATS shapes and the discovery script are in the plugin.
 
 Goal: Someone with an AnyRail plan can build working JMRI tables, a Layout Editor panel and a CATS panel with the public plugin, as HART does. Today the plugin draws the panels, but its Layout Editor file holds no blocks, turnouts, sensors or masts, because the code that makes them is only in HART.
 
@@ -39,9 +39,9 @@ Paths are in `jmri/build/schematic/` unless given. "Tied by" is what has to be c
 | Done: turnout, sensor, block and mast beans, and the startup LogixNG | The bean writers of `tables_build.py`, and `startup_logixng.py`, in the same file | HART keeps what reads the device master, and the LogixNG's names (`level_devices.CLEAR_*`) |
 | Done: discovered Signal Mast Logic taken from a Store, merged, and its gaps found | `tables_sml.py` in `hartlib.layout`, now in the plugin's `schematic/jmri_sml.py` | HART keeps the discovered file's place and the Digicon boot rule |
 | Done: the check that the names a panel uses are beans | Part of `le_tables.py`, now `jmri_xml.unbound` | HART keeps its block numbering, the yard ladder, and the check that the lower level draws only its own blocks |
-| Job 2: mast slot checks | `check_masts` and `check_unplaced` in `le_checks.py` | `level_masts` |
-| Job 2: CATS shapes | `split_system_name`, `turnout_routes` and `occupancy_spec` in `cats_panel_shapes.py`, the stock templates by mast type in `cats_panel_facts.py`, the closed and thrown leg in `cats_panel.py` | HART's desk facts |
-| Job 2: Signal Mast Logic discovery in JMRI | `discover_sml.py` in `jmri/layouts/hart/scripts/` | HART's profile and host scripts, which stay |
+| Done: mast slot checks | `check_masts` and `check_unplaced`, now in the plugin's `schematic/mast_check.py` | HART keeps `mast_turnouts` in `le_checks.py`: which turnout each mast of `masts.csv` stands on |
+| Done: CATS shapes | `split_system_name`, `turnout_routes`, `occupancy_spec`, the stock templates by mast type and the closed and thrown leg (`switch_legs`), now in the plugin's `schematic/cats_devices.py` | HART keeps its desk facts, in the rest of `cats_panel*.py` |
+| Done: Signal Mast Logic discovery in JMRI | `discover_sml.py`, now in the plugin's `jython/` | HART keeps `run_sml_discover.sh`, which runs it, and its profile and host scripts |
 
 **Stays in HART:** the rest of `tables_normal.py` (it compares a Store for the Store split), `plan_switches.py`, `run_sml_discover.sh`, nearly all of `cats_panel*.py` and `le_names.py`, the LCOS nodes, wiring and Digicon heads, the device master and its permanent numbers, the swap of virtual devices for physical ones, the Store split, approvals, publishing and deploys.
 
@@ -156,18 +156,18 @@ What a two-head mast shows, with the thrown speed at Medium:
 
 So which direction is even should be the owner's setting in the plugin, with even for eastward as the default.
 
-**Opposing trains.** Signal Mast Logic does not hold them apart from siding to siding. It looks at the turnouts and blocks between a signal and the next one, and at that next signal's aspect. It knows no direction of traffic (`DefaultSignalMastLogic.java`, `checkStateDetails`, JMRI 5.16). In the trial:
+**Opposing trains: not proven (owner, 2027-01-01).** The CSX-1998 trial suggests that Signal Mast Logic does not hold them apart from siding to siding, but it may be how the logic is meant to work, or a fault of the trial. Nothing is said about it in the plugin until it is tested fully. What was read and seen: the logic looks at the turnouts and blocks between a signal and the next one, and at that next signal's aspect. It knows no direction of traffic (`DefaultSignalMastLogic.java`, `checkStateDetails`, JMRI 5.16). In the trial:
 
 - With Helix Inner empty, Masts 124R and 36RB both showed Clear into it, from its two ends. Once a train was in it, both showed Stop.
-- With an intermediate pair it fails. Switches 37 and 39 were thrown and a train stood on K-1, moving toward K-2. Mast 36RB still showed a diverging approach into K-2, toward that train.
+- With an intermediate pair, in one case. Switches 37 and 39 were thrown and a train stood on K-1, moving toward K-2. Mast 36RB still showed a diverging approach into K-2, toward that train.
 
-What would hold them apart:
+If it is confirmed, what would hold them apart:
 
 - **Sections and Dispatcher.** "Generate Sections" in the Signal Mast Logic table's Tools menu makes one section for each pair, and "Add Direction Sensors to SML" makes each signal wait for its section to be allocated in its direction. JMRI's [Sections help](https://www.jmri.org/help/en/html/tools/Sections.shtml) describes the sensors. Transits and Dispatcher do the allocating.
 - **JMRI's CTC tool.** Its [traffic locking](https://www.jmri.org/help/en/package/jmri/jmrit/ctc/CTC.shtml) rules can be generated from the Signal Mast Logic.
 - **Not enough:** requiring the opposing signal to be at Stop, in the logic's Signal Masts tab. The first signal goes to Stop behind its own train, and that frees the other.
 
-These were read in JMRI's source and help and not run. HART needs none of them for its placement, so this is a limit for the plugin to state.
+These were read in JMRI's source and help and not run. HART needs none of them for its placement.
 
 **What the plan gives and what the owner gives.** The rules read the main line, the interlockings and the longest train. HART lists its main lines in `main_lines.csv` and its interlockings in `interlockings.csv`. The plugin proposes both (`schematic propose`, plugin #123) and the owner corrects them in the plan overrides, which always win:
 
@@ -274,7 +274,12 @@ Stage 2, by the standard above, in this order:
 Stage 3, in three jobs, each with an independent review:
 
 1. Done: the form of a JMRI tables file, the bean writers, the startup LogixNG and the discovered Signal Mast Logic are in the plugin, with HART's tables unchanged.
-2. The mast check (`check_masts`, `check_unplaced`), the CATS shapes and `discover_sml.py`.
+2. Done (#3879, plugin #125): the mast check, the CATS shapes and `discover_sml.py` are in the plugin, with HART's panels unchanged. One discovery on the Mac gave the same Signal Mast Logic. The host package no longer carries the script.
 3. The plugin writes its own tables and CATS bindings for its example from the plan overrides, with internal devices by default, and the example is loaded in JMRI and CATS. This is split into smaller jobs, each kept under about 200,000 tokens of context. The signal system is the plugin user's choice, held as data.
+   - 3a: the command that writes turnouts, sensors, blocks and masts from the plan and the owner's facts.
+   - 3b: the panel in the same file.
+   - 3c: the CATS bindings.
+   - 3d: the example loaded in JMRI and CATS.
+   - 3e: the plugin's README rewritten for someone with an AnyRail plan (owner, 2027-01-01): what it makes, a walk-through of the example, the choices and the limits. The release notes move to a changelog and the option reference to its own page. The collection's README and the plugin's skill follow. The owner sees the draft before it is public.
 
 For the worker: HART's facts reach the mast rules as `mast_rule.Rules` and `mast_plan.Naming`. `LOOP_HALF` is in `schematic.block_layer`, `TAU` in `schematic.core`, and `layer(posts=...)` takes the masts that decide a short link's block. `hartlib.layout.schematic_plugin` puts the plugin on the path, for hartlib's modules and for `publish_draft.py`. Commit the plugin pin before running the tests: some refuse to run while the submodule is off its pin.

@@ -99,7 +99,7 @@ class HomeCase(unittest.TestCase):
 class QuietStartup(HomeCase):
     def test_only_the_allowlist_and_the_run_script_stay_on(self) -> None:
         xml = self.live()
-        notes = MOD.quiet_startup(xml, "/repo/jmri/layouts/hart/scripts/discover_sml.py")
+        notes = MOD.quiet_startup(xml, "/repo/plugin/jython/discover_sml.py")
         text = xml.read_text(encoding="utf-8")
         for off in (
             "WebServerAction",
@@ -113,7 +113,7 @@ class QuietStartup(HomeCase):
         for on in ("SystemConsoleAction", "preference:tables.xml", "hide_cats_desk_windows.py", "Restart"):
             self.assertEqual([True], _enabled(text, on), on)
         self.assertEqual([True], _enabled(text, "discover_sml.py"))  # the old disabled entry was replaced
-        self.assertIn("/repo/jmri/layouts/hart/scripts/discover_sml.py", text)
+        self.assertIn("/repo/plugin/jython/discover_sml.py", text)
         self.assertIn("off: preference:jython/brand_new_publisher.py", notes)
 
     def test_every_deployed_startup_script_is_switched_off(self) -> None:

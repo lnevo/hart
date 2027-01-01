@@ -58,7 +58,7 @@ The lower level. The panel is the "HART Railroad" panel under panel_items.json's
 opening at 0, 0. The lower level's turnouts keep their switches.csv idents; anchors, end bumpers and segments take
 generated idents, which masts.csv names them by block, not by ident. Every lower level mast goes in the one slot whose
 facing and protected blocks and kind of slot are its own (masts.csv; the plugin's slots.py holds JMRI's rules), its icon
-on the right-hand side of the train it governs, hidden for a virtual mast; check_masts (one check for every level's
+on the right-hand side of the train it governs, hidden for a virtual mast; schematic.mast_check (one check for every level's
 masts) stops on a mast two slots would fit, one JMRI does not resolve to its blocks, or one on another turnout than its
 switch's. The lower level's helix joins carry the next level's block ("joins": "other"), the same helix block, so the
 join is no block boundary and no mast stands there. The panel carries the hidden generated-panel label
@@ -92,6 +92,7 @@ from hartlib.layout import parked  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables, tables_build  # noqa: E402
+from schematic import mast_check  # noqa: E402
 
 # The build's parts: their names are re-exported below, so callers and tests read them here. Patch a name in the module that calls it (le_names.placeholder_names).
 from le_common import (  # noqa: E402,F401  re-exported: callers and tests read them here
@@ -132,10 +133,7 @@ from le_names import (  # noqa: E402,F401  re-exported: callers and tests read t
     named_bands,
 )
 from le_checks import (  # noqa: E402,F401  re-exported: callers and tests read them here
-    check_masts,
     mast_turnouts,
-    check_unplaced,
-    turnout_facts,
 )
 from le_tables import (  # noqa: E402,F401  re-exported: callers and tests read them here
     NUMBERING,
@@ -493,8 +491,12 @@ def _check_drawn(root: ET.Element, P: Any, named: _Names, base_ix: set[int], le_
     the main and upper blocks drawn checked against block_numbering.csv; then each name the panel binds is a bean of
     the base (hartlib.layout.tables_build.base, from the device master). Sets P.mast_notes."""
     names, level_rows, skip, adds = named
-    P.mast_notes = check_unplaced(P)
-    check_masts(P, {k: v.get("masts", []) for k, v in names.items()}, le_mod, mast_turnouts(level_rows))
+    masts = {k: v.get("masts", []) for k, v in names.items()}
+    try:
+        P.mast_notes = mast_check.check_unplaced(P)
+        mast_check.check_masts(le_mod.to_xml(P, "check"), masts, mast_turnouts(level_rows), MASTS.name)
+    except le_mod.SchematicError as exc:
+        raise BuildError(str(exc)) from exc
     if adds:
         check_level_blocks(root, P, skip, names)
     check_bound(root, P, names, skip, base_ix, BASE_NAME)

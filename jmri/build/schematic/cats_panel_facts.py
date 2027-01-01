@@ -23,6 +23,7 @@ from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.core.errors import HartlibError  # noqa: E402
 from hartlib.layout.cats import appearance_templates, mast_templates  # noqa: E402
+from schematic.cats_devices import BASIC_TEMPLATES  # noqa: E402
 
 hartlib.root.use("cats/scripts", core_paths.rel(paths.LAYOUT_SCRIPTS))
 import cats_turnout_io as tio  # noqa: E402
@@ -161,14 +162,4 @@ def template_by_type() -> dict[str, str]:
         out = appearance_templates()
     except ValueError as exc:
         raise CatsPanelError(str(exc)) from exc
-    # the stock basic appearances by head count, where the plan gives none: one head shows Clear, Approach and Stop
-    # (CATS "single"), two add the Diverging aspects ("double"); a dwarf shows the aspects of its high twin. The
-    # wiring plan lists wired masts only, so most types come from here.
-    for kind, template in (
-        ("one-low", "single"),
-        ("one-searchlight", "single"),
-        ("two-searchlight", "double"),
-        ("two-low", "double"),
-    ):
-        out.setdefault(kind, template)
-    return out
+    return {**BASIC_TEMPLATES, **out}

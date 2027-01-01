@@ -22,6 +22,7 @@ from hartlib.layout.levels import level_text  # noqa: E402
 from hartlib.layout import level_masts  # noqa: E402
 
 import strand_keys  # noqa: E402
+from schematic.cats_devices import occupancy_spec, turnout_routes  # noqa: E402
 from strand_records import LowerLevelMapError  # noqa: E402
 from cats_panel_facts import CatsPanelError, Facts, template_by_type  # noqa: E402
 from cats_panel_shapes import (  # noqa: E402
@@ -31,8 +32,6 @@ from cats_panel_shapes import (  # noqa: E402
     block_entry,
     legs_of,
     mast_template,
-    occupancy_spec,
-    turnout_routes,
 )
 
 # A solved band of the schematic-maps plugin (nodes, strands ...): the plugin's own JSON shape, read by key, so its
@@ -43,7 +42,7 @@ BlockKey = tuple[str, str]  # a desk block key: (kind, "b<band index>:<strand or
 
 
 class IoSpec(TypedDict):
-    """One IOSPEC of a binding (cats_panel_shapes.turnout_routes, occupancy_spec): the decoder address, its JMRI
+    """One IOSPEC of a binding (schematic.cats_devices): the decoder address, its JMRI
     prefix, the user name (left out of an UNOCCUPIEDSPEC) and the command."""
 
     DECADDR: str

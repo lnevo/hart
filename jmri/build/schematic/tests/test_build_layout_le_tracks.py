@@ -18,7 +18,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
-from le_build_fixtures import AUDIT, B, LEVEL_BLOCKS, anchor_panel  # noqa: E402
+from le_build_fixtures import AUDIT, B, LEVEL_BLOCKS  # noqa: E402
 
 
 class FinalReview(unittest.TestCase):
@@ -261,18 +261,6 @@ class LevelMasts(unittest.TestCase):
             B.BuildError, "Mast 110LA \\(Track Nowhere into OS Switch 109\\): drawn on no band"
         ):
             B.level_masts(names, rows, {"Staging"})
-
-    def test_a_level_mast_where_jmri_resolves_it(self) -> None:
-        el = ET.fromstring(anchor_panel("M"))
-        P = mock.Mock()
-        le_mod = mock.Mock(to_xml=lambda *_a: el)
-        f, pr = B.slots_module().Index(el).blocks("anchor", "A1", "east")
-        m = dict(mast="M", kind="anchor", facing=f, protects=pr)
-        B.check_masts(P, {"Main": [m]}, le_mod, {})  # where JMRI resolves it: fine
-        with self.assertRaisesRegex(B.BuildError, "M \\(Main\\) at A1 east faces"):
-            B.check_masts(P, {"Main": [dict(m, facing="Elsewhere")]}, le_mod, {})
-        with self.assertRaisesRegex(B.BuildError, "N \\(Main\\) is not on the panel"):
-            B.check_masts(P, {"Main": [m, dict(m, mast="N")]}, le_mod, {})
 
     def test_audit_masts_on_a_panel_that_draws_the_levels(self) -> None:
         def run(masts, levels):

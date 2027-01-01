@@ -374,7 +374,7 @@ class StartupScriptsOff(WrapperCase):
                     if 'type="ScriptFile"' in l and 'enabled="yes"' in l and "hide_cats" not in l
                 ]
                 self.assertEqual(1, len(runs), runs)
-                self.assertEqual(1, runs[0].count(f"{self.box.root}/{SCRIPTS}/"), runs[0])
+                self.assertEqual(1, runs[0].count(f'name="{self.box.root}/'), runs[0])
                 if wrapper == "run_sml_discover.sh":  # the smoke test runs on copies (the offline and script tests)
                     self.assertIn(f'name="{self.box.root}/jmri/layouts/hart/output/tables.xml"', launched)
                     self.assertEqual(LIVE_ID, (self.box.state / "launch_arg").read_text().strip())
@@ -396,7 +396,7 @@ class StartupScriptsOff(WrapperCase):
     def test_sml_discovery_runs_on_the_base_then_takes_the_store(self) -> None:
         """run_sml_discover.sh writes the discovery base (no logic), lets PanelPro Store to a temporary file, then
         hands that Store to build_tables.py --discovered-from; the repo's tables.xml is never the Store target."""
-        env = self.box.env(FAKE_MODE="marker", FAKE_MARKER_FROM="HART_SML_DISCOVER_MARKER")
+        env = self.box.env(FAKE_MODE="marker", FAKE_MARKER_FROM="SML_DISCOVER_MARKER")
         done = self.box.run("run_sml_discover.sh", env)
         self.assertEqual(0, done.returncode, done.stderr)
         calls = (self.box.root / "jmri/build/schematic/build_tables.py.log").read_text().splitlines()
@@ -407,7 +407,7 @@ class StartupScriptsOff(WrapperCase):
         stamp = self.box.root / "jmri/layouts/hart/data/schematic/discovered_sml.stamp"
         self.assertEqual("ab" * 32 + "\n", stamp.read_text(), "the stamp is the base's hash, written after the take")
         launched = (self.box.state / "env").read_text()
-        self.assertIn(f"HART_SML_DISCOVER_FILE={stored}\n", launched)
+        self.assertIn(f"SML_DISCOVER_FILE={stored}\n", launched)
         self.assertNotIn("output/tables.xml", stored)
         self.assertIn("DONE", done.stdout)
         self.assertNotIn("discovery base", done.stderr)  # a run that finished leaves no note
@@ -416,7 +416,7 @@ class StartupScriptsOff(WrapperCase):
     def test_discovery_needs_the_approved_panel_unless_under_review(self) -> None:
         """The staging guard is retired (2026-11-22), so the wrapper checks the base's panel against the owner's
         approval (check_approved.py le-panel) before PanelPro starts; HART_TABLES_REVIEW=1 skips it for a review."""
-        env = self.box.env(FAKE_MODE="marker", FAKE_MARKER_FROM="HART_SML_DISCOVER_MARKER", FAKE_UNAPPROVED="1")
+        env = self.box.env(FAKE_MODE="marker", FAKE_MARKER_FROM="SML_DISCOVER_MARKER", FAKE_UNAPPROVED="1")
         done = self.box.run("run_sml_discover.sh", env)
         self.assertEqual(1, done.returncode, done.stderr)
         self.assertIn("not the one the owner approved; discovery not run", done.stderr)
@@ -426,13 +426,13 @@ class StartupScriptsOff(WrapperCase):
         self.assertEqual(["le-panel"], log)
         self.assert_restored()
         env = self.box.env(
-            FAKE_MODE="marker", FAKE_MARKER_FROM="HART_SML_DISCOVER_MARKER", FAKE_UNAPPROVED="1", HART_TABLES_REVIEW="1"
+            FAKE_MODE="marker", FAKE_MARKER_FROM="SML_DISCOVER_MARKER", FAKE_UNAPPROVED="1", HART_TABLES_REVIEW="1"
         )
         done = self.box.run("run_sml_discover.sh", env)
         self.assertEqual(0, done.returncode, done.stderr)
 
     def test_a_failed_take_keeps_the_discovery_store(self) -> None:
-        env = self.box.env(FAKE_MODE="marker", FAKE_MARKER_FROM="HART_SML_DISCOVER_MARKER", FAKE_TABLES_FAIL="1")
+        env = self.box.env(FAKE_MODE="marker", FAKE_MARKER_FROM="SML_DISCOVER_MARKER", FAKE_TABLES_FAIL="1")
         done = self.box.run("run_sml_discover.sh", env)
         self.assertEqual(1, done.returncode, done.stderr)
         kept = sorted((self.box.root / "media/pulled-stores").glob("discovery-*.xml"))

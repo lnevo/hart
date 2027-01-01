@@ -74,7 +74,6 @@ HARTLIB_HOST_MODULES=(__init__.py core/__init__.py core/errors.py core/files.py 
 # The jython stage.sh copies into the package at its repo path: the startup, macpi and pi rows of jython_scripts.txt.
 HART_JYTHON_SCRIPTS=(
   jmri/layouts/hart/scripts/panel_status.py
-  jmri/layouts/hart/scripts/discover_sml.py
   jmri/layouts/hart/scripts/hide_cats_desk_windows.py
   jmri/layouts/hart/scripts/hide_band_panels.py
   jmri/layouts/hart/scripts/jmri_cmd_watcher.py

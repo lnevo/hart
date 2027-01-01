@@ -1,6 +1,6 @@
-"""The CATS desk modules' refusals and what the committed desk does not show: a system name that is not one, an owner's name
-reaching a loop half, the errors main() turns into exits, and the label boxes. That the desks and their bindings are what
-the builders give is build_cats_panel.py --check's. They go through build_cats_panel (the names it exports)."""
+"""The CATS desk modules' refusals and what the committed desk does not show: an owner's name reaching a
+loop half, the errors main() turns into exits, and the label boxes. That the desks and their bindings are what the
+builders give is build_cats_panel.py --check's. They go through build_cats_panel (the names it exports)."""
 
 import io
 import sys
@@ -15,13 +15,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import build_cats_panel as B  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
-
-
-class SystemNames(unittest.TestCase):
-    def test_a_name_that_is_no_system_name_is_refused(self):
-        self.assertEqual(("MT", "T100"), B.split_system_name("MTT100"))
-        with self.assertRaisesRegex(B.CatsPanelError, "not a JMRI system name"):
-            B.split_system_name("Switch 107")
 
 
 class LoopHalvesByID(unittest.TestCase):
@@ -139,14 +132,6 @@ class TestDeskErrors(unittest.TestCase):
                 self.assertEqual(live.read_text(encoding="utf-8"), "new\n")
                 self.assertEqual(B.compare({live: fresh}, check=True), 0)
                 self.assertIn("live.xml is current", out.getvalue())
-
-    def test_the_cause_is_kept(self):
-        with self.assertRaises(B.CatsPanelError) as caught:
-            sys.modules["cats_panel"].turnout_routes("M2T", "1", "Switch 1", "A", "B")
-        self.assertIsNone(caught.exception.__cause__)  # a check of its own, no cause to keep
-        from hartlib.core.errors import HartlibError
-
-        self.assertIsInstance(caught.exception, HartlibError)
 
     def test_same_size_and_time_new_content_is_read_again(self):
         import os

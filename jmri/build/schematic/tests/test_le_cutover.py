@@ -53,6 +53,23 @@ def stretch() -> tuple:
     return B.plugin()[1].le_prefs.stretch(page_prefs())
 
 
+def turnout_facts(le: ET.Element) -> dict:
+    """{ident: facts} of a panel's turnouts: its turnout name, type, continuing route (not a crossover's), the four
+    leg blocks and the block of the track on each leg."""
+    segs = {s.get("ident"): s.get("blockname") for s in le.findall("tracksegment")}
+    out = {}
+    for t in le.findall("layoutturnout"):
+        legs = {L: segs.get(t.get(f"connect{L.lower()}name")) for L in "ABCD" if t.get(f"connect{L.lower()}name")}
+        out[t.get("ident")] = dict(
+            name=t.get("turnoutname"),
+            type=t.get("type"),
+            continuing=t.get("continuing") if "XOVER" not in t.get("type") else None,
+            blocks=tuple(t.get(a) for a in ("blockname", "blockbname", "blockcname", "blockdname")),
+            legs=legs,
+        )
+    return out
+
+
 tables, paths = T.tables, T.paths
 LIVE = "HART Railroad"
 SIZE_ATTRS = {"panelwidth", "panelheight", "windowwidth", "windowheight", "x", "y"}
@@ -115,9 +132,9 @@ class Cutover(unittest.TestCase):
     def test_turnouts_keep_their_live_facts(self) -> None:
         idents = {sw.le_ident for sw in B.lower_level_switches().values()}
         self.assertLessEqual(idents, {t.get("ident") for t in self.le.findall("layoutturnout")})
-        live = {i: f for i, f in B.turnout_facts(self.live_le).items() if i in idents}
+        live = {i: f for i, f in turnout_facts(self.live_le).items() if i in idents}
         self.assertEqual(len(live), 20)
-        here = {i: f for i, f in B.turnout_facts(self.le).items() if i in idents}
+        here = {i: f for i, f in turnout_facts(self.le).items() if i in idents}
         self.assertEqual(here, live)  # ident, name, type, continuing, leg blocks
 
     def test_audit_passes_strict_on_the_candidate(self) -> None:

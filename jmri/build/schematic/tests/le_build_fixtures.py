@@ -42,22 +42,3 @@ def _level_counts() -> tuple[int, int, int, int]:
 
 
 LEVEL_BLOCKS, LEVEL_SENSORS, LEVEL_MASTS, LEVEL_HEADS = _level_counts()
-
-
-def anchor_panel(*anchors) -> str:
-    """A panel of separate W|E boundaries, one anchor each (A1, A2, ...), the anchor's east slot holding `anchors`."""
-    parts = []
-    for i, mast in enumerate(anchors, 1):
-        y = 100 * i
-        east = f' eastboundsignalmast="{mast}"' if mast else ""
-        parts += [
-            f'<positionablepoint ident="EB{i}a" type="END_BUMPER" x="0" y="{y}" connect1name="T{i}a"/>',
-            f'<positionablepoint ident="A{i}" type="ANCHOR" x="100" y="{y}" connect1name="T{i}a" '
-            f'connect2name="T{i}b"{east}/>',
-            f'<positionablepoint ident="EB{i}b" type="END_BUMPER" x="200" y="{y}" connect1name="T{i}b"/>',
-            f'<tracksegment ident="T{i}a" blockname="W" connect1name="EB{i}a" type1="POS_POINT" '
-            f'connect2name="A{i}" type2="POS_POINT"/>',
-            f'<tracksegment ident="T{i}b" blockname="E" connect1name="A{i}" type1="POS_POINT" '
-            f'connect2name="EB{i}b" type2="POS_POINT"/>',
-        ]
-    return "<LayoutEditor>" + "".join(parts) + "</LayoutEditor>"
