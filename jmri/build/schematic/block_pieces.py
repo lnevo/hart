@@ -9,8 +9,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, NamedTuple
 
+import publish_draft  # noqa: F401  first: it puts the plugin on the path
 from hartlib.layout import railroad
-from plan_tracks import Track
+from schematic.plan_tracks import Track
 
 LINK_CM = 50.0
 Ends = dict[str, "str | None"]  # {end switch: the OS block at that end on the band} (end_blocks)

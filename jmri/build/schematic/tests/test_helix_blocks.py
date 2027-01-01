@@ -27,7 +27,6 @@ FIELD = devices.FIELD_FILE
 import le_tables as T  # noqa: E402
 from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
-import plan_tracks  # noqa: E402
 import check_device_master as cdm  # noqa: E402
 from hartlib.layout import railroad, track_names  # noqa: E402
 
@@ -138,28 +137,6 @@ class HelixTracks(unittest.TestCase):
             self.assertEqual(list(bdm.helix_tracks()), ["Helix Outer", "Helix Lower"])
             self.assertEqual(bdm.block_overrides(), path.parent / "block_overrides.csv")
         self.assertEqual(list(bdm.helix_tracks()), ["Helix Outer", "Helix Inner"])
-
-    def test_tags_follow_the_overrides_order(self):
-        helix = plan_bands.read_helix_tracks()
-        over = {"helix": {"T210": "Helix Outer", "T281": "Helix Inner"}}
-        self.assertEqual(plan_bands.helix_blocks(over, helix), {"H1": "Track Helix Outer", "H2": "Track Helix Inner"})
-        with self.assertRaisesRegex(MapError, "the helix tracks are"):
-            plan_bands.helix_blocks({"helix": {"T210": "Helix Outer"}}, helix)
-
-    def test_a_helix_track_takes_its_block_name(self):
-        found = [
-            dict(ends=(("sw", "131"), ("helix", "H1")), trial=["Track e88"], row=0),
-            dict(ends=(("sw", "107"), ("sw", "109")), trial=["Track e1"], row=0),
-        ]
-        plan_tracks.track_names(found, {"H1": "Track Helix Outer"})
-        self.assertEqual([t["name"] for t in found], ["Track Helix Outer", "Track 107-109"])
-        with self.assertRaisesRegex(MapError, "is no helix track of the plan overrides"):
-            plan_tracks.track_names(
-                [dict(ends=(("sw", "131"), ("helix", "H2")), trial=["Track e89"], row=0)], {"H1": "Track Helix Outer"}
-            )
-        lower_level = [dict(ends=(("sw", "37"), ("helix", "H")), trial=["Track e37"], row=0)]
-        plan_tracks.track_names(lower_level)  # the lower level's own mast rule names by the stem
-        self.assertEqual(lower_level[0]["name"], "Track 37-H")
 
 
 def track(name, a, b=None, row=0, trial=None, loop=False, helix=False, level=2):

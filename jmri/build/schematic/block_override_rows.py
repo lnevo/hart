@@ -14,9 +14,10 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+import publish_draft  # noqa: F401  first: it puts the plugin on the path
 from hartlib.layout import hand_lists
 from map_error import MapError
-from plan_tracks import Track, plan_order, track_key
+from schematic.plan_tracks import Track, plan_order, track_key
 
 OVERRIDES_NAME = hand_lists.OVERRIDES_NAME  # in the schematic data folder, beside plan_overrides.json
 OVERRIDE_COLUMNS = hand_lists.OVERRIDE_COLUMNS

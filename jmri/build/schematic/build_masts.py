@@ -44,6 +44,7 @@ import device_map_as_built_masts as dabm  # noqa: E402  the lower level's masts 
 from device_map_mast_records import PlanFacts, RuleError, SolvedSheet, LowerLevelMast  # noqa: E402
 import le_common as lc  # noqa: E402
 from map_error import MapError  # noqa: E402
+from schematic.core import SchematicError  # noqa: E402
 import publish_draft as pd  # noqa: E402
 from strand_records import LowerLevelMapError  # noqa: E402
 from hartlib.layout import devices, level_devices, level_masts  # noqa: E402
@@ -395,7 +396,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     try:
         want, gen, vgen = build(check=args.check or args.show)
-    except (LowerLevelMapError, lc.BuildError, MapError, railroad.FactsError) as exc:
+    except (LowerLevelMapError, lc.BuildError, MapError, SchematicError, railroad.FactsError) as exc:
         # a RuleError is a MapError, a DevicesError a FactsError
         print(f"{WRITER}: {exc}", file=sys.stderr)
         return 2

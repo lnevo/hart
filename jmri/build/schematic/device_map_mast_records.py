@@ -6,8 +6,8 @@ from collections.abc import Mapping
 from typing import Any, Literal, NamedTuple, NotRequired, TypedDict
 
 from map_error import MapError
-from plan_bands import Band, Bands
-from plan_tracks import Joined, Leg, Runs
+from block_layer import Runs
+from schematic.plan_tracks import Band, Bands, Joined, Leg
 
 
 class RuleError(MapError):

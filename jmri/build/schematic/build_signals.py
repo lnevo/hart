@@ -259,8 +259,8 @@ def main_upper_plan() -> MainUpperPlan:
     import build_device_map as bdm
 
     drawing = bdm.solve()
-    bands, joined, runs, _corners = drawing
-    found = bdm.named_tracks(bands, joined, runs)
+    bands, joined, _runs, _corners = drawing
+    found = bdm.named_tracks(bands, joined)
     rr = railroad.Railroad(bdm.sources(), upto="inputs")
     sw = railroad.join_main_upper(rr.level_control_points, rr.local_switches, bdm.SWITCHES.name)
     cp_of = {s: v.cp for s, v in sw.items() if v.cp}

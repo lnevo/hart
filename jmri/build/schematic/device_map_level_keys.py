@@ -9,8 +9,8 @@ from collections.abc import Mapping
 import block_layer
 import strand_keys
 from map_error import MapError
-from plan_bands import Band, Bands, HelixEntry
-from plan_tracks import Joined, Track
+from plan_bands import HelixEntry
+from schematic.plan_tracks import Band, Bands, Joined, Track
 from strand_records import Ref
 from device_map_inputs import Places
 from device_map_rows import WRITER, MasterRow

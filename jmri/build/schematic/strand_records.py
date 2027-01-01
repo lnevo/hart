@@ -3,13 +3,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 
-from plan_tracks import Leg
+import publish_draft  # noqa: F401  first: it puts the plugin on the path
+from schematic.plan_tracks import Leg
 
 Ref = tuple[str, bool]  # a strand's (piece reference, whether it runs against the piece): piece_refs
 Beyond = Callable[[Leg], str]  # the key of what is beyond a connector end (band_refs)
-Joined = Mapping[tuple[int, str], tuple[int, str]]  # the plugin's connector partners: (band, node) -> (band, node)
 
 
 class LowerLevelMapError(RuntimeError):

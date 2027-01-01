@@ -17,7 +17,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 
 import block_pieces as BP  # noqa: E402
-from plan_tracks import Track  # noqa: E402
+from schematic.plan_tracks import Track  # noqa: E402
 
 
 def track(a: str, b: str, cm: float, **more: Any) -> Track:

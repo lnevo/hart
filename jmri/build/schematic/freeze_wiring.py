@@ -50,6 +50,8 @@ from hartlib.layout.railroad_facts import FactsError  # noqa: E402
 from hartlib.layout.levels import MAIN_UPPER  # noqa: E402
 import build_device_map as bdm  # noqa: E402
 import build_layout_le as bl  # noqa: E402
+from schematic import plan_tracks  # noqa: E402
+from schematic.core import SchematicError  # noqa: E402
 
 PORTS = re.compile(r"^Node: (\d+) (Turnout|Sensor|Signal): (\d+)((?: \| (?:OU|IN): \d+ Ports: [\d,]+)+)$")
 GROUP = re.compile(r"(OU|IN): (\d+) Ports: ([\d,]+)")  # one board's pins in a wiring text
@@ -92,8 +94,6 @@ def track_keys(found: list[dict[str, Any]] | None = None) -> dict[str, TrackKey]
     build_device_map.read_pins resolves them: the track's end switches (plan_tracks.track_key, lower first), `parallel`
     when two tracks share them (1, 2 in plan_tracks.plan_order, as resolve_track reads them back), `half` for a
     balloon loop's or a split track's halves."""
-    import plan_tracks  # on sys.path once build_device_map is loaded
-
     found = bdm.named_tracks() if found is None else found
     split = bdm.split_tracks(found=found)
     by_key: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
@@ -292,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         text, added, turned, already = merged_text(args.cp, date.today().isoformat())
-    except (FreezeError, FactsError, bdm.MapError, bl.BuildError) as exc:
+    except (FreezeError, FactsError, bdm.MapError, SchematicError, bl.BuildError) as exc:
         print(f"freeze_wiring.py: {exc}", file=sys.stderr)
         return 2
     print(f"{args.cp}: {len(added)} row(s) frozen, {len(turned)} planned row(s) now wired, {already} frozen already")

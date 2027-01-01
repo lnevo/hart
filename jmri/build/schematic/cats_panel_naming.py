@@ -1,12 +1,12 @@
 import copy
 import functools
-import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 import build_device_map as bdm
+from schematic import plan_tracks
 from hartlib.layout import devices, drawing_keys, level_devices, permanent_numbers
 from hartlib.core import paths as core_paths
 from hartlib.core.files import read_bytes
@@ -33,7 +33,7 @@ def loop_half_edge(edge: str, half: int) -> str:
 def plan_edge(strand: Mapping[str, Any]) -> str:
     """The plan edge a drawn strand comes from: the edge level_signals kept before naming a loop half
     (`plan_edge`), else its own, with a connector's or helix's x/y piece suffix dropped."""
-    return re.sub(r"(?<=\d)[xy]$", "", strand.get("plan_edge", strand["edge"]))
+    return plan_tracks.edge_key(strand.get("plan_edge", strand["edge"]))
 
 
 def placeholder(strand: Mapping[str, Any]) -> str:
@@ -89,7 +89,7 @@ def _name_halves(out: Bands, keys: drawing_keys.Keys, bl: ModuleType) -> None:
         if not bdm.band_level(title):
             continue
         try:
-            halves = bdm.loop_halves(band, bl.runs)
+            halves = bdm.loop_halves(band, plan_tracks.runs)
         except bdm.MapError as exc:
             raise CatsPanelError(f"{title}: {exc}") from exc
         for sid, half in halves.items():

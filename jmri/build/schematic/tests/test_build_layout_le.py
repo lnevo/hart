@@ -37,6 +37,7 @@ from le_build_fixtures import (  # noqa: E402
     anchor_panel,
 )
 from repo_template import load_module  # noqa: E402
+from schematic import plan_tracks  # noqa: E402
 
 
 def lower_level_key(bands) -> str:
@@ -434,7 +435,7 @@ class ReviewFixes(unittest.TestCase):
         )
         # the Princess balloon's edge, folded at its turnback, and an edge that ends at a buffer stop
         band = bands[B.base_band(bands)][1]
-        halves = bdm.loop_halves(band, B.runs, {"e15": "Track 37-39"})
+        halves = bdm.loop_halves(band, plan_tracks.runs, {"e15": "Track 37-39"})
         self.assertEqual(sorted(halves.values()), [1, 2])
         nodes = band["nodes"]
         spur = next(
@@ -443,7 +444,7 @@ class ReviewFixes(unittest.TestCase):
             if "end" in {nodes[s["src"][0]]["kind"], nodes[s["dst"][0]]["kind"]}
         )
         with self.assertRaisesRegex(bdm.MapError, "Track 37-39"):
-            bdm.loop_halves(band, B.runs, {spur: "Track 37-39"})
+            bdm.loop_halves(band, plan_tracks.runs, {spur: "Track 37-39"})
 
     def test_split_connector_track_counts_both_pieces(self) -> None:
         bands = built()[3]
@@ -454,20 +455,6 @@ class ReviewFixes(unittest.TestCase):
         # e24 (109 cm) is cut at connector A into a piece on each band: both count (the plugin rounds each piece)
         self.assertAlmostEqual(lengths["Track 127A-129A"], (cm["e24x"] + cm["e24y"]) * 10)
         self.assertGreater(lengths["Track 127A-129A"], 1080)
-
-    def test_runs_stop_on_a_broken_or_closed_turnback(self) -> None:
-        lone = {
-            "nodes": {"S": {"kind": "switch"}, "turn": {"kind": "turnL"}},
-            "strands": {"a": {"src": ("turn", 0), "dst": ("S", "A")}},
-        }
-        with self.assertRaises(B.BuildError):
-            B.runs(lone)
-        ring = {
-            "nodes": {"t1": {"kind": "turnL"}, "t2": {"kind": "turnR"}},
-            "strands": {"a": {"src": ("t1", 0), "dst": ("t2", 0)}, "b": {"src": ("t2", 1), "dst": ("t1", 1)}},
-        }
-        with self.assertRaises(B.BuildError):
-            B.runs(ring)
 
 
 class BaseNames(unittest.TestCase):

@@ -35,8 +35,8 @@ from device_map_rows import Device, Wired, check_unique, device_row, owner_over
 from device_map_schematic import builder, helix_tracks, line_role, lower_level_layer
 from hartlib.layout import device_ids, devices, layer_files, level_devices, railroad
 from map_error import MapError
-from plan_bands import Bands
-from plan_tracks import Joined, Runs
+from block_layer import Runs
+from schematic.plan_tracks import Bands, Joined
 
 natural = railroad.natural
 OCCUPANCY = re.compile(r"occupancy .*$")

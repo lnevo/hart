@@ -9,7 +9,7 @@ import functools
 import re
 import sys
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -20,14 +20,12 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402,F401  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
+from schematic import plan_tracks  # noqa: E402
 from hartlib.layout import coordinator, drawing_keys, railroad  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from hartlib.layout import devices, level_devices  # noqa: E402
 from hartlib.layout import level_masts as level_masts_lib  # noqa: E402  masts.csv and its virtual names
-
-# a run of tracks joined through turnbacks: start (node, port), [(strand id, reversed)], end (node, port)
-Run = tuple[tuple[str, str], list[tuple[str, bool]], tuple[str, str]]
 
 from le_common import (  # noqa: E402
     band_key,
@@ -54,48 +52,6 @@ def crossover_strands(band: Mapping[str, Any]) -> set[str]:
             and nodes[u]["label"] == nodes[v]["label"]
         ):
             out.add(sid)
-    return out
-
-
-def runs(band: Mapping[str, Any], skip: Iterable[str] = ()) -> list[Run]:
-    """Tracks joined through turnbacks: [(start (node, port), [(strand id, reversed)], end (node, port))]."""
-    nodes, strands = band["nodes"], band["strands"]
-    turn = lambda n: nodes[n]["kind"].startswith("turn")  # noqa: E731
-    done: set[str] = set()
-    out: list[Run] = []
-    skip = set(skip)
-
-    def beyond(cur: str, node: str) -> str:
-        nxt = next((k for k in strands if k != cur and node in (strands[k]["src"][0], strands[k]["dst"][0])), None)
-        if nxt is None:
-            raise BuildError(f"turnback {node}: only track {cur} reaches it")
-        return nxt
-
-    for sid in sorted(strands):
-        if sid in done or sid in skip:
-            continue
-        # walk back to a terminal end, then forward
-        cur, rev = sid, False
-        for _ in range(len(strands) + 1):
-            head = strands[cur]["dst"] if rev else strands[cur]["src"]
-            if not turn(head[0]):
-                break
-            nxt = beyond(cur, head[0])
-            rev = strands[nxt]["src"][0] == head[0]
-            cur = nxt
-        else:
-            raise BuildError(f"track {sid}: a closed loop of turnbacks with no switch or end")
-        start = strands[cur]["dst"] if rev else strands[cur]["src"]
-        chain = []
-        for _ in range(len(strands)):
-            chain.append((cur, rev))
-            done.add(cur)
-            tail = strands[cur]["src"] if rev else strands[cur]["dst"]
-            if not turn(tail[0]):
-                break
-            cur = beyond(cur, tail[0])
-            rev = strands[cur]["dst"][0] == tail[0]
-        out.append((tuple(start), chain, tuple(tail)))
     return out
 
 
@@ -295,20 +251,6 @@ def _switch_names(
     return names
 
 
-def _end_label(bands: Sequence[Any], joined: Mapping[tuple[int, str], tuple[int, str]], bi: int, n: str) -> str:
-    """The switch label at track end `n` of band `bi`: the switch beyond a connector `joined` pairs, else the node's
-    own label when it is a switch or double crossover, else ""."""
-    nodes = bands[bi][1]["nodes"]
-    if nodes[n].get("sub") == "link" and (bi, n) in joined:  # the far side of the connector
-        bj, m = joined[(bi, n)]
-        other = bands[bj][1]
-        sid = next(iter(list(other["nodes"][m]["ins"].values()) + list(other["nodes"][m]["outs"].values())))
-        s = other["strands"][sid]
-        n2 = s["dst"][0] if s["src"][0] == m else s["src"][0]
-        return bare(other["nodes"][n2].get("label"))
-    return bare(nodes[n].get("label")) if nodes[n]["kind"] in ("switch", "dx") else ""
-
-
 def inside_crossover(a: str, b: str) -> bool:
     """Whether a track between switch labels `a` and `b` lies inside one crossover (101A to 101B)."""
     return bool(a and b and a[-1:] in "AB" and b[-1:] in "AB" and a[:-1] == b[:-1] and a[:-1].isdigit())
@@ -340,7 +282,7 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
             continue
         key = band_key(title)
         try:
-            loop_half = bdm.loop_halves(band, runs)  # a balloon loop is two blocks, parted at its turnback
+            loop_half = bdm.loop_halves(band, plan_tracks.runs)  # a balloon loop is two blocks, parted at its turnback
         except bdm.MapError as exc:
             raise BuildError(f"{title}: {exc}") from exc
         names = _switch_names(_BandAt(title, key, band), le_mod, page, bdm, halves.get(level, {}))
@@ -348,8 +290,8 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
             refs = strand_keys.band_refs(bands, joined, bi)
         except strand_keys.LowerLevelMapError as exc:
             raise BuildError(f"{title}: {exc}") from exc
-        for start, chain, end in runs(band):
-            a, b = (_end_label(bands, joined, bi, n) for n, _ in (start, end))
+        for start, chain, end in plan_tracks.runs(band):
+            a, b = (bare(plan_tracks.end_label(bands, joined, bi, n)) for n, _ in (start, end))
             for sid, _ in chain:
                 s = band["strands"][sid]
                 block = (

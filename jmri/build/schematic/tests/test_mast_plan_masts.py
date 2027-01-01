@@ -18,8 +18,8 @@ import mast_plan as mp  # noqa: E402
 import mast_rule as mr  # noqa: E402
 import block_override_rows  # noqa: E402
 from map_error import MapError  # noqa: E402
-import mast_routes  # noqa: E402
-import plan_tracks  # noqa: E402
+from schematic import mast_routes  # noqa: E402
+from schematic import plan_tracks  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 from mast_plan_fixtures import end, link, node, track  # noqa: E402
@@ -35,7 +35,7 @@ class HomeMasts(unittest.TestCase):
         with (
             patch(mr, "masts", lambda *a, **k: [dict(m) for m in homes]),
             patch(mr, "signalled_spurs", lambda found, cp_of: set()),
-            patch(mast_routes, "facing_on_route", lambda band, n, p, cps: ["9"] if (n, p) in facing else []),
+            patch(mast_routes, "facing_on_route", lambda band, n, p, cps, cm: ["9"] if (n, p) in facing else []),
         ):
             got = mp.home_masts(
                 mp.Drawn([("Staging level", {}, {})], {}, [], {"Staging level": 1}, {0: {}}), mp.HomeRules({}), set()
@@ -130,7 +130,7 @@ class Intermediates(unittest.TestCase):
         self.assertEqual((east["name"], east["toward"]), ("66", "39"))
 
     def test_both_blocks_must_hold_a_train(self):
-        self.assertEqual(mast_routes.LONG_CM, 150.0)
+        self.assertEqual(mp.mr.LONG_CM, 150.0)
         self.assertEqual(self.pairs(cm=dict(self.CM, **{"Track K-2": 150.0})), [])
         self.assertEqual(len(self.pairs(cm=dict(self.CM, **{"Track K-2": 150.1}))), 2)
 
@@ -393,9 +393,9 @@ class CommittedPlan(RepoReadOnly, unittest.TestCase):
             skip_or_fail(exc, "these data checks")
         rr = railroad.Railroad(bdm.sources(), upto="inputs")
         cls.bands = bands
-        cls.found = bdm.named_tracks(bands, joined, runs, rr.plan_overrides.data)
+        cls.found = bdm.named_tracks(bands, joined, rr.plan_overrides.data)
         cls.cp_of = {s: i.name for i in rr.level_control_points for s in i.switches}
-        cls.lower_level = plan_tracks.tracks(bands, runs, joined, {1: "H"}, levels={"Lower level": 1})
+        cls.lower_level = plan_tracks.tracks(bands, joined, {1: "H"}, levels={"Lower level": 1})
         plan_tracks.track_names(cls.lower_level)
         cls.lower_level_cp = {s: i.name for i in rr.interlockings if i.level == 1 for s in i.switches}
         cls.splits = bdm.block_overrides()

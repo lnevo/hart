@@ -56,7 +56,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple, TypedDict
@@ -65,11 +65,10 @@ import publish_draft as pd  # first: it puts hartlib on the path
 import block_override_rows
 import mast_rule
 import plan_bands
-import plan_tracks
+from schematic import plan_tracks
 from hartlib.layout import layer_files, railroad
 from map_error import MapError
-from plan_bands import Band, Bands, Levels
-from plan_tracks import Joined, Runs, Track, edge_key
+from schematic.plan_tracks import Band, Bands, Joined, Levels, Run, Track, edge_key
 from block_pieces import LINK_CM, Ends, OsGift, Problems, end_blocks, exception_pieces, is_link, masted_block
 from block_pieces import link_block as link_block  # tests/test_block_layer.py reads it here
 
@@ -77,6 +76,7 @@ OVERRIDES_NAME = (
     block_override_rows.OVERRIDES_NAME
 )  # in pd.DATA, looked up when read (a test may point pd.DATA elsewhere)
 EXCEPTION_KINDS = ("track", "crossover_half")  # its rows this module resolves; its split rows are split_edges'
+Runs = Callable[[Band], Sequence[Run]]  # plan_tracks.runs over one band
 natural, base = railroad.natural, railroad.switch_number
 
 
@@ -143,7 +143,7 @@ class NameSource(NamedTuple):
     owner: dict | None = None
 
 
-def tracks(bands: Bands, runs: Runs, joined: Joined, levels: Levels, source: NameSource = NameSource()) -> list[Track]:
+def tracks(bands: Bands, joined: Joined, levels: Levels, source: NameSource = NameSource()) -> list[Track]:
     """plan_tracks.tracks of every band `levels` holds, one drawing at a time (sheet_of: a track's edges are keyed
     within its drawing; drawings of `data`), each level's helix ends tagged "H" (name_tracks names a helix track by
     its plan name). Each entry's `names` ({(band index, strand): name}) are the name store's for its strands on every
@@ -158,7 +158,7 @@ def tracks(bands: Bands, runs: Runs, joined: Joined, levels: Levels, source: Nam
     for name in dict.fromkeys(drawing(lv, of, ", ".join(titles[lv])) for lv in sorted(titles)):
         mine = {t: lv for t, lv in levels.items() if drawing(lv, of) == name}
         if mine:
-            out += plan_tracks.tracks(bands, runs, joined, dict.fromkeys(mine.values(), "H"), mine)
+            out += plan_tracks.tracks(bands, joined, dict.fromkeys(mine.values(), "H"), mine)
     store_names(out, bands, joined, levels, source)
     return out
 

@@ -34,8 +34,9 @@ import mast_rule  # noqa: E402  running_tracks
 from device_map_inputs import CPS, LOWER_LEVEL_SHEET  # noqa: E402
 from map_error import MapError  # noqa: E402
 from mast_rule import HomeMast  # noqa: E402
-from plan_bands import Band, Bands, band_levels, read_helix_tracks  # noqa: E402
-from plan_tracks import Joined, Runs, Track, end_label  # noqa: E402
+from block_layer import Runs  # noqa: E402
+from plan_bands import band_levels, read_helix_tracks  # noqa: E402
+from schematic.plan_tracks import Band, Bands, Joined, Track, end_label  # noqa: E402
 from hartlib.layout import layer_files, railroad  # noqa: E402
 
 base = railroad.switch_number
@@ -137,7 +138,6 @@ class TrackNaming(NamedTuple):
 def named_tracks(
     bands: Bands | None = None,
     joined: Joined | None = None,
-    runs: Runs | None = None,
     overrides: Mapping[str, Any] | None = None,
     naming: TrackNaming = TrackNaming(),
 ) -> list[Track]:
@@ -146,11 +146,11 @@ def named_tracks(
     end-switch rule); the solved schematic's bands when none are given."""
     bdm = builder()
     if bands is None:
-        bands, joined, runs, _corners = bdm.solve()
+        bands, joined, _runs, _corners = bdm.solve()
     if overrides is None:
         overrides = layer_files.read("plan_overrides", bdm.SHEET, bdm.OVERRIDES.parent)
     found = block_layer.tracks(
-        bands, runs, joined, band_levels(overrides), block_layer.NameSource(bdm.OVERRIDES.parent, naming.owner)
+        bands, joined, band_levels(overrides), block_layer.NameSource(bdm.OVERRIDES.parent, naming.owner)
     )
     block_layer.name_tracks(found, helix_tracks() if naming.helix is None else naming.helix)
     return found
@@ -244,7 +244,7 @@ def lower_level_layer(
     exceptions = exceptions or block_overrides()
     overrides = layer_files.read("plan_overrides", LOWER_LEVEL_SHEET, bdm.OVERRIDES.parent)
     levels = band_levels(overrides)
-    found = named_tracks(bands, joined, runs, overrides)
+    found = named_tracks(bands, joined, overrides)
     try:
         cps = railroad.read_interlockings(CPS, (1,))
     except railroad.FactsError as exc:

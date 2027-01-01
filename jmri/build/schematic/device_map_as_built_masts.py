@@ -31,7 +31,7 @@ from hartlib.core import paths
 from hartlib.layout import block_lengths, device_ids, devices, drawing_keys, level_masts, railroad, wiring
 from map_error import MapError
 from mast_plan import MastPlan
-from plan_bands import Band
+from schematic.plan_tracks import Band
 
 MASTER = paths.rel(devices.MASTER)
 FACTS = railroad.DEVICE_FACTS  # the device map's fact columns; a mast row fills switch, facing, protects, dir

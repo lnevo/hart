@@ -278,17 +278,5 @@ class DeviceNames(unittest.TestCase):
         )
 
 
-class Pieces(unittest.TestCase):
-    def test_runs_join_tracks_through_a_turnback(self) -> None:
-        band = {
-            "nodes": {"S": {"kind": "switch"}, "T": {"kind": "switch"}, "turn": {"kind": "turnL"}},
-            "strands": {"a": {"src": ("turn", 0), "dst": ("S", "A")}, "b": {"src": ("turn", 1), "dst": ("T", "C")}},
-        }
-        ((start, chain, end),) = B.runs(band)
-        self.assertEqual({start[0], end[0]}, {"S", "T"})
-        self.assertEqual([sid for sid, _ in chain], ["a", "b"] if start[0] == "S" else ["b", "a"])
-        self.assertEqual(dict(chain), {"a": start[0] == "S", "b": start[0] != "S"})
-
-
 if __name__ == "__main__":
     unittest.main()
