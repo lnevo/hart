@@ -51,6 +51,11 @@
       .replace(/"/g, "&quot;");
   }
 
+  // A folder page's address is its folder: crew/index.html#x gives crew/#x, and index.html alone ./
+  function folderUrl(url) {
+    return url.replace(/(^|\/)index\.html(?=$|[?#])/, function (m, slash) { return slash || "./"; });
+  }
+
   // The nav entry (section) a page belongs to: a section lists its page ids in "pages".
   function sectionFor(site, pageId) {
     var nav = site.nav || [];
@@ -173,8 +178,8 @@
       '<a class="skip-link" href="#main">Skip to content</a>' +
       '<div class="site-header-inner">' +
       '<a class="brand" href="' +
-      b +
-      'index.html">HART<span>Railroad · Neville Island</span></a>' +
+      (b || "./") +
+      '">HART<span>Railroad · Neville Island</span></a>' +
       (sections && sections.length ? '<nav class="sections" aria-label="Sections">' + sections.map(function (item) {
         // The Diverging Route's page id is behind-ai, the first page in its section.
         var current = pageId === item.id || (item.pages || [])[0] === pageId ? ' aria-current="page"'
@@ -363,7 +368,7 @@
     if (ol.querySelector(".crumb-home")) return;
     ol.insertAdjacentHTML(
       "afterbegin",
-      '<li><a class="crumb-home" href="' + base() + 'index.html" aria-label="Home">' +
+      '<li><a class="crumb-home" href="' + (base() || "./") + '" aria-label="Home">' +
         '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">' +
         '<path d="M4 11.5 12 4l8 7.5M6.5 9.5V20h11V9.5"/></svg></a></li>'
     );
@@ -628,6 +633,7 @@
     base: base,
     revealItem: revealItem,
     esc: esc,
+    folderUrl: folderUrl,
     loadSite: loadSite,
     loadJson: loadJson,
     mountChrome: mountChrome,

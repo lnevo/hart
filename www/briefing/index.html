@@ -144,7 +144,7 @@
             var line = comm.slice(0, 3).join(", ") + (comm.length > 3 ? " +" + (comm.length - 3) : "");
             var src = logoSrc(ind.logo);
             return (
-              '<li><a class="placard" href="' + href("crew/industries/index.html#" + ind.spot) + '">' +
+              '<li><a class="placard" href="' + href("crew/industries/#" + ind.spot) + '">' +
               '<span class="placard-logo">' + (src ? logoImg(ind, src) : "") + "</span>" +
               '<span class="placard-body"><strong>' + esc(ind.name) + "</strong>" +
               '<span class="placard-color">' + esc(colorText) + (cs.length > 1 ? " blocks" : " block") + "</span>" +
@@ -221,7 +221,7 @@
           }
           if (sec.placards) {
             if (industries) html += placardsHtml(sec, industries);
-            html += '<p class="lone-link"><a href="' + href("crew/industries/index.html") + '">All spot sheets</a></p>';
+            html += '<p class="lone-link"><a href="' + href("crew/industries/") + '">All spot sheets</a></p>';
           }
           if (sec.jobs) {
             html +=
@@ -256,10 +256,10 @@
           if (sec.figure) {
             var fg = sec.figure;
             html +=
-              '<figure class="primer-figure"><a href="' + href("crew/maps/index.html") + '"><img src="' + esc(href(fg.src)) +
+              '<figure class="primer-figure"><a href="' + href("crew/maps/") + '"><img src="' + esc(href(fg.src)) +
               '" alt="' + esc(fg.alt) + '" width="' + fg.width + '" height="' + fg.height + '" loading="lazy"></a>' +
               '<figcaption class="small">' + esc(fg.caption) + ' <a href="' + href(fg.pdf) + '">PDF to print</a> · <a href="' +
-              href("crew/maps/index.html") + '">All station maps</a></figcaption></figure>';
+              href("crew/maps/") + '">All station maps</a></figcaption></figure>';
           }
           if (sec.link) {
             html += '<p class="lone-link"><a href="' + href(sec.link.href) + '">' + esc(sec.link.label) + "</a></p>";

@@ -494,7 +494,7 @@ class RealTree(unittest.TestCase):
 
     def test_brand_and_footer_match_nav_js(self) -> None:
         nav = (WWW / "js" / "nav.js").read_text(encoding="utf-8")
-        self.assertIn("'index.html\">HART<span>Railroad · Neville Island</span></a>'", nav)
+        self.assertIn("'\">HART<span>Railroad · Neville Island</span></a>'", nav)
         self.assertIn('"HART Railroad · Neville Island"', nav)
 
 

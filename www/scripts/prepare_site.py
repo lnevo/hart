@@ -58,6 +58,7 @@ import site_timing  # noqa: E402
 import share_cards  # noqa: E402,F401
 import site_views  # noqa: E402
 import build_times_last  # noqa: E402
+import folder_links  # noqa: E402
 
 # The build's parts live in portal_*.py beside this file. The names below are re-exported, so importers and tests
 # keep reading them here; a test that patches one patches it in the module that holds it.
@@ -566,6 +567,7 @@ def _prepare_pages(args: argparse.Namespace) -> int:
     if not _provenance_stage(dest) or not _leak_stage(dest):
         return 1
     build_search_index(dest)
+    folder_links.stage(dest)
     print(f"Prepared {len(rels)} page(s) → {dest}", flush=True)
     return 0
 
@@ -635,6 +637,8 @@ def _prepare_stages(args: argparse.Namespace, dest: Path, package: Path) -> int:
             return 1
     with part("search", always=True):
         _search_stage(dest)
+    with part("folder-links"):
+        folder_links.stage(dest)  # why: last, as the stages above match pages by index.html
     save_facts()
     if not reused:  # a reused run touches no cache entry, so pruning by last use would empty the cache
         with part("cache-prune"):
