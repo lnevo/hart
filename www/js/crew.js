@@ -346,7 +346,7 @@
     // every color in the job's order, then its rows with no id or spot (YM-01's NONE)
     const shown = all ? mine.map(colorById).concat(job.legend_extra || []) : data.colors;
     return (
-      `<section class="sheet-sec sheet-colors" aria-labelledby="colors-h"><h2 id="colors-h">${all ? "Destination colors" : "Your colors"}</h2>` +
+      `<section class="sheet-sec sheet-colors" aria-labelledby="colors-h"><h2 id="colors-h">${all ? "Destinations" : "Your colors"}</h2>` +
       (all ? "" : '<p class="muted small">Your blocks are bright; the rest are dimmed.</p>') +
       '<ul class="cc-list">' +
       join(shown, (c) => {
@@ -422,7 +422,7 @@
       (job.maps && job.maps.length ? whereSection(job) : "") +
       (job.talk && job.talk.length ? talkSection(job) : "") +
       timetableBack(job) +
-      `<details class="sheet-more no-print"><summary>All destination colors</summary>${colorTable(true)}</details>` +
+      `<details class="sheet-more no-print"><summary>All destinations</summary>${colorTable(true)}</details>` +
       actions(printButton("Print 5×8 card") + sourceButton(job.source) +
         ghostLink("crew/index.html", "All sheets") + ghostLink("briefing/index.html", "Primer"))
     );
@@ -606,10 +606,18 @@
       join(data.colors.filter((c) => c.group === g),
         (c) => `<li>${chip(c)}<a href="${spotHref(c.spot)}">${esc(c.dest)}</a><small>${esc(c.train)}</small></li>`) +
       "</ul></section>";
+    const names = (title, items) => `<div><h4>${title}</h4><ul>${listItems(items)}</ul></div>`;
+    const offsite = (c) => {
+      const o = data.spotsheet.offline.find((y) => y.id === c.spot);
+      return `<div class="offsite" id="${esc(c.id)}"><h3>${chip(c)} <a href="${spotHref(c.spot)}">${esc(c.dest)}</a> <small>${esc(c.train)}</small></h3>` +
+        `<div class="offsite-lists">${names("Ship to the island", o.inbound)}${names("Receive from the island", o.outbound)}` +
+        `${names("Passing through: from", o.through_in)}${names("Passing through: to", o.through_out)}</div></div>`;
+    };
     root.innerHTML =
       group("island", "Local industries") +
-      group("interchange", "Interchange") +
-      `<details class="sheet-more" data-print-open><summary>As a table</summary>${colorTable(true)}</details>` +
+      `<section class="sheet-sec"><h2>Interchange</h2>` +
+      `<p>Blue and orange cover everything beyond the island. These are the customers behind each color, and the ones whose cars only pass through the interchange.</p>` +
+      join(data.colors.filter((c) => c.group === "interchange"), offsite) + "</section>" +
       actions(printButton() + ghostLink("crew/index.html", "Crew sheets"));
     wirePrint(root);
   }

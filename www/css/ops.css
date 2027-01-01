@@ -2155,13 +2155,13 @@ table.roster th {
   color: var(--muted);
 }
 
-/* Operations: the band above the tabs that leads to the Extra East game (play/). The game's title
+/* Operations: the band below the tabs that leads to the Extra East game (play/). The game's title
    screen as one still frame, set in the teal with a margin. */
 .play-band {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
-  margin: 0 0 1.25rem;
+  margin: 1.25rem 0;
   scroll-margin-top: 6rem; /* links jump here; clear the site header */
   overflow: hidden;
   background: var(--brand-bg);
@@ -2260,24 +2260,20 @@ table.roster th {
 }
 
 @media (max-width: 760px) {
-  .play-band-art canvas {
-    width: 128px;
+  .play-band {
+    grid-template-columns: 1fr;
+  }
+
+  .play-band-art {
+    padding: 1rem 1rem 0;
   }
 
   .play-band-text {
-    padding: 0.75rem;
+    padding: 0.75rem 1rem 1rem;
   }
 
-  .play-band-h {
-    font-size: 1.25rem;
-  }
-
-  .play-band-p {
-    display: none; /* keeps the tabs on the first screen */
-  }
-
-  .play-band-go {
-    padding: 0.6rem 0.8rem;
+  .play-band-art canvas {
+    width: 100%;
   }
 }
 
@@ -2371,49 +2367,6 @@ table.roster th {
     padding-left: 1rem;
     padding-right: 1rem;
   }
-}
-
-/* —— Operations hub: role groups —— */
-.tonight {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem 1rem;
-  margin: 0 0 1.75rem;
-  padding: 0.9rem 1.1rem;
-  background: var(--brand-bg);
-  color: var(--on-media-quote);
-  border-left: 6px solid var(--accent);
-  box-shadow: var(--shadow);
-  text-decoration: none;
-}
-
-.tonight:hover {
-  background: var(--brand-bg-2);
-  color: var(--on-media-strong);
-}
-
-.tonight:hover .tonight-go {
-  color: var(--on-media-strong);
-}
-
-.tonight strong {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 1.45rem;
-  letter-spacing: 0.03em;
-  line-height: 1.1;
-}
-
-.tonight span {
-  font-size: 0.95rem;
-}
-
-.tonight .tonight-go {
-  font-weight: 700;
-  color: var(--accent-on-dark);
-  white-space: nowrap;
 }
 
 /* —— Session paperwork hub —— */
@@ -4558,4 +4511,34 @@ html.zoomer-open body {
     font-size: clamp(0.7rem, 3.5vw, 0.95rem);
     white-space: nowrap;
   }
+}
+
+/* Destinations: the offsite customers behind each interchange color. */
+.offsite {
+  border-top: 1px solid var(--rule);
+  padding: 1rem 0 0.5rem;
+}
+
+.offsite-lists {
+  display: grid;
+  gap: 0 1.25rem;
+}
+
+@media (min-width: 560px) {
+  .offsite-lists {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.offsite ul {
+  margin: 0.3rem 0 0.8rem;
+  padding-left: 1.1rem;
+}
+
+.offsite h3 {
+  margin: 0 0 0.4rem;
+}
+
+.offsite h4 {
+  margin: 0;
 }
