@@ -14,7 +14,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 from hartlib.layout.relabel_places import PX_PER_CM  # noqa: E402
-from plan_swap import carry  # noqa: E402
+from plan_swap import carry, same_answers  # noqa: E402
 
 
 def ladder(*cms: float) -> dict[str, Any]:
@@ -37,8 +37,16 @@ class CarryTest(unittest.TestCase):
     def test_a_moved_switch_keeps_its_number(self) -> None:
         now = places(0, 50, 100)
         got = carry(ladder(0, 50, 100), places(0, 50, 100), ladder(0, 75, 100), now)
-        self.assertEqual((got.moved, got.lost), ({"Switch 2": 25.0}, {}))
+        self.assertEqual((got.moved, got.lost), ({"Switch 2": (places(0, 50)[1], now[1])}, {}))
         self.assertEqual(now, places(0, 75, 100))
+
+    def test_a_second_run_finds_the_same_moved_switch_and_its_permanent_number(self) -> None:
+        now = places(0, 75, 100)
+        new = ladder(0, 75, 100)
+        got = carry(ladder(0, 50, 100), places(0, 50, 100), new, now)
+        self.assertEqual(got.moved, {"Switch 2": (places(0, 50)[1], now[1])})
+        pieces = {f"N{i}": {"kind": "turnout", "x": str(cm), "y": "0", "z": "0"} for i, cm in enumerate((0, 50, 100))}
+        self.assertEqual(same_answers(got.moved.values(), pieces, new["nodes"]), ["--same=N1=S75"])
 
     def test_a_switch_with_other_neighbours_is_left_to_the_owner(self) -> None:
         now = places(0, 50, 100)

@@ -3,21 +3,23 @@
 
     make plan-swap PLAN=<file.any> VERSION=5.6N
 
-Names the plan in plan.json, reads its track graphs, carries the switch numbers to the switches that moved, runs
-`make panels`, and lists what is left to do by hand and by the owner. Safe to run again after a stop: the earlier
+Names the plan in plan.json, reads its track graphs, carries the switch numbers and permanent numbers to the switches
+that moved, runs `make panels`, and lists what is left to do by hand and by the owner. Safe to run again after a stop: the earlier
 plan is always the one on main."""
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -28,8 +30,9 @@ import hartlib.root
 
 hartlib.root.use("jmri/build/schematic")
 import plan_source
+import plan_switches
 import publish_draft as pd
-from hartlib.layout import layer_files, levels, plan_file
+from hartlib.layout import layer_files, levels, permanent_numbers, plan_file
 from hartlib.layout.relabel_places import PX_PER_CM, nodes_at
 
 ROOT = hartlib.root.REPO_ROOT
@@ -46,7 +49,7 @@ class SwapError(Exception):
 
 
 class Carried(NamedTuple):
-    moved: dict[str, float]  # {switch: cm}
+    moved: dict[str, tuple[Place, Place]]  # {switch: (its place in the old plan, in the new one)}
     lost: dict[str, list[str]]  # {switch with no place in the plan: the ids of the switches it may be}
     names: dict[str, str]  # {a switch's id in either graph: its name}
 
@@ -78,7 +81,7 @@ def around(node: str, graph: Graph, names: Mapping[str, str]) -> Around:
 
 def carry(old: Graph, old_places: Sequence[Place], new: Graph, places: Sequence[Place]) -> Carried:
     """Gives each of `places` with no switch the one new switch of the same kind and hand between the same neighbours,
-    and writes its position in the place."""
+    and writes its position in the place. `moved` has those an earlier run placed too."""
     was, now = found(old_places, old), found(places, new)
     still = {n: name for n, name in was.items() if name in now.values()}
     free = {n: around(n, new, now) for n, d in new["nodes"].items() if d["kind"] != "end" and n not in now}
@@ -86,17 +89,52 @@ def carry(old: Graph, old_places: Sequence[Place], new: Graph, places: Sequence[
     old_around = {name: around(n, old, still) for n, name in was.items() if name in missing}
     fits = {name: [n for n in free if free[n] == old_around.get(name)] for name in missing}
     claims = Counter(n for ids in fits.values() for n in ids)
-    moved, lost = {}, {}
+    lost = {}
     for name, place in missing.items():
         ids = fits[name]
         if len(ids) == 1 and claims[ids[0]] == 1:
             node = new["nodes"][ids[0]]
-            moved[name] = math.dist(place["cm"], spot(node))
             place.update(cm=spot(node), z=round(node["z"], 1))
             now[ids[0]] = name
         else:
             lost[name] = ids or [n for n in free if name in old_around and free[n][:2] == old_around[name][:2]]
-    return Carried(moved, lost, was | now)
+    return Carried(moved_places(old, old_places, new, places), lost, was | now)
+
+
+def moved_places(
+    old: Graph, old_places: Sequence[Place], new: Graph, places: Sequence[Place]
+) -> dict[str, tuple[Place, Place]]:
+    was, now = found(old_places, old), found(places, new)
+    both = set(was.values()) & set(now.values())
+    was, now = ({n: name for n, name in names.items() if name in both} for names in (was, now))
+    old_around = {name: around(n, old, was) for n, name in was.items()}
+    stays = {name for n, name in now.items() if around(n, new, now) == old_around[name]}
+    before = {place_name(p): p for p in old_places}
+    return {
+        name: (before[name], p)
+        for p in places
+        if (name := place_name(p)) in stays and (before[name]["cm"], before[name]["z"]) != (p["cm"], p["z"])
+    }
+
+
+def same_answers(
+    moved: Iterable[tuple[Place, Place]],
+    pieces: Mapping[str, Mapping[str, str]],
+    nodes: Mapping[str, Mapping[str, Any]],
+) -> list[str]:
+    """The `--same` answers of build_permanent_numbers.py for the moved switches. `pieces`: the old plan's
+    switch_pieces.csv by number; `nodes`: the new plan's switches by AnyRail element (plan_switches.read)."""
+    old_nodes = {
+        number: {"kind": row["kind"], "xy": [float(row[c]) * PX_PER_CM for c in "xy"], "z": float(row["z"])}
+        for number, row in pieces.items()
+    }
+    answers = []
+    for before, after in moved:
+        numbers, elements = nodes_at(before, old_nodes), nodes_at(after, nodes)
+        if len(numbers) != 1 or len(elements) != 1:
+            raise SwapError(f"{place_name(after)}: numbers {numbers} and plan pieces {elements}, not one of each")
+        answers.append(f"--same={numbers[0]}={elements[0]}")
+    return answers
 
 
 def at_base(path: Path, base: str) -> str:
@@ -145,8 +183,8 @@ def read_graphs(plan: Path, base: str) -> dict[str, list[str]]:
     return changes
 
 
-def carry_sheet(sheet: str, changes: Sequence[str], base: str) -> tuple[list[str], list[str]]:
-    """Carries one sheet's switch numbers; (what was carried, the hand edits left)."""
+def carry_sheet(sheet: str, changes: Sequence[str], base: str) -> tuple[dict[str, tuple[Place, Place]], list[str]]:
+    """Carries one sheet's switch numbers; (Carried.moved, the hand edits left)."""
     path = pd.DATA / levels.PLAN_GRAPHS[sheet]
     old, new = json.loads(at_base(path, base)), json.loads(path.read_text(encoding="utf-8"))
     overrides = layer_files.path("plan_overrides")
@@ -170,15 +208,13 @@ def carry_sheet(sheet: str, changes: Sequence[str], base: str) -> tuple[list[str
         words = line.split()
         if not carried.intersection(words):
             hand.append(" ".join(got.names.get(w, w) for w in words))
-    return [f"{name} moved {cm:.1f} cm: number carried over" for name, cm in got.moved.items()], hand
+    return got.moved, hand
 
 
-def run_panels(env: Mapping[str, str]) -> tuple[int, list[str]]:
-    """Runs make panels; (its exit code, the last step's lines)."""
+def run(cmd: Sequence[str], env: Mapping[str, str]) -> tuple[int, list[str]]:
+    """Runs a command; (its exit code, its lines, for make panels the last step's)."""
     step: list[str] = []
-    with subprocess.Popen(
-        ["make", "panels"], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
-    ) as proc:
+    with subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
         for line in proc.stdout or ():
             print(line, end="", flush=True)
             if line.startswith("== "):
@@ -207,12 +243,24 @@ def swap(plan: Path, version: str) -> int:
     name_plan(plan, version)
     changes = read_graphs(plan, base)
     hand: list[str] = []
+    moved: list[tuple[Place, Place]] = []
     for sheet, lines in changes.items():
         carried, left = carry_sheet(sheet, lines, base)
-        print("\n".join(carried), end="\n" if carried else "")
+        for name, (before, after) in carried.items():
+            print(f"{name} moved {math.dist(before['cm'], after['cm']):.1f} cm: numbers carried over")
+        moved += carried.values()
         hand += left
     env = os.environ | {"ANYRAIL_PLAN": str(plan)}
-    code, step = run_panels(env)
+    code = 0
+    if moved:
+        pieces = {r["number"]: r for r in csv.DictReader(at_base(permanent_numbers.PIECES, base).splitlines())}
+        same = same_answers(moved, pieces, plan_switches.read(plan)[1])
+        numbers = ["python3", "jmri/build/schematic/build_permanent_numbers.py", *same]
+        code, step = run(numbers, env)
+        if code:
+            hand.append(f"add the owner's answers to this command, then run this one again: {shlex.join(numbers)}")
+    if not code:
+        code, step = run(["make", "panels"], env)
     owner = []
     if code == 0:
         for script in ("jmri/build/anyrail/levels_svg.py", "jmri/layouts/hart/scripts/export_track_lengths.py"):
