@@ -77,8 +77,19 @@ class SessionLines(unittest.TestCase):
         self.shown = Path(tmp) / "shown"
         self.stamp = Path(tmp) / "last-build.json"
 
-    def lines(self, session: str) -> list[str]:
-        return N.session_lines(session, NOW, self.folder, self.shown, self.stamp)
+    def lines(self, session: str, code: int = 1, out: str = "") -> list[str]:
+        def run(args: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(args, code, out if "code-scanning" in " ".join(args) else "", "")
+
+        return N.session_lines(session, NOW, self.folder, self.shown, self.stamp, run)
+
+    def test_an_alert_closed_on_github_is_shown_to_no_later_session(self) -> None:
+        fields = {"trigger": "security-alert", "key": "security-alert:code-scanning:42"}
+        events.append("notice", "alert 42", at=NOW - timedelta(hours=1), folder=self.folder, **fields)
+        self.assertIn("still open at 22:00", self.lines("s1", 0, "42 https://x Bad regexp\n")[1])
+        self.assertIn("not rechecked", self.lines("s2")[1], "GitHub did not answer")
+        self.assertEqual(self.lines("s3", 0), [])
+        self.assertEqual(self.lines("s4"), [], "closed stays closed without asking GitHub")
 
     def test_an_alarm_is_shown_once_per_session_as_plain_lines(self) -> None:
         fields = {"trigger": "main-red", "key": "main-red:2"}

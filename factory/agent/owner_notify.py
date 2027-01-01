@@ -24,11 +24,13 @@ import events  # noqa: E402
 from context_monitor import write_text_atomic  # noqa: E402
 
 CHECK_WORKFLOW = "check"
-NOT_RECHECKED = ("main-red", "api-balance-old", "security-alert")
+ON_GITHUB = ("main-red", "security-alert")
+NOT_RECHECKED = (*ON_GITHUB, "api-balance-old")
 ALERT_KINDS = ("code-scanning", "secret-scanning", "dependabot")
 SEEN_DAYS = 7
 SHOW_FOR = timedelta(days=1)  # why: a session started later is told of an alarm raised within the last day only
 GH_TIMEOUT = 60
+HOOK_TIMEOUT = 3  # why: the prompt hook has 15 seconds; the first call that fails ends its group
 FAILED = ("failure", "timed_out", "startup_failure")
 # why: the alarms left once the GitHub issue was retired (decision 5); old guard-repeat or lane-late events stay unshown
 SITE_FAILED = "site-deploy-failed"  # why: land_site.TRIGGER
@@ -232,19 +234,40 @@ def resolved_file(shown: Path | None = None) -> Path:
     return shown_file("x", shown).parent.with_name("resolved")
 
 
-def still_holds(ev: Mapping[str, Any], stamp: Path, now: datetime) -> bool:
+def hook_run(args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+    return run_cmd(args, timeout=HOOK_TIMEOUT, cwd=str(hartlib.root.REPO_ROOT), **kw)
+
+
+def open_on_github(triggers: set[str], run: Run) -> dict[str, set[str]]:
+    """The keys GitHub still has open, for each trigger it answered for."""
+    readers: dict[str, Callable[[], list[Notice]]] = {
+        "main-red": lambda: main_red(check_runs(run)),
+        "security-alert": lambda: security_alerts(run),
+    }
+    found: dict[str, set[str]] = {}
+    for trigger in triggers & set(readers):
+        try:
+            found[trigger] = {n.key for n in readers[trigger]()}
+        except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired):
+            continue  # why: an alarm must not look closed because GitHub did not answer
+    return found
+
+
+def still_holds(ev: Mapping[str, Any], stamp: Path, now: datetime, github: Mapping[str, set[str]]) -> bool:
     key, trigger = str(ev.get("key") or ""), ev.get("trigger")
     if trigger == "portal-stale":
         built = key.split(":", 1)[1] if ":" in key else ""
         now_stamp = read_stamp(stamp)
         # why: an unreadable stamp cannot clear the alarm; a newer build or a fresh one does
         return now_stamp is None or (now_stamp["built"] == built and stale(now_stamp, now))
-    # why: main-red needs GitHub to recheck, api-balance-old a TOML reader; their text says when it was seen
-    return True
+    # why: api-balance-old needs a TOML reader, and GitHub may not answer; the text then says when it was seen
+    return trigger not in github or key in github[trigger]
 
 
-def shown_text(ev: Mapping[str, Any], at: datetime) -> str:
+def shown_text(ev: Mapping[str, Any], at: datetime, now: datetime, github: Mapping[str, set[str]]) -> str:
     text = str(ev.get("text") or "")
+    if ev.get("trigger") in github:
+        return f"{text} (still open at {now:%H:%M}; check GitHub again before you repeat this later)"
     return f"{text} (seen {at:%Y-%m-%d %H:%M}, not rechecked)" if ev.get("trigger") in NOT_RECHECKED else text
 
 
@@ -265,26 +288,39 @@ def session_lines(
     folder: Path | None = None,
     shown: Path | None = None,
     stamp: Path | None = None,
+    run: Run = hook_run,
 ) -> list[str]:
     place, done_place = shown_file(session, shown), resolved_file(shown)
     seen, resolved = read_keys(place), read_keys(done_place)
     new: dict[str, str] = {}
     gone: set[str] = set()
+    fresh: list[tuple[dict[str, Any], datetime]] = []
     for e in recent_events(now, folder):
         at = events_at(e)
         key = str(e.get("key") or "")
-        if e.get("trigger") not in ALARMS or not key or key in seen | resolved or at is None or now - at > SHOW_FOR:
+        if e.get("trigger") not in ALARMS or not key or at is None or now - at > SHOW_FOR:
             continue
-        if still_holds(e, stamp or PORTAL_STAMP, now):
-            new[key] = shown_text(e, at)
+        if key not in seen and closed_key(e) not in resolved:
+            fresh.append((e, at))
+    github = open_on_github({str(e["trigger"]) for e, _ in fresh}, run)
+    for e, at in fresh:
+        if still_holds(e, stamp or PORTAL_STAMP, now, github):
+            new[str(e["key"])] = shown_text(e, at, now, github)
         else:
-            gone.add(key)  # why: dropped silently; the resolved list keeps every later session from showing it
+            gone.add(
+                closed_key(e)
+            )  # why: dropped silently; the resolved list keeps every later session from showing it
     if gone:
         write_keys(done_place, resolved | gone)
     if not new:
         return []
     write_keys(place, seen | set(new))
     return [SHOWN_HEAD, *(f"  {text}" for text in new.values())]
+
+
+def closed_key(ev: Mapping[str, Any]) -> str:
+    # why: with the time it was raised, so an alert that opens again is shown again
+    return f"{ev.get('key')}@{ev.get('at')}"
 
 
 def events_at(ev: Mapping[str, Any]) -> datetime | None:
