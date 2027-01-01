@@ -3630,6 +3630,7 @@
     "Washington Steel (Washington, PA)": {
       "about": "Washington Steel made thin stainless steel sheet. It was founded in 1945 and began production in 1947.",
       "today": "Its Houston, Pennsylvania, mill went to Allegheny Teledyne",
+      "logo": "washington_steel",
       "bills": [
         {
           "way": "ships",
