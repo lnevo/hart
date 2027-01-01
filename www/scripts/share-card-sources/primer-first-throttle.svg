@@ -142,7 +142,7 @@
   </g>
 </g>
 
-<g transform="skewY(5)">
+<g transform="translate(0 33)">
   <path fill="url(#ground)" d="M0 216H1200V320H0Z"/>
   <path fill="#e3d4b4" d="M0 216H1200V222H0Z"/>
   <path fill="#7d887d" opacity=".45" d="M0 231H1200V263H0ZM0 266H1200V298H0Z"/>
