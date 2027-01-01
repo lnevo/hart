@@ -1,6 +1,6 @@
 """Cars into the repository: the questionnaire (add), the roster import, stage 2 records, and the stage dispatcher.
 
-The intake stage modules (intake_stages, crop_picker, site_gallery) get the repository reads and the
+The intake stage modules (intake_stages, site_gallery) get the repository reads and the
 per-photo steps through ``intake_context``, built at call time.
 """
 
@@ -101,28 +101,23 @@ def to_png(src: Path) -> Path:
 
 def process_photo(png: Path) -> dict[str, str]:
     """Crop, OCR and finalize one photo. Returns the fields it could read."""
-    import pytesseract  # noqa: F401
     from PIL import Image
 
-    import finalize_car_images as final
-    import process_car_images as proc
-    from car_paths import CAR_IMAGES_DIR, CARD_FILL_PRINT_DIR, OCR_DIR
-    from crop_car_image import detect_car_bbox, process_image
-    from sharpen_card_fill_images import sharpen_for_print
+    import road_marks
+    from car_paths import OCR_DIR
+    from card_plugin import CONFIG, image, ocr, photo_paths
 
     stem = png.stem
-    meta = process_image(png, CAR_IMAGES_DIR / f"{stem}.png")
-    image = Image.open(png)
-    text, zoom = proc._ocr_band(image, detect_car_bbox(image))
+    picture = image.crop_car(png, photo_paths(IMAGES_DIR, FINAL_DIR), CONFIG)
+    with Image.open(png) as im:
+        photo = im.convert("RGB")
+    text, zoom = ocr._ocr_band(photo, image.detect_car_bbox(photo))
     OCR_DIR.mkdir(parents=True, exist_ok=True)
     zoom.save(OCR_DIR / f"OCR_{stem}.png")
-    parsed = proc._parse_markings(text)
-    marks, number = proc._find_road_mark(text, proc.load_roster())
-    if not final.finalize_one(stem):
-        raise CardPipelineError(f"Could not finalize {png.name}")
-    CARD_FILL_PRINT_DIR.mkdir(parents=True, exist_ok=True)
-    sharpen_for_print(Image.open(FINAL_DIR / f"{stem}.png")).save(CARD_FILL_PRINT_DIR / f"{stem}.png")
-    read = proc.ocr_lettering(Image.open(FINAL_DIR / f"{stem}.png"))
+    parsed = road_marks.read_stencil(text)
+    marks, number = road_marks._find_road_mark(text, road_marks.load_roster())
+    with Image.open(picture.final) as final:
+        read = ocr.ocr_lettering(final)
     if read.get("reporting_marks"):  # the colour read of the finished crop beats the general OCR
         marks, number = read["reporting_marks"], read["road_number"]
         text = f"{read.get('ocr_text', '')} {text}"
@@ -131,7 +126,7 @@ def process_photo(png: Path) -> dict[str, str]:
         "source_image": png.name,
         "cropped_image": f"CarImages/{stem}.png",
         "ocr_zoom_image": f"OcrZoom/OCR_{stem}.png",
-        "crop_status": meta.get("crop_status", "ok"),
+        "crop_status": picture.status,
         "reporting_marks": marks,
         "road_number": number,
         "car_type": parsed.get("car_type", ""),

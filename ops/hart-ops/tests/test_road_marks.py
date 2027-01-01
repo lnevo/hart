@@ -1,4 +1,4 @@
-"""process_car_images: roster rows, the road mark found in lettering and the roster match."""
+"""road_marks: roster rows, the road mark found in lettering and the roster match."""
 
 import sys
 import tempfile
@@ -13,7 +13,7 @@ from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
 
-import process_car_images as proc  # noqa: E402
+import road_marks as proc  # noqa: E402
 
 ROSTER = """<?xml version="1.0" encoding="UTF-8"?>
 <operations-config><cars>
@@ -47,8 +47,11 @@ class Roster(unittest.TestCase):
     def test_norm_text_keeps_capital_letters_and_digits(self):
         self.assertEqual(proc.norm_text("n&w 32-800"), "NW32800")
 
-    def test_digits_fix_letters_read_as_numbers(self):
-        self.assertEqual(proc._digits("37 97 O2"), "379702")
+    def test_scale_test_lettering_gives_the_car_type(self):
+        self.assertEqual(
+            proc.read_stencil("SCALE TEST CAR LT WT 80000"), {"lt_wt_lbs": "80000", "car_type": "Scale Test Car"}
+        )
+        self.assertNotIn("car_type", proc.read_stencil("LT WT 42600"))
 
 
 def roster_car(roster_id, road, number):

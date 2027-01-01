@@ -50,7 +50,6 @@ if os.environ.get("HART_CAR_IMAGES_FINAL", "").strip() or not os.environ.get("HA
 else:
     FINAL_DIR = (ROOT / "CarImagesFinal").resolve()
 OCR_DIR = ROOT / "OcrZoom"
-CARD_FILL_DIR = ROOT / "CarImagesCardFill"
 CARD_FILL_PRINT_DIR = ROOT / "CarImagesCardFillPrint"
 
 STICKER_SHEET = ASSETS / "Poker Size Sticker Sheet Template.docx"  # local only, not in git

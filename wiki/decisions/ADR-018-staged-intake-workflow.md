@@ -32,3 +32,13 @@ At the next intake of new cars or locomotives, convert stage 1 (photo intake and
 ## Amendment 2026-12-11
 
 Supersedes the amendment of 2026-11-12: HART doesn't convert any stage to the car-cards plugin (owner). The plugin is a generic export of this workflow for other layouts; `ops/hart-ops/card_pipeline` stays HART's source of truth for every stage. The two are kept aligned without HART depending on the plugin ([car-cards-optimize](../../archive/history/wiki/projects/car-cards-optimize.md)).
+
+## Amendment 2027-01-01
+
+Reverses the amendment of 2026-12-11 for the photo half (owner): `bin/cars` calls the car-cards plugin for the car crop and levelling, the lettering OCR, the loco backdrop, the crop picker and the sharpened print copy, and HART's copies of that code are deleted. The card drawing and the waybills follow in a later PR.
+
+- **The join.** `ops/hart-ops/card_pipeline/card_plugin.py` gives the plugin HART's folders. The commands, the review page, `review.csv` and the repository columns stay as they were. There is no `cards.toml`.
+- **Still HART's.** What the lettering means: the road and number matched to the roster, and `SCALE TEST` as the type Scale Test Car (`road_marks.py`). The review flags, the repository and every later stage, and the conversion of a photo to PNG.
+- **Checked before the switch.** On the 13 source photos and the 94 finished pictures, every crop, picker view and cut, loco picture, print copy and OCR reading was identical, pixel for pixel and word for word.
+- **What changes.** A photo with no car found gets a loose crop and the status `failed` (flag `crop-failed`); HART's code cut a sliver of the backdrop and flagged it `crop-review`. A short, wide flatcar crop is made 671 px tall; HART's code averaged the box car crops on disk and used 671 when there were none, as now.
+- **Gone.** The hand adjustments (pan, width, height, rotation, white balance) for 13 older photos. Those cars keep their approved pictures, and their source photos are no longer in `Images/`, so they can't be cut again.
