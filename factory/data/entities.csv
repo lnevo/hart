@@ -43,6 +43,7 @@ road,road,ops/hart-ops/data/roads.csv,ops/hart-ops/data/locos.csv (road_name ref
 loco model,model,ops/hart-ops/data/loco_models.csv,ops/hart-ops/data/locos.csv (mfg empty: from the model's row),Operations Pro engine models,repo
 operator sheet industry,industry_id,ops/hart-ops/data/industries.csv,,,repo
 industry history era,industry_id + line,ops/hart-ops/data/industry_history.csv,"ops/hart-ops/data/crew.json (spotsheet.industries history: the texts the history file was built from, until lane R4 reads the file)",,repo
+waybill customer,name,ops/hart-ops/data/customers.csv (what the company was and is now; its name is STS's),www/data/crew.json (customers; built),none,repo
 spot usage,usage,ops/hart-ops/data/spot_usages.csv,ops/hart-ops/data/spot_assignments.csv (Usage; the operator sheet prints the label),,repo
 prototype track,id,jmri/layouts/hart/data/prototype_tracks.csv (the Neville Island tracks as the railroad's diagram restored-img-5437 draws them; layout_track and layout_block pair each with the layout track it became),none,none,repo
 STS location,code,ops/hart-ops/data/sts_locations.csv (STS's own fields; seeded from the snapshot; ruling 1 of 2026-11-28),ops/hart-ops/data/sts_snapshot/locations.json (built by ops/hart-ops/sts/sts_snapshot.py pull from the live STS; never edited by hand; sts_snapshot.py compare checks the master against it),STS locations,the repo once seeded (2026-11-29); a correction made live in STS is reviewed from the snapshot and the owner decides it (rulings 1 and 2 of 2026-11-28)

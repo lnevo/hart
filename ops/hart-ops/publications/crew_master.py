@@ -189,6 +189,7 @@ def site_view(master: dict, industries: dict[str, dict], schematic: tuple[str, s
         elif key == "schematic":
             value = {**value, "revision": schematic[0], "effective": schematic[1]}
         out[key] = value
+    out["customers"] = industry_facts.customers()
     return out
 
 

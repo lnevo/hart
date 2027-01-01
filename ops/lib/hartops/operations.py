@@ -170,6 +170,7 @@ def read_loco_models(path: Path = LOCO_MODELS) -> dict[str, str]:
 
 INDUSTRIES = HART_OPS_DATA / "industries.csv"
 INDUSTRY_HISTORY = HART_OPS_DATA / "industry_history.csv"
+CUSTOMERS = HART_OPS_DATA / "customers.csv"
 HISTORY_VERIFIED = ("yes", "sts only", "unverified")
 SPOT_USAGES = HART_OPS_DATA / "spot_usages.csv"
 INDUSTRY_NAMES = ("public_name", "slug", "blurb")
@@ -275,6 +276,20 @@ def read_industry_history(
     if missing := [i for i in known if i not in out]:
         raise OpsDataError(f"{path}: no history row for {', '.join(missing)} ({industries.name})")
     return {i: [v[n] for n in sorted(v)] for i, v in out.items()}
+
+
+def read_customers(path: Path = CUSTOMERS) -> dict[str, dict[str, str]]:
+    """{name: its about, today and url, "" where nothing is known} of customers.csv, the companies on the waybills.
+    Stops on a name listed twice or a fact with no source."""
+    out: dict[str, dict[str, str]] = {}
+    for line, row in _rows(path, ["name", "about", "today", "url", "source"]):
+        facts = {c: row[c] for c in ("about", "today", "url")}
+        if not row["name"] or row["name"] in out:
+            raise OpsDataError(f"{path}:{line}: name {row['name']!r} must be given and listed once")
+        if any(facts.values()) and not row["source"]:
+            raise OpsDataError(f"{path}:{line}: {row['name']} has facts and no source")
+        out[row["name"]] = facts
+    return out
 
 
 def read_spot_usages(path: Path = SPOT_USAGES) -> dict[str, str]:

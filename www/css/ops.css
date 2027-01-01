@@ -4542,3 +4542,213 @@ html.zoomer-open body {
 .offsite h4 {
   margin: 0;
 }
+
+.customer {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link, var(--brand));
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+/* An offsite customer's card. The waybill keeps its printed colors in both themes. */
+.customer-card {
+  box-sizing: border-box;
+  width: min(46rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: 0 1.4rem 1.4rem;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  background: var(--card);
+  color: var(--ink);
+}
+
+.customer-card[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  gap: 1.5rem;
+  align-content: start;
+  align-items: start;
+}
+
+.customer-card::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.customer-close {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin: 0 -0.9rem -1.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 1.7rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.customer-info h2 {
+  margin: 0;
+}
+
+.customer-info h3 {
+  margin: 1rem 0 0.3rem;
+  font-size: 1rem;
+}
+
+.customer-place {
+  margin: 0 0 0.6rem;
+  color: var(--muted);
+}
+
+.bills {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bills button {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-left: 3px solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bills button[aria-pressed="true"] {
+  border-left-color: var(--accent);
+  background: var(--target-bg);
+}
+
+.bills span {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.wb {
+  position: sticky;
+  top: 2.8rem;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  aspect-ratio: 700 / 992;
+  padding: 0.9rem 0 0.5rem;
+  border: 4px solid #222;
+  border-radius: 1.3rem;
+  background: #fff;
+  color: #444;
+  font: 0.8rem/1.3 Arial, Helvetica, sans-serif;
+}
+
+.wb p {
+  margin: 0;
+}
+
+.wb-top {
+  display: grid;
+  grid-template-columns: 1fr 1.9fr;
+  gap: 0.8rem;
+  align-items: center;
+  height: 4rem;
+  padding: 0 0.9rem 0.3rem;
+  border-bottom: 0.5rem solid var(--bar);
+}
+
+.wb-top img {
+  max-width: 100%;
+  max-height: 3rem;
+  margin: auto;
+}
+
+.wb-top strong {
+  padding: 0.25rem 0;
+  border: solid #bbb;
+  border-width: 2px 0;
+  color: #000;
+  font-size: 1.3rem;
+  text-align: center;
+}
+
+.wb b,
+.wb th {
+  color: #000;
+}
+
+.wb .wb-to {
+  margin: 0.3rem 0.9rem 1.2rem;
+  padding: 0.5rem 0.3rem;
+  border: 2px solid #bbb;
+  text-align: center;
+}
+
+.wb-code {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.wb table {
+  margin: 0 0.9rem;
+  border-collapse: collapse;
+}
+
+.wb :is(th, td) {
+  padding: 0.3rem;
+  border: solid #bbb;
+  border-width: 2px 0;
+  text-align: left;
+}
+
+.wb th {
+  width: 36%;
+  border-left-width: 2px;
+  font-size: 0.72rem;
+  font-weight: 400;
+}
+
+.wb td {
+  border-right-width: 2px;
+  font-weight: 700;
+}
+
+.wb .wb-ship {
+  margin: auto 0;
+  font-weight: 700;
+  text-align: center;
+}
+
+.wb-form {
+  font-size: 0.65rem;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .customer-card {
+    padding: 0 1rem 1rem;
+  }
+
+  .customer-card[open] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .customer-card .wb {
+    position: static;
+    width: min(100%, 18rem);
+    margin: 0 auto;
+  }
+}

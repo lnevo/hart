@@ -601,12 +601,15 @@
   // —— Reference pages ——
   function renderColors() {
     const root = document.getElementById("crew-root");
+    const industry = (id) => data.spotsheet.industries.find((i) => i.id === id).name;
+    const card = (n, label) => `<button type="button" class="customer" data-customer="${esc(n)}">${esc(label)}</button>`;
+    const name = (n) => (still || !data.customers[n] ? esc(n) : card(n, n));
     const group = (g, title) =>
       `<section class="sheet-sec"><h2>${esc(title)}</h2><ul class="cc-list cc-big">` +
       join(data.colors.filter((c) => c.group === g),
-        (c) => `<li>${chip(c)}<a href="${spotHref(c.spot)}">${esc(c.dest)}</a><small>${esc(c.train)}</small></li>`) +
+        (c) => `<li>${chip(c)}${still ? `<a href="${spotHref(c.spot)}">${esc(c.dest)}</a>` : card(industry(c.spot), c.dest)}<small>${esc(c.train)}</small></li>`) +
       "</ul></section>";
-    const names = (title, items) => `<div><h4>${title}</h4><ul>${listItems(items)}</ul></div>`;
+    const names = (title, items) => `<div><h4>${title}</h4><ul>${listItems(items, name)}</ul></div>`;
     const offsite = (c) => {
       const o = data.spotsheet.offline.find((y) => y.id === c.spot);
       return `<div class="offsite" id="${esc(c.id)}"><h3>${chip(c)} <a href="${spotHref(c.spot)}">${esc(c.dest)}</a> <small>${esc(c.train)}</small></h3>` +
@@ -620,6 +623,60 @@
       join(data.colors.filter((c) => c.group === "interchange"), offsite) + "</section>" +
       actions(printButton() + ghostLink("crew/index.html", "Crew sheets"));
     wirePrint(root);
+    if (!still) wireCustomers(root);
+  }
+
+  // A customer's card: its waybill as the CC/WB form prints it, what it ships and receives, and the company.
+  function waybill(name, c, b) {
+    const ships = b.way === "ships";
+    const row = (k, v) => `<tr><th scope="row">${k}</th><td>${esc(v)}</td></tr>`;
+    const bar = data.colors.find((x) => x.id === b.color);
+    return `<div class="wb" style="--bar:${esc(bar.hex)}"><div class="wb-top">` +
+      (c.logo ? `<img src="${esc(u(`assets/logos/customers/${c.logo}.png`))}" alt="${esc(name)} logo">` : `<b>${esc(name.replace(/ \(.*/, ""))}</b>`) +
+      `<strong>${ships ? "EMPTY" : "FREIGHT"}</strong></div>` +
+      `<p class="wb-to"><b>TO:</b> <span class="wb-code">${esc(b.to)}</span><br><b>STATION:</b> ${esc(b.station)}<br><b>TRACK / SPOT:</b> ${esc(b.spot)}</p>` +
+      `<table>${ships
+        ? row("ASSIGNMENT", "Empty car to load") + row("CAR TYPE", b.car) + row("LOADS", b.load) + row("SHIPMENT", `${b.station} to ${b.other}`)
+        : row("CONTENTS", b.load) + row("CAR TYPE", b.car) + row("FROM", b.from) + row("FROM STA.", b.other)}</table>` +
+      `<p class="wb-ship">${esc(b.code)}</p><p class="wb-form">Form HART-CCWB-001</p></div>`;
+  }
+
+  function wireCustomers(root) {
+    const dlg = document.createElement("dialog");
+    dlg.className = "customer-card";
+    dlg.setAttribute("aria-labelledby", "customer-name");
+    root.append(dlg);
+    dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest("[data-close]")) dlg.close(); });
+    const party = (b) => b.other.replace(/, [^()]*$/, ""); // an island industry without its track
+    const show = (name, n) => {
+      const c = data.customers[name];
+      const local = data.spotsheet.industries.find((i) => i.name === name);
+      const [, short, place] = /^(.*?)(?: \((.*)\))?$/.exec(name);
+      const item = (b, i) => `<li><button type="button" data-bill="${i}" aria-pressed="${i === n}"><b>${esc(b.load)}</b> ` +
+        `<span>${b.way === "ships" ? "to" : "from"} ${esc(party(b))}</span></button></li>`;
+      const list = (way, title) => {
+        const same = (b) => c.bills.findIndex((x) => x.way === b.way && x.load === b.load && party(x) === party(b));
+        const rows = c.bills.map((b, i) => (b.way === way && same(b) === i ? item(b, i) : "")).join("");
+        return rows && `<h3>${title}</h3><ul class="bills">${rows}</ul>`;
+      };
+      dlg.innerHTML = `<button type="button" class="customer-close" data-close aria-label="Close">×</button>` +
+        `<div class="customer-info"><h2 id="customer-name">${esc(short)}</h2>${place || local ? `<p class="customer-place">${esc(place || "Neville Island")}</p>` : ""}` +
+        (c.about ? `<p>${esc(c.about)}</p>` : "") +
+        (c.today ? `<p><strong>Today:</strong> ${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.today)}</a>` : esc(c.today)}.</p>` : "") +
+        list("ships", "Ships") + list("receives", "Receives") +
+        (local ? `<p><a href="${spotHref(local.id)}">Where to spot its cars</a></p>` : "") + `</div>${waybill(name, c, c.bills[n])}`;
+      dlg.querySelectorAll("[data-bill]").forEach((b) => b.addEventListener("click", () => {
+        show(name, Number(b.dataset.bill));
+        dlg.querySelector(`[data-bill="${b.dataset.bill}"]`).focus();
+        dlg.querySelector(".wb").scrollIntoView({ block: "nearest" });
+      }));
+    };
+    root.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-customer]");
+      if (!b) return;
+      show(b.dataset.customer, 0);
+      dlg.showModal();
+    });
   }
 
   function renderTT23() {
