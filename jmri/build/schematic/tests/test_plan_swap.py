@@ -63,6 +63,18 @@ class CarryTest(unittest.TestCase):
         self.assertEqual((got.moved, got.lost), ({}, {"Switch 2": ["S60", "S75"]}))
         self.assertEqual(now, places(0, 50, 100))
 
+    def test_a_switch_with_no_numbered_neighbour_left_is_not_carried(self) -> None:
+        now = places(0, 50, 100)
+        got = carry(ladder(0, 50, 100), places(0, 50, 100), ladder(400, 450, 500), now)
+        self.assertEqual((got.moved, set(got.lost)), ({}, {"Switch 1", "Switch 2", "Switch 3"}))
+        self.assertEqual(now, places(0, 50, 100))
+
+    def test_two_moved_neighbours_are_carried_one_from_the_other(self) -> None:
+        now = places(0, 50, 100, 150)
+        got = carry(ladder(0, 50, 100, 150), places(0, 50, 100, 150), ladder(0, 60, 110, 160), now)
+        self.assertEqual((set(got.moved), got.lost), ({"Switch 2", "Switch 3", "Switch 4"}, {}))
+        self.assertEqual(now, places(0, 60, 110, 160))
+
 
 if __name__ == "__main__":
     unittest.main()

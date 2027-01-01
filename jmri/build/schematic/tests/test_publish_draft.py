@@ -442,23 +442,27 @@ class StationMapRevision(unittest.TestCase):
                 ["b.svg", "new.svg"],
             )
 
-    def test_a_station_change_alone_moves_the_revision(self) -> None:
+    def test_a_station_change_alone_moves_the_revision_and_undoing_it_puts_mains_back(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            target = Path(tmp) / "schematic-system-draft.svg"
+            target, pdf_file = Path(tmp) / "schematic-system-draft.svg", Path(tmp) / "schematic-system-draft.pdf"
             target.write_text(sheet())
-            prefs = page_prefs(Path(tmp), {"date": "2026-11-14", "revision": 1})
-            on_main = lambda p: (
-                sheet() if p == target else json.dumps({"_sections": True, "main_upper": {"revision": 1}})
-            )
+            fields = {"date": "2026-11-14", "revision": 1}
+            prefs = page_prefs(Path(tmp), fields)
+            on_main = lambda p: sheet() if p == target else json.dumps({"_sections": True, "main_upper": fields})
             with (
                 mock.patch.object(PD, "OUT", Path(tmp)),
+                mock.patch.object(PD, "REPO", Path(tmp)),
                 mock.patch.object(PD, "on_main", side_effect=on_main),
-                mock.patch.object(PD, "draw", return_value=sheet()),
+                mock.patch.object(PD, "pdf_on_main", return_value=b"%PDF main"),
+                mock.patch.object(PD, "draw", side_effect=lambda: sheet(rev=prefs.read()["revision"])),
                 mock.patch.object(PD, "pdf", lambda svg, out: out.write_bytes(b"%PDF")),
                 contextlib.redirect_stdout(io.StringIO()),
             ):
                 PD.publish(sheet(), target, prefs, prefs.path.read_text(), stations=["barn.svg"])
-            self.assertEqual(prefs.read()["revision"], 2)
+                self.assertEqual((prefs.read()["revision"], pdf_file.read_bytes()), (2, b"%PDF"))
+                PD.publish(sheet(rev=2), target, prefs, prefs.path.read_text())
+            self.assertEqual((prefs.read(), target.read_text()), (fields, sheet()))
+            self.assertEqual(pdf_file.read_bytes(), b"%PDF main")
 
 
 class PublishDrawsOnce(unittest.TestCase):
