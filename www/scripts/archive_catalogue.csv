@@ -170,6 +170,7 @@ logo-top-ferrellgas-png,logo,../ops/hart-ops/operator_logos/ferrellgas.png,,,,32
 logo-top-ferrellgas-svg,logo,../ops/hart-ops/operator_logos/ferrellgas.svg,,,,"Company vector logo, origin not recorded",,none,trademark,operator_logos,
 logo-top-hart-png,logo,../ops/hart-ops/operator_logos/hart.png,,,,Made here: the railroad's own emblem,,verified,the railroad's own emblem,Made here,
 logo-top-kosmos-png,logo,../ops/hart-ops/operator_logos/kosmos.png,,,,320 px square made here from downloads/kosmos.png,,verified,as its source,Made here,logo-kosmos
+logo-msi,logo,../ops/hart-ops/operator_logos/downloads/msi.svg,,,,MSI Corporation,https://msicorporation.com/assets/svgs/logo.svg,verified,MSI Corporation trademark,operator_logos/downloads: downloaded with its source recorded (2027-01-01),
 logo-simplot,logo,../ops/hart-ops/operator_logos/downloads/simplot.png,,,,Wikimedia Commons,https://commons.wikimedia.org/wiki/File:Simplot_Logo.png,verified,CC BY-SA 4.0,operator_logos/downloads: downloaded with its source recorded (2026-12-31),
 logo-monteverdes,logo,../ops/hart-ops/operator_logos/downloads/monteverdes.png,,,,Logo from the company's website,https://monteverdes.com/,verified,trademark,operator_logos/downloads: downloaded with its source recorded (2026-12-31),
 logo-rohm-and-haas,logo,../ops/hart-ops/operator_logos/downloads/rohm_and_haas.svg,,,,Wikimedia Commons,https://commons.wikimedia.org/wiki/File:Rohm_and_Haas_Company_(Logo).svg,verified,public domain,operator_logos/downloads: downloaded with its source recorded (2026-12-31),
@@ -219,8 +220,7 @@ logo-party-mcconway-torley,logo,../ops/hart-ops/operator_logos/parties/mcconway_
 logo-party-mckees-rocks-pa,logo,../ops/hart-ops/operator_logos/parties/mckees_rocks_pa.png,,,,320 px square made here from downloads/pohc.png,,verified,as its source,Made here,logo-pohc
 logo-party-mckeesport-pa,logo,../ops/hart-ops/operator_logos/parties/mckeesport_pa.png,,,,320 px square made here from downloads/csxlogo_3.png,,verified,as its source,Made here,logo-csxlogo-3
 logo-party-medusa-cement,logo,../ops/hart-ops/operator_logos/parties/medusa_cement.png,,,,320 px square made here from downloads/medusa-logo-gif-Yle5jkO3JoUVyJL4.webp,,verified,as its source,Made here,logo-medusa-logo-gif-yle5jko3jouvyjl4
-logo-party-metal-service-co,logo,../ops/hart-ops/operator_logos/parties/metal_service_co.png,,,,"Made here: the party's name as text, no third-party artwork",,verified,no third-party artwork,Made here,
-logo-party-michigan-limestone,logo,../ops/hart-ops/operator_logos/parties/michigan_limestone.png,,,,"Made here: the party's name as text, no third-party artwork",,verified,no third-party artwork,Made here,
+logo-party-metal-service-co,logo,../ops/hart-ops/operator_logos/parties/metal_service_co.png,,,,320 px square made here from downloads/msi.svg,,verified,as its source,Made here,logo-msi
 logo-party-monteverdes,logo,../ops/hart-ops/operator_logos/parties/monteverdes.png,,,,320 px square made here from downloads/monteverdes.png,,verified,as its source,Made here,logo-monteverdes
 logo-party-neville-island,logo,../ops/hart-ops/operator_logos/parties/neville_island.png,,,,320 px square made here from hart.png,,verified,as its source,Made here,logo-top-hart-png
 logo-party-novacor,logo,../ops/hart-ops/operator_logos/parties/novacor.png,,,,320 px square made here from downloads/Novacore_Vert_Color_copy_Logo.jpg,,verified,as its source,Made here,logo-novacore-vert-color-copy-logo

@@ -183,3 +183,4 @@ CC waybill inventory,IX-CEMENT-MEDUSA-KNOUSE,IX-CEMENT-MEDUSA-BRYAN,2026-12-31,,
 CC waybill inventory,ARIS-RESIN-OUT-OI-OTTAWA,ARIS-RESIN-OUT-OI-TOLEDO-CSX,2026-12-31,,"renamed in place on the live STS, the customer changed (owner, 2026-12-31)"
 CC waybill inventory,IX-RESIN-DOW-OI-OTT,IX-RESIN-DOW-OI-TOL,2026-12-31,,"renamed in place on the live STS, the customer changed (owner, 2026-12-31)"
 CC waybill inventory,IX-CHEM-DOW-KNOUSE,IX-REEFER-SIMPLOT-MONTEVERDE,2026-12-31,,"renamed in place on the live STS, now a refrigerator load (owner, 2026-12-31)"
+archive item,logo-party-michigan-limestone,,2027-01-01,,"removed, the name set as text; the customer now shows the U.S. Steel logo (owner, 2027-01-01)"

@@ -50,8 +50,6 @@ LOGOS = DATA.parent / "operator_logos/party_logo_map.json"
 # Logo files that are only the company's name in small type: the site's waybill sets the name itself.
 NAME_ONLY = {
     "hillman_coal",
-    "metal_service_co",
-    "michigan_limestone",
     "pittsburgh_forge",
     "r_p_coal",
     "washington_steel",

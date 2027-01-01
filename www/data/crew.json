@@ -2940,6 +2940,7 @@
       "about": "A family company that grinds, mills and cuts steel and titanium for other firms. It once worked in Apollo.",
       "today": "Now MSI Corporation in Vandergrift, Pennsylvania",
       "url": "https://msicorporation.com/",
+      "logo": "metal_service_co",
       "bills": [
         {
           "way": "ships",
@@ -2968,9 +2969,10 @@
       ]
     },
     "Michigan Limestone (Rogers City, MI)": {
-      "about": "Founded in 1910, the company dug limestone at the Calcite quarry in Rogers City. The stone is used for steelmaking, roads and railroad ballast.",
+      "about": "Founded in 1910, the company dug limestone at the Calcite quarry in Rogers City. U.S. Steel took control of it in 1920. The stone is used for steelmaking, roads and railroad ballast.",
       "today": "Quarry now run by Carmeuse",
       "url": "https://www.carmeuse.com/na-en",
+      "logo": "u_s_steel_edgar_thomson_works",
       "bills": [
         {
           "way": "ships",
