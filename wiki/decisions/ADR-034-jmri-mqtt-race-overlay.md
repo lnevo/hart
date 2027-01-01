@@ -30,3 +30,11 @@ With the pull request submitted, the owner asked for the overlay back for the MQ
 ## Amendment 2026-12-10
 
 - The overlay moved to `jmri/scripts/mqtt_overlay/` ([ADR-044](ADR-044-platform-domains.md), W4). Read that path wherever this page says `tools/jmri/mqtt_overlay/`, including the removal step.
+
+## Trial of JMRI 5.18, 2027-01-01
+
+**Decision (owner):** the hosts stay on 5.16 until 5.20. 5.18 was tried on scratch copies only; no host was changed.
+
+- **Signals:** an error in block routing stopped JMRI's start-up on all 9 starts of the signal twin, leaving 34 to 59 of the 81 signal pairs with no protected block. 5.16 lost none in 6 starts. JMRI fixed it after 5.18 branched ("Layout Block routing tables are now complete and correct on large panels with loops", 5.19.2 release notes, commit `7f885fd4b`).
+- **MQTT:** 5.18 does not carry #16004, so it would still need this overlay. The class compiles against 5.18 (`8d00df2a97`) to the same bytes as on 5.16.
+- **CATS:** not tried on 5.18, because the signals already rule it out.
