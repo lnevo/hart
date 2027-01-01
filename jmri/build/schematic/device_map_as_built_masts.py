@@ -9,8 +9,8 @@ from typing import NamedTuple
 
 import device_map_level_masts as dmlm
 import le_common
-import mast_plan
 import strand_keys
+import virtual_mast_names
 from device_map_inputs import CPS, LOWER, LOWER_LEVEL, STATIONS, lower_level_nodes
 from device_map_level_keys import lower_level_keys
 from device_map_mast_place import generate, plan, virtual_masts
@@ -30,7 +30,7 @@ from device_map_schematic import builder, lower_level_layer
 from hartlib.core import paths
 from hartlib.layout import block_lengths, device_ids, devices, drawing_keys, level_masts, railroad, wiring
 from map_error import MapError
-from mast_plan import MastPlan
+from schematic.mast_plan import MastPlan
 from schematic.plan_tracks import Band
 
 MASTER = paths.rel(devices.MASTER)
@@ -302,9 +302,9 @@ def owner_names(placed: Sequence[LowerLevelMast], ids: Sequence[str], field: Map
 def virtual_names(vgen: Sequence[LowerLevelMast], ids: Mapping[str, str], old: VirtualNames) -> dict[str, str]:
     """{mast: system name} of the virtual masts: each keeps the system name its row had by its ID (a
     VirtualSignalMast's ordinal, $1001 ...; `old`: device_map_level_masts.master_virtual_names of the lower level), and
-    a new one takes the next ordinal of the lower level's thousand (mast_plan.virtual_system_names), so no system name
+    a new one takes the next ordinal of the lower level's thousand (virtual_mast_names), so no system name
     shifts. The memory is every level's one rule (device_map_level_masts.virtual_memory): an old row whose ID the rule
-    no longer places keeps its old name, so mast_plan asks for it in retired_virtual_masts.csv. RuleError when that old
+    no longer places keeps its old name, so virtual_mast_names asks for it in retired_virtual_masts.csv. RuleError when that old
     name is now another mast's, or an old name is no virtual mast's of a level."""
     now = [dmlm.NamedMast(id=ids[m["mast"]], name=level_masts.mast_key(m["mast"])) for m in vgen]
     try:
@@ -318,7 +318,7 @@ def virtual_names(vgen: Sequence[LowerLevelMast], ids: Mapping[str, str], old: V
         memory = by_level.get(LOWER, {})
         return {
             level_masts.user_name(k): v
-            for k, v in mast_plan.virtual_system_names([m["name"] for m in now], LOWER, memory).items()
+            for k, v in virtual_mast_names.virtual_system_names([m["name"] for m in now], LOWER, memory).items()
         }
     except MapError as exc:
         raise RuleError(str(exc)) from exc

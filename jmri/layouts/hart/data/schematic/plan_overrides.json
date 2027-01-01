@@ -9,7 +9,7 @@
    "N0023A-N0048A",
    "N0017C-N0011C"
   ],
-  "_direction_breaks": "The runs where direction turns back (Main West, and K-1/K-2 between Switches 37 and 39): a mast's direction and its L or R letter come from these, never from where the drawing folds (jmri/build/schematic/direction_breaks.py).",
+  "_direction_breaks": "The runs where direction turns back (Main West, and K-1/K-2 between Switches 37 and 39): a mast's direction and its L or R letter come from these, never from where the drawing folds (jmri/build/schematic/plan_directions.py).",
   "edits": [
    {
     "op": "relabel",
@@ -268,7 +268,7 @@
   "_layer": 1,
   "_note": "Facts about the railroad that the AnyRail plan 5.6M does not hold (owner's decisions of 2026-12-28, wiki/projects/plan-56e.md). Both decks of the main level, the low line (0 in) and the high line (4 1/4 in), are level 2; level 3 is empty.",
   "direction_breaks": [],
-  "_direction_breaks": "The runs where direction turns back: none on the main level, whose main runs west to east from Helix Outer to Helix Inner (jmri/build/schematic/direction_breaks.py).",
+  "_direction_breaks": "The runs where direction turns back: none on the main level, whose main runs west to east from Helix Outer to Helix Inner (jmri/build/schematic/plan_directions.py).",
   "edits": [
    {
     "op": "relabel",

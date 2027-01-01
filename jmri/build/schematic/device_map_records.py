@@ -19,8 +19,8 @@ from device_map_nodes import Nodes  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 from hartlib.layout.hand_lists import MastNode  # noqa: E402
-from mast_plan import Intermediate, VirtualMast  # noqa: E402  the plan's masts
-from mast_rule import HomeMast  # noqa: E402
+from schematic.mast_plan import Intermediate, VirtualMast  # noqa: E402  the plan's masts
+from schematic.mast_rule import HomeMast  # noqa: E402
 from schematic import block_layer  # noqa: E402
 from schematic.plan_tracks import Bands, Joined, Track  # noqa: E402
 

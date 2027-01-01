@@ -28,8 +28,7 @@ Paths are in `jmri/build/schematic/` unless given. "Tied by" is what has to be c
 | Piece | Files | Tied by |
 |-------|-------|---------|
 | Done: tracks, routes, block rules | `plan_tracks.py`, `mast_routes.py`, `block_layer.py`, `block_pieces.py` and `block_overrides.py`, now in the plugin's `schematic/` | HART keeps `plan_bands.py` and `block_override_rows.py`, which read its files |
-| Signal rules | `mast_rule.py`, `mast_plan.py` | HART's hand lists, line codes and `le_names` |
-| Which way each switch faces | `direction_breaks.py` | HART's layer files |
+| Done: signal rules, and which way each switch faces | `mast_rule.py`, `mast_plan.py` and `direction_breaks.py`, now in the plugin's `schematic/` | HART keeps `mast_inputs.py` (the length that holds a train, line codes, hidden mast names), `plan_directions.py` (reads its breaks and plans) and `virtual_mast_names.py` (the hidden masts' system names) |
 | A switch's own ID in a `.any` file | `plan_switches.py` | `le_common` only |
 | Order and form of a JMRI tables file | `tables_sections.py`, `tables_normal.py` in `hartlib.layout` | Little; to confirm |
 | Turnout, sensor, block and mast beans | Part of `tables_build.py` in `hartlib.layout` | Mixed with the device master and its comments; needs a split |
@@ -121,9 +120,9 @@ Stage 1 landed on 2026-12-31: tracks and routes (#3858, plugin #118), block rule
 
 Stage 2, by the standard above, in this order:
 
-1. Move `mast_rule.py`, `mast_plan.py` and `direction_breaks.py` with HART's masts unchanged. An independent review follows, since this is signal logic.
+1. Done: `mast_rule.py`, `mast_plan.py` and `direction_breaks.py` moved with HART's masts unchanged. An independent review follows, since this is signal logic.
 2. Make the four changes of the standard, with an override for each place where HART differs.
 3. Propose the main line and the interlockings from the plan, and compare them with HART's lists.
 4. Try CSX-1998 on a copy of HART's panel, and answer the open points.
 
-For the worker: `LOOP_HALF` is in `schematic.block_layer`, `TAU` in `schematic.core`, and `layer(posts=...)` takes the masts that decide a short link's block. Commit the plugin pin before running the tests: some refuse to run while the submodule is off its pin.
+For the worker: HART's facts reach the mast rules as `mast_rule.Rules` and `mast_plan.Naming`. `LOOP_HALF` is in `schematic.block_layer`, `TAU` in `schematic.core`, and `layer(posts=...)` takes the masts that decide a short link's block. Commit the plugin pin before running the tests: some refuse to run while the submodule is off its pin.

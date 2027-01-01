@@ -16,10 +16,11 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import device_map_level_masts as lm  # noqa: E402
 import device_map_records as rec  # noqa: E402
-import mast_plan  # noqa: E402
+import virtual_mast_names  # noqa: E402
 from device_map_nodes import HeadPlace, NoBoardRoom  # noqa: E402
 from hartlib.layout import device_ids  # noqa: E402
 from map_error import MapError  # noqa: E402
+from schematic import mast_plan  # noqa: E402
 
 GROUP = rec.Group(2, "North", "CP 201")
 
@@ -198,13 +199,13 @@ class VirtualMemory(unittest.TestCase):
             },
         )
         retired = {"Mast 16L": "IF$vsm:basic:one-low($1016)"}
-        names = mast_plan.virtual_system_names(["Bumper W-1", "Bumper W-2"], 1, memory[1], retired)
+        names = virtual_mast_names.virtual_system_names(["Bumper W-1", "Bumper W-2"], 1, memory[1], retired)
         self.assertEqual(
             names, {"Bumper W-1": "IF$vsm:basic:one-low($1001)", "Bumper W-2": "IF$vsm:basic:one-low($1002)"}
         )
         self.assertEqual(retired, {"Mast 16L": "IF$vsm:basic:one-low($1016)"})  # no row added
         self.assertEqual(
-            mast_plan.virtual_system_names(["Bumper 119 Spur"], 2, memory[2], {}),
+            virtual_mast_names.virtual_system_names(["Bumper 119 Spur"], 2, memory[2], {}),
             {"Bumper 119 Spur": "IF$vsm:basic:one-low($2007)"},
         )
 
@@ -212,7 +213,7 @@ class VirtualMemory(unittest.TestCase):
         """Without the ID memory the old lever names read as dropped: the build stops rather than hand out new
         ordinals."""
         with self.assertRaisesRegex(MapError, "the rule no longer places Mast 4LA: add each to"):
-            mast_plan.virtual_system_names(["Bumper W-1"], 1, {"Mast 4LA": "IF$vsm:basic:one-low($1001)"}, {})
+            virtual_mast_names.virtual_system_names(["Bumper W-1"], 1, {"Mast 4LA": "IF$vsm:basic:one-low($1001)"}, {})
 
     def test_master_virtual_names_are_records(self):
         old = rec.OldVirtual("Mast 208R", self.OLD)

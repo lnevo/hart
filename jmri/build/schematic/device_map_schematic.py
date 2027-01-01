@@ -28,16 +28,15 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import device_map_inputs as inputs  # noqa: E402  read_pins, which this gives its tracks
 import le_common  # noqa: E402  band_key: the plugin's key for a band, which rotate_bands lists
-import mast_plan  # noqa: E402  the one mast process for every level
 import block_override_rows  # noqa: E402
-import mast_rule  # noqa: E402  running_tracks
+import mast_inputs  # noqa: E402
 import strand_keys  # noqa: E402  the name store's names by the strands' IDs
 from device_map_inputs import CPS, LOWER_LEVEL_SHEET  # noqa: E402
 from map_error import MapError  # noqa: E402
-from mast_rule import HomeMast  # noqa: E402
 from plan_bands import HELIX_SOURCE, band_levels, read_helix_tracks  # noqa: E402
-from schematic import block_layer, plan_tracks  # noqa: E402  the one block process for every level
+from schematic import block_layer, mast_rule, plan_tracks  # noqa: E402  the one block process for every level
 from schematic.block_overrides import split_edges as splits_of  # noqa: E402
+from schematic.mast_rule import Drawn, HomeMast, Rules  # noqa: E402
 from schematic.plan_tracks import Band, Bands, Joined, Levels, Track, edge_key, end_label  # noqa: E402
 from hartlib.layout import layer_files, railroad  # noqa: E402
 
@@ -255,8 +254,13 @@ def lower_level_layer(
         raise MapError(str(exc)) from exc
     cp_of = {s: r.name for r in cps for s in r.switches}
     _home, posts = home_and_posts(
-        mast_plan.Drawn(bands, joined, found, levels),
-        mast_plan.HomeRules(cp_of, None, set(splits_of(found, levels, given).values()), railroad.no_train_pairs(cps)),
+        mast_inputs.drawn(bands, joined, found, levels),
+        Rules(
+            cp_of,
+            mast_inputs.LONG_CM,
+            split=frozenset(splits_of(found, levels, given).values()),
+            no_train=railroad.no_train_pairs(cps),
+        ),
     )
     lay = block_layer.layer(bands, found, levels, given, posts=posts, os_prefix=OS_PREFIX)
     if len(lay.bands) != 1:
@@ -264,12 +268,12 @@ def lower_level_layer(
     return lay, next(iter(lay.bands)), found
 
 
-def home_and_posts(drawn: mast_plan.Drawn, rules: mast_plan.HomeRules) -> tuple[list[HomeMast], Posts]:
-    """(mast_plan.home_masts of `drawn`'s levels, mast_plan.home_posts of them): the home masts stand where the track
+def home_and_posts(drawn: Drawn, rules: Rules) -> tuple[list[HomeMast], Posts]:
+    """(mast_rule.home_masts of `drawn`'s levels, mast_rule.home_posts of them): the home masts stand where the track
     rule puts them, before any block is known, and the block layer reads where they stand (a link a mast faces from its
     own switch joins the OS block at its other end). One step for every level."""
-    home = mast_plan.home_masts(drawn, rules, mast_rule.running_tracks(drawn.bands, drawn.found, rules.cp_of))
-    return home, mast_plan.home_posts(home)
+    home = mast_rule.home_masts(drawn, rules)
+    return home, mast_rule.home_posts(home)
 
 
 def corner_blocks_of(bands: Bands, corners: Mapping[str, Mapping[str, str]] | None) -> dict[str, dict[str, str]]:
