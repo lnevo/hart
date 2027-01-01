@@ -16,6 +16,7 @@ sys.path[:0] = [
 from hartlib.layout import devices as D, level_devices  # noqa: E402
 from hartlib.layout import jmri_bean  # noqa: E402
 from hartlib.layout import tables, tables_build as tb, tables_sections as ts  # noqa: E402
+from schematic import jmri_xml  # noqa: E402
 from tables_build_fixtures import LENGTHS, blank, rows  # noqa: E402
 
 
@@ -34,16 +35,16 @@ class Template(unittest.TestCase):
 
     def test_the_committed_template_reads(self) -> None:
         doc = tb.read_template()
-        got = [tb.section_key(s) for s in tables.elements(doc.root)]
+        got = [jmri_xml.section_key(s) for s in tables.elements(doc.root)]
         # the known sections in order; a split may keep an extra one the owner made (a Route table, audio)
         self.assertEqual([k for k in got if k in ts.SECTIONS], list(ts.SECTIONS))
-        held = tb.bean_names(doc.root)
+        held = jmri_xml.bean_names(doc.root)
         self.assertIn("ISCLOCKRUNNING", held)
         self.assertIn("IQ:AUTO:0001", held)
 
     def test_the_template_holds_no_bean_of_the_master(self) -> None:
         master = {n for r in D.load() for n in (r.user_name, r.jmri_name, r.system_name) if n}
-        self.assertEqual(set(), tb.bean_names(tb.read_template().root) & master)
+        self.assertEqual(set(), jmri_xml.bean_names(tb.read_template().root) & master)
 
     def test_a_missing_section_stops_naming_it(self) -> None:
         p = self.copy(lambda root: root.remove(root.find("memories")))
@@ -107,7 +108,7 @@ class MasterBeans(unittest.TestCase):
     def test_each_kind_lands_in_its_section_with_its_comment(self) -> None:
         doc = tb.base(rows(), lengths=LENGTHS)
         root = doc.root
-        sec = {tb.section_key(s): s for s in tables.elements(root)}
+        sec = {jmri_xml.section_key(s): s for s in tables.elements(root)}
         self.assertEqual(["M2S401", "M2S470", "M2S471"], [tables.system_name(e) for e in sec[ts.MQTT_SENSORS]])
         mqtt = sec[ts.MQTT_TURNOUTS].find("turnout")
         self.assertEqual(("FB Switch 1 R", "FB Switch 1 N"), (mqtt.get("sensor1"), mqtt.get("sensor2")))
@@ -137,7 +138,7 @@ class MasterBeans(unittest.TestCase):
             ["systemName", "occupancysensor", "occupiedsense", "trackcolor", "occupiedcolor", "extracolor"],
             list(lb.attrib),
         )
-        self.assertNotIn("Track 101-103", tb.bean_names(root))  # assignment none: no bean
+        self.assertNotIn("Track 101-103", jmri_xml.bean_names(root))  # assignment none: no bean
 
     def test_the_template_settings_stay_first(self) -> None:
         root = tb.base(rows(), lengths=LENGTHS).root
@@ -285,7 +286,8 @@ class MasterBeansByAssignment(unittest.TestCase):
 
     def section(self, root: ET.Element, key: tuple) -> list[str]:
         return [
-            tables.system_name(e) for e in tables.elements({tb.section_key(s): s for s in tables.elements(root)}[key])
+            tables.system_name(e)
+            for e in tables.elements({jmri_xml.section_key(s): s for s in tables.elements(root)}[key])
         ]
 
     def test_a_spare_detector_is_a_sensor_no_block_takes(self) -> None:
@@ -323,7 +325,7 @@ class MasterBeansByAssignment(unittest.TestCase):
     def test_a_row_with_assignment_none_gives_no_bean(self) -> None:
         part = blank(layer="block", role="part", user_name="Track 1-3 at 3", assignment="none", part_of="OS Switch 1")
         root = tb.base(rows() + [part], lengths=LENGTHS).root
-        self.assertNotIn("Track 1-3 at 3", tb.bean_names(root))
+        self.assertNotIn("Track 1-3 at 3", jmri_xml.bean_names(root))
 
     def test_a_virtual_panel_lamp_is_an_internal_sensor(self) -> None:
         lamp = blank(
@@ -336,7 +338,7 @@ class MasterBeansByAssignment(unittest.TestCase):
             jmri_comment="Test lamp; ACTIVE=on",
         )
         root = tb.base(rows() + [lamp], lengths=LENGTHS).root
-        self.assertIn("IS:TEST_LAMP", self.section(root, ts.INTERNAL_SENSORS))
+        self.assertIn("IS:TEST_LAMP", self.section(root, jmri_xml.INTERNAL_SENSORS))
         self.assertNotIn("IS:TEST_LAMP", self.section(root, ts.MQTT_SENSORS))
 
     def test_a_main_or_upper_row_gives_its_bean_in_the_base(self) -> None:
@@ -384,8 +386,8 @@ class MasterBeansByAssignment(unittest.TestCase):
             ),
         ]
         root = tb.base(rows() + level, lengths=LENGTHS).root
-        self.assertLessEqual({n for r in level for n in (r["user_name"], r["jmri_name"])}, tb.bean_names(root))
-        self.assertNotIn("M2T3408", tb.bean_names(root))  # a virtual turnout's planned name is a draft
+        self.assertLessEqual({n for r in level for n in (r["user_name"], r["jmri_name"])}, jmri_xml.bean_names(root))
+        self.assertNotIn("M2T3408", jmri_xml.bean_names(root))  # a virtual turnout's planned name is a draft
         self.assertEqual(
             "t", next(t.findtext("comment") for t in tables.turnouts(root) if tables.user_name(t) == "Switch 101")
         )

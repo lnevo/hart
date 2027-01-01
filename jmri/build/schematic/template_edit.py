@@ -31,11 +31,12 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
-from hartlib.layout import tables, tables_sections  # noqa: E402
-from hartlib.layout import tables_build as tb  # noqa: E402
+from hartlib.layout import tables  # noqa: E402
+from hartlib.layout import tables_build as tb  # noqa: E402  (and the plugin on the path)
+from schematic import jmri_xml  # noqa: E402
 
 MEMORIES = ("memories", "jmri.managers.configurexml.DefaultMemoryManagerXml")
-SENSORS = tables_sections.INTERNAL_SENSORS
+SENSORS = jmri_xml.INTERNAL_SENSORS
 TIMEBASE = ("timebase", "jmri.jmrit.simpleclock.configurexml.SimpleTimebaseXml")
 LAYOUT_BLOCKS = ("layoutblocks", "jmri.jmrit.display.layoutEditor.configurexml.LayoutBlockManagerXml")
 LOGICS = ("signalmastlogics", "jmri.managers.configurexml.DefaultSignalMastLogicManagerXml")
@@ -84,7 +85,7 @@ class EditError(ValueError):
 
 def section(root: ET.Element, key: tuple[str, str]) -> ET.Element:
     for el in tables.elements(root):
-        if tb.section_key(el) == key:
+        if jmri_xml.section_key(el) == key:
             return el
     raise EditError(f"the template has no <{key[0]}> section")
 
@@ -373,7 +374,7 @@ def edit(args) -> str | None:
         summary = clock_set(root, pairs_of(args.pairs))
     else:
         summary = setting_set(root, pairs_of(args.pairs))
-    tables_sections.jmri_sort(root)
+    jmri_xml.jmri_sort(root)
     ET.indent(root, space="  ")
     if args.dry_run:
         return "dry run, nothing written: " + summary

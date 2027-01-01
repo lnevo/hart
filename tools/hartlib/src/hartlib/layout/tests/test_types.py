@@ -25,7 +25,7 @@ from hartlib.layout import (  # noqa: E402
     relabel_places,
     track_names,
 )
-from hartlib.layout import store_split, tables, tables_build, tables_sections  # noqa: E402
+from hartlib.layout import store_split, tables, tables_build  # noqa: E402
 from hartlib.layout import devices, levels  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 from hartlib.core import errors, files  # noqa: E402
@@ -169,9 +169,6 @@ class ItemKeys(unittest.TestCase):
         # a key compares and hashes as the plain tuple of its parts
         self.assertEqual(ss.BeanKey("bean", sk, "t", "", "n"), ("bean", sk, "t", "", "n"))
         self.assertEqual(hash(ss.BeanKey("bean", sk, "t", "", "n")), hash(("bean", sk, "t", "", "n")))
-
-    def test_sort_group_is_public(self) -> None:
-        self.assertTrue(callable(tables_sections.sort_group))
 
 
 class WiringKinds(unittest.TestCase):

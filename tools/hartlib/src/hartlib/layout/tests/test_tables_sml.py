@@ -1,5 +1,4 @@
-"""hartlib.layout.tables_sml: the discovered Signal Mast Logic written and merged, the masts it misses, and the Digicon boot
-rule on a small Store."""
+"""hartlib.layout.tables_sml: the discovered file written and read back, and the Digicon boot rule on a small Store."""
 
 from __future__ import annotations
 
@@ -13,8 +12,9 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.layout import tables, tables_sml as sml  # noqa: E402
+from hartlib.layout import tables_sml as sml  # noqa: E402
 from hartlib.layout.tables_sections import TablesBuildError  # noqa: E402
+from schematic import jmri_sml  # noqa: E402
 from xml_need import need  # noqa: E402
 
 STORE = """<layout-config>
@@ -31,38 +31,16 @@ STORE = """<layout-config>
 </layout-config>"""
 
 
-def bare() -> ET.Element:
-    """STORE with its logic and mast properties taken out: what the build merges the discovered file into."""
-    root = ET.fromstring(STORE)
-    box = need(root, "signalmastlogics")
-    box.remove(need(box, "signalmastlogic"))
-    mast = need(root, "signalmasts/signalmast")
-    mast.remove(need(mast, "properties"))
-    return root
-
-
 class Discovered(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
 
-    def test_written_read_back_and_merged(self) -> None:
+    def test_written_and_read_back(self) -> None:
         path = self.tmp / "discovered.xml"
-        self.assertTrue(sml.write_discovered(sml.discovered_from_store(ET.fromstring(STORE)), path))
+        self.assertTrue(sml.write_discovered(jmri_sml.discovered_from_store(ET.fromstring(STORE)), path))
         logics, props = sml.read_discovered(path)
-        root = bare()
-        self.assertEqual(["Mast 6LB", "Mast 4LA"], sml.missing_logic(root))
-        sml.merge_discovered(root, logics, props)
-        self.assertEqual([], sml.missing_logic(root))
-        self.assertEqual(
-            ["systemName", "userName", "properties", "unlit"],
-            [c.tag for c in tables.elements(need(root, "signalmasts/signalmast"))],
-        )
-
-    def test_merging_twice_stops(self) -> None:
-        logics, props = sml.read_discovered_root(sml.discovered_from_store(ET.fromstring(STORE)), "d.xml")
-        with self.assertRaisesRegex(TablesBuildError, "hold logic already"):
-            sml.merge_discovered(ET.fromstring(STORE), logics, props)
+        self.assertEqual((["Mast 6LB"], ["Mast 6LB"]), ([x.get("source") for x in logics], list(props)))
 
     def test_an_unwritable_document_is_not_written(self) -> None:
         with self.assertRaisesRegex(TablesBuildError, "not <discovered-sml>"):

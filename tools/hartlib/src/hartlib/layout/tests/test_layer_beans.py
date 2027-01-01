@@ -12,7 +12,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import devices as D  # noqa: E402
 from hartlib.layout import tables, tables_build as tb  # noqa: E402
-from hartlib.layout.tables_sections import BLOCKS, HEADS, LAYOUT_BLOCKS, MASTS, MQTT_SENSORS  # noqa: E402
+from hartlib.layout.tables_sections import MQTT_SENSORS  # noqa: E402
+from schematic.jmri_xml import BLOCKS, HEADS, LAYOUT_BLOCKS, MASTS  # noqa: E402
 
 
 def row(**cells: str) -> dict[str, str]:
@@ -67,7 +68,7 @@ class ByLayer(unittest.TestCase):
         self.assertTrue(text.startswith("the device master: block 'Track A': detected by 2 occupancy rows"), text)
         for part in (
             "block 'Track B': no layout_block",
-            "mast 'Mast 9': bean name 'IF$dsm:x' is neither",
+            "mast 'Mast 9': system name 'IF$dsm:x' is neither",
             "light 'Lamp': no bean for layer 'light'",
         ):
             self.assertIn(part, text)

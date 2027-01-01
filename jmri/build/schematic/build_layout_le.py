@@ -149,10 +149,8 @@ from le_tables import (  # noqa: E402,F401  re-exported: callers and tests read 
     is_level_bean,
     numbered_blocks,
     level_block_beans,
-    band_blocks,
     check_level_blocks,
     check_bound,
-    bean_names,
     drawn_blocks,
 )
 

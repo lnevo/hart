@@ -40,7 +40,7 @@ class BlockKindFromTheMaster(unittest.TestCase):
         import tempfile
         import xml.etree.ElementTree as ET
         from hartlib.layout import jmri_bean
-        from hartlib.layout import tables_sections
+        from schematic import jmri_xml
 
         el = ET.fromstring(
             '<block systemName="IB999" length="0.0" curve="0"><systemName>IB999</systemName>'
@@ -55,7 +55,7 @@ class BlockKindFromTheMaster(unittest.TestCase):
             jmri_name="IB999",
             description="Added in PanelPro.",
         )
-        row["jmri_bean"] = jmri_bean.bean_json([(tables_sections.BLOCKS, el)], row)
+        row["jmri_bean"] = jmri_bean.bean_json([(jmri_xml.BLOCKS, el)], row)
         with tempfile.TemporaryDirectory() as d:
             files = devices.Files(Path(d) / devices.MASTER_FILE, devices.Files.here().dictionary)
             devices.write_one_file([r.cells() for r in devices.load()] + [row], files)
