@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import car_paths
-from car_paths import ASSETS, CardPipelineError
+from car_paths import ASSETS
+from card_errors import CardPipelineError
 from car_records import IntakeContext
 from card_template_records import CardRecord
 from hartlib.root import REPO_ROOT, use

@@ -70,7 +70,9 @@ class RowSeries(unittest.TestCase):
         repo = hartlib.root.REPO_ROOT
         data = tomllib.loads((repo / "factory/pipeline/golden.toml").read_text(encoding="utf-8"))
         steps = [s.step for s in SERIES if s.runner == "golden"]
-        self.assertEqual([*(k for k in data["inputs"] if k != "package"), *(s["name"] for s in data["step"])], steps)
+        ended = ["card-template"]  # why: no longer built; listed last so the page keeps its past timings
+        builds = [*(k for k in data["inputs"] if k != "package"), *(s["name"] for s in data["step"])]
+        self.assertEqual(builds + ended, steps)
         js = (repo / "www/admin/build-times.js").read_text(encoding="utf-8")
         listed = re.search(r"const GOLDEN_STEPS = (\[.*?\]\]);", js, re.S)
         self.assertEqual([step for step, _words in json.loads(listed.group(1))], steps)

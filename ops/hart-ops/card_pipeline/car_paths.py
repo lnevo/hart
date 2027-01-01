@@ -15,9 +15,6 @@ use("ops/lib")
 from hartops import paths  # noqa: E402
 
 
-from card_errors import CardPipelineError  # noqa: E402  re-exported: callers that already import car_paths
-
-
 PIPELINE = Path(__file__).resolve().parent
 HART_OPS_ROOT = PIPELINE.parent
 PUBLICATIONS = HART_OPS_ROOT / "publications"

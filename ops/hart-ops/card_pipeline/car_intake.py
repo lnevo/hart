@@ -29,7 +29,8 @@ from car_repo import (
     write_queue,
     write_rows,
 )
-from car_paths import FINAL_DIR, IMAGES_DIR, INCOMING_DIR, CardPipelineError
+from car_paths import FINAL_DIR, IMAGES_DIR, INCOMING_DIR
+from card_errors import CardPipelineError
 from car_records import CarRow, IntakeContext, MergeOutcome, QueueItem
 from hartops import operations
 
