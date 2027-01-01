@@ -8,3 +8,5 @@ sheet_order,The industry's place among the operator sheet's island industries (0
 waybill_order,Its place in the retired HART-WB-001 waybill deck (0 first); since the deck was archived only ops/hart-ops/tests/test_industry_sheet_data.py reads it. Empty: the industry has no waybills (Shenango Coke Works).,int,,,,
 logo,"The operator sheet's logo, a file in ops/hart-ops/operator_logos/.",str,yes,,,
 logo_width,"The logo's width on the page, in inches.",float,yes,,,
+story,"The industry's own history on Neville Island and its tie to Pittsburgh Coke & Chemical, for its spot sheet on the site: two short paragraphs with a blank line between. The company card on the Destinations page has its own text, the about of customers.csv. Its facts come from www/docs/Neville_Island_Coke_Cement_Chemical_History.md, www/docs/Pittsburgh_Ohio_Valley_Railway.md and industry_history.csv.",str,yes,,,
+plants_lane,"The industry's branch of the Pittsburgh Coke & Chemical family on the Plants page (the id of a lane in www/data/plants-lineage.json), which the spot sheet links to. Empty: it was never part of that company.",str,,,,

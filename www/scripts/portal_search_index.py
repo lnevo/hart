@@ -269,12 +269,7 @@ def _industry_records(dest_root: Path) -> list[dict]:
     traffic and every spot are; the Primer placard shows only the blurb and links there anyway."""
     cards = _read_json(dest_root / "data" / "industries.json").get("industries") or []
     sheet = _read_json(dest_root / "data" / "crew.json").get("spotsheet") or {}
-    stories = _read_json(dest_root / "data" / "crew.json").get("customers") or {}
-    sheets = {
-        i["id"]: {**i, "history": [stories.get(i.get("name"), {}).get("about", "")]}
-        for i in (sheet.get("industries") or [])
-        if i.get("id")
-    }
+    sheets = {i["id"]: {**i, "history": [i.get("story", "")]} for i in (sheet.get("industries") or []) if i.get("id")}
     for o in sheet.get("offline") or []:
         if o.get("id"):
             sheets.setdefault(o["id"], o)

@@ -227,12 +227,12 @@ CREW = {
             "tracks": [{"track": "W-1", "purpose": "Yard track"}],
         }
     ],
-    "customers": {"Shenango Coke Works": {"about": "Founded 1900."}},
     "spotsheet": {
         "industries": [
             {
                 "id": "shenango",
                 "name": "Shenango Coke Works",
+                "story": "Founded 1900.",
                 "traffic": "Coke out.",
                 "spots": [["1", "Coke Loading", "Hopper", "Empty", "Coke"]],
             }

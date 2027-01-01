@@ -164,6 +164,8 @@
       {
         "id": "aristech",
         "name": "Aristech Chemical Corp.",
+        "story": "Baking coal into coke also gives off gas, tar and light oils. Around 1940 the coke company on the island opened a chemical works to use them, and it soon changed its name to Pittsburgh Coke & Chemical. In 1956 it added a plant for phthalic anhydride, an ingredient of the plasticizers that soften vinyl.\n\nU.S. Steel bought the chemical works in 1964 and made it part of USS Chemicals. In 1986 that business became a new company, Aristech. Its island plant made plasticizers, for things like flooring, toys and wire insulation. Sunoco bought Aristech at the start of 2001.",
+        "plants_lane": "chemicals",
         "color": "yellow",
         "map": "east-end",
         "track": "S-1",
@@ -203,6 +205,7 @@
       {
         "id": "stucki",
         "name": "A. Stucki Company",
+        "story": "Stucki was not part of Pittsburgh Coke & Chemical. What they shared was a railroad. The Pittsburgh & Ohio Valley was built between 1900 and 1902 to serve the blast furnace that Pittsburgh Coke & Chemical later owned, and it switched its neighbors too. A history of the line says Stucki got an occasional boxcar.\n\nThe company has made freight car parts in the Pittsburgh area since 1911. A railroad diagram with 1982 car counts puts it in North McKees Rocks, and a later CSX diagram shows it on the island.",
         "color": "green",
         "map": "east-end",
         "track": "S-2",
@@ -235,6 +238,8 @@
       {
         "id": "calgon",
         "name": "Calgon Carbon Corporation",
+        "story": "The carbon plant started with the war. Gas masks used carbon made from coconut shells, and the shells ran short. In 1942 the government asked Pittsburgh Coke & Chemical, which baked coal into coke next door, to make the carbon from coal. Later the same carbon took the color out of sugar, and from 1960 it cleaned drinking water.\n\nCalgon Corporation bought the business in 1965, while Pittsburgh Coke & Chemical was being broken up. Merck bought Calgon three years later. In 1985 the managers bought the carbon business from Merck and named it Calgon Carbon.",
+        "plants_lane": "carbon",
         "color": "purple",
         "map": "east-end",
         "track": "S-4",
@@ -274,6 +279,7 @@
       {
         "id": "ferrellgas",
         "name": "Ferrellgas",
+        "story": "Ferrellgas was not part of Pittsburgh Coke & Chemical, but it sat along the same railroad. The Pittsburgh & Ohio Valley was built to serve the blast furnace that Pittsburgh Coke & Chemical later owned. In 1982 it also served a spur for a company called Propane Corp.\n\nA later CSX diagram draws the Ferrellgas tanks in about the same place, so Ferrellgas probably took over that site. The company itself began in 1939 in Atchison, Kansas.",
         "color": "red",
         "map": "east-end",
         "track": "S-2",
@@ -299,6 +305,8 @@
       {
         "id": "kosmos",
         "name": "Kosmos Cement Co.",
+        "story": "The cement plant went up beside the blast furnace in 1929 and 1930 to use what the furnace threw away. Slag, the glassy waste from making iron, was ground fine and went into the cement. Limestone came by barge down the Monongahela from a mine near Morgantown. Pittsburgh Coke & Chemical sold the cement under the name Green Bag.\n\nMarquette Cement bought the plant in 1961 and Lone Star bought it in 1982. Kosmos, which has its main plant in Kentucky, took it over in 1988. The island site no longer makes cement. It is a terminal, where cement is stored and shipped.",
+        "plants_lane": "cement",
         "color": "pink",
         "map": "east-end",
         "track": "S-3",
@@ -331,6 +339,8 @@
       {
         "id": "shenango",
         "name": "Shenango Inc.",
+        "story": "This is the oldest part of the big plant at the east end of the island. American Steel & Wire put up a blast furnace here around 1900. In 1929 and 1930 Davison Coke & Iron added coke ovens and a cement plant. After a bankruptcy the company became Pittsburgh Coke & Iron in 1936, and during World War II it took the name Pittsburgh Coke & Chemical. The cement, carbon and chemical plants on these sheets all belonged to it.\n\nThe company was broken up in the 1960s. Shenango Furnace bought the coke ovens and both blast furnaces in 1962. The last furnace shut down in December 1990, and after that the plant made only coke, to sell to steel mills. That is the plant our crews switch.",
+        "plants_lane": "coke",
         "color": "black",
         "map": "shenango",
         "track": "K-1 / K-2",

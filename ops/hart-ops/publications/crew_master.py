@@ -180,7 +180,8 @@ def site_view(master: dict, industries: dict[str, dict], schematic: tuple[str, s
                     raise ValueError(
                         f"{MASTER.name}: spot sheet industry {ind['industry_id']!r} is not in {INDUSTRIES.name}"
                     )
-                rows.append({"id": row["slug"], "name": row["name"], **_site_industry(ind)})
+                own = {k: row[k] for k in ("story", "plants_lane") if row[k]}
+                rows.append({"id": row["slug"], "name": row["name"], **own, **_site_industry(ind)})
             value["industries"] = rows
             value["offline"] = [_site_offline(o) for o in value["offline"]]
         elif key == "jobs":
