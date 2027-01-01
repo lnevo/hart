@@ -2,7 +2,7 @@
 <?xml-stylesheet href="/xml/XSLT/operations-locations.xsl" type="text/xsl"?>
 <!DOCTYPE operations-config SYSTEM "/xml/DTD/operations-locations.dtd">
 <operations-config>
-  <!--Written by JMRI version 5.16+R909e15189e on Sun Nov 08 04:18:39 EST 2026-->
+  <!--Written by JMRI version 5.16+R909e15189e on Thu Dec 31 22:56:49 EST 2026-->
   <divisions />
   <locations>
     <location id="1" name="West Yard" ops="1" dir="15" switchList="true" comment="STS Station West Yard (2): D749 starts and ties down here" switchListComment="">
