@@ -4594,6 +4594,14 @@ html.zoomer-open body {
   align-items: start;
 }
 
+.yard-card {
+  width: min(36rem, calc(100vw - 1.5rem));
+}
+
+.yard-card[open] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .customer-card::backdrop {
   background: rgb(0 0 0 / 0.6);
 }
@@ -4627,6 +4635,11 @@ html.zoomer-open body {
 .customer-place {
   margin: 0 0 0.6rem;
   color: var(--muted);
+}
+
+.yard-list {
+  margin: 0.3rem 0 0.8rem;
+  padding-left: 1.1rem;
 }
 
 .bills {

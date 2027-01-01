@@ -148,7 +148,7 @@ def _site_offline(o: dict) -> dict:
     """An interchange yard of the site: its suppliers and customers come from STS's party station (party_station)."""
     out: dict = {}
     for k, v in o.items():
-        if k == "party_station":
+        if k in ("party_station", "story_source"):
             continue
         out[k] = v
         if k == "about":
