@@ -96,11 +96,19 @@ class MainUpperRows(unittest.TestCase):
 
     def test_a_home_mast_is_measured_from_its_switch(self):
         t = dict(
-            name="Track 1-3", legs=[("n1", "A"), ("n3", "A")], ends=[("sw", "1"), ("sw", "3")], cm=120.0, loop=False
+            name="Track 1-3",
+            band=0,
+            legs=[("n1", "A"), ("n3", "A")],
+            ends=[("sw", "1"), ("sw", "3")],
+            cm=120.0,
+            loop=False,
         )
         placed = {"2L": dict(band=0, node="n1", leg="A", strand="s1", track="Track 1-3 1")}
         got = bs.home_row(plan(placed=placed, by_name={"Track 1-3": t}), self.R, "2L")
         self.assertEqual(got, bs.Placed("2L", "1", ["1", "3"], "e1", "n1", 120.0, 0.0, "west", 2, None))
+        beyond = {("link", "A1"): (0, "n1", "A")}
+        cut = dict(t, band=1, legs=[("n3", "A"), ("link", "A1")], ends=[("sw", "3"), ("sw", "1")], beyond=beyond)
+        self.assertEqual(bs.home_row(plan(placed=placed, by_name={"Track 1-3": cut}), self.R, "2L"), got)
         lost = dict(placed["2L"], leg="C")
         with self.assertRaisesRegex(bs.SignalsError, "has no end at leg C of Switch 1"):
             bs.home_row(plan(placed={"2L": lost}, by_name={"Track 1-3": t}), self.R, "2L")
