@@ -93,3 +93,6 @@
   .prototype .caption { padding: 0; }
   .prototype #reading-list li { break-inside: avoid; }
 }
+
+/* The Explore photos take the banner plan's sepia; darkened first so white lands on its paper colour. */
+.prototype #explore .card-thumb { filter: brightness(.8) sepia(.55); }
