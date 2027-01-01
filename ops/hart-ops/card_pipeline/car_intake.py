@@ -108,12 +108,13 @@ def process_photo(png: Path) -> dict[str, str]:
     from card_plugin import CONFIG, image, ocr, photo_paths
 
     stem = png.stem
-    picture = image.crop_car(png, photo_paths(IMAGES_DIR, FINAL_DIR), CONFIG)
     with Image.open(png) as im:
         photo = im.convert("RGB")
+    # why: the OCR runs before the crop, so a failed OCR leaves the finished pictures as they were.
     text, zoom = ocr._ocr_band(photo, image.detect_car_bbox(photo))
     OCR_DIR.mkdir(parents=True, exist_ok=True)
     zoom.save(OCR_DIR / f"OCR_{stem}.png")
+    picture = image.crop_car(png, photo_paths(IMAGES_DIR, FINAL_DIR), CONFIG)
     parsed = road_marks.read_stencil(text)
     marks, number = road_marks._find_road_mark(text, road_marks.load_roster())
     with Image.open(picture.final) as final:

@@ -16,7 +16,7 @@ car_repo.today,fleet.today,same,ce362ae95ed2,ce362ae95ed2,,,
 car_repo.today,batch.today,same,ce362ae95ed2,ce362ae95ed2,,,
 road_marks._find_road_mark,ocr._find_road_mark,by-design,60c529506156,2234bbc76a7b,,96188238ec55,HART matches against its roster (roster_id); the plugin reads road_context and known_roads from its config
 car_intake.to_png,image.to_png,pending-port,c45aa1266cc2,a5fcb92c383f,,,the plugin turns a photo upright from its EXIF orientation and reads HEIC with pillow-heif before sips; HART converts HEIC with sips and keeps a PNG as is
-car_intake.process_photo,batch.process_photo,by-design,7da63fec60be,99377eb0123d,349f45372bc9,70af84827bc7,"HART calls the plugin with its own paths, matches the road to its roster and returns a repository row"
+car_intake.process_photo,batch.process_photo,by-design,f1d501807b54,99377eb0123d,349f45372bc9,70af84827bc7,"HART calls the plugin with its own paths, matches the road to its roster and returns a repository row"
 intake_stages.apply_ai_notes,batch.apply_ai_notes,pending-port,c255abc8dff9,3b1bc92fd3eb,c52412801de1,fc555fc74648,the plugin rejects a notes file that is not one object of objects; HART's ai-notes reads it unchecked
 intake_stages.batch_dir,batch.batch_dir,by-design,88faa87732c4,0203f709430a,39fee67e75b1,,HART's batch folder is car_paths' BATCH_ROOT
 intake_stages.photos_to_review,batch.photos_to_review,pending-port,20692e1915f8,9163b12d9226,,ba73343418d3,the plugin skips dot files (such as macOS ._ copies); HART also matches against the repository rows (by design)
