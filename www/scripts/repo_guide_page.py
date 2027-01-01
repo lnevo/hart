@@ -128,6 +128,8 @@ HARTLIB_MAIN = ("paths", "tables", "hosts", "railroad")
 HARTLIB_PARTS = {
     "railroad_facts": "railroad",
     "railroad_invariants": "railroad",
+    "railroad_layers": "railroad",
+    "wires": "wiring",
     "device_rows": "railroad",
     "device_describe": "devices",
     "device_files": "devices",

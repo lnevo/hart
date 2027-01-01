@@ -25,9 +25,9 @@ from .railroad_facts import (
     switch_groups,
     switch_number,
 )
+from .railroad_layers import RailroadFacts
 
 if TYPE_CHECKING:
-    from .railroad import Railroad
     from .railroad_facts import Interlocking
 
 # ---------------------------------------------------------------- the rows of the device master, every level
@@ -153,7 +153,7 @@ def device_row_problems(
     return bad + _alias_problems(lines, where)
 
 
-def master_rows(rr: Railroad) -> list[tuple[int, Mapping[str, str]]]:
+def master_rows(rr: RailroadFacts) -> list[tuple[int, Mapping[str, str]]]:
     """(line, row as the master's text: MasterRow.cells) of every level's rows of the device master that a device map
     holds (hartlib.layout.devices): not a level-less device, which is on no level's map yet."""
     from . import devices
@@ -181,14 +181,14 @@ class Problem:
 class Invariant:
     name: str
     layer: str  # the latest layer it reads
-    run: Callable[[Railroad], list[str]]
+    run: Callable[[RailroadFacts], list[str]]
     doc: str
 
 
 INVARIANTS: list[Invariant] = []
 
 
-Check = Callable[["Railroad"], list[str]]
+Check = Callable[[RailroadFacts], list[str]]
 
 
 def invariant(name: str, layer: str) -> Callable[[Check], Check]:
@@ -199,7 +199,7 @@ def invariant(name: str, layer: str) -> Callable[[Check], Check]:
     return wrap
 
 
-def switch_levels(rr: Railroad) -> dict[str, dict[int, str]]:
+def switch_levels(rr: RailroadFacts) -> dict[str, dict[int, str]]:
     """{switch number: {level: the file that puts it there}} of every level's switches: the lower level's in
     switches.csv, main and upper's in their interlockings and switches.csv (a local switch's area)."""
     out: dict[str, dict[int, str]] = {}
@@ -212,7 +212,7 @@ def switch_levels(rr: Railroad) -> dict[str, dict[int, str]]:
 
 
 @invariant("switch-numbers", "inputs")
-def _switch_numbers(rr: Railroad) -> list[str]:
+def _switch_numbers(rr: RailroadFacts) -> list[str]:
     """Switch plate numbers are unique railroad-wide: no number is a switch of two levels (switch_levels); every
     interlocking's switches are switches of its own level; each main and upper interlocking (control point) is named
     "CP <its lowest switch>"; switches.csv has rows for every main and upper switch, each on its switch's level, and
@@ -268,7 +268,7 @@ def _packed_addresses(r: LowerLevelDevice) -> list[str]:
 
 
 @invariant("lcos-nodes", "inputs")
-def _lcos_nodes(rr: Railroad) -> list[str]:
+def _lcos_nodes(rr: RailroadFacts) -> list[str]:
     """Every area a main or upper switch is in has a main or upper LCOS node to put it on; every lower level node (the
     node of a lower level turnout's, sensor's, head's or mast head's packed address in its system_name, the device
     master) is a lower level row of the node file and is the row's own node column; and no main or upper row is a lower
@@ -310,7 +310,7 @@ def _lcos_nodes(rr: Railroad) -> list[str]:
 
 
 @invariant("staging-devices", "inputs")
-def _lower_level_devices(rr: Railroad) -> list[str]:
+def _lower_level_devices(rr: RailroadFacts) -> list[str]:
     """The lower level's rows of the device master resolve: every lower level switch has a turnout row with a system
     name and a DCC address; no two lower level turnouts share a DCC address; and no two lower level turnouts, feedback
     sensors, occupancy sensors or heads share a system name."""
@@ -341,7 +341,7 @@ def _lower_level_devices(rr: Railroad) -> list[str]:
 
 
 @invariant("staging-blocks", "inputs")
-def _lower_level_blocks(rr: Railroad) -> list[str]:
+def _lower_level_blocks(rr: RailroadFacts) -> list[str]:
     """Every block a lower level switch leg (switches.csv) or a block length (block_lengths.csv, and the measured rows
     beside it) names is a block row of the device master (the masts' blocks are the masts invariant's: masts.csv is a later layer)."""
     blocks = rr.lower_level_devices.names("block")
@@ -370,7 +370,7 @@ def _lower_level_blocks(rr: Railroad) -> list[str]:
 
 
 @invariant("plan-overrides", "inputs")
-def _plan_overrides(rr: Railroad) -> list[str]:
+def _plan_overrides(rr: RailroadFacts) -> list[str]:
     """plan_overrides.json's main_upper section renames plan switches to main and upper switches only, every main and
     upper switch is named by it, and each `move` edit names a plan switch the relabel renames."""
     po, mu = rr.plan_overrides, rr.main_upper_switches
@@ -393,7 +393,7 @@ def _plan_overrides(rr: Railroad) -> list[str]:
 
 
 @invariant("hands", "hands")
-def _hands(rr: Railroad) -> list[str]:
+def _hands(rr: RailroadFacts) -> list[str]:
     """Each hand label of switches.csv is a main or upper switch the plan's relabel names (a crossover half by its label)."""
     targets = set(rr.plan_overrides.relabel.values())
     return [
@@ -408,7 +408,7 @@ def _hands(rr: Railroad) -> list[str]:
 
 
 @invariant("device-map", "device_map")
-def _device_map(rr: Railroad) -> list[str]:
+def _device_map(rr: RailroadFacts) -> list[str]:
     """The device map's turnouts are exactly the main and upper switches, on their own level and control point; its
     virtual names follow hartlib.layout.level_devices (check_virtual_names); its nodes are the level's LCOS nodes; and the
     rows of every level hold to each other (device_row_problems: one occupancy row per block, names, DCC addresses
@@ -470,7 +470,7 @@ def _device_map(rr: Railroad) -> list[str]:
 
 
 @invariant("name-clash", "device_map")
-def _name_clash(rr: Railroad) -> list[str]:
+def _name_clash(rr: RailroadFacts) -> list[str]:
     """No lower level row of the device master uses a name the device map gives a main or upper device of the same
     layer. A helix block (Track <plan name>) is one block from the lower level up the helix, so its lower level row
     names the device map's block too."""
@@ -488,7 +488,7 @@ def _name_clash(rr: Railroad) -> list[str]:
 
 
 @invariant("masts", "masts")
-def _masts(rr: Railroad) -> list[str]:
+def _masts(rr: RailroadFacts) -> list[str]:
     """Every masts.csv row is a mast of the device rows of its level, its blocks theirs. The rows of the level
     the lower level device rows hold: a mast row of theirs, facing and protecting their block rows. The rows
     of the levels the device map holds (main and upper): each a device map mast of the same control point, on its
@@ -514,7 +514,7 @@ def _masts(rr: Railroad) -> list[str]:
     return bad + _device_map_masts(rr)
 
 
-def _device_map_masts(rr: Railroad) -> list[str]:
+def _device_map_masts(rr: RailroadFacts) -> list[str]:
     """The masts invariant's rows of the levels the device map holds (main and upper)."""
     from hartlib.layout import devices
 
@@ -561,7 +561,7 @@ def _virtual_mast_problems(r: dict, name: str, cps: Collection[str], blocks: Col
     return bad
 
 
-def _mast_place_problems(rr: Railroad, r: dict, cps: Mapping[str, Interlocking]) -> list[str]:
+def _mast_place_problems(rr: RailroadFacts, r: dict, cps: Mapping[str, Interlocking]) -> list[str]:
     name = rr.sources.masts.name
     if not r["switch"]:
         if r["cp"] not in cps:  # an APB intermediate: between two track blocks, in its track's CP
@@ -580,7 +580,7 @@ def _mast_place_problems(rr: Railroad, r: dict, cps: Mapping[str, Interlocking])
 
 
 @invariant("tables", "tables")
-def _tables(rr: Railroad) -> list[str]:
+def _tables(rr: RailroadFacts) -> list[str]:
     """tables.xml holds the fact files' devices: every lower level switch's turnout and the blocks of its legs
     (switches.csv), and every mast of masts.csv on the system name the file gives it. The rows of the device master, every level's, are held to their beans by
     jmri/build/schematic/check_device_master.py (check_tables)."""
