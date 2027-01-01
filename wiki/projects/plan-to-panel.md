@@ -17,6 +17,9 @@ Owner's answers, 2027-01-01:
 
 - **Connections:** internal, MQTT and LCC are what the plugin offers for now; others come later.
 - **The discovery script:** the layout's computers stop getting a copy of it.
+- **The rest of the project** runs without waiting for the owner; open decisions go to the advisor and are listed for review. Everything can be reverted. The README draft still goes to the owner before it is public.
+- **CATS signals are a choice in the plugin:** JMRI's Signal Mast Logic works the signals and CATS only holds them, or CATS sets them itself and no logic is moved to JMRI.
+- **A trial plan** may be a copy of the AnyRail file with a switch moved.
 - **Signal systems:** the system is the choice of the plugin's user. The plugin should be ready for a variety of them, and they are worth testing. What counts is what each one supports, not what HART wants shown. HART may well stay on `basic`.
 
 ## Design
@@ -248,7 +251,7 @@ Changes to the signal code get an independent review. Plugin changes go in the p
 
 ## Stage 4: a plan swap as one command
 
-Owner, 2027-01-01: add it as the next stage. It starts after stage 3; its design is still to be agreed with the owner.
+Owner, 2027-01-01: add it as the next stage. Design by the advisor, accepted by the lead on 2027-01-01. Job 4a, one plan version, is done (#3897): a swap to a plan with the same track changes `plan.json`, an ADR-046 amendment and two generated files, where it used to change about 27. Job 4b is the command, `make plan-swap PLAN=<file.any> VERSION=<v>`. Job 4c is its trial in a throwaway worktree: 5.6M to 5.6J and back, which must leave no change; 5.3c, which must stop with a full list of what is left; and a copy of 5.6M with Switch 111 moved 25 cm.
 
 1. **One command.** It takes the `.any` file and its version, does steps 1 and 2 of [A new plan](../pipelines/schematic-panels.md#a-new-plan), runs `make panels`, and lists only the hand edits and the owner's approvals that are left. Approvals stay with the owner. Try it on a plan that moves switches or stations; 5.6L, a small change, took an agent about 5 minutes by the written steps.
 2. **The plan version in one place.** The change to 5.6K (#3768) touched 58 files. Some were drawing changes; others may only name the version. First find out which. History keeps its old version names.
@@ -279,10 +282,10 @@ Stage 3, in three jobs, each with an independent review:
 1. Done: the form of a JMRI tables file, the bean writers, the startup LogixNG and the discovered Signal Mast Logic are in the plugin, with HART's tables unchanged.
 2. Done (#3879, plugin #125): the mast check, the CATS shapes and `discover_sml.py` are in the plugin, with HART's panels unchanged. One discovery on the Mac gave the same Signal Mast Logic. The host package no longer carries the script.
 3. The plugin writes its own tables and CATS bindings for its example from the plan overrides, with internal devices by default, and the example is loaded in JMRI and CATS. This is split into smaller jobs, each kept under about 200,000 tokens of context. The signal system is the plugin user's choice, held as data.
-   - 3a: the command that writes turnouts, sensors, blocks and masts from the plan and the owner's facts. Done (plugin #127, version 0.1.84), reviewed; not yet loaded in JMRI. Default names are `Switch 6`, `Mast 2R` and `Bumper 8 Spur`. To follow: a form in the plan overrides for splitting a track, giving a piece to another block, and leaving out a mast; and HART's `tables_sections.py` and `tables_build.py` using the plugin's MQTT and LCC section names, head class and feedback attributes.
-   - 3b: the panel in the same file.
-   - 3c: the CATS bindings.
-   - 3d: the example loaded in JMRI and CATS. It also tests one detector shared by several blocks (owner, 2027-01-01: allow it, but test it): whether all its blocks go occupied and clear together, each signal that protects one goes to Stop, and it survives a Store and a reload. JMRI's own dialog refuses such a sharing, and its sensor-to-block lookup returns only the first.
+   - 3a: the command that writes turnouts, sensors, blocks and masts from the plan and the owner's facts. Done (plugin #127, version 0.1.84), reviewed; not yet loaded in JMRI. Default names are `Switch 6`, `Mast 2R` and `Bumper 8 Spur`. HART's `tables_sections.py` and `tables_build.py` use its section names, head class and feedback attributes (#3896). To follow: a form in the plan overrides for splitting a track, giving a piece to another block, and leaving out a mast.
+   - 3b: the panel in the same file. Built in plugin #134 (0.1.85), reviewed twice. It also mends a stop on a plan with switches inside a reversing loop (`direction_breaks`).
+   - 3c: the CATS bindings (`schematic tables --cats-bindings`), and the signal templates a CATS panel needs. Built in plugin #135 (0.1.86), on top of #134; not reviewed. Still to add there: the choice of who works the signals. Lead's design: `signal_logic` in the plan overrides, `jmri` (the default) or `cats`. With `jmri` every template has `HOLD_ONLY="true"`, so CATS only holds and any signal system works. With `cats` the template names each system's aspects, for CSX-1998 and BNSF-1996 too, and `--logic` stops, since one mast has one owner. CATS picks a diverging aspect by track speed (from its source), so the panel's diverging tracks must carry `SPEED`.
+   - 3d: the example loaded in JMRI and CATS, with each choice of signal logic. It also tests one detector shared by several blocks (owner, 2027-01-01: allow it, but test it): whether all its blocks go occupied and clear together, each signal that protects one goes to Stop, and it survives a Store and a reload. JMRI's own dialog refuses such a sharing, and its sensor-to-block lookup returns only the first.
    - 3e: the plugin's README rewritten for someone with an AnyRail plan (owner, 2027-01-01): what it makes, a walk-through of the example, the choices and the limits. The release notes move to a changelog and the option reference to its own page. The collection's README and the plugin's skill follow. The owner sees the draft before it is public.
 
 For the worker: HART's facts reach the mast rules as `mast_rule.Rules` and `mast_plan.Naming`. `LOOP_HALF` is in `schematic.block_layer`, `TAU` in `schematic.core`, and `layer(posts=...)` takes the masts that decide a short link's block. `hartlib.layout.schematic_plugin` puts the plugin on the path, for hartlib's modules and for `publish_draft.py`. Commit the plugin pin before running the tests: some refuse to run while the submodule is off its pin.
