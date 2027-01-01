@@ -44,6 +44,7 @@ BUMPER_USER = re.compile(BUMPER_PREFIX + "(" + BUMPER_TRACK + ")")
 MAST_USER = re.compile(r"Mast (\d+[LR][A-Z]?|[AB]\d+)|" + BUMPER_PREFIX + BUMPER_TRACK)
 HEAD = re.compile(re.escape(HEAD_PREFIX) + r"(?:\d+[LR][A-Z]?|[AB]\d+)(?:_Top|_Bottom)?")  # its virtual system name
 _KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+VIRTUAL = re.compile(r"IF\$vsm:basic:one-low\(\$(\d+)\)")
 
 # The sensors-clear LogixNG. LogixNG system names with "$" may hold any characters
 # (LogixNG_Manager.validSystemNameFormat, JMRI 5.16), so these are named, not numbered.
@@ -69,6 +70,12 @@ UNPLACED_NOTE = "not on a node yet"  # a head or mast with no board room on the 
 # the part of its bean comment that says so.
 HAND_THROWN = "hand-thrown: no leg on the main route, so no motor, feedback or node is planned (owner's rule)"
 HAND_THROWN_NOTE = "hand-thrown, no wiring planned"
+
+
+def virtual_ordinal(system_name: str) -> int | None:
+    """The ordinal of a virtual mast's system name, None for any other name."""
+    m = VIRTUAL.fullmatch(system_name or "")
+    return int(m.group(1)) if m else None
 
 
 def hand_thrown(row: Mapping[str, str]) -> bool:

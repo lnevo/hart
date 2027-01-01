@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Callable
 from collections.abc import Iterable, Mapping
 
-from . import devices
+from . import device_schema as schema
 from . import paths
 
 # the repo's Operations Pro files (ADR-015: the repo is the master), the copies decision 5 lists
@@ -48,8 +48,8 @@ class Changes:
 def compare(old: Iterable[Mapping[str, str]], new: Iterable[Mapping[str, str]]) -> Changes:
     """The Changes from rows `old` (the last generated file) to rows `new` (the one a write gives), each by KEY; rows
     with no level (a Store's, which no builder writes) are left out."""
-    was = {devices.key_of(r): r for r in old if r["level"]}
-    now = {devices.key_of(r): r for r in new if r["level"]}
+    was = {schema.key_of(r): r for r in old if r["level"]}
+    now = {schema.key_of(r): r for r in new if r["level"]}
     return Changes(
         tuple(r for k, r in now.items() if k not in was),
         tuple(r for k, r in was.items() if k not in now),
@@ -60,16 +60,16 @@ def compare(old: Iterable[Mapping[str, str]], new: Iterable[Mapping[str, str]]) 
 def held_gone(changes: Changes, field: Iterable[Mapping[str, str]]) -> list[str]:
     """Decision 3: one problem per gone ID that a field row holds owner's cells for, naming the cells and the new IDs
     of its level and layer (where they may belong)."""
-    keyed = {devices.key_of(r): r for r in field if r["level"]}
+    keyed = {schema.key_of(r): r for r in field if r["level"]}
     out = []
     for g in changes.gone:
-        f = keyed.get(devices.key_of(g))
+        f = keyed.get(schema.key_of(g))
         if f is None:
             continue
-        cells = [f"{c} {f[c]!r}" for c in devices.FIELD_COLUMNS if f[c]]
+        cells = [f"{c} {f[c]!r}" for c in schema.FIELD_COLUMNS if f[c]]
         near = [r["id"] for r in changes.new if r["level"] == g["level"] and r["layer"] == g["layer"]]
         out.append(
-            f"{devices.FIELD_FILE}: id {g['id']!r} ({devices.row_text(g)}) is gone from the plan, and its "
+            f"{schema.FIELD_FILE}: id {g['id']!r} ({schema.row_text(g)}) is gone from the plan, and its "
             f"field row holds {', '.join(cells) or 'no cells'}: give it its device's number, or its new id"
             + (f" (new on level {g['level']}, {g['layer']}: {', '.join(near)})" if near else "")
             + ", or remove the row"
@@ -156,7 +156,7 @@ def stop(
     changes = compare(old, new)
     bad = held_gone(changes, list(field))
     if bad:
-        raise devices.DevicesError("; ".join(bad))
+        raise schema.DevicesError("; ".join(bad))
     return changes
 
 

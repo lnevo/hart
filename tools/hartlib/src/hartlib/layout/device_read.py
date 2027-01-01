@@ -15,6 +15,7 @@ from ..core.errors import FactsError
 from ..core.files import read_bytes
 from . import names, permanent_numbers, places
 from .device_merge import check_field, check_generated, merge
+from .device_row_checks import check_rows
 from .device_rows import DEVICE_COLUMNS, MasterRow, row_cells
 from .device_schema import (
     COLUMNS,
@@ -25,7 +26,6 @@ from .device_schema import (
     OUT_OF_MAPS,
     DevicesError,
     Files,
-    check_rows,
     is_unplaced,
     key_of,
     key_text,
