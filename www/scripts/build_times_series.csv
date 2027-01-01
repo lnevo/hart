@@ -58,4 +58,3 @@ golden-step-site-data,local log,"Golden gate build, site data step (each build o
 golden-step-site,local log,"Golden gate build, the full site step (each build of a base or head)",,golden,site,
 golden-step-wiring-deck,local log,"Golden gate build, wiring deck step (each build of a base or head)",,golden,wiring-deck,
 golden-step-lcos-signal-plan,local log,"Golden gate build, LCOS signal plan step (each build of a base or head)",,golden,lcos-signal-plan,
-golden-step-card-template,local log,"Golden gate build, card template step (each build of a base or head)",,golden,card-template,
