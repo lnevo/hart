@@ -1,4 +1,4 @@
-"""node_grid.py: its squares, and --check on a changed workbook."""
+"""node_grid_svg.py: its squares, and --check on a changed workbook."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-SCRIPT = Path(__file__).resolve().parents[1] / "node_grid.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "node_grid_svg.py"
 SPEC = importlib.util.spec_from_file_location("node_grid", SCRIPT)
 assert SPEC and SPEC.loader
 NG = importlib.util.module_from_spec(SPEC)

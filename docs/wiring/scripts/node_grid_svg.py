@@ -1,8 +1,8 @@
 #!/usr/bin/env hart-python
 """Draw the LCOS node grid for the website and write its workbook, both from docs/wiring/node_grid.csv.
 
-    python3 docs/wiring/scripts/node_grid.py           # write docs/wiring/LCOS_Node_Grid.xlsx
-    python3 docs/wiring/scripts/node_grid.py --check   # exit 1 if the workbook differs from what the data gives
+    python3 docs/wiring/scripts/node_grid_svg.py           # write docs/wiring/LCOS_Node_Grid.xlsx
+    python3 docs/wiring/scripts/node_grid_svg.py --check   # exit 1 if the workbook differs from what the data gives
 
 node_grid.csv is the floor grid of the layout room, a cell a square: empty for floor, "bench" for benchwork,
 "node 043" for benchwork with that LCOS radio address, "live 02" for a node in service. Edit it, never the workbook.

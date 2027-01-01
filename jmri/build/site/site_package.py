@@ -92,7 +92,7 @@ def _levels_page() -> str:
 
 
 def _node_grid() -> str:
-    return _load_tool("docs/wiring/scripts/node_grid.py").svg()
+    return _load_tool("docs/wiring/scripts/node_grid_svg.py").svg()
 
 
 # site path -> builder of its checked text

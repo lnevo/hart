@@ -299,7 +299,7 @@ quiet_inputs = ["jmri/layouts/hart/data/devices_field.csv",
 [[step]]
 name = "node-grid"
 group = "static"
-cmd = ["python3", "docs/wiring/scripts/node_grid.py", "--check"]
+cmd = ["python3", "docs/wiring/scripts/node_grid_svg.py", "--check"]
 inputs = [
   "docs/wiring/node_grid.csv",
 ]

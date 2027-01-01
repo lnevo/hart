@@ -242,7 +242,7 @@ A wiring change is a row of `jmri/layouts/hart/data/wiring.csv` (`hartlib.layout
 The node grid, the floor plan of the room with each LCOS radio address in its square, is [`node_grid.csv`](node_grid.csv): a cell is empty (floor), `bench`, `node 043` (an address on the benchwork) or `live 02` (a node in service). Edit it, then write its workbook, [`LCOS_Node_Grid.xlsx`](LCOS_Node_Grid.xlsx); the `node-grid` check fails while the workbook is stale. The site build draws the grid on `www/behind/bridge.html` and the Layout documentation page from the same file. It began as the owner's `lcos-node-grid-2025-10-06c.xlsx` (local media), which nothing reads now.
 
 ```bash
-python3 docs/wiring/scripts/node_grid.py
+python3 docs/wiring/scripts/node_grid_svg.py
 ```
 
 ## History: what v85 changed vs Desktop v84 (frozen)
