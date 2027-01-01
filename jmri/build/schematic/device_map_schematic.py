@@ -35,6 +35,7 @@ from device_map_inputs import CPS, LOWER_LEVEL_SHEET  # noqa: E402
 from map_error import MapError  # noqa: E402
 from plan_bands import HELIX_SOURCE, band_levels, read_helix_tracks  # noqa: E402
 from schematic import block_layer, mast_rule, plan_tracks  # noqa: E402  the one block process for every level
+from schematic.block_overrides import mast_exceptions  # noqa: E402
 from schematic.block_overrides import split_edges as splits_of  # noqa: E402
 from schematic.mast_rule import Drawn, HomeMast, Rules  # noqa: E402
 from schematic.plan_tracks import Band, Bands, Joined, Levels, Track, edge_key, end_label  # noqa: E402
@@ -260,6 +261,7 @@ def lower_level_layer(
             mast_inputs.LONG_CM,
             split=frozenset(splits_of(found, levels, given).values()),
             no_train=railroad.no_train_pairs(cps),
+            given=mast_exceptions(found, levels, given),
         ),
     )
     lay = block_layer.layer(bands, found, levels, given, posts=posts, os_prefix=OS_PREFIX)

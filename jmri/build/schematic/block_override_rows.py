@@ -13,7 +13,7 @@ from typing import Any
 import publish_draft  # noqa: F401  first: it puts the plugin on the path
 from hartlib.layout import hand_lists
 from map_error import MapError
-from schematic.block_overrides import HalfGift, Overrides, Split, TrackGift
+from schematic.block_overrides import HalfGift, MastRow, Overrides, Split, TrackGift
 
 OVERRIDES_NAME = hand_lists.OVERRIDES_NAME  # in the schematic data folder, beside plan_overrides.json
 OVERRIDE_COLUMNS = hand_lists.OVERRIDE_COLUMNS
@@ -44,7 +44,7 @@ def os_block_name(
 
 
 def read_overrides(path: Path) -> Overrides:
-    """Every row of block_overrides.csv as the plugin's block rules take them. A lower level crossover half is known by
+    """Every row of block_overrides.csv as the plugin's block and mast rules take them. A lower level crossover half is known by
     the switch its leg A track runs to, a main or upper one by its plan label ("119A")."""
     rows = read_block_overrides(path)
     return Overrides(
@@ -66,6 +66,7 @@ def read_overrides(path: Path) -> Overrides:
             if r["kind"] == "crossover_half"
         ],
         splits=[Split(*_named(r), _parallel(r)) for r in rows if r["kind"] == "split"],
+        running=[MastRow(*_named(r), _parallel(r)) for r in rows if r["kind"] == "running"],
     )
 
 

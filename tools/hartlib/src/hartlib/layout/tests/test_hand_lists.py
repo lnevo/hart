@@ -89,8 +89,9 @@ class BlockOverrides(Temp):
     def test_a_row_not_in_its_kinds_shape_stops(self):
         for row, msg in (
             ("4,track,1,3,,,os:1,,,", r"line 2 \(level 4, kind track\): level is 1, 2 or 3 and kind one of"),
-            ("1,lamp,1,3,,,,,,", "level is 1, 2 or 3 and kind one of split, track, crossover_half"),
-            ("1,split,1,3,,,os:1,,,", "a split is a track's switch_a, switch_b and parallel, with no end"),
+            ("1,lamp,1,3,,,,,,", "level is 1, 2 or 3 and kind one of split, track, crossover_half, running"),
+            ("1,split,1,3,,,os:1,,,", "a split row is a track's switch_a, switch_b and parallel, with no end"),
+            ("1,running,1,3,,1,,,,", "a running row is a track's switch_a, switch_b and parallel, with no end"),
             ("1,split,x,1,,,,,,", "switch_a '1' and switch_b 'x' are switch numbers"),
             ("1,split,1,3,5,,,,,", "parallel '5' is blank or the track's place"),
             ("1,track,1,3,,,os:1,0,,", "cm '0' is a length in cm, more than 0"),

@@ -17,14 +17,14 @@ One mast process places every mast on every level (owner, 2026-11-20). The rules
 
 **Where masts go**
 - A home mast stands where a track from outside an interlocking meets one of its switches.
-- A track inside an interlocking that can hold a train (longer than 150 cm, `LONG_CM`) gets masts at both ends. Staging's K-1/K-2 is one; nothing on the main or upper levels is.
+- A track longer than 150 cm (`LONG_CM`) holds a train and is never inside an interlocking: it has masts at both ends (amendment of 2026-12-31).
 - A track ending at a bumper gets a dwarf only when it can hold a train (staging's W-1 and W-2).
-- A spur off a main track at a switch in no interlocking gets an exit dwarf (`signalled_spurs`, a rule since 2026-11-20; it was the hand list `signalled_spurs_main_upper.csv`): 241 Spur today.
-- No home mast where no route it would govern reaches another signal: every route from its switch leg, walked through switches and turnbacks, ends at a bumper or in track with no mast facing on (owner, 2026-11-19, `reaches_signal`). The rule leaves out only Mast 126L today (125B into Switch 129's dark spurs); no staging mast.
+- A spur at a switch in no interlocking gets an exit dwarf only by an override (amendment of 2026-12-31); there is none.
+- A home mast whose routes reach no other signal is placed; leaving one out is an override (amendment of 2026-12-31); there is none.
 
 **Heads and type**
 - Two heads when any route the mast governs meets facing points inside its interlocking before the next signal (`facing_on_route`); otherwise one.
-- High (searchlight) facing from running track: the main route, a long track inside an interlocking, or a non-main track joining two different interlockings, through a local crossover's through route (`running_tracks`, a rule since 2026-11-20; it was the hand list `running_tracks_main_upper.csv`): 119-121, 121-123, 211-217 1 and 217-219, and on staging Scale, so 6LA and 8RA turned from dwarf to searchlight. A dwarf (low) from a yard, lead or industry track.
+- High (searchlight) facing from running track: the main route, a track a `running` row of `block_overrides.csv` names, or a non-main track joining two different interlockings, through a local crossover's through route (`running_tracks`, a rule since 2026-11-20; it was the hand list `running_tracks_main_upper.csv`): 119-121, 121-123, 211-217 1 and 217-219, and on staging Scale, so 6LA and 8RA turned from dwarf to searchlight. A dwarf (low) from a yard, lead or industry track.
 - In stock JMRI `basic`, `one-low` and `one-searchlight` show the same aspects. Only the two-head appearances (`two-searchlight`, `two-low`) add Diverging Clear and Diverging Approach.
 - Two masts that share one facing and protected block pair take their `leg` from the last letter of their names: A is the normal leg, B the diverging leg (owner, 2026-11-16).
 
@@ -43,7 +43,7 @@ One mast process places every mast on every level (owner, 2026-11-20). The rules
 - No signal stands in the helix, at its top or at its foot. The home signals at 127 and 131 (129 and 135 before the 2026-11-19 renumber) govern it from above and those at 37 and 39 from below. Since 2026-11-20 each helix track is one block from its staging switch to Switch 131 (Track Helix Outer, Track Helix Inner; `helix_tracks.csv` until 2026-11-21, now the plan names in `plan_overrides.json`), so there is no block boundary inside the helix for the rule to put a pair at. A83/A84 are the 107 Loop pair, not the helix.
 
 **Virtual masts (owner, 2026-11-20)**
-- Only as destinations: once the visible masts are placed and pruned (`reaches_signal` counts visible masts only, so 126L stays out), every route of each kept home mast is walked; a route that reaches a buffer stop before any visible mast gets a hidden bumper mast there, facing it (`mast_plan.virtual_masts`). Nothing else gets one: no stub-leaving masts, no anchor partners.
+- Only as destinations: once the visible masts are placed, every route of each home mast is walked; a route that reaches a buffer stop before any visible mast gets a hidden bumper mast there, facing it (`mast_plan.virtual_masts`). Nothing else gets one: no stub-leaving masts, no anchor partners.
 - 29 in all: staging 4LA, 4LB, 10LA, 10LB and 12L; main 10; upper 14. Named `Bumper <track>` from the track each ends, outside the lever plan (amendment of 2026-11-29; until then named as a home mast from the switch the track leaves, such as Mast 120RC).
 - Staging lost 8LC, 10RA, 10RB, 12R and 14R (their ordinals are kept in `retired_virtual_masts.csv`), so no Signal Mast Logic starts from the engine house tracks and westbound routes over Scale run to 6LA (accepted).
 - System names `IF$vsm:basic:one-low($n)`, fixed once given, from each level's thousand: staging $1001 up, main $2001 up, upper $3001 up (`hartlib.level_masts.VIRTUAL_BASE`).
@@ -81,3 +81,13 @@ One mast process places every mast on every level (owner, 2026-11-20). The rules
 - The lower level's printed mileposts all change with it. Its pair 67/68 becomes 82/81: the same two places, blocks and heads, named by the same rule.
 - The main and upper level of plan 5.3c, never built, went with their pairs A83/A84 and B92/B93. The main level of plan 5.6I has no track split at a turnback, so it has no intermediate pair. The Coke Works counts on from Switch 125 (owner, 2026-12-28); its mileposts are printed once the plugin can count a branch. The McKees Rocks tracks are no main track and carry no mileposts.
 - The helix's upper ends are Switches 101 (Helix Outer) and 125 (Helix Inner), where the notes above say 127 and 131.
+
+## Amendment 2026-12-31: the US signal rules (49 CFR Part 236)
+
+The owner agreed the standard in [`plan-to-panel.md`](../projects/plan-to-panel.md#signal-placement). The plugin's rules changed in four places. No HART mast moved, and where HART differs it has a row in `block_overrides.csv`.
+
+- **Interlocking limits (236.753).** A track between two switches of one interlocking that holds a train splits it into two. CP 101 splits at Track 101-105 (242.7 cm) and CP 115 at Track 115-121 (252.1 cm), which changes no mast, name or head. `interlockings.csv` keeps one row for each, since the row is also the control point of the desks and the LCOS node area. K-1/K-2 (636.2 cm) splits nothing, because Switches 37 and 39 are also joined through Switch 35: it leaves Princess and comes back. Such a track off the main is no longer running track, so Masts 40LA and 38LB would turn from searchlights to dwarfs. The `running` row of the balloon keeps them. Masts 81 and 82 stay by rule: a pair stands also on a track that comes back to the interlocking it left.
+- **A home signal whose routes reach no other signal is placed** (`reaches_signal` is gone). HART gains none: every home mast reached another signal already.
+- **No exit dwarf by rule on a spur outside an interlocking** (`signalled_spurs` is gone). HART had none: no switch outside an interlocking has both a spur and main track.
+- **New report (236.310):** the build prints each home mast on the main that a train can come to with no signal before it, other than one that leaves a yard or station. It names none on HART, by level or with the levels read together. Each level is planned on its own, so a build does not judge the way down a helix.
+- A track that runs off the drawing is no longer read as one that ends at a bumper. HART has none.
