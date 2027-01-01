@@ -16,13 +16,13 @@ import block_override_rows  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 from schematic import mast_rule, plan_tracks  # noqa: E402
-from schematic.block_overrides import split_edges  # noqa: E402
+from schematic.block_overrides import MastExceptions, mast_exceptions, split_edges  # noqa: E402
 
 
 class CommittedPlan(RepoReadOnly, unittest.TestCase):
-    """The rules over the committed plan give exactly what the hand lists they replaced held (running_tracks_,
-    signalled_spurs_ and split_tracks_main_upper.csv, deleted 2026-11-20), and on the lower level Scale is running
-    track."""
+    """The rules over the committed plan give exactly what the hand lists they replaced held (running_tracks_ and
+    split_tracks_main_upper.csv, deleted 2026-11-20), and on the lower level Scale is running track, as the Princess
+    balloon is by the owner's row."""
 
     @classmethod
     def setUpClass(cls):
@@ -56,9 +56,12 @@ class CommittedPlan(RepoReadOnly, unittest.TestCase):
         # is 1, Scale (5C-7B) is 2
         self.assertEqual(mast_rule.running_tracks(self.bands, self.lower_level, self.lower_level_cp), {"Track 5-7 2"})
 
-    def test_exit_dwarfs_are_the_old_hand_list(self):
-        self.assertEqual(mast_rule.signalled_spurs(self.found, self.cp_of), set())
-        self.assertEqual(mast_rule.signalled_spurs(self.lower_level, self.lower_level_cp), set())
+    def test_the_owners_mast_exceptions(self):
+        self.assertEqual(mast_exceptions(self.found, self.levels, self.splits), MastExceptions())
+        self.assertEqual(
+            mast_exceptions(self.lower_level, {"Lower level": 1}, self.splits),
+            MastExceptions(running=frozenset({"Track 37-39"})),
+        )
 
     def test_the_owners_block_splits(self):
         self.assertEqual(split_edges(self.found, self.levels, self.splits), {})

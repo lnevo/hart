@@ -76,11 +76,11 @@ def _filled_rows(path: Path) -> tuple[list[dict[Any, Any]], Sequence[str] | None
 
 OVERRIDES_NAME = "block_overrides.csv"  # in the schematic data folder, beside plan_overrides.json
 TRACK_KEY_COLUMNS = ["switch_a", "switch_b", "parallel"]
-# `parallel` has two uses: on a split or track row, the track's place among tracks with the same end switches (1 to
+# `parallel` has two uses: on a split, track or running row, the track's place among tracks with the same end switches (1 to
 # 4, plan order); on a crossover_half row, the half's letter, 1 a or 2 b (HALF_LETTERS). Both say which of two or
 # more things sharing switch_a and switch_b the row means.
 OVERRIDE_COLUMNS = ["level", "kind"] + TRACK_KEY_COLUMNS + ["end", "block", "cm", "inside", "notes"]
-OVERRIDE_KINDS = ("split", "track", "crossover_half")
+OVERRIDE_KINDS = ("split", "track", "crossover_half", "running")
 SWITCH_NUMBER = re.compile(r"\d+")
 HALF_LETTERS = "ab"  # a crossover_half row's parallel 1 or 2: the half's letter
 PLAN_LETTERS = "AB"  # on main and upper, the same: the plan letter of the half's switch (119A, 119B)
@@ -114,6 +114,8 @@ def read_block_overrides(
     - split: the track switch_a to switch_b (given lower first; parallel where two tracks run between them,
       the plugin's plan_tracks.find_track) is two blocks parted at its turnback. The OWNER'S CHOICE, not a rule (a rule
       would catch every intermediate loop). No end, block, cm or inside.
+    - running: the track (as for split) counts as running track where the plugin's mast rule would not have it so, which
+      makes the home masts facing it searchlights. The columns of a split.
     - track: the track switch_a to switch_b (as for split), or with `end` one of them the piece of it at that end, is
       part of `block`, an OS block by its device ID (os:15, a crossover half's os:35:A-39A),
       where the field wiring (or, on main and upper, the owner) says so; `cm` the piece's length, for a piece at one
@@ -251,16 +253,16 @@ def override_problem(r: dict) -> str:
     """Why a block_overrides.csv row (its fields stripped) is not in its kind's shape ("" when it is)."""
     if r["level"] not in levels.ALL_TEXTS or r["kind"] not in OVERRIDE_KINDS:
         return f"level is {levels.either()} and kind one of {', '.join(OVERRIDE_KINDS)}"
-    if r["kind"] == "split":
-        return _split_problem(r)
+    if r["kind"] in ("split", "running"):
+        return _whole_track_problem(r)
     if r["kind"] == "track":
         return _track_problem(r)
     return _plan_half_problem(r) if r["level"] in PLAN_LETTER_LEVELS else _half_problem(r)
 
 
-def _split_problem(r: dict) -> str:
+def _whole_track_problem(r: dict) -> str:
     if r["end"] or r["block"] or r["cm"] or r["inside"]:
-        return "a split is a track's switch_a, switch_b and parallel, with no end, block, cm or inside"
+        return f"a {r['kind']} row is a track's switch_a, switch_b and parallel, with no end, block, cm or inside"
     return key_problem(r)
 
 

@@ -98,10 +98,8 @@ Naming rules (ADR-005 grammar, LCOS conventions):
 - Masts: the one mast process every level uses (the plugin's schematic.mast_plan.plan; plan_masts): home masts,
   intermediates, and virtual masts (hidden, IF$vsm, ordinals from 2001 on main and 3001 on upper) only where a
   visible mast's route reaches a buffer stop first. What follows is the home mast rule as it stands here.
-- Home signals: one mast where each track from outside a control point meets one of its switches; none on spurs
-  or yard tracks that end at a bumper, and none where no route the mast would govern reaches another signal (every
-  route ends at a bumper or in dark track: mast_routes.reaches_signal, which leaves out 125B's mast
-  into Switch 129's spurs). "Mast <n+1><L|R>", L for a westbound train (ADR-005), A/B when one number and direction
+- Home signals: one mast where each track from outside a control point meets one of its switches; none on a spur too
+  short to hold a train. "Mast <n+1><L|R>", L for a westbound train (ADR-005), A/B when one number and direction
   has two. Two heads (Top and Bottom) when a route the mast governs meets facing points inside its
   control point before the next signal (mast_routes.facing_on_route), else one; high (searchlight) facing from running
   track, a dwarf (low) from a yard, lead or siding. East is the schematic's (ADR-022 amendment: away from the helix on these levels).
@@ -117,8 +115,8 @@ Naming rules (ADR-005 grammar, LCOS conventions):
   build (Nodes.freeze), and the rule hands them to nothing else; its detectors are pins (read_pins: an OS block by its
   name, a helix block by its name, a track by its end switches). The JMRI names stay virtual: freezing fixes the
   wiring only.
-- Hand lists keyed by end switches (block_overrides.csv, with a level column, and wiring.csv's main and upper detectors; running track and
-  exit dwarfs are rules, schematic.mast_rule's running_tracks and signalled_spurs): columns switch_a,
+- Hand lists keyed by end switches (block_overrides.csv, with a level column, and wiring.csv's main and upper detectors; running track
+  is a rule, schematic.mast_rule's running_tracks, with that file's running rows): columns switch_a,
   switch_b (the owner's switch numbers, lower first; switch_b blank for a spur, whose other end is a
   bumper), `parallel` (1, 2 in plan_tracks.plan_order, only where two tracks run between the same switches) and, in the pins,
   `half` (1, 2: a balloon loop or split track, half 1 at the lower-numbered switch). Each row is resolved to the
@@ -148,13 +146,14 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS and the pinned plugin
-import block_override_rows  # noqa: E402  OVERRIDES_NAME
+import block_override_rows  # noqa: E402
 import device_map_as_built_masts  # noqa: E402  the lower level's mast and head rows
 import mast_inputs  # noqa: E402
 import plan_bands  # noqa: E402  band_level
 from map_error import MapError  # noqa: E402
 from plan_bands import band_levels, read_helix_tracks  # noqa: E402,F401  callers read them from this module too
 from schematic import block_layer, mast_plan  # noqa: E402  the one block and the one mast process for every level
+from schematic.block_overrides import mast_exceptions  # noqa: E402
 from schematic.core import SchematicError  # noqa: E402
 from schematic.mast_rule import Rules  # noqa: E402
 from schematic.plan_tracks import Track  # noqa: E402
@@ -368,14 +367,16 @@ class Held(NamedTuple):
 
 
 def plan_masts(drawing: Drawing, found: list[Track], cp_of: Mapping[str, str]) -> Planned:
-    """The one mast process over this level's block layer (main_upper_layer) and the owner's block splits. Each
-    home mast gains `facing`, the block of the track it faces (its track's: a part is a JMRI block of its own).
+    """The one mast process over this level's block layer (main_upper_layer), the owner's block splits and mast
+    exceptions. Each home mast gains `facing`, the block of the track it faces (its track's: a part is a JMRI block of
+    its own).
     MapError on a double crossover with no corners given."""
     bands, joined, corners = drawing
     corner_blocks = corner_blocks_of(bands, corners)
     split = split_edges(found=found)
     drawn = mast_inputs.drawn(bands, joined, found, LEVELS)
-    rules = Rules(cp_of, mast_inputs.LONG_CM, corner_blocks, frozenset(split.values()))
+    given = mast_exceptions(found, LEVELS, block_override_rows.read_overrides(block_overrides()))
+    rules = Rules(cp_of, mast_inputs.LONG_CM, corner_blocks, frozenset(split.values()), given=given)
     home, posts = home_and_posts(drawn, rules)
     lay = main_upper_layer(bands, found, corner_blocks, posts)
     got = mast_plan.plan(drawn, rules, lay, mast_inputs.NAMING, home=home)

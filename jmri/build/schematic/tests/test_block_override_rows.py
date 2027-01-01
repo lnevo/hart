@@ -114,6 +114,7 @@ class BlockOverrides(unittest.TestCase):
             + "1,track,1,3,,1,os:1,12.5,yes,a\n"
             + "1,crossover_half,7,13,1,,os:7:A-13C,,,b\n"
             + "2,crossover_half,119,,2,,os:119:B,,,c\n"
+            + "1,running,39,37\n"
         )
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "block_overrides.csv"
@@ -121,6 +122,7 @@ class BlockOverrides(unittest.TestCase):
             got = block_override_rows.read_overrides(path)
         self.assertEqual(got.where, "block_overrides.csv")
         self.assertEqual(got.splits, [(2, 3, ("227", "241"), 2)])
+        self.assertEqual(got.running, [(6, 1, ("37", "39"), None, "")])
         self.assertEqual(got.tracks, [(3, 1, ("1", "3"), "OS Switch 1", None, "1", 12.5, True)])
         # a lower level half by where its leg A track runs, a main or upper one by its plan label
         self.assertEqual(got.halves, [(4, 1, "7", "OS Switch 7a", "13"), (5, 2, "119B", "OS Switch 119b", "")])

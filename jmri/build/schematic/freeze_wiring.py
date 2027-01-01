@@ -91,7 +91,7 @@ def device_rows(path: Path | None = None) -> list[dict[str, str]]:
 
 
 def track_keys(found: list[dict[str, Any]] | None = None) -> dict[str, TrackKey]:
-    """{block name: {switch_a, switch_b, parallel, half}} of every main and upper track block, as
+    """{block name: {switch_a, switch_b, parallel, half}} of every main and upper track block but the helix's, as
     build_device_map.read_pins resolves them: the track's end switches (plan_tracks.track_key, lower first), `parallel`
     when two tracks share them (1, 2 in plan_tracks.plan_order, as plan_tracks.find_track reads them back), `half` for a
     balloon loop's or a split track's halves."""
@@ -100,7 +100,7 @@ def track_keys(found: list[dict[str, Any]] | None = None) -> dict[str, TrackKey]
     by_key: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
     for t in found:
         key = plan_tracks.track_key(t)
-        if key:
+        if key and all(kind != "helix" for kind, _end in t["ends"]):
             by_key.setdefault((t["level"], key), []).append(t)
     out: dict[str, TrackKey] = {}
     for (_lv, (a, b)), same in by_key.items():

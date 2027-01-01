@@ -15,7 +15,7 @@ from device_map_mast_records import BlockNames, RuleError, Seqs, SolvedSheet, Lo
 from hartlib.layout import layer_files, level_masts, railroad
 from schematic import mast_plan, plan_tracks
 from schematic.block_layer import BandBlocks, Layer
-from schematic.block_overrides import split_edges
+from schematic.block_overrides import mast_exceptions, split_edges
 from schematic.mast_plan import Intermediate, MastPlan
 from schematic.mast_rule import HomeMast, Rules
 from schematic.plan_tracks import Band, Leg
@@ -214,8 +214,8 @@ def plan(
 ) -> MastPlan:
     """mast_plan.plan over the lower level: its tracks by mast_rule (a helix end tagged H, no helix blocks), its
     interlockings (`locks`), `layer` (its parts inside their OS blocks; its band the lower level band of `sheet`)
-    and its block lengths, the owner's block splits and the tracks inside an interlocking that hold no train
-    (`no_train`, railroad.no_train_pairs). RuleError when the layer's band is not the lower level band `sheet` holds."""
+    and its block lengths, the owner's block splits and mast exceptions, and the tracks inside an interlocking that
+    hold no train (`no_train`, railroad.no_train_pairs). RuleError when the layer's band is not the lower level band `sheet` holds."""
     import device_map_schematic as dms
 
     bands, joined = sheet
@@ -229,15 +229,15 @@ def plan(
         raise RuleError(
             f"the solved sheet has {len(bi)} lower level band(s), or its lower level band is not the device map's"
         )
+    given = block_override_rows.read_overrides(dms.block_overrides())
     return mast_plan.plan(
         mast_inputs.drawn(bands, joined, found, levels()),
         Rules(
             locks,
             mast_inputs.LONG_CM,
-            split=frozenset(
-                split_edges(found, levels(), block_override_rows.read_overrides(dms.block_overrides())).values()
-            ),
+            split=frozenset(split_edges(found, levels(), given).values()),
             no_train=no_train,
+            given=mast_exceptions(found, levels(), given),
         ),
         Layer(bands={bi[0]: blocks}, cm=dict(layer.cm)),
         mast_inputs.NAMING,

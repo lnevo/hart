@@ -1,6 +1,6 @@
 # From a track plan to JMRI and CATS
 
-Status: active (2026-12-31): stage 1 is done: the track, route and block rules are in the plugin. Stage 2, the signal rules, is next.
+Status: active (2026-12-31): stage 1 is done: the track, route and block rules are in the plugin. In stage 2 the signal rules are there too and follow the agreed standard; proposing the main line and the interlockings is next.
 
 Goal: Someone with an AnyRail plan can build working JMRI tables, a Layout Editor panel and a CATS panel with the public plugin, as HART does. Today the plugin draws the panels, but its Layout Editor file holds no blocks, turnouts, sensors or masts, because the code that makes them is only in HART.
 
@@ -56,19 +56,19 @@ The owner agreed this standard on 2026-12-31. HART's rules today are in [ADR-024
 | Two heads where a route can diverge | JMRI's `basic` shows the diverging aspects only on two heads |
 | A hidden mast at a bumper | JMRI only: Signal Mast Logic needs somewhere to end. It is not a signal |
 
-**Changes from HART's rules, in the plugin:**
+**Changes from HART's rules, in the plugin** (done 2026-12-31, plugin #121; what each does is in [ADR-024](../decisions/ADR-024-signals-by-rule.md), amendment of that day):
 
-1. A track inside an interlocking that holds a train splits it into two interlockings. [236.753](https://www.law.cornell.edu/cfr/text/49/236.753) sets the limits at the opposing home signals. The special rule for such a track goes.
-2. A home signal whose routes reach no other signal is placed. Leaving it out is an override.
-3. An exit dwarf on a spur outside an interlocking has no source, so it is an override. HART has none today.
-4. New: the plugin reports a home signal on the main with no signal governing the approach to it, except when leaving a yard or station ([236.310](https://www.law.cornell.edu/cfr/text/49/236.310)).
+1. A track inside an interlocking that holds a train splits it into two interlockings. [236.753](https://www.law.cornell.edu/cfr/text/49/236.753) sets the limits at the opposing home signals. The special rule for such a track goes. HART has three such tracks. Two split CP 101 and CP 115 and change no mast. The third, the Princess balloon, comes back to the interlocking it left, so the plugin gives it dwarfs: one override keeps its searchlights, Masts 40LA and 38LB.
+2. A home signal whose routes reach no other signal is placed. Leaving it out is an override. HART gains no mast and needs none.
+3. An exit dwarf on a spur outside an interlocking has no source, so it is an override. HART has none.
+4. New: the plugin reports a home signal on the main with no signal governing the approach to it, except when leaving a yard or station ([236.310](https://www.law.cornell.edu/cfr/text/49/236.310)). It names none on HART.
 
 **What the signals show** is a separate choice and moves no mast. The plugin offers three of JMRI's stock systems: `basic` (the default), CSX-1998 (eastern speed signaling) and BNSF-1996 (western route signaling). HART stays on `basic`. Stage 2 tries CSX-1998 on a copy of HART's panel. JMRI's AAR-1946 is left out because its two-head mast cannot show a diverging route up to a Stop.
 
 **Open, for stage 2:**
 
-- Whether change 2 adds any mast on HART, which would then need its override.
 - A source for odd and even milepost numbers by direction. JMRI's help supports only numbering by milepost.
+- The walk that gives a mast its second head (`facing_on_route`) ignores `no_train`: it stops at any track longer than a train, so a track with that cell could cost a mast its second head. HART has no such row.
 - Whether Signal Mast Logic holds opposing trains apart from siding to siding, as absolute permissive block does.
 
 **What the plan gives and what the owner gives.** The rules read the main line, the interlockings and the longest train. HART lists its main lines in `main_lines.csv` and its interlockings in `interlockings.csv`. The plugin should propose both and let the owner correct them:
@@ -76,7 +76,7 @@ The owner agreed this standard on 2026-12-31. HART's rules today are in [ADR-024
 - Main line: from the layer or section the plan marks as main, else the owner picks the two ends.
 - Interlockings: main line switches closer together than a train is long form one group. HART's nine interlockings are the test of this.
 
-**Overrides.** `block_overrides.csv` already holds HART's block exceptions, one row each with its reason: a track split in two, a piece of track in another switch's block, a crossover half with its own detector. Mast exceptions take the same form: the row's `no_train` in `interlockings.csv` and the owner's mast names in `devices_field.csv` are two that exist. The rows stay in HART; the plugin reads them as input.
+**Overrides.** `block_overrides.csv` already holds HART's block exceptions, one row each with its reason: a track split in two, a piece of track in another switch's block, a crossover half with its own detector. Mast exceptions take the same form: a `running` row there says a track counts as running track (the Princess balloon), and the `no_train` cell in `interlockings.csv` (none today) and the owner's mast names in `devices_field.csv` are the others. The plugin also takes rows that leave a home mast out or put an exit dwarf on a spur; HART's reader gets those kinds when a row needs one. The rows stay in HART; the plugin reads them as input.
 
 CATS's discipline for a block (CTC, ABS and others) is not a signal rule. HART's CTC and ABS desks have the same masts.
 
@@ -121,7 +121,7 @@ Stage 1 landed on 2026-12-31: tracks and routes (#3858, plugin #118), block rule
 Stage 2, by the standard above, in this order:
 
 1. Done: `mast_rule.py`, `mast_plan.py` and `direction_breaks.py` moved with HART's masts unchanged. An independent review follows, since this is signal logic.
-2. Make the four changes of the standard, with an override for each place where HART differs.
+2. Done: the four changes of the standard, with one override for HART.
 3. Propose the main line and the interlockings from the plan, and compare them with HART's lists.
 4. Try CSX-1998 on a copy of HART's panel, and answer the open points.
 

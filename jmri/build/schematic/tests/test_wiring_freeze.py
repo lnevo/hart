@@ -380,6 +380,11 @@ class TheBuild(unittest.TestCase):
         pins = bdm.read_pins() | bdm.read_pins(p)  # the committed file's pins, the frozen ones over them
         return p, bdm.frozen_wires(p), pins
 
+    def test_a_helix_block_has_no_switch_keys(self):
+        keys = fw.track_keys()
+        self.assertIn("Track 109-115", keys)
+        self.assertFalse([block for block in keys if "Helix" in block])
+
     def test_frozen_where_the_rule_would_not_put_it(self):
         """Switch 123 frozen on node 32's Turnout 7 (OU2-7, 8) and Mast 124R on OU4: the build keeps both, and no
         other device takes those numbers or pins."""
