@@ -87,9 +87,9 @@
         <h1>How agents work on HART</h1>
         <p class="lang-bar" hidden><span aria-hidden="true">🌐</span> <span class="lang-bar-text">Translated from English to Railroadese</span> · <button type="button" class="lang-bar-original" data-lang="en">Show original</button></p>
         <div data-lang-zone="note"><p>
-          An agent is an AI helper that does one job on the railroad’s files. Claude agents do most of the work on them.
-          The owner decides safety, live changes to the railroad, new looks and removal of data or a built feature. This page shows the setup on
-          30 December 2026.
+          Claude agents do most of the work on the railroad’s files. An agent is an AI helper that does one job.
+          The owner decides safety, live changes to the railroad, new looks and what gets removed. This page shows
+          the setup on 30 December 2026.
         </p></div>
       </div>
     </div>
@@ -124,46 +124,40 @@
         <div data-lang-zone="article">
       <section class="ag-sec" id="leads" tabindex="-1">
       <h2>Project leads</h2>
-      <p>Each project has a lead session. The owner talks directly to the lead. There is no reporting hierarchy.</p>
-      <p>The lead plans with the owner, answers his questions and starts agents in the background. The lead keeps the hand-off note on the project page current.</p>
-      <p><code>make orient</code> prints who works on what and who leads each project. <code>make capacity</code> shows where there is room for another job.</p>
+      <p>Each project has a lead session. The lead plans the work with the owner, starts agents in the background and keeps the project page current. <code>make orient</code> lists the projects and who is working on them.</p>
       </section>
       <section class="ag-sec" id="agents" tabindex="-1">
       <h2>Builders and read-only help</h2>
-      <p>Builders change files. Each works in a git worktree, a separate working copy of the files. Their edits stay out of each other’s way and the main copy stays clean.</p>
-      <div class="ag-grp"><h3>Builders <span class="ag-tag ag-t-edit">own worktree</span></h3><div class="ag-cards"><div class="ag-card"><b>schematic-builder</b><p>Works on schematic and panel code, Layout Editor scripts and device maps.</p></div><div class="ag-card"><b>site-builder</b><p>Works on the public website.</p></div><div class="ag-card"><b>data-lane</b><p>Takes a master data file, its readers and its checks.</p></div><div class="ag-card"><b>docs-keeper</b><p>Keeps the wiki, project pages, decision records and documents.</p></div><div class="ag-card"><b>tool-fixer</b><p>Cleans up code without changing its behaviour and fixes repository tools and checks.</p></div><div class="ag-card"><b>process-engineer</b><p>Works on hooks, automated checks and <code>make</code> commands.</p></div></div></div>
-      <div class="ag-grp"><h3>Read-only help <span class="ag-tag ag-t-read">changes no files</span></h3><div class="ag-cards"><div class="ag-card"><b>panel-tracer</b><p>Traces a red signal, a block shown wrong on a panel or the source of a device name.</p></div><div class="ag-card"><b>finding-verifier</b><p>Checks a reported bug against the code.</p></div><div class="ag-card"><b>pr-reviewer</b><p>Reviews one proposed change and reports what it would break.</p></div><div class="ag-card"><b>repo-auditor</b><p>Finds unused code, stale documents and duplication.</p></div><div class="ag-card"><b>site-reviewer</b><p>Reviews the website from a particular point of view.</p></div><div class="ag-card"><b>voice-reviewer</b><p>Checks text against the writing rules.</p></div><div class="ag-card"><b>archive-researcher</b><p>Researches railroad and local history and supplies sources.</p></div><div class="ag-card"><b>advisor</b><p>Gives a second opinion on a small, hard problem.</p></div></div></div>
-      <p>Cloud sessions, the Windows PC and outside models take one-off jobs. The outside models, Codex and Cursor, have read-only access.</p>
+      <p>Builders change files. Each works in a git worktree, a separate copy of the files.</p>
+      <div class="ag-grp"><h3>Builders <span class="ag-tag ag-t-edit">own worktree</span></h3><div class="ag-cards"><div class="ag-card"><b>schematic-builder</b><p>Schematics, panels and device maps.</p></div><div class="ag-card"><b>site-builder</b><p>The public website.</p></div><div class="ag-card"><b>data-lane</b><p>Master data files and their checks.</p></div><div class="ag-card"><b>docs-keeper</b><p>The wiki, project pages and documents.</p></div><div class="ag-card"><b>tool-fixer</b><p>Code cleanup and repository tools.</p></div><div class="ag-card"><b>process-engineer</b><p>Hooks, checks and <code>make</code> commands.</p></div></div></div>
+      <div class="ag-grp"><h3>Read-only help <span class="ag-tag ag-t-read">changes no files</span></h3><div class="ag-cards"><div class="ag-card"><b>panel-tracer</b><p>Finds why a signal is red or a panel shows a block wrong.</p></div><div class="ag-card"><b>finding-verifier</b><p>Checks a reported bug against the code.</p></div><div class="ag-card"><b>pr-reviewer</b><p>Reviews one proposed change.</p></div><div class="ag-card"><b>repo-auditor</b><p>Finds unused code, stale documents and duplication.</p></div><div class="ag-card"><b>site-reviewer</b><p>Reviews the website as one kind of reader, such as a historian.</p></div><div class="ag-card"><b>voice-reviewer</b><p>Checks text against the writing rules.</p></div><div class="ag-card"><b>archive-researcher</b><p>Researches railroad and local history.</p></div><div class="ag-card"><b>advisor</b><p>Gives a second opinion on a hard problem.</p></div></div></div>
+      <p>Cloud sessions, the Windows PC and two outside models take one-off jobs. The outside models, Codex and Cursor, have read-only access.</p>
       </section>
       <section class="ag-sec" id="procedures" tabindex="-1">
       <h2>Skills and hooks</h2>
-      <p>Skills are written procedures. An agent loads one when the work calls for it, such as a signal change, a deploy or a request for status.</p>
-      <p>Hooks are small programs that run before or after an action. They block edits to the main copy and changes sent straight to <code>main</code>, the version that holds the finished work. They also block forced rewrites of shared history and access to the layout while someone else holds it.</p>
+      <p>Skills are written procedures for jobs such as changing a signal or deploying the website. An agent loads the one it needs.</p>
+      <p>Hooks are small programs that run before or after an action and can block it. They protect the main copy of the files, and the layout while someone else holds it.</p>
       </section>
       <section class="ag-sec" id="change" tabindex="-1">
       <h2>From edit to review</h2>
       <ol>
-      <li><code>make wt</code> opens the builder’s worktree.</li>
-      <li>The builder edits the files and tests the behaviour of any script it changes.</li>
-      <li><code>make ready</code> saves the change in the file history, runs checks and sends it to GitHub. It opens a pull request, a request to add the change to <code>main</code>.</li>
-      <li>A change where a mistake is costly gets an independent review; other changes land once the checks pass. Before a fix, <code>finding-verifier</code> checks each finding against the code and answers <code>CONFIRMED</code>, <code>PLAUSIBLE</code> or <code>WRONG</code>.</li>
+      <li><code>make wt</code> opens a worktree.</li>
+      <li>The builder edits the files and tests any script it changed.</li>
+      <li><code>make ready</code> runs checks and opens a pull request on GitHub. That is a request to add the change to <code>main</code>, the finished version.</li>
+      <li>If a mistake would be costly, another agent reviews the change. <code>finding-verifier</code> checks each reported problem before it is fixed.</li>
       </ol>
-      <p>After a task that changed files, <code>/done</code> covers the wiki update, the saved change and pull request, any needed deploy and the report.</p>
+      <p>At the end, <code>/done</code> covers the wiki update, any deploy and the report.</p>
       </section>
       <section class="ag-sec" id="land" tabindex="-1">
       <h2>Checks and delivery</h2>
-      <p>The project lead runs <code>make land</code>. For a change outside any project, the session that takes it up runs it. Builders never merge changes. For risky files such as hooks, landing code and deploy scripts, the command refuses a pull request unless it names a high-effort review.</p>
-      <p><code>make land</code> turns on automatic merging. GitHub adds the change when its <code>check</code> passes. While the check on <code>main</code> is failing, <code>make land</code> accepts just the fix.</p>
-      <p>The check asks whether adding the change would break <code>main</code>. It builds what the repository ships, validates data, scans changed files for private information and runs fast guard checks.</p>
-      <p>Delivery is a separate step called a deploy. Once a website change passes on <code>main</code>, <code>make land</code> deploys it. The full website build and link checks run at deploy time. Website deploys leave the layout alone.</p>
+      <p>The lead runs <code>make land</code>, and GitHub adds the change to <code>main</code> once its check passes. The check builds what the repository ships, validates the data and scans for private information. Risky files, such as hooks and deploy scripts, need a high-effort review first.</p>
+      <p>A website change is then deployed, with a full build and a link check.</p>
       </section>
       <section class="ag-sec" id="owner" tabindex="-1">
       <h2>The layout and the owner</h2>
-      <p>The owner holds the layout or hands it to someone for a job. The holder alone can command it or work on its computers, a Raspberry Pi and a Windows PC. Tests, builds and deploys never send commands to the layout.</p>
-      <p>Trains and cars move live through the railroad’s own tools. Before a deploy to the layout computers replaces live changes, <code>make tables-pull</code> and <code>make ops-pull</code> bring them back into the repository. JMRI and CATS, which run the layout and dispatcher panels, are used as shipped.</p>
-      <p>The owner decides safety, live writes to the railroad, new looks and removal of data or a built feature. Agents decide procedure and carry out reviewed plans without asking.</p>
-      <p>Hard questions go to <code>advisor</code> first. Agents act on a confident answer and list it for the owner’s review. An uncertain answer goes to him. He gets a choice of answers with a recommended pick.</p>
-      <p>Each numbered ruling in <code>wiki/rulings.toml</code> names what enforces it. Decisions go in <code>wiki/decisions/</code> and project pages in <code>wiki/projects/</code>.</p>
+      <p>One person or agent at a time holds the layout. The holder can run it and work on its computers, a Raspberry Pi and a Windows PC.</p>
+      <p>Changes made live, such as car moves and panel edits, are copied back to the repository before a deploy to those computers. JMRI and CATS, which run the layout and dispatcher panels, are used as shipped.</p>
+      <p>Agents take hard questions to <code>advisor</code>. If the answer is uncertain, the owner gets the question with a recommended pick. Standing rulings are in <code>wiki/rulings.toml</code> and decisions in <code>wiki/decisions/</code>.</p>
       </section>
 
       <p class="ag-sources">Sources, as of 30 December 2026: <code>AGENTS.md</code>, <code>wiki/rulings.toml</code>, <code>.claude/agents</code>, <code>.claude/skills</code>, <code>.claude/hooks</code>, <code>.github/workflows/check.yml</code>, <code>.claude/skills/coordinate/merging.md</code>.</p>
@@ -183,54 +177,47 @@
     <a href="#owner">Layout token and owner</a>
   </template>
   <template data-rr-zone="note"><p>
-        The computer side of HART runs a lot like a railroad. Each AI helper, called an agent, is a crew
-        sent out on one job. The owner makes the big calls. This page shows the setup on 30 December 2026.
+        Claude agents do most of the work on the railroad’s files. Here an agent, an AI helper that does one job,
+        is called a crew. This page shows the setup on 30 December 2026.
       </p></template>
   <template data-rr-zone="article">
 
       <section class="ag-sec" id="leads" tabindex="-1">
       <h2>Yardmasters</h2>
-      <p>Each project has a yardmaster. The owner talks directly to that yardmaster. There is no reporting hierarchy.</p>
-      <p>The yardmaster plans with the owner, answers his questions and calls crews for work in the background. The yardmaster keeps the hand-off note on the project page current.</p>
-      <p>The lineup shows who is working where and who has each yard [<code>make orient</code>]. A capacity report shows where there is room for another job [<code>make capacity</code>].</p>
+      <p>Each project has a yardmaster, who plans the work with the owner, calls crews and keeps the project page current. The lineup shows who is working where [<code>make orient</code>].</p>
       </section>
       <section class="ag-sec" id="agents" tabindex="-1">
       <h2>Work tracks and dead-end spurs</h2>
-      <p>Building crews change files. Each has its own track with a separate working copy of the files. Crews stay clear of each other and leave the main line clear.</p>
-      <div class="ag-grp"><h3>Building crews <span class="ag-tag ag-t-edit">own track</span></h3><div class="ag-cards"><div class="ag-card"><b>schematic-builder</b><p>Works on schematic and panel code, Layout Editor scripts and device maps.</p></div><div class="ag-card"><b>site-builder</b><p>Works on the public website.</p></div><div class="ag-card"><b>data-lane</b><p>Takes a master data file, its readers and its inspections.</p></div><div class="ag-card"><b>docs-keeper</b><p>Keeps the wiki, project pages, decision records and documents.</p></div><div class="ag-card"><b>tool-fixer</b><p>Cleans up code without changing its behaviour and fixes repository tools and inspections.</p></div><div class="ag-card"><b>process-engineer</b><p>Works on derails, automatic inspections and <code>make</code> commands.</p></div></div></div>
-      <p>Read-only crews send their findings back without changing files.</p>
-      <div class="ag-grp"><h3>Read-only crews <span class="ag-tag ag-t-read">dead-end spurs</span></h3><div class="ag-cards"><div class="ag-card"><b>panel-tracer</b><p>Traces a red signal, a block shown wrong on a panel or the source of a device name.</p></div><div class="ag-card"><b>finding-verifier</b><p>Checks a reported bug against the code.</p></div><div class="ag-card"><b>pr-reviewer</b><p>Reviews one proposed change and reports what it would break.</p></div><div class="ag-card"><b>repo-auditor</b><p>Finds unused code, stale documents and duplication.</p></div><div class="ag-card"><b>site-reviewer</b><p>Reviews the website from a particular point of view.</p></div><div class="ag-card"><b>voice-reviewer</b><p>Checks text against the writing rules.</p></div><div class="ag-card"><b>archive-researcher</b><p>Researches railroad and local history and supplies sources.</p></div><div class="ag-card"><b>advisor</b><p>Gives a second opinion on a small, hard problem.</p></div></div></div>
-      <p>Cloud sessions, the Windows PC and outside crews take one-off jobs. The outside crews, Codex and Cursor, have read-only access.</p>
+      <p>Building crews change files. Each has its own track, a separate copy of the files.</p>
+      <div class="ag-grp"><h3>Building crews <span class="ag-tag ag-t-edit">own track</span></h3><div class="ag-cards"><div class="ag-card"><b>schematic-builder</b><p>Schematics, panels and device maps.</p></div><div class="ag-card"><b>site-builder</b><p>The public website.</p></div><div class="ag-card"><b>data-lane</b><p>Master data files and their inspections.</p></div><div class="ag-card"><b>docs-keeper</b><p>The wiki, project pages and documents.</p></div><div class="ag-card"><b>tool-fixer</b><p>Code cleanup and repository tools.</p></div><div class="ag-card"><b>process-engineer</b><p>Derails, inspections and <code>make</code> commands.</p></div></div></div>
+      <div class="ag-grp"><h3>Read-only crews <span class="ag-tag ag-t-read">dead-end spurs</span></h3><div class="ag-cards"><div class="ag-card"><b>panel-tracer</b><p>Finds why a signal is red or a panel shows a block wrong.</p></div><div class="ag-card"><b>finding-verifier</b><p>Checks a reported bug against the code.</p></div><div class="ag-card"><b>pr-reviewer</b><p>Reviews one proposed change.</p></div><div class="ag-card"><b>repo-auditor</b><p>Finds unused code, stale documents and duplication.</p></div><div class="ag-card"><b>site-reviewer</b><p>Reviews the website as one kind of reader, such as a historian.</p></div><div class="ag-card"><b>voice-reviewer</b><p>Checks text against the writing rules.</p></div><div class="ag-card"><b>archive-researcher</b><p>Researches railroad and local history.</p></div><div class="ag-card"><b>advisor</b><p>Gives a second opinion on a hard problem.</p></div></div></div>
+      <p>Cloud sessions, the Windows PC and two outside crews take one-off jobs. The outside crews, Codex and Cursor, have read-only access.</p>
       </section>
       <section class="ag-sec" id="procedures" tabindex="-1">
       <h2>Job briefings and derails</h2>
-      <p>Job briefings are written procedures. A crew takes the briefing that fits the work, such as a signal change, a delivery or a request for status.</p>
-      <p>Derails are small programs that run before or after a move. They block edits on the main line and moves straight onto it. They also block forced rewrites of shared history and entry to the layout while someone else holds it.</p>
+      <p>Job briefings are written procedures for jobs such as changing a signal or making a delivery. A crew takes the one it needs.</p>
+      <p>Derails are small programs that run before or after a move and can block it. They protect the main line, and the layout while someone else holds it.</p>
       </section>
       <section class="ag-sec" id="change" tabindex="-1">
       <h2>From the siding to the home signal</h2>
       <ol>
-      <li>The building crew gets its own track [<code>make wt</code>].</li>
-      <li>The crew edits the files and tests the behaviour of any script it changes.</li>
-      <li>The crew saves the change in the file history, runs inspections and sends the work to GitHub [<code>make ready</code>]. The train stands at the home signal waiting for the main line.</li>
-      <li>A change where a mistake is costly gets an independent review; other changes land once the checks pass. Before a fix, <code>finding-verifier</code> checks each finding against the code and answers <code>CONFIRMED</code>, <code>PLAUSIBLE</code> or <code>WRONG</code>.</li>
+      <li>The crew gets its own track [<code>make wt</code>].</li>
+      <li>The crew edits the files and tests any script it changed.</li>
+      <li>The crew runs inspections and sends the work to GitHub [<code>make ready</code>]. The train waits at the home signal for the main line.</li>
+      <li>If a mistake would be costly, another crew reviews the change. <code>finding-verifier</code> checks each reported problem before it is fixed.</li>
       </ol>
-      <p>After a job that changed files, the close-out [<code>/done</code>] covers the wiki update, the saved change and train at the home signal, any needed delivery and the report.</p>
+      <p>At the end, the close-out [<code>/done</code>] covers the wiki update, any delivery and the report.</p>
       </section>
       <section class="ag-sec" id="land" tabindex="-1">
       <h2>Inspection and delivery</h2>
-      <p>The project’s yardmaster lines the route [<code>make land</code>]. For a change outside any project, the session that takes it up lines it. Building crews never clear their own trains onto the main line. For risky files such as derails, landing code and deploy scripts, the train is held unless its paperwork names a high-effort review.</p>
-      <p>Once the route is lined, GitHub clears the train automatically when it passes inspection [<code>check</code>]. While the main line fails inspection, the yardmaster can line the route just for the repair.</p>
-      <p>The inspection asks whether the train would break the main line. It builds what the repository ships, validates data, scans changed files for private information and runs fast guard inspections.</p>
-      <p>Delivery is a separate move. Once a website change passes inspection on the main line, <code>make land</code> delivers it. The full website build and link inspections run at delivery time. Website deliveries go round the layout.</p>
+      <p>The yardmaster lines the route [<code>make land</code>], and GitHub clears the train onto the main line once it passes inspection. The inspection builds what the repository ships, validates the data and scans for private information. Risky files, such as derails and delivery scripts, need a high-effort review first.</p>
+      <p>A website change is then delivered, with a full build and a link inspection.</p>
       </section>
       <section class="ag-sec" id="owner" tabindex="-1">
       <h2>The layout token and the owner</h2>
-      <p>The owner holds the layout token or hands it to someone for a job. The token holder alone can command the layout or work on its computers, a Raspberry Pi and a Windows PC. Tests, builds and deliveries never send commands to the layout.</p>
-      <p>Trains and cars move live through the railroad’s own tools. Before a delivery to the layout computers replaces live changes, the return interchange brings them back into the repository [<code>make tables-pull</code> and <code>make ops-pull</code>]. JMRI and CATS, which run the layout and dispatcher panels, are used as shipped.</p>
-      <p>The owner decides safety, live writes to the railroad, new looks and removal of data or a built feature. Crews decide procedure and carry out reviewed plans without asking.</p>
-      <p>Hard questions go to <code>advisor</code> first. Crews act on a confident answer and list it for the owner’s review. An uncertain answer goes to him. He gets a choice of answers with a recommended pick.</p>
-      <p>Each numbered general order in <code>wiki/rulings.toml</code> names what enforces it. Decisions go in <code>wiki/decisions/</code> and project pages in <code>wiki/projects/</code>.</p>
+      <p>One person or crew at a time holds the layout token. The holder can run the layout and work on its computers, a Raspberry Pi and a Windows PC.</p>
+      <p>Changes made live, such as car moves and panel edits, come back to the repository before a delivery to those computers. JMRI and CATS, which run the layout and dispatcher panels, are used as shipped.</p>
+      <p>Crews take hard questions to <code>advisor</code>. If the answer is uncertain, the owner gets the question with a recommended pick. General orders are in <code>wiki/rulings.toml</code> and decisions in <code>wiki/decisions/</code>.</p>
       </section>
 
       <p class="ag-sources">This is the Railroadese translation. The <a href="?lang=en" data-lang="en">English version</a> uses the technical names and lists its sources. Both show the setup on 30 December 2026.</p>
@@ -248,27 +235,27 @@
   <template data-tldr-zone="article">
       <section class="ag-sec" id="leads" tabindex="-1">
       <h2>Project leads</h2>
-      <p>The owner plans directly with each project’s lead. The lead starts workers and keeps the hand-off note current.</p>
+      <p>Each project has a lead that plans with the owner and starts the agents.</p>
       </section>
       <section class="ag-sec" id="agents" tabindex="-1">
       <h2>Builders and read-only help</h2>
-      <p>Each builder edits a separate working copy called a worktree. Read-only agents return findings without changing files.</p>
+      <p>Builders change files, each in a separate copy called a worktree. Read-only agents look things up and report.</p>
       </section>
       <section class="ag-sec" id="procedures" tabindex="-1">
       <h2>Skills and hooks</h2>
-      <p>Skills are written procedures loaded as needed. Hooks are small programs that block unsafe actions.</p>
+      <p>Skills are written procedures. Hooks are small programs that block unsafe actions.</p>
       </section>
       <section class="ag-sec" id="change" tabindex="-1">
       <h2>From edit to review</h2>
-      <p>Builders test the scripts they change and open a pull request, a request to add their work to the finished version called <code>main</code>. A change where a mistake is costly gets an independent review, and each finding is checked before a fix; other changes land once the checks pass.</p>
+      <p>Builders test their scripts and open a pull request, a request to add the work to <code>main</code>, the finished version. Changes where a mistake would be costly get a review.</p>
       </section>
       <section class="ag-sec" id="land" tabindex="-1">
       <h2>Checks and delivery</h2>
-      <p>The lead runs <code>make land</code> so GitHub can add the change once its check passes. Delivery follows separately, with the full website build and link checks at deploy time.</p>
+      <p>The lead runs <code>make land</code>, and GitHub adds the change once its check passes. Website changes are then deployed.</p>
       </section>
       <section class="ag-sec" id="owner" tabindex="-1">
       <h2>The layout and the owner</h2>
-      <p>The layout and its computers have a single holder at a time. The owner decides safety, live writes, new looks and removal of data or a built feature.</p>
+      <p>One person or agent at a time holds the layout. The owner decides safety, live changes, new looks and what gets removed.</p>
       </section>
       <p class="ag-sources">This is the TL;DR. The <a href="?lang=en" data-lang="en">English version</a> has the details.</p>
   </template>
