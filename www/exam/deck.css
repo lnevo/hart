@@ -74,7 +74,7 @@
 .ce .guides h3{font-family:var(--f-head);font-size:21px;margin:0 0 4px;font-weight:600}
 .ce .guides p,.ce .guides ul{margin:6px 0}
 .ce .guides ul{padding-left:20px}
-@media (prefers-reduced-motion:no-preference){.ce .flimsy{transition:transform .15s ease}.ce .flimsy.pulse{transform:translateY(-2px)}}
+@media (prefers-reduced-motion:no-preference){.ce .flimsy{transition:transform .15s ease}}
 .ce .learn{display:flex;flex-direction:column;gap:16px}
 .ce .learn article{background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:14px 18px;scroll-margin-top:calc(var(--header-h) + 12px)}
 .ce .learn h3{font-family:var(--f-head);font-size:26px;font-weight:700;margin:0 0 6px;text-wrap:balance}

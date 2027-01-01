@@ -915,29 +915,6 @@ main.explorer-page {
   height: auto;
 }
 
-.hub-banner-photo {
-  padding: 0.4rem;
-}
-
-.hub-banner-photo img {
-  display: block;
-  width: 100%;
-  height: 12rem;
-  object-fit: cover;
-  object-position: var(--banner-focus, 50% 50%);
-}
-
-@media (max-width: 700px) {
-  .hub-banner-photo img {
-    height: 8rem;
-  }
-}
-
-/* A drawing that must be seen whole (a route map): no crop, natural height at every width. */
-.hub-banner-photo.hub-banner-whole img {
-  height: auto;
-}
-
 /* —— Home hero —— */
 .hero-bleed {
   position: relative;
@@ -1427,90 +1404,6 @@ main:not(.full-bleed) .btn-ghost:hover {
   white-space: nowrap;
 }
 
-.industry-grid {
-  display: grid;
-  gap: 1.25rem;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-}
-
-.industry-card {
-  background: var(--card);
-  border: 1px solid var(--rule);
-  padding: 0;
-  box-shadow: var(--shadow);
-  display: grid;
-  gap: 0;
-  overflow: hidden;
-}
-
-.industry-card .logo-band {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 7.5rem;
-  padding: 1.1rem 1.25rem;
-  background: var(--matte-grad);
-  border-bottom: 1px solid var(--rule);
-}
-
-/* Destination color stripe under the logo, like the 4 pt rule on the printed operator sheet. */
-.industry-card .color-stripes {
-  display: grid;
-  gap: 3px;
-  margin-top: -1px;
-}
-
-.industry-card .color-stripes span {
-  display: block;
-  height: 7px;
-}
-
-.industry-card img.logo {
-  width: auto;
-  max-width: min(100%, 220px);
-  height: 96px;
-  object-fit: contain;
-  justify-self: center;
-  background: transparent;
-  padding: 0;
-  border: 0;
-}
-
-.industry-card .industry-body {
-  display: grid;
-  gap: 0.65rem;
-  padding: 1.1rem 1.15rem 1.25rem;
-}
-
-.industry-card h3 {
-  font-family: var(--font-display);
-  font-size: 1.55rem;
-  margin: 0;
-  color: var(--brand);
-  letter-spacing: 0.02em;
-}
-
-.industry-card .meta {
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.tag-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tag-list li {
-  background: var(--paper-2);
-  border: 1px solid var(--rule);
-  padding: 0.2rem 0.45rem;
-  font-size: 0.8rem;
-}
-
 /* —— Gallery —— */
 .album-bar,
 .album-bar {
@@ -1842,11 +1735,6 @@ main:not(.full-bleed) .btn-ghost:hover {
   background: var(--card);
 }
 
-.layout-workspace {
-  display: grid;
-  gap: 0.9rem;
-}
-
 .map-scroll {
   overflow: auto;
   max-height: min(78vh, 720px);
@@ -1859,19 +1747,6 @@ main:not(.full-bleed) .btn-ghost:hover {
   max-width: none;
   padding-left: 1rem;
   padding-right: 1rem;
-}
-
-.page-head-compact h1 {
-  margin-bottom: 0.2rem;
-}
-
-.page-head-compact p {
-  margin: 0.15rem 0;
-}
-
-.map-scroll-full {
-  max-height: min(82vh, 980px);
-  width: 100%;
 }
 
 /* The frame takes the map's own shape (layout-explorer.js sets it from the image; 3780 x 2055 until then), as large as the
@@ -2036,68 +1911,6 @@ main:not(.full-bleed) .btn-ghost:hover {
   color: var(--ink-soft);
 }
 
-.layout-workspace-3 {
-  display: grid;
-  gap: 0.9rem;
-}
-
-@media (min-width: 1100px) {
-  .layout-workspace-3 {
-    grid-template-columns: minmax(0, 1fr) 220px 280px;
-    align-items: start;
-  }
-}
-
-.device-list-panel {
-  background: var(--card);
-  border: 1px solid var(--rule);
-  padding: 0.75rem 0.85rem 1rem;
-  box-shadow: var(--shadow);
-  max-height: min(78vh, 820px);
-  overflow: auto;
-}
-
-.device-list-panel h3 {
-  margin: 0 0 0.55rem;
-  font-family: var(--font-display);
-  font-size: 1rem;
-  color: var(--brand);
-}
-
-.device-list {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.device-list-item {
-  display: grid;
-  grid-template-columns: 4.5rem 1fr;
-  gap: 0.4rem;
-  align-items: baseline;
-  width: 100%;
-  text-align: left;
-  font: inherit;
-  font-size: 0.88rem;
-  padding: 0.35rem 0.45rem;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.device-list-item .kind {
-  color: var(--muted);
-  text-transform: uppercase;
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-}
-
-.device-list-item[aria-current="true"],
-.device-list-item:hover {
-  background: var(--hover-tint);
-  border-color: var(--rule);
-}
-
 /* A dot is a transparent 48px button (41px on screen at the smallest a dot is drawn) so a thumb can hit it;
    the 14px dot itself is drawn by ::after. */
 .hotspot {
@@ -2157,39 +1970,6 @@ main:not(.full-bleed) .btn-ghost:hover {
   outline: 2px solid var(--marker-hover);
 }
 
-.detail-panel {
-  background: var(--card);
-  border: 1px solid var(--rule);
-  padding: 1rem;
-  box-shadow: var(--shadow);
-  min-height: 240px;
-}
-
-.detail-panel h2 {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  margin: 0 0 0.6rem;
-}
-
-.detail-panel dl {
-  margin: 0;
-  display: grid;
-  grid-template-columns: 7rem 1fr;
-  gap: 0.35rem 0.55rem;
-  font-size: 0.9rem;
-}
-
-.detail-panel dt {
-  color: var(--muted);
-}
-
-.detail-panel dd {
-  margin: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.8rem;
-  word-break: break-word;
-}
-
 .table-wrap {
   overflow: auto;
   border: 1px solid var(--rule);
@@ -2230,50 +2010,6 @@ table.roster th {
   top: 0;
 }
 
-.guide-body {
-  background: var(--card);
-  border: 1px solid var(--rule);
-  padding: 1.2rem 1.35rem 1.5rem;
-  box-shadow: var(--shadow);
-}
-
-.guide-body h1,
-.guide-body h2,
-.guide-body h3 {
-  font-family: var(--font-display);
-  color: var(--brand);
-}
-
-.guide-body pre {
-  overflow: auto;
-  background: var(--paper-2);
-  padding: 0.75rem;
-  border: 1px solid var(--rule);
-}
-
-.invite-card {
-  background: var(--card);
-  border: 1px solid var(--rule);
-  padding: 1.2rem 1.3rem;
-  margin-bottom: 1rem;
-  box-shadow: var(--shadow);
-}
-
-.invite-card .when {
-  color: var(--accent-text);
-  font-weight: 700;
-  font-size: 0.9rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  margin: 0 0 0.35rem;
-}
-
-.invite-card h2 {
-  font-family: var(--font-display);
-  margin: 0 0 0.75rem;
-  color: var(--brand);
-}
-
 /* —— Panel browser + publications catalog —— */
 .panel-tabs {
   display: flex;
@@ -2299,36 +2035,6 @@ table.roster th {
   background: var(--brand-bg);
   border-color: var(--brand-bg);
   color: var(--on-brand);
-}
-
-.panel-stage {
-  background: var(--media-bg-deep);
-  border: 1px solid var(--rule);
-  box-shadow: var(--shadow);
-  padding: 0.75rem;
-  overflow: auto;
-  max-height: min(78vh, 820px);
-}
-
-.panel-stage img {
-  width: 100%;
-  height: auto;
-  margin: 0 auto;
-}
-
-.panel-caption {
-  margin: 0.75rem 0 0;
-  color: var(--muted);
-  font-size: 0.95rem;
-}
-
-.device-map-note {
-  margin: 1.5rem 0 0.75rem;
-  padding: 0.85rem 1rem;
-  background: var(--note-bg);
-  border: 1px solid var(--note-border);
-  color: var(--ink-soft);
-  font-size: 0.92rem;
 }
 
 .catalog-grid {
@@ -2373,20 +2079,6 @@ table.roster th {
   flex-wrap: wrap;
   gap: 0.55rem;
   margin-top: 0.35rem;
-}
-
-.doc-frame-wrap {
-  border: 1px solid var(--rule);
-  background: var(--card);
-  box-shadow: var(--shadow);
-  min-height: 70vh;
-}
-
-.doc-frame-wrap iframe {
-  width: 100%;
-  min-height: 70vh;
-  border: 0;
-  background: var(--matte);
 }
 
 /* —— Section doors (home) and section hubs —— */
@@ -2463,14 +2155,14 @@ table.roster th {
   color: var(--muted);
 }
 
-/* Home: the band under the section doors that leads to the Extra East game (play/). The game's title
+/* Operations: the band above the tabs that leads to the Extra East game (play/). The game's title
    screen as one still frame, set in the teal with a margin. */
 .play-band {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
-  margin: 1.25rem 0 0;
-  scroll-margin-top: 6rem; /* the intro links here; clear the site header */
+  margin: 0 0 1.25rem;
+  scroll-margin-top: 6rem; /* links jump here; clear the site header */
   overflow: hidden;
   background: var(--brand-bg);
   box-shadow: var(--shadow);
@@ -2568,16 +2260,24 @@ table.roster th {
 }
 
 @media (max-width: 760px) {
-  .play-band {
-    grid-template-columns: 1fr;
-  }
-
-  .play-band-art {
-    padding: 0.75rem 0.75rem 0;
-  }
-
   .play-band-art canvas {
-    width: 100%;
+    width: 128px;
+  }
+
+  .play-band-text {
+    padding: 0.75rem;
+  }
+
+  .play-band-h {
+    font-size: 1.25rem;
+  }
+
+  .play-band-p {
+    display: none; /* keeps the tabs on the first screen */
+  }
+
+  .play-band-go {
+    padding: 0.6rem 0.8rem;
   }
 }
 
@@ -2673,11 +2373,6 @@ table.roster th {
   }
 }
 
-/* Long file paths in guide text would otherwise push phone pages sideways. */
-.guide-body code {
-  overflow-wrap: anywhere;
-}
-
 /* —— Operations hub: role groups —— */
 .tonight {
   display: flex;
@@ -2719,21 +2414,6 @@ table.roster th {
   font-weight: 700;
   color: var(--accent-on-dark);
   white-space: nowrap;
-}
-
-.hub-group.is-quiet > h2 {
-  color: var(--ink-soft);
-  font-size: 1.3rem;
-}
-
-.hub-group.is-quiet .card {
-  box-shadow: none;
-  background: transparent;
-}
-
-.hub-group.is-quiet .card h3 {
-  font-size: 1.15rem;
-  color: var(--ink-soft);
 }
 
 /* —— Session paperwork hub —— */
@@ -2782,13 +2462,6 @@ table.roster th {
   display: block;
   color: var(--muted);
   font-size: 0.85rem;
-}
-
-.chip-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 0.5rem 0 0;
 }
 
 /* —— Color chip (shared) —— */
@@ -3826,18 +3499,6 @@ html.zoomer-open body {
   }
 }
 
-/* —— Guides: rendered Markdown tables —— */
-.guide-body .table-wrap {
-  margin: 0 0 1rem;
-  box-shadow: none;
-}
-
-.guide-body hr {
-  border: 0;
-  border-top: 1px solid var(--rule);
-  margin: 1.5rem 0;
-}
-
 /* —— Print —— */
 /* —— Print —— Named pages: crew sheets print as 5×8 in cards, station maps as 8×5 in landscape.
    Other pages keep the printer's default paper. */
@@ -4326,128 +3987,11 @@ html.zoomer-open body {
   background: var(--media-bg);
 }
 
-/* —— Backshop explainers: full width of main —— */
-.explainer {
-  max-width: none;
-}
-
-.explainer h2 {
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  letter-spacing: 0.03em;
-  color: var(--brand);
-  margin: 1.8rem 0 0.4rem;
-}
-
-.explainer h2:first-child {
-  margin-top: 0;
-}
-
-.explainer ul,
-.explainer ol {
-  padding-left: 1.3rem;
-}
-
-.explainer li {
-  margin-bottom: 0.4rem;
-}
-
-.explainer figure {
-  margin: 1.2rem 0 1.4rem;
-}
-
-.explainer figure img {
-  width: 100%;
-  border: 1px solid var(--rule);
-  background: var(--matte);
-}
-
-/* A tall drawing (the LCOS node grid): a readable size, not the full column width */
-.explainer figure.tall img {
-  max-width: 34rem;
-  height: auto;
-  display: block;
-}
-
-.explainer figcaption {
-  margin-top: 0.45rem;
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-
-.explainer .flow {
-  list-style: none;
-  padding: 0;
-  margin: 1rem 0 1.2rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  counter-reset: none;
-}
-
-.explainer .flow li {
-  margin: 0;
-  padding: 0.35rem 0.7rem;
-  background: var(--card);
-  border: 1px solid var(--rule);
-  border-left: 3px solid var(--brand-2);
-  font-weight: 600;
-  font-size: 0.92rem;
-}
-
 .explainer-more {
   margin-top: 2rem;
   padding-top: 0.8rem;
   border-top: 1px solid var(--rule);
   color: var(--muted);
-}
-
-/* —— Homepage: smaller doors into Backshop and The Diverging Route —— */
-.mini-doors {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  margin-top: 1rem;
-}
-
-.mini-door {
-  display: block;
-  background: var(--card);
-  border: 1px solid var(--rule);
-  border-left: 4px solid var(--brand-2);
-  padding: 0.9rem 1.1rem 1rem;
-  text-decoration: none;
-  color: inherit;
-}
-
-.mini-door:hover {
-  background: var(--surface-hover);
-  color: inherit;
-}
-
-.mini-door .kind {
-  display: block;
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--accent-text);
-}
-
-.mini-door strong {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 1.45rem;
-  letter-spacing: 0.03em;
-  line-height: 1.15;
-  color: var(--brand);
-}
-
-.mini-door .desc {
-  display: block;
-  margin-top: 0.2rem;
-  color: var(--ink-soft);
-  font-size: 0.95rem;
 }
 
 /* Four homepage doors: two by two everywhere but phone width. */
@@ -4466,42 +4010,6 @@ html.zoomer-open body {
 }
 
 /* —— Car cards & waybills (operators/cards/) —— */
-.cw-intro {
-  display: grid;
-  gap: 1.25rem 2rem;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-
-@media (min-width: 760px) {
-  .cw-intro {
-    grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
-  }
-  .cw-intro .cw-photo {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .cw-intro:has(.cw-photo) {
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 46%);
-  }
-  .cw-intro .cw-photo + .cw-text {
-    grid-column: 1;
-    grid-row: 1;
-  }
-}
-
-.cw-text {
-  max-width: 62ch;
-}
-
-.cw-text ul {
-  padding-left: 1.2rem;
-  margin: 0 0 1.1rem;
-}
-
-.cw-text li {
-  margin-bottom: 0.35rem;
-}
 
 .cw-fig {
   margin: 0;
@@ -4661,25 +4169,14 @@ html.zoomer-open body {
 }
 
 /* Library articles, guides, explainers, article cards and crew sheets: headings the "On this page" row links to clear the sticky header. */
-.history-wrap h2[id],
 .sheet-sec h2[id],
-.explainer h2[id],
-.guide-body h2[id],
 .catalog-card h2[id] {
   scroll-margin-top: 5rem;
 }
 
-/* Bare URLs used as link text in a Sources list have no break point; let them wrap. */
-.history-wrap .src a {
-  overflow-wrap: anywhere;
-}
-
 /* The phone header wraps its nav onto a second row. */
 @media (max-width: 640px) {
-  .history-wrap h2[id],
   .sheet-sec h2[id],
-  .explainer h2[id],
-  .guide-body h2[id],
   .catalog-card h2[id],
   .panel[id],
   .glossary-group,
@@ -5027,12 +4524,6 @@ html.zoomer-open body {
   small a {
     padding-inline: 0.25rem;
     margin-inline: -0.25rem;
-  }
-
-  .feature-toc a {
-    display: flex;
-    align-items: center;
-    min-height: 2.5rem;
   }
 
   /* Door links (home page) wrap into lines 31px apart, so their 40px boxes overlap; the lines move to 40px

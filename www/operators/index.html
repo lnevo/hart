@@ -24,6 +24,15 @@
       </div>
     </div>
     <div class="workbench">
+      <a class="play-band" id="extra-east" href="../play/index.html">
+        <span class="play-band-art"><canvas id="xwTitleCv" width="256" height="114" data-still aria-hidden="true"></canvas></span>
+        <span class="play-band-text">
+          <span class="play-band-kind">Study game</span>
+          <span class="play-band-h">Extra East: HART Railroad</span>
+          <span class="play-band-p">Work the ore job or the midnight job on the P&amp;OV, or take a train up the Chartiers Branch, and learn the rules and signals of railroading as you go.</span>
+          <span class="play-band-go">Work a shift <b aria-hidden="true">&rarr;</b></span>
+        </span>
+      </a>
       <div class="folio">
         <div class="views" id="page-jump" data-section-tabs role="group" aria-label="On this page">
           <a id="view-first-session" href="#first-session">
@@ -197,6 +206,7 @@
   <script src="../js/a11y.js"></script>
   <script src="../js/nav.js"></script>
   <script src="../js/video.js"></script>
+  <script src="../play/title-art.js" defer></script>
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       HARTOps.mountChrome("operators").catch(function (err) {
