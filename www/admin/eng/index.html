@@ -852,6 +852,16 @@ window.HARTHqFrame.clock();
     </div>
   </section>
 
+  <section class="pane" id="cpu-pane" aria-label="How hard the Mac's processor works">
+    <div class="pane-bar">
+      <div>
+        <h2 class="pane-title">How hard the Mac's processor works</h2>
+        <p class="pane-sub" id="cpu-sub"></p>
+      </div>
+    </div>
+    <div class="deck-panel" id="panel-cpu"></div>
+  </section>
+
   <!-- Band 3: waiting -->
   <details class="pane" id="waits-pane" aria-label="Waiting">
     <summary class="pane-bar">
@@ -872,10 +882,6 @@ window.HARTHqFrame.clock();
       <p class="dig-note">Each table sets one stretch of days against another, comparing the same kind of run. The time span chosen above changes only the "now" columns of the first two.</p>
       <div class="inspector-body" id="compare-body"></div>
     </div>
-  </details>
-
-  <details class="dig" id="dig-cpu"><summary>How hard the Mac's processor works</summary>
-    <div class="pane"><div class="deck-panel" id="panel-cpu"></div></div>
   </details>
 
   <details class="dig" id="dig-gaps"><summary>Where the numbers come from, and what is missing</summary>
@@ -1702,8 +1708,8 @@ function renderDeck() {
             <text x="48" y="39" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="11" font-weight="700">${c.cores.toFixed(1)}</text>
           </svg>`;
   };
+  document.getElementById("cpu-sub").textContent = `"Time you wait" is the time on the clock. "Processor time" is the work all the Mac's processor cores did, added together. The dial shows how many cores were busy on average, from 0 to ${top}. Typical values over the time span.`;
   document.getElementById("panel-cpu").innerHTML = `
-    <p class="insp-note" style="margin-bottom:14px">"Time you wait" is the time on the clock. "Processor time" is the work all the Mac's processor cores did, added together. The dial shows how many cores were busy on average, from 0 to ${top}. Typical values over the time span.</p>
     <div class="cpu-bay-grid">
       ${cards.map(({ j, c }) => `
         <article class="cpu-gauge-card">
