@@ -34,7 +34,5 @@ for s in "${SCRIPTS[@]}"; do
   "$PY" "$s"
 done
 
-# www/data/crew.json is written by the site: make publications runs jmri/build/site/site_package.py --tracked after this
-
 echo "Outputs: $DOCS/"
 ls -1 "$DOCS"/*.docx 2>/dev/null | wc -l | xargs echo "docx in docs/ops:"

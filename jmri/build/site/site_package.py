@@ -10,8 +10,8 @@ The site build and the local preview take these files from the folder. It also h
 the listed documents, the operator logos and the remote dispatcher's profile. page-values/ holds the numbers and
 lists pages state about the checkout (page_values.py), which are not published.
 
-VIEWS are not committed (ADR-036); TRACKED are committed too. Each maps a path to the builder that returns its
-checked text or raises one of ERRORS. The two layout indexes are built once per process: the CATS index joins to
+VIEWS are not committed (ADR-036); TRACKED are committed too; FILLED are committed without the facts the build fills in
+(hartops.map_revision). Each maps a path to the builder that returns its checked text or raises one of ERRORS. The two layout indexes are built once per process: the CATS index joins to
 the layout index.
 """
 
@@ -79,17 +79,6 @@ def _cats_index_text() -> str:
     return build_cats_layout_index.index_text(le_index=_layout_index())
 
 
-# site path -> builder of its checked text
-VIEWS = {
-    tables_data.OUT_REL.as_posix(): tables_data.view,
-    build_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _layout_index_text,
-    build_cats_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _cats_index_text,
-    build_wiring_json.OUT_REL: build_wiring_json.view,
-    build_industries_json.OUT_REL: build_industries_json.view,
-    lcos_sheets.OUT_REL: lcos_sheets.view,
-}
-
-
 def _crew_json() -> str:
     try:
         return _load_tool("ops/hart-ops/publications/build_crew_json.py").build()
@@ -97,6 +86,18 @@ def _crew_json() -> str:
         SystemExit
     ) as err:  # why: build() exits on a crew master that fails its schema; a caller gets it as a problem
         raise ViewError(str(err)) from err
+
+
+# site path -> builder of its checked text
+VIEWS = {
+    "data/crew.json": _crew_json,
+    tables_data.OUT_REL.as_posix(): tables_data.view,
+    build_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _layout_index_text,
+    build_cats_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _cats_index_text,
+    build_wiring_json.OUT_REL: build_wiring_json.view,
+    build_industries_json.OUT_REL: build_industries_json.view,
+    lcos_sheets.OUT_REL: lcos_sheets.view,
+}
 
 
 @functools.cache
@@ -130,11 +131,13 @@ def _node_grid() -> str:
 
 
 TRACKED: dict[str, Callable[[], str | bytes | dict[str, bytes]]] = {
-    "data/crew.json": _crew_json,
-    "data/publications.json": lambda: _map_files()["data/publications.json"],
-    "crew/maps": _map_pages,
     "build/track-plan.html": _levels_page,
     "assets/behind/lcos-node-grid.svg": _node_grid,
+}
+
+FILLED: dict[str, Callable[[], str | bytes | dict[str, bytes]]] = {
+    "data/publications.json": lambda: _map_files()["data/publications.json"],
+    "crew/maps": _map_pages,
 }
 
 # what a builder raises when its sources are broken or what it built fails a check
@@ -177,7 +180,7 @@ def write(out: Path, text: str) -> None:
 
 def build_tracked(rel: str) -> dict[str, bytes]:
     try:
-        got = TRACKED[rel]()
+        got = {**TRACKED, **FILLED}[rel]()
     except (*ERRORS, ViewError, ValueError) as err:
         raise ViewError(f"Cannot build {rel}:\n{err}") from err
     if isinstance(got, dict):
@@ -238,7 +241,7 @@ def build_folder(
             made.append(rel)
         except ViewError as err:
             failed.append(str(err))
-    for rel in TRACKED if tracked is None else tracked:
+    for rel in [*TRACKED, *FILLED] if tracked is None else tracked:
         try:
             files = build_tracked(rel)
         except ViewError as err:

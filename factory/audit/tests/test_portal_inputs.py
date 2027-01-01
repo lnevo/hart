@@ -150,12 +150,13 @@ class SiteInputs(unittest.TestCase):
         merged = [*paths, "www/scripts/tests/test_x.py", "docs/benchwork/helix/notes.md"]
         self.assertEqual([paths[0]], portal_inputs.deploy_inputs(ROOT, merged))
 
-    def test_the_industry_master_and_waybill_list_deploy_the_site(self) -> None:
-        # the site's industries.json is built from them
-        paths = ["ops/hart-ops/data/industries.csv", "ops/hart-ops/data/HART_Spot_Waybills.csv"]
+    def test_the_operations_masters_deploy_the_site(self) -> None:
+        # the site's industries.json and crew.json are built from them
+        paths = ["industries.csv", "HART_Spot_Waybills.csv", "crew.json", "spot_assignments.csv", "customers.csv"]
+        paths = [f"ops/hart-ops/data/{name}" for name in paths]
         for path in paths:
             self.assertTrue((ROOT / path).is_file(), path)
-        merged = [*paths, "ops/hart-ops/data/spot_assignments.csv"]
+        merged = [*paths, "ops/hart-ops/data/car_queue.csv"]
         self.assertEqual(paths, portal_inputs.deploy_inputs(ROOT, merged))
         # the System Map page lists the agents and the skills
         listed = [".claude/agents/data-lane.md", ".claude/skills/coordinate/SKILL.md"]

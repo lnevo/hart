@@ -432,8 +432,7 @@ class StationSheets(unittest.TestCase):
 
 
 class StationMapRevision(unittest.TestCase):
-    """The station maps carry the schematic's revision: a station-only drawing change moves it, and the site pages
-    are checked and written with it (map_revision)."""
+    """The station maps carry the schematic's revision: a station-only drawing change moves it."""
 
     def test_a_station_sheets_drawing_change_counts_but_its_title_block_does_not(self) -> None:
         main = {"a.svg": sheet(rev=1), "b.svg": sheet(rev=1)}
@@ -461,76 +460,6 @@ class StationMapRevision(unittest.TestCase):
                 PD.publish(sheet(), target, prefs, prefs.path.read_text(), stations=["barn.svg"])
             self.assertEqual(prefs.read()["revision"], 2)
 
-    def test_check_reports_bad_map_data_as_a_difference(self) -> None:
-        with (
-            mock.patch.object(PD, "draw", return_value="<svg/>"),
-            mock.patch.object(PD, "draw_stations", return_value={}),
-            mock.patch.object(PD, "stations_differ", return_value=[]),
-            mock.patch.object(PD.map_revision, "drift", side_effect=ValueError("no entry for x")),
-            contextlib.redirect_stdout(io.StringIO()) as out,
-        ):
-            self.assertEqual(PD.main(["--check"]), 1)
-        self.assertIn("no entry for x", out.getvalue())
-
-    def test_bad_map_data_stops_publishing_before_any_write(self) -> None:
-        with (
-            mock.patch.object(PD, "draw", side_effect=AssertionError("drew")),
-            mock.patch.object(PD.map_revision, "planned", side_effect=ValueError("no entry for x")),
-            self.assertRaisesRegex(SystemExit, "nothing written"),
-        ):
-            PD.main([])
-
-
-class StationMapWrite(unittest.TestCase):
-    def test_the_site_writes_the_station_map_files_and_names_the_changed_ones(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            page = Path(tmp) / "www/crew/maps/barn/index.html"
-            page.parent.mkdir(parents=True)
-            page.write_text("old")
-
-            def write_tracked(only):
-                self.assertEqual(only, ["data/publications.json", "crew/maps", "data/crew.json"])
-                page.write_text("new")
-                return []
-
-            views = mock.Mock(write_tracked=write_tracked)
-            with mock.patch.object(PD, "REPO", Path(tmp)), contextlib.redirect_stdout(io.StringIO()) as out:
-                PD.write_station_map_pages(views)
-            self.assertEqual(
-                out.getvalue(), "set www/crew/maps/barn/index.html to the title block's revision and date\n"
-            )
-            with mock.patch.object(PD, "REPO", Path(tmp)), contextlib.redirect_stdout(io.StringIO()) as out:
-                PD.write_station_map_pages(views)
-            self.assertIn("already carry", out.getvalue())
-
-    def test_a_file_the_site_cannot_build_stops_publishing(self) -> None:
-        views = mock.Mock(write_tracked=mock.Mock(return_value=["Cannot build crew/maps:\nno page"]))
-        with self.assertRaisesRegex(PD.PublishError, "not all written:\nCannot build crew/maps"):
-            PD.write_station_map_pages(views)
-
-    def test_a_crew_master_that_does_not_build_stops_before_any_write(self) -> None:
-        views = PD._site_package()
-        broken = mock.Mock(side_effect=SystemExit("build_crew_json: the crew master has problems"))
-        with (
-            mock.patch.object(PD, "_site_package", return_value=views),
-            mock.patch.dict(views.TRACKED, {"data/crew.json": lambda: views._crew_json()}),
-            mock.patch.object(views, "_load_tool", return_value=mock.Mock(build=broken)),
-            self.assertRaisesRegex(PD.PublishError, "the crew master has problems; nothing written"),
-        ):
-            PD.site_package_that_builds()
-
-    def test_a_site_package_that_does_not_load_stops_before_any_write(self) -> None:
-        with (
-            mock.patch.object(PD, "_site_package", side_effect=ImportError("no module x")),
-            self.assertRaisesRegex(
-                PD.PublishError, "cannot load jmri/build/site/site_package.py: no module x; nothing written"
-            ),
-        ):
-            PD.site_package_that_builds()
-
-    def test_the_site_package_it_loads_are_the_sites(self) -> None:
-        self.assertTrue({"data/publications.json", "crew/maps", "data/crew.json"} <= set(PD._site_package().TRACKED))
-
 
 class PublishDrawsOnce(unittest.TestCase):
     """A publish draws the station sheets once, and nothing while the fingerprint matches (the published sheets are
@@ -554,21 +483,17 @@ class PublishDrawsOnce(unittest.TestCase):
                 mock.patch.object(PD, "OUT", out),
                 mock.patch.object(PD, "STATIONS", out / "stations"),
                 mock.patch.object(PD, "page_prefs", return_value=prefs),
-                mock.patch.object(PD.map_revision, "planned"),
                 mock.patch.object(PD, "main_base"),
-                mock.patch.object(PD, "site_package_that_builds"),
                 mock.patch.object(PD, "fingerprints", return_value=(fp, fp if same else None)),
                 mock.patch.object(PD, "draw", calls.draw),
                 mock.patch.object(PD, "draw_stations", calls.draw_stations),
                 mock.patch.object(PD, "publish", side_effect=lambda *a: publish(prefs, *a)) as pub,
                 mock.patch.object(PD, "stations_changed", return_value=[]),
                 mock.patch.object(PD, "write_stations") as write,
-                mock.patch.object(PD, "write_station_map_pages") as pages,
                 mock.patch.object(PD, "write_fingerprint"),
                 contextlib.redirect_stdout(io.StringIO()),
             ):
                 self.assertEqual(PD.run_publish(target), 0)
-            pages.assert_called_once()
             return calls, pub.call_args.args[0], write.call_args.args[0]
 
     def test_a_matching_fingerprint_draws_nothing(self) -> None:

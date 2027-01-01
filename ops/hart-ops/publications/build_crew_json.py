@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Check www/data/crew.json against a build of the crew master (ADR-039); jmri/build/site/site_package.py writes it.
+"""The site's data/crew.json, built from the crew master (ADR-039); it is not committed (ADR-036).
 
-    python3 ops/hart-ops/publications/build_crew_json.py --check   exit 1 when it differs from a build
+    python3 ops/hart-ops/publications/build_crew_json.py           print it
+    python3 ops/hart-ops/publications/build_crew_json.py --check   build it in memory; exit 1 when it does not build
 
-The text is crew_master.build(), the one writer of www/data/crew.json (hartops.map_revision calls it too, when a
-title block change reaches the station maps in make panels): the master less its docx-only fields, the spot sheet's industry names and
+The text is crew_master.build(): the master less its docx-only fields, the spot sheet's industry names and
 anchors from ops/hart-ops/data/industries.csv, and the schematic's revision and date from the title block
-(hartops.map_revision.fields). It first runs crew_schema.problems() and
-stops on any. Edit the master, never www/data/crew.json.
+(hartops.map_revision.fields). It first runs crew_schema.problems() and stops on any.
+jmri/build/site/site_package.py takes it from here for the site build and the preview.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ use("ops/hart-ops/publications")
 import crew_master  # noqa: E402
 from hartops.map_revision import fields  # noqa: E402
 
-OUT = crew_master.SITE
+OUT_REL = "data/crew.json"  # its path in the site
 
 
 def build() -> str:
@@ -39,15 +39,10 @@ def build() -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    ap.add_argument("--check", action="store_true", help="exit 1 when www/data/crew.json is stale (the only mode)")
-    ap.parse_args(argv)
+    ap.add_argument("--check", action="store_true", help="build it in memory and print no JSON")
+    args = ap.parse_args(argv)
     text = build()
-    rel = OUT.relative_to(crew_master.REPO)
-    current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
-    if current != text:
-        print(f"build_crew_json: {rel} differs from a build of the crew master; run make publications")
-        return 1
-    print(f"build_crew_json: {rel} is current")
+    print(f"build_crew_json: {OUT_REL} builds" if args.check else text, end="\n" if args.check else "")
     return 0
 
 

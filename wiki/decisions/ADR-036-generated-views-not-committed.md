@@ -54,3 +54,8 @@ The views made from railroad data, and the committed files built from it, are ga
 - **Owner, 2026-12-30:** the generated parts of `www/library/repository-guide.html` leave git. This replaces point 4 and the 2026-12-25 to 29 practice of committing them filled. Every branch that added or removed a file could change the committed counts, and on 2026-12-30 four `make ready` runs failed at the merge on this page.
 - The page stays committed with its prose and its `<!--rg:key-->` markers; each region holds a fixed placeholder (`several` for a count, nothing for a list). The site build fills the built copy from `page-values/` and stops, with the reason, when it cannot. The local preview writes a filled copy into `site-package/` and serves it.
 - The `repo-guide` check fills the page in memory and compares no committed bytes. It still stops on a top-level folder, submodule, layout folder or hartlib module with no description.
+
+## Amendment 2027-01-01: the crew data and the shelf's revisions
+
+- **Owner, 2027-01-01:** `www/data/crew.json` is untracked and gitignored; the site package builds it, and `crew-json` builds it in memory.
+- `www/data/publications.json` and the five current station map pages stay committed, without the facts held elsewhere: the schematic's revision and date (the title block), and the revision and source file of each crew sheet, TT-23 and EQ-01 (the crew master). `hartops.map_revision` fills them into the package's copies. `make panels` no longer writes any file under `www/` for a new title block.

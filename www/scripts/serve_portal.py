@@ -74,7 +74,7 @@ class PortalHandler(SimpleHTTPRequestHandler):
             page = f"{rel}index.html" if rel.endswith("/") else rel
             held = Path(os.path.normpath(site_package.FOLDER / page))
             inside = held.is_relative_to(site_package.FOLDER)
-            built = page in site_package.VIEWS or page in site_package.TRACKED
+            built = page in {**site_package.VIEWS, **site_package.TRACKED, **site_package.FILLED}
             if inside and (built or (page not in PUBLISHED and held.is_file())):
                 return str(held)
         elif (logo := site_sources.held(f"..{asked}", {})) and (site_package.FOLDER / logo).is_file():
@@ -449,7 +449,7 @@ def main() -> int:
     parser.add_argument("port", nargs="?", type=int, default=8760, help="port on 127.0.0.1 (default %(default)s)")
     port = parser.parse_args().port
     failed = site_views.preview() + _fill_guide()
-    built = [*site_views.VIEWS, *site_package.TRACKED]
+    built = [*site_views.VIEWS, *site_package.TRACKED, *site_package.FILLED]
     if failed:
         print("\n".join(failed), file=sys.stderr)
         print(

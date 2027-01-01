@@ -1,15 +1,17 @@
-// The session paperwork pages, www/js/crew.js, drawn from the real data/crew.json in a stub page (run: node
+// The session paperwork pages, www/js/crew.js, drawn from a build of data/crew.json in a stub page (run: node
 // crew_pages_test.js). Every page the site has renders, a sheet shows the job's own colours bright, the public site
 // hides the source buttons, and a value from the data is escaped. renderAll() is also what a refactor of crew.js is
 // compared with: `node crew_pages_test.js --dump other/crew.js` prints every page it draws as JSON.
 "use strict";
 const assert = require("assert");
+const { execFileSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { draw } = require("../build_static.js");
 
 const WWW = path.join(__dirname, "..", "..");
-const CREW_JSON = JSON.parse(fs.readFileSync(path.join(WWW, "data", "crew.json"), "utf8"));
+const CREW_JSON = JSON.parse(execFileSync("python3",
+  [path.join(WWW, "..", "ops", "hart-ops", "publications", "build_crew_json.py")], { encoding: "utf8", maxBuffer: 1 << 24 }));
 
 // The HARTCrew.page(kind, id) call of every crew page in www/, from the pages themselves.
 function sitePages() {

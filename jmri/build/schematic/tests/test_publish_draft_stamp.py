@@ -197,7 +197,6 @@ class CommittedFingerprint(unittest.TestCase):
     def test_check_reports_a_hit_as_current(self) -> None:
         self.publish()
         with (
-            mock.patch.object(PD.map_revision, "drift", return_value=[]),
             contextlib.redirect_stdout(io.StringIO()) as out,
         ):
             self.assertEqual(PD.main(["--check"]), 0)
@@ -463,8 +462,6 @@ class MainBase(unittest.TestCase):
             with (
                 mock.patch.object(PD.subprocess, "run", self.git((1, "", ""), [], shallow=True)),
                 mock.patch.object(PD, "page_prefs", return_value=prefs),
-                mock.patch.object(PD.map_revision, "planned"),
-                mock.patch.object(PD, "write_station_map_pages", side_effect=wrote),
                 mock.patch.object(PD, "draw", side_effect=AssertionError("drew")),
                 mock.patch.object(PD, "draw_stations", side_effect=AssertionError("drew")),
                 mock.patch.object(PD, "write_stations", side_effect=wrote),
@@ -483,7 +480,6 @@ class MainBase(unittest.TestCase):
             mock.patch.object(PD, "draw", return_value="<svg/>"),
             mock.patch.object(PD, "draw_stations", return_value={}),
             mock.patch.object(PD, "stations_differ", return_value=[]),
-            mock.patch.object(PD.map_revision, "drift", return_value=[]),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             self.assertIn(PD.main(["--check"]), (0, 1))

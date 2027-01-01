@@ -128,10 +128,10 @@ from portal_search_index import (  # noqa: E402,F401
 
 
 # Files the site publishes that are built from their sources: BUILT_PAGES are not committed (ADR-036), each site path
-# with its builder; TRACKED_PAGES are also committed. Those made from railroad data are built into the site package
-# (jmri/build/site/site_package.py) and taken from it.
+# with its builder; TRACKED_PAGES are also committed (some without the facts the build fills in). Those made from
+# railroad data are built into the site package (jmri/build/site/site_package.py) and taken from it.
 BUILT_PAGES = site_views.VIEWS
-TRACKED_PAGES = list(site_package.TRACKED)
+TRACKED_PAGES = [*site_package.TRACKED, *site_package.FILLED]
 # Build scripts, the owner's review desk, and pages that only work at the layout (localhost tools,
 # workspace pointers) stay off the public site.
 SKIP_DIRS = {Path("scripts"), Path("review"), Path("review-data"), Path("tools"), Path("reference")}
@@ -498,6 +498,19 @@ def _skip_state_moved(names: list[str], against: Path) -> list[str]:
     return moved
 
 
+def _fill_station_maps(dest: Path, rels: list[Path]) -> None:
+    for rel in site_package.FILLED:
+        if not any(r == Path(rel) or Path(rel) in r.parents for r in rels):
+            continue
+        try:
+            files = site_package.build_tracked(rel)
+        except site_package.ViewError as e:
+            raise PortalBuildError(str(e)) from e
+        for name, data in files.items():
+            if Path(rel, name) in rels:
+                (dest / rel / name).write_bytes(data)
+
+
 def _prepare_pages(args: argparse.Namespace) -> int:
     # why: build only the named files into args.dest: the copy, then the page stages (no-JS chrome, head tags, provenance,
     # why: the leak check, the search index's own check) on those pages alone; each stage works on one page at a time, so
@@ -529,6 +542,7 @@ def _prepare_pages(args: argparse.Namespace) -> int:
         if agents_page.PAGE_REL in rels:
             page_values.write(package, ["agents"])
             _fill_agents_page(dest, package)
+        _fill_station_maps(dest, rels)
         _fill_system_map(dest)
         _fill_repo_guide(dest)
     _scrub_site_json(dest)

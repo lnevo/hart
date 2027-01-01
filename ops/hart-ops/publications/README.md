@@ -26,7 +26,7 @@ their content in their own dicts.
 | `crew_master.py` | Reads the crew master and builds the site and docx views of it (standard library only) |
 | `plan_names.py` | The switch number or track name the station maps print for a permanent number |
 | `crew_schema.py` | Schema check of the crew master: keys, required fields, references, `docx` fields |
-| `build_crew_json.py` | `build()` is the text of `www/data/crew.json`, which `jmri/build/site/site_package.py --tracked` writes; `--check` (the `crew-json` step of `check.sh`) |
+| `build_crew_json.py` | Prints the site's `data/crew.json`, which `jmri/build/site/site_package.py` builds for the site and the preview (not committed); `--check` builds it in memory (the `crew-json` step of `check.sh`) |
 
 ```bash
 .venv/bin/python publications/rebuild_scale_operating_instructions.py
@@ -38,7 +38,6 @@ their content in their own dicts.
 .venv/bin/python publications/rebuild_operator_primer.py
 .venv/bin/python publications/generate_operator_sheet.py
 .venv/bin/python publications/update_tt23_station_map.py
-python3 ../../jmri/build/site/site_package.py --tracked   # writes www/data/crew.json
 ```
 
 **TT-23 station map archives** (under `publications/assets/`):
