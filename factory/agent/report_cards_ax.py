@@ -32,6 +32,7 @@ ODD = (ValueError, KeyError, TypeError, AttributeError)  # why: a record of anot
 DROPPED_AT_MOST = 0.01
 HELPER_RUNS_AT_LEAST = 3
 BUILT_IN = {"general-purpose", "Explore", "Plan", "claude-code-guide", "statusline-setup", "workflow-subagent"}
+WEB_READER = "web-fetch"  # why: the only way to read a web page, and no agent of ours does it
 SCRIPTED = "sdk-cli"  # why: Claude Code's entrypoint for a run without a person; every other one is interactive
 MODEL = re.compile(r"claude-[a-z0-9.-]+")
 NEEDED = re.compile(rb'"type":"assistant"|"is_error":true|"hookEvent":"SessionStart"')
@@ -168,6 +169,8 @@ def launch_kind(path: Path, own: set[str]) -> str:
         # why: the code-review skill starts its helpers itself, so their sidecars name no Agent call
         if "toolUseId" not in side and side.get("agentType") == "general-purpose":
             return "fork"
+        if side.get("agentType") == WEB_READER:
+            return "web"
         return "own" if side.get("agentType") in own else "other"
     except (OSError, *ODD):
         return "unknown"
@@ -215,6 +218,7 @@ def helper_measures(
     if named := launches["own"] + launches["other"]:
         out |= {"named_agent_launch_share": launches["own"] / named, "helper_launches": named}
         out["review_fork_launches"] = launches["fork"]
+        out["web_reader_launches"] = launches["web"]
     if launches["unknown"]:
         out["helper_launches_of_unknown_kind"] = launches["unknown"]
     return out

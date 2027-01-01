@@ -71,12 +71,13 @@ class AxTest(unittest.TestCase):
         self.helper("a", {"agentType": "fixer", "toolUseId": "t"}, reply("m", ("h", "SubagentHandback", {})))
         self.helper("b", {"agentType": "general-purpose", "toolUseId": "t"}, reply("m", call))
         self.helper("c", {"agentType": "general-purpose", "name": "code-review"}, reply("m", stop="end_turn"))
+        self.helper("web", {"agentType": "web-fetch", "toolUseId": "t"}, reply("m", stop="end_turn"))
         self.helper("running", {"agentType": "fixer", "toolUseId": "t"}, reply("m", call), age=0.1)
         write(self.main / "s1/subagents/workflows/w/d.jsonl", reply("m", call))
         got = self.transcripts()
-        self.assertAlmostEqual(got["helpers_finished_share"], 2 / 3)
+        self.assertAlmostEqual(got["helpers_finished_share"], 3 / 4)
         self.assertAlmostEqual(got["named_agent_launch_share"], 2 / 3)
-        self.assertEqual((got["helper_launches"], got["review_fork_launches"]), (3, 1))
+        self.assertEqual((got["helper_launches"], got["review_fork_launches"], got["web_reader_launches"]), (3, 1, 1))
 
     def test_only_a_failure_we_could_fix_counts_and_each_call_once(self):
         texts = ["Permission to use Bash with x", "Exit code 1 Permission to use x", "PreToolUse:Bash hook error: x"]
