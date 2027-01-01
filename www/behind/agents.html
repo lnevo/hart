@@ -439,7 +439,7 @@
       });
       const place = () => {
         const nav = document.querySelector(".site-header .nav");
-        const at = nav && (nav.querySelector(".theme-toggle") || nav.querySelector(".nav-toggle"));
+        const at = nav && nav.querySelector(".nav-toggle");
         if (at && sw.parentElement !== nav) at.before(sw);
         sw.hidden = !at;
       };
