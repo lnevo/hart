@@ -327,8 +327,8 @@ def update_pins(main: MainCheckout) -> str:
 
 
 def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
-    # why: rebuilds the build-times feed in the main checkout after a fast-forward so the next deploy carries new points
-    # why: with no job of its own; one line, never raises; the feed is gitignored, so a rebuild never dirties the checkout
+    # why: the one place that rebuilds the build-times feed and sends it, so the live pages are at most about an hour old
+    # why: whatever merged; one line, never raises; the feed is gitignored, so a rebuild never dirties the checkout
     try:
         main = MainCheckout.of(root, run)
         script = main.path / "www/scripts/build_times_feed.py"
@@ -337,7 +337,14 @@ def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
         done = run([sys.executable, str(script)], cwd=main.path, timeout=FEED_TIMEOUT)
         if done.returncode:
             return [f"build-times feed: not refreshed (exit {done.returncode}: {(done.stderr or '').strip()[-120:]})"]
-        return ["build-times feed: refreshed in the main checkout"]
+        sent = run(
+            ["bash", str(main.path / "www/scripts/deploy_hartrailroad.sh"), "--feed"], cwd=main.path, timeout=120
+        )
+        if sent.returncode:
+            return [
+                f"build-times feed: refreshed, not sent (exit {sent.returncode}: {(sent.stderr or '').strip()[-120:]})"
+            ]
+        return ["build-times feed: refreshed and sent to the website"]
     except GIT_FAILED as err:  # why: the flow it rides on must not fail for a feed
         return [f"build-times feed: not refreshed ({type(err).__name__}: {err})"]
 
@@ -448,7 +455,7 @@ def main_step(job: Job) -> tuple[bool, list[str]]:
 
 def feed_step(job: Job) -> tuple[bool, list[str]]:
     lines = [] if job.dry_run else refresh_feed(job.root, job.run)
-    return not any("not refreshed" in line for line in lines), lines
+    return not any("not refreshed" in line or "not sent" in line for line in lines), lines
 
 
 def warm_step(job: Job) -> tuple[bool, list[str]]:

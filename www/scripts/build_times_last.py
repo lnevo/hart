@@ -1,7 +1,7 @@
 #!/usr/bin/env hart-python
 """The last build-times feed, kept outside git: wiki/projects/timings.md.
 
-The feed (www/admin/data/build-times.json) is gitignored and rebuilt in the main checkout after each landing. Its
+The feed (www/admin/data/build-times.json) is gitignored and rebuilt in the main checkout every hour. Its
 older points come from the feed before it, so each build also keeps a copy here (LAST). A checkout without the feed
 file (a worktree, or the main checkout just after a merge removed it) reads that copy instead. The site build and the
 local preview place the newest feed into their tree with place().
