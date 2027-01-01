@@ -134,23 +134,30 @@ The **Pittsburgh & West Virginia** began as the Wabash Pittsburgh Terminal. The 
    https://bridgevillehistory.org/bridgeville-railroads-one-century-ago/
 6. STB Finance Docket 33308 / 33309, *Federal Register* 27 Dec 1996 (PIR acquisition of Conrail and PC&Y lines).  
    https://www.govinfo.gov/content/pkg/FR-1996-12-27/html/96-32962.htm
-7. RailAmerica 2000 annual report (Pittsburgh Industrial Railroad disposed of December 2000). G&W–Ohio Central 8-K 4 Aug 2008; STB control exemption 30 Dec 2008.
+7. RailAmerica 2000 annual report (Pittsburgh Industrial Railroad disposed of December 2000). G&W–Ohio Central 8-K 4 Aug 2008; STB control exemption 30 Dec 2008.  
+   https://www.sec.gov/Archives/edgar/data/887637/000095014401004642/g68096ke10-k405.txt  
+   https://www.sec.gov/Archives/edgar/data/1012620/000119312508172133/d8k.htm  
+   https://www.govinfo.gov/content/pkg/FR-2008-12-30/html/E8-30973.htm
 8. NYCSHS, Pittsburgh & Lake Erie (NYC 15 percent interest by 1879, full control 1889; 1934 B&O trackage rights).  
    https://www.nycshs.org/pittsburgh-and-lake-erie
 9. ICC valuation, Pittsburgh & Ohio Valley Railway.  
     http://div11-mcr-nmra.info/PRRhist/p_ov.htm
 10. Preben Lundsten, Pittsburgh & Ohio Central (NS at Duff Jct; sort at junction and Scully; CSX on Neville Island; PAM at McKees Rocks; small north-end island yard).  
     http://www.lundsten.dk/railfan_pa/poc/index.html
-11. USGS / TopoQuest, Duffs–Scully Junction Station (Crafton / Thornburg area).
+11. USGS / TopoQuest, Duffs–Scully Junction Station (Crafton / Thornburg area).  
+    https://topoquest.com/place/pennsylvania/building/duffs-scully-junction-station/1196606
 12. Genesee & Wyoming, Pittsburgh & Ohio Central: interchanges CSX at Pov Junction, NS at Duffs Junction, PAM at McKees Rocks.  
     https://www.gwrr.com/railroads/pittsburgh-and-ohio-central-railroad
 13. RadioReference, CSX Pittsburgh Sub: McKees Rocks ~PLE 3.6; POHC crossing ~PLE 3.75; Neville (POHC connection) ~PLE 5.7; Demmler Yard ~PLY 13.0.  
     https://wiki.radioreference.com/index.php/PI-Pittsburgh_Sub
-14. Railroad.net / railfan notes: CSX D749 Demmler–Neville Island; POHC from McKees Rocks waits for the island bridge.
+14. Railroad.net / railfan notes: CSX D749 Demmler–Neville Island; POHC from McKees Rocks waits for the island bridge.  
+    https://railroad.net/neville-island-industrial-railroads-t95416.html
 15. Genesee & Wyoming, “Genesee & Wyoming Announces Plan to Separate into Three Geographically Focused Companies,” 11 Nov 2026 (Appendix A lists POHC under Atlantic & Great Lakes).  
     https://www.gwrr.com/about/news/Genesee--Wyoming-Announces-Plan-to-Separate-into-Three-Geographically-Focused-Companies
-15. *Federal Register*, 17 Feb 2023, McKees Rocks Railroad LLC (PAM trackage; MRIE land).
-16. UW-Madison / Howard Shipyards: *Steel Queen* (Pressed Steel Car), burned Woods Run 16 Oct 1926.
+15. *Federal Register*, 17 Feb 2023, McKees Rocks Railroad LLC (PAM trackage; MRIE land).  
+    https://www.govinfo.gov/content/pkg/FR-2023-02-17/html/2023-03471.htm
+16. UW-Madison / Howard Shipyards: *Steel Queen* (Pressed Steel Car), burned Woods Run 16 Oct 1926.  
+    https://search.library.wisc.edu/digital/ASGERY3JZAGEPC8D
 17. Wikipedia, Pittsburgh and West Virginia Railway (N&W lease and NKP merger, 16 Oct 1964); List of CSX Transportation predecessor railroads (P&LE: part sold to CSX 1991, remainder via Three Rivers Railway 1992).  
     https://en.wikipedia.org/wiki/Pittsburgh_and_West_Virginia_Railway
 18. Wikipedia, “Chartiers Branch” (mileposts; Westland Branch from Houston, MP 15.3; the Palanka spurs; abandonment 1955).  
@@ -161,7 +168,8 @@ The **Pittsburgh & West Virginia** began as the Wabash Pittsburgh Terminal. The 
 20. Railroad Retirement Board B.C.D. 01-47 (PIR merged into Pittsburgh & Ohio Central, 9 February 2001).  
     https://webarchive.library.unt.edu/eot2008/20090511165453mp_/http://www.rrb.gov/blaw/bcd/bcd01-47.html
 
-21. ICC Finance Docket 32055, Three Rivers Railway acquisition of the P&LE (decided 24 September 1992).
+21. ICC Finance Docket 32055, Three Rivers Railway acquisition of the P&LE (decided 24 September 1992), as described in the Railroad Retirement Board’s ruling on the company.  
+    https://www.govinfo.gov/content/pkg/GOVPUB-RR-90b747ecc96f30f9771c9e1faa1781da/pdf/GOVPUB-RR-90b747ecc96f30f9771c9e1faa1781da.pdf
 
 22. ICC valuation reports, vol. 36, Pittsburgh & West Virginia Railway (Wabash Pittsburgh Terminal foreclosure 15 Aug 1916; P&WV formed April 1917, took the property 1 Apr 1917).  
    https://en.wikipedia.org/wiki/Wikipedia:WikiProject_Trains/ICC_valuations/Pittsburgh_and_West_Virginia_Railway

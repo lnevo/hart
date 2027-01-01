@@ -5,12 +5,12 @@ div11-pcc-stl,ICC / Panhandle succession,ICC,http://www.div11-mcr-nmra.info/PRRh
 fr-1996-pir,"STB Finance Docket 33308 / 33309, Federal Register 27 Dec 1996",Federal Register,https://www.govinfo.gov/content/pkg/FR-1996-12-27/html/96-32962.htm
 nycshs-ple,"NYCSHS, Pittsburgh & Lake Erie",society,https://www.nycshs.org/pittsburgh-and-lake-erie
 div11-pov,"ICC valuation, Pittsburgh & Ohio Valley Railway, Division 11 NMRA",ICC,http://div11-mcr-nmra.info/PRRhist/p_ov.htm
-icc-val-pov-title,"ICC/Valuation, Pittsburgh & Ohio Valley Railway",ICC,
-railamerica-2000-ar,RailAmerica 2000 annual report,published,
-gw-stb-2008,STB control exemption 30 Dec 2008,STB,
+icc-val-pov-title,"ICC/Valuation, Pittsburgh & Ohio Valley Railway",ICC,http://div11-mcr-nmra.info/PRRhist/p_ov.htm
+railamerica-2000-ar,RailAmerica 2000 annual report,published,https://www.sec.gov/Archives/edgar/data/887637/000095014401004642/g68096ke10-k405.txt
+gw-stb-2008,STB control exemption 30 Dec 2008,STB,https://www.govinfo.gov/content/pkg/FR-2008-12-30/html/E8-30973.htm
 wiki-pwv,"Wikipedia, Pittsburgh and West Virginia Railway",wikipedia,https://en.wikipedia.org/wiki/Pittsburgh_and_West_Virginia_Railway
 rrb-bcd-01-47,Railroad Retirement Board B.C.D. 01-47,RRB,https://webarchive.library.unt.edu/eot2008/20090511165453mp_/http://www.rrb.gov/blaw/bcd/bcd01-47.html
-icc-fd-32055,"ICC Finance Docket 32055, Three Rivers Railway acquisition of the P&LE",ICC,
+icc-fd-32055,"ICC Finance Docket 32055, Three Rivers Railway acquisition of the P&LE",ICC,https://www.govinfo.gov/content/pkg/GOVPUB-RR-90b747ecc96f30f9771c9e1faa1781da/pdf/GOVPUB-RR-90b747ecc96f30f9771c9e1faa1781da.pdf
 icc-val-pwv-wiki,"ICC valuation reports, vol. 36, Pittsburgh & West Virginia Railway",ICC,https://en.wikipedia.org/wiki/Wikipedia:WikiProject_Trains/ICC_valuations/Pittsburgh_and_West_Virginia_Railway
 div11-pcy,"ICC valuation, Pittsburgh, Chartiers & Youghiogheny Railway, Division 11 NMRA",ICC,http://www.div11-mcr-nmra.info/PRRhist/pc_y.htm
 crumrine-1882,"History of Washington County (Crumrine, 1882)",published,https://pghbridges.org/articles/railroads/RRhistory_washington5.htm
@@ -51,11 +51,11 @@ radium-city,"Lubenau and Landa, Radium City",published,https://www.heinzhistoryc
 fundinguniverse-lukens,"Funding Universe, Lukens Inc. history",published,https://www.fundinguniverse.com/company-histories/lukens-inc-history/
 doitbest-silhol,"Do it Best, Silhol Builders Supply (about us)",company,https://www.doitbest.com/silhol-builders-supply/about-us/
 cpeo-fort-pitt,"Tom Barnes, Fort Pitt Bridge Works site to be redeveloped, Pittsburgh Post-Gazette, 23 July 2006 (excerpt on CPEO)",press,https://cpeo.org/lists/brownfields/2006/msg00295.html
-heinz-fort-pitt-records,"Heinz History Center, Guide to the Fort Pitt Bridge Works Records",society,
-lamptech-ge,LampTech / GE Bridgeville plant,published,
-pa-heritage-radium,"Radium City, U.S.A.",published,
+heinz-fort-pitt-records,"Heinz History Center, Guide to the Fort Pitt Bridge Works Records",society,https://historicpittsburgh.org/islandora/object/pitt:US-QQS-mss959/viewer
+lamptech-ge,"GE selling shuttered lighting plant in Bridgeville area, Tribune-Review, 3 October 2017",press,https://archive.triblive.com/local/carlynton/ge-selling-shuttered-lighting-plant-in-bridgeville-area-for-nearly-100-years/
+pa-heritage-radium,"Radium City, U.S.A.",published,https://paheritage.wpengine.com/article/radium-city-usa/
 nyt-1979-blount,12 Mar 1979 (Blount / WS-B tender for Washington Steel),press,
-universal-8k-2025,"Universal Stainless 8-K / press, 23 January 2025 (Aperam close)",SEC,
+universal-8k-2025,"Universal Stainless 8-K / press, 23 January 2025 (Aperam close)",SEC,https://www.sec.gov/Archives/edgar/data/931584/000119312525011290/d861507d8k.htm
 repo-tables-xml,"HART JMRI tables file, jmri/layouts/hart/output/tables.xml",layout,https://github.com/lnevo/hart/blob/main/jmri/layouts/hart/output/tables.xml
 site-home,HART home page,layout,https://www.hartrailroad.com/
 site-about,"HART, About",layout,https://www.hartrailroad.com/about/
@@ -69,13 +69,13 @@ site-briefing,"HART, New Operator Primer (HB-01)",layout,https://www.hartrailroa
 site-sts-article,"HART, Setting up car movement on the HART Railroad (The Cannon Ball, Summer 2026)",layout,https://www.hartrailroad.com/library/sts-operations-article.html
 site-ap-log,"HART, Operations log",layout,https://www.hartrailroad.com/ap/log.html
 sts-facebook-group,Shipper-driven Traffic Simulator (STS) Facebook group (official community and support),blog,https://www.facebook.com/groups/541367466453352/
-pov-r1-1970,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1970",ICC,
-pov-r1-1972,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1972",ICC,
-pov-r1-1973,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1973",ICC,
-pov-r1-1974,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1974",ICC,
-pov-r1-1975,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1975",ICC,
-pov-r1-1976,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1976",ICC,
-pov-r1-1977,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1977",ICC,
+pov-r1-1970,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1970",ICC,https://www.stb.gov/wp-content/uploads/R-1//PITTSBURGH%20&%20OHIO%20VALLEY%20RAILWAY%20COMPANY_1970.pdf
+pov-r1-1972,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1972",ICC,https://www.stb.gov/wp-content/uploads/R-1//PITTSBURGH%20&%20OHIO%20VALLEY%20RY%20CO._1972.pdf
+pov-r1-1973,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1973",ICC,https://www.stb.gov/wp-content/uploads/R-1//PITTSBURGH%20%20&%20OHIO%20VALLEY%20RY%20CO._1973.pdf
+pov-r1-1974,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1974",ICC,https://www.stb.gov/wp-content/uploads/R-1//PITTSBURGH%20&%20OHIO%20VALLEY%20RY%20CO._1974.pdf
+pov-r1-1975,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1975",ICC,https://www.stb.gov/wp-content/uploads/R-1//PITTSBURGH%20&%20OHIO%20VALLEY%20RY.%20CO._1975.pdf
+pov-r1-1976,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1976",ICC,https://www.stb.gov/wp-content/uploads/R-1//PITTSBURGH%20&%20OHIO%20VALLEY%20RY%20CO._1976.pdf
+pov-r1-1977,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1977",ICC,https://www.stb.gov/wp-content/uploads/R-1//PITTSBURGH%20&%20OHIO%20VALLEY%20RY%20CO._1977.pdf
 sec-pwv-2006,"Pittsburgh & West Virginia Railroad, Form 10-K for 2006",SEC,https://www.sec.gov/Archives/edgar/data/0000078838/000007883807000001/k2006.txt
 fr-1995-walkers-mill,"ICC Docket AB-167 (Sub-No. 1148), Federal Register 14 July 1995, 60 FR 36307",Federal Register,https://www.govinfo.gov/content/pkg/FR-1995-07-14/pdf/95-17332.pdf
 roanoke-1990-wle,"NS sells some Ohio track, Roanoke Times, 18 May 1990",press,https://web.archive.org/web/20191116043632/https://scholar.lib.vt.edu/VA-news/ROA-Times/issues/1990/rt9005/900518/05180855.htm

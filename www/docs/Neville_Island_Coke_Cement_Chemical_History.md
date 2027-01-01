@@ -271,7 +271,8 @@ Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley
 
 11. FTC docket on Marquette’s 1961 Green Bag acquisition (Neville Island capacity 1.5 million barrels).
 
-12. *New York Times*, 5 Mar 1982, “Lone Star to Buy G.&W. Subsidiary” (Marquette).
+12. *New York Times*, 5 Mar 1982, “Lone Star to Buy G.&W. Subsidiary” (Marquette).  
+    https://www.nytimes.com/1982/03/05/business/company-news-lone-star-to-buy-g-w-subsidiary.html
 
 13. Pennsylvania PUC, 1987 shipments from Lone Star Cement Company, Neville Island.  
     https://www.puc.pa.gov/pcdocs/1303153.pdf
@@ -326,12 +327,14 @@ Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley
 23. Sunoco, stock-purchase 8-K (effective 1 Jan 2001; Neville Island among five plants).  
     https://www.sec.gov/Archives/edgar/data/95304/000103605001000048/0001036050-01-000048-0001.txt
 
-24. Sunoco 2005 annual report; *PCI Magazine*, 1 Mar 2004 (BASF plasticizer deal; Neville Island tolling).
+24. Sunoco 2005 annual report; *PCI Magazine*, 1 Mar 2004 (BASF plasticizer deal; Neville Island tolling).  
+    https://www.sec.gov/Archives/edgar/data/95304/000119312506044595/dex13.htm
 
 25. U.S. EPA RCRA PAD000824730 (Sunoco manufacturing ends 31 Mar 2007; Ashland purchase Dec 2007; terminal for BASF).  
     https://www.epa.gov/hwcorrectiveactioncleanups/epa-rcra-id-pad000824730
 
-26. DTE Energy Form 8-K, 17 Dec 2015; *Beaver County Times*, 6–7 Jan 2016 (last coke). AP, May 2018 (stack implosion). West Hills Gazette (Lindy Paving, Nov 2020).
+26. DTE Energy Form 8-K, 17 Dec 2015; *Beaver County Times*, 6–7 Jan 2016 (last coke). AP, May 2018 (stack implosion). West Hills Gazette (Lindy Paving, Nov 2020).  
+    https://www.sec.gov/Archives/edgar/data/936340/000093634015000194/a8-kdteenergy121715.htm
 
 26a. U.S. EPA, *Historical Enforcement and Compliance Data on the Petroleum and Coal Product Manufacturing Industry*: 13 June 1988 CWA plea; Neville Island “produces coke and pig iron using a blast furnace, coke ovens, and other ancillary equipment.”  
     https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=P10157EU.TXT
@@ -346,7 +349,8 @@ Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley
 
 26e. Sharpsville (not Neville Island): Shenango Furnace No. 3 banked 1968, torn down late 1970s; No. 1 torn down 1970. Development of Sharpsville Furnace / Sharpsville Historical Society.
 
-26f. *Chemical & Engineering News*, 17 February 1958, "Pittsburgh Coke Branches Out": one Neville Island blast furnace adapted for ferromanganese and spiegeleisen, about $2.5 million, half of it a gas-cleaning system. The furnace letter is not given.
+26f. *Chemical & Engineering News*, 17 February 1958, "Pittsburgh Coke Branches Out": one Neville Island blast furnace adapted for ferromanganese and spiegeleisen, about $2.5 million, half of it a gas-cleaning system. The furnace letter is not given.  
+     https://doi.org/10.1021/cen-v036n007.p029
 
 26g. Dennis DeBruler, “Neville Island, PA: Shenango Steel Works,” *Towns and Nature*, 17 October 2022: comments by plant veterans (battery, foundry, molds) and imagery notes. The post's own notes contain errors this page does not follow, including closure in 2015 and furnaces gone by 1948.  
     https://towns-and-nature.blogspot.com/2022/10/neville-island-pa-shenango-steel-works.html

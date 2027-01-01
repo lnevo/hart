@@ -32,7 +32,7 @@ In the first decade of the 1900s, C. P. Mayer’s Bridgeville Land Improvement C
 
 ### J. B. Higbee Glass → GE Lighting
 
-**J. B. Higbee Glass Company** opened in **1907** and was named for John B. Higbee. His son Orlando built the works after the Homestead flood ruined Bryce, Higbee & Co. Tableware lasted until **1918 or 1919**. Local history gives 1918, while EPA and Oyler give 1919. **General Electric** (GE) then bought the plant and made lighting glass, later making glass tubing for lamps. GE closed the Bridgeville glass plant on **11 August 2017**. The closure ended about 60 jobs at the 540 Mayer Street plant.
+**J. B. Higbee Glass Company** opened in **1907** and was named for John B. Higbee. His son Orlando built the works after the Homestead flood ruined Bryce, Higbee & Co. Tableware lasted until **1918 or 1919**. Local history gives 1918, while EPA and Oyler give 1919. **General Electric** (GE) then bought the plant and made lighting glass, later making glass tubing for lamps. GE closed the Bridgeville glass plant in **August 2017**. The closure ended about 60 jobs at the 540 Mayer Street plant.
 
 ### Universal Rolling Mill → Universal Stainless → Aperam
 
@@ -97,31 +97,48 @@ The stations were **Glenn, Woodville, Bower Hill, Kirwan, Bridgeville, Mayview, 
 
 ## Sources
 
-1. *In re Pressed Steel Car Co. of New Jersey*, 16 F. Supp. 329 (W.D. Pa. 1936) (77B; McKees Rocks and Hegewisch plants).
-2. ExplorePAHistory, McKees Rocks / Pressed Steel Car strike of 1909.
-3. Mid-Continent Railway Museum, Pressed Steel Car builder notes (U.S. Industries 1954; U.S. Steel 1956).
-4. McKees Rocks Forgings / Standard Forged Products company history (1986 lease; Trinity 1989; Arcosa 2018); FerroWorks / Stellex 2024.
+1. *In re Pressed Steel Car Co. of New Jersey*, 16 F. Supp. 329 (W.D. Pa. 1936) (77B; McKees Rocks and Hegewisch plants).  
+   https://law.justia.com/cases/federal/district-courts/FSupp/16/329/1457434/
+2. ExplorePAHistory, McKees Rocks / Pressed Steel Car strike of 1909.  
+   https://explorepahistory.com/hmarker.php%3FmarkerId=1-A-1AA.html
+3. Mid-Continent Railway Museum, Pressed Steel Car builder notes (U.S. Industries 1954; U.S. Steel 1956).  
+   https://museum.midcontinent.org/rollingstock/builders/pressedsteel2.htm
+4. McKees Rocks Forgings / Standard Forged Products company history (1986 lease; Trinity 1989; Arcosa 2018); FerroWorks / Stellex 2024.  
+   https://mckeesrocksforgings.com/about/  
+   https://mcconway.com/our-history/
 5. Bridgeville Area Historical Society, “The Kirwan Heights Industrial District”; “The J. B. Higbee Glass Company”; “The Flannery Brothers.”  
    https://bridgevillehistory.org/the-kirwan-heights-industrial-district/
-6. LampTech / GE Bridgeville plant (Higbee 1907; GE 1918; closed 11 August 2017).
-7. Universal Stainless 8-K / press, 23 January 2025 (Aperam close); Encyclopedia.com and company history (Universal Stainless 1994 from Armco Bridgeville).
-8. Historic marker / Cytemp notes: Universal Steel of Bridgeville merged with Cyclops (Titusville) 1936 as Universal-Cyclops.
-9. Pennsylvania Heritage, “Radium City, U.S.A.” (Standard Chemical 1911; Canonsburg mill; Curie 1921).
-10. *American Rifleman*, 13 Sep 2018 (E.R. Shaw barrels, Bridgeville, 1950s founding).
+6. LampTech / GE Bridgeville plant (Higbee 1907; GE 1918; closed August 2017); *Tribune-Review*, 3 October 2017.  
+   https://archive.triblive.com/local/carlynton/ge-selling-shuttered-lighting-plant-in-bridgeville-area-for-nearly-100-years/
+7. Universal Stainless 8-K / press, 23 January 2025 (Aperam close); Encyclopedia.com and company history (Universal Stainless 1994 from Armco Bridgeville).  
+   https://www.sec.gov/Archives/edgar/data/931584/000119312525011290/d861507d8k.htm  
+   https://www.encyclopedia.com/books/politics-and-business-magazines/universal-stainless-alloy-products-inc
+8. Historic marker / Cytemp notes: Universal Steel of Bridgeville merged with Cyclops (Titusville) 1936 as Universal-Cyclops; NWPA Stories, 13 November 2017.  
+   https://nwpastories.com/2017/11/13/cyclops-cytemp-a-short-history-of-steelmaking-in-titusville/
+9. Pennsylvania Heritage, “Radium City, U.S.A.” (Standard Chemical 1911; Canonsburg mill; Curie 1921).  
+   https://paheritage.wpengine.com/article/radium-city-usa/
+10. *American Rifleman*, 13 Sep 2018 (E.R. Shaw barrels, Bridgeville, 1950s founding).  
+    https://www.americanrifleman.org/content/12-things-i-learned-about-gun-barrels-from-e-r-shaw
 11. William Metzger, Pennsylvania Trolley Museum, 6 Sep 2023 (Silhol warehouse around Bridgeville freight station; Chartiers stations and connections).  
     https://pa-trolley.org/a-short-history-of-the-chartiers-valley-rr-line/
 12. James T. Herron / Canonsburg pottery histories (China 1900; Pottery 1909). Heinz History Center object record and *Observer-Reporter*, 7 Oct 2019 (George family sold the company 1975; production stopped mid-January 1977).  
     https://heinzhistorycenter.emuseum.com/objects/6776/pitcher  
     https://www.observer-reporter.com/living/2019/oct/07/objects-76/
-13. Heinz History Center, Guide to the Fort Pitt Bridge Works Records (1896; Spang 1963; Colonial Steel 1986–2006).
+13. Heinz History Center, Guide to the Fort Pitt Bridge Works Records (1896; Spang 1963; Colonial Steel 1986–2006).  
+    https://historicpittsburgh.org/islandora/object/pitt:US-QQS-mss959/viewer
 14. Industry Today / PTT company history (founded 1929 by W.E. Kerr and Samuel Horelick; Canonsburg 1946; Cooper closure November 1994; Rahangdale 1996). U.S. EPA, Pennsylvania Transformer Technology, Canonsburg (DPC then Pennsylvania Transformer 1947; Cooper 1985; PTT 1996; site history gives McGraw-Edison as 1963).  
     https://web.archive.org/web/20241113173635/https://www.epa.gov/hwcorrectiveactioncleanups/hazardous-waste-cleanup-pennsylvania-transformer-technology-formerly
-15. *New York Times*, 12 Mar 1979 (Blount / WS-B tender for Washington Steel). UPI, 30 Mar 1992 (Lukens). Smithsonian / Bethlehem acquisition of Lukens; 1999 sheet-and-strip closure.
-16. *Observer-Reporter* (Hazel-Atlas 1907 on the Canton Township site; Brockway later; closed 1980s).
+15. *New York Times*, 12 Mar 1979 (Blount / WS-B tender for Washington Steel). UPI, 30 Mar 1992 (Lukens). Smithsonian / Bethlehem acquisition of Lukens; 1999 sheet-and-strip closure.  
+    https://www.upi.com/Archives/1992/03/30/Lukens-to-buy-Washington-Steel/2309701931600/  
+    https://sova.si.edu/record/nmah.ac.1443
+16. *Observer-Reporter* (Hazel-Atlas 1907 on the Canton Township site; Brockway later; closed 1980s).  
+    https://www.observer-reporter.com/news/2019/jun/07/redevelopment-work-to-begin-soon-at-former-brockway-glass-in-canton/
 17. Peter’s Model Railroading, Chartiers Branch stops (Kirwan industries; stations).  
     https://pmrr.org/Prototype/Stops/index.php
-18. UW-Madison / Howard Shipyards notes: *Steel Queen*, Pressed Steel Car, burned Woods Run 16 Oct 1926.
-19. STB / *Federal Register*, 17 Feb 2023 (McKees Rocks Railroad LLC; PAM trackage, MRIE land).
+18. UW-Madison / Howard Shipyards notes: *Steel Queen*, Pressed Steel Car, burned Woods Run 16 Oct 1926.  
+    https://search.library.wisc.edu/digital/ASGERY3JZAGEPC8D
+19. STB / *Federal Register*, 17 Feb 2023 (McKees Rocks Railroad LLC; PAM trackage, MRIE land).  
+    https://www.govinfo.gov/content/pkg/FR-2023-02-17/html/2023-03471.htm
 20. Wikipedia, Cyclops Steel (Alleghany 1987) and Pressed Steel Car Company (U.S. Industries 1954; U.S. Steel 1956).  
     https://en.wikipedia.org/wiki/Cyclops_Steel  
     https://en.wikipedia.org/wiki/Pressed_Steel_Car_Company
