@@ -38,7 +38,7 @@ from device_map_schematic import half_blocks, line_role  # noqa: E402
 from hartlib.layout import device_ids, devices, level_devices, names  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from map_error import MapError  # noqa: E402
-from plan_tracks import Track  # noqa: E402
+from schematic.plan_tracks import Track  # noqa: E402
 
 VIRTUAL_TURNOUT = level_devices.TURNOUT_PREFIX  # + switch number: the internal turnout the panels and desks use
 occupancy_user = level_devices.occupancy_user

@@ -40,34 +40,6 @@ BAND = {
 }
 
 
-class Runs(unittest.TestCase):
-    def test_a_track_through_a_turnback_is_one_run(self):
-        runs = le_names.runs(BAND)
-        self.assertIn((("sw1", "B"), [("s3", False), ("s4", False)], ("end2", "A")), runs)
-        self.assertIn((("end1", "A"), [("s1", False)], ("sw1", "A")), runs)
-        self.assertEqual(sorted(s for _a, chain, _b in runs for s, _r in chain), ["s1", "s2", "s3", "s4"])
-
-    def test_skipped_tracks_start_no_run(self):
-        runs = le_names.runs(BAND, skip={"s2"})
-        self.assertNotIn("s2", [s for _a, chain, _b in runs for s, _r in chain])
-
-    def test_a_turnback_only_one_track_reaches_stops(self):
-        band = {
-            "nodes": {"tb": {"kind": "turnback"}, "e": {"kind": "end"}},
-            "strands": {"s1": strand(("tb", "A"), ("e", "A"))},
-        }
-        with self.assertRaisesRegex(BuildError, "turnback tb: only track s1 reaches it"):
-            le_names.runs(band)
-
-    def test_a_closed_loop_of_turnbacks_stops(self):
-        band = {
-            "nodes": {"t1": {"kind": "turnback"}, "t2": {"kind": "turnback"}},
-            "strands": {"s1": strand(("t1", "A"), ("t2", "A")), "s2": strand(("t2", "B"), ("t1", "B"))},
-        }
-        with self.assertRaisesRegex(BuildError, "closed loop of turnbacks"):
-            le_names.runs(band)
-
-
 class Crossovers(unittest.TestCase):
     def test_the_track_inside_a_crossover(self):
         """Two switches of one label joined C to C, as the plugin draws a single crossover (the lower level's 7)."""
@@ -83,11 +55,6 @@ class Crossovers(unittest.TestCase):
         self.assertFalse(le_names.inside_crossover("101A", "103B"))
         self.assertFalse(le_names.inside_crossover("101A", ""))
         self.assertFalse(le_names.inside_crossover("XA", "XB"))
-
-    def test_an_end_label_is_the_switch_or_nothing(self):
-        bands = [("Main", BAND, {})]
-        self.assertEqual(le_names._end_label(bands, {}, 0, "sw1"), "101A")
-        self.assertEqual(le_names._end_label(bands, {}, 0, "end1"), "")
 
 
 class Lengths(unittest.TestCase):

@@ -119,7 +119,6 @@ from le_common import (  # noqa: E402,F401  re-exported: callers and tests read 
 )
 from le_names import (  # noqa: E402,F401  re-exported: callers and tests read them here
     crossover_strands,
-    runs,
     lower_level_lengths,
     MASTS,
     read_level_masts,

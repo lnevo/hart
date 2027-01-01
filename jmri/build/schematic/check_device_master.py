@@ -65,6 +65,7 @@ import device_map_slots  # noqa: E402
 from device_map_inputs import STATIONS  # noqa: E402  the lower level's control points: the desk areas of its stations
 import le_common as lc  # noqa: E402  the plugin
 from map_error import MapError  # noqa: E402
+from schematic.core import SchematicError  # noqa: E402
 import plan_bands  # noqa: E402
 import publish_draft as pd  # noqa: E402  the plugin cache
 import device_map_as_built_reader as sdm  # noqa: E402  the lower level's rows, band and mast files
@@ -154,7 +155,7 @@ def block_end_switches(lines: list[tuple[int, dict]], drawing=None) -> dict[str,
     import build_device_map as bdm  # the drawing's tracks and their end switches (needs the plugin)
 
     bands, joined, runs = bdm.solve()[:3] if drawing is None else drawing
-    ends = _strand_end_switches(bands, joined, bdm.named_tracks(bands, joined, runs))
+    ends = _strand_end_switches(bands, joined, bdm.named_tracks(bands, joined))
     out = defaultdict(set)
     for _n, r in lines:
         if r["layer"] != "block":
@@ -505,7 +506,7 @@ def check_drawing(band, lines: list[tuple[int, dict]], data: Path) -> list[str]:
     return sdm.check_helix(band, sdm.load(band), strand_keys.lower_level_names(band, data))
 
 
-ERRORS = (DeviceMasterError, LowerLevelMapError, railroad.FactsError, MapError, lc.BuildError)
+ERRORS = (DeviceMasterError, LowerLevelMapError, railroad.FactsError, MapError, SchematicError, lc.BuildError)
 
 
 def _part(bad: list[str], fn) -> None:

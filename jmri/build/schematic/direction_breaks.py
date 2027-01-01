@@ -13,7 +13,7 @@ from typing import Any
 import plan_bands
 import publish_draft as pd
 from map_error import MapError
-from plan_bands import Bands, Levels
+from schematic.plan_tracks import Bands, Levels
 from hartlib.core.files import read_bytes
 from hartlib.layout import layer_files, track_names
 

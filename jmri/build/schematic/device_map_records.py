@@ -21,9 +21,9 @@ from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 from hartlib.layout.hand_lists import MastNode  # noqa: E402
 from mast_plan import Intermediate, VirtualMast  # noqa: E402  the plan's masts
-from plan_bands import Bands  # noqa: E402  the plugin's solved bands
 from mast_rule import HomeMast  # noqa: E402
-from plan_tracks import Joined, Runs, Track  # noqa: E402  Runs: le_names.runs over a band
+from block_layer import Runs  # noqa: E402
+from schematic.plan_tracks import Bands, Joined, Track  # noqa: E402
 
 Layer = Literal["turnout", "fb", "block", "occupancy", "mast", "head"]  # a device-map row's layer
 

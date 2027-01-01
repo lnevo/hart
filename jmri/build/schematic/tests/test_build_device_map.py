@@ -86,24 +86,6 @@ class Pure(unittest.TestCase):
         with self.assertRaisesRegex(BD.MapError, "switch 105 is in a control point and in"):
             BD.build(drawing, BD.MapInputs(over, cps, [], [R.LocalSwitch(0, "105", 2, "West")]))
 
-    def test_track_names(self):
-        sw, hx, bump = (lambda n: ("sw", n)), (lambda h: ("helix", h)), ("bumper", None)
-        # parallel tracks are numbered by their ends' plan legs (plan_tracks.plan_order), not by the drawn row
-        found = [
-            dict(ends=(sw("101"), sw("105")), row=1, plan_ends=("101C", "105A"), trial=["Track e2"]),
-            dict(ends=(sw("105"), sw("101")), row=2, plan_ends=("105B", "101B"), trial=["Track e1"]),
-            dict(ends=(sw("113"), bump), row=0, trial=["Track e3"]),
-            dict(ends=(sw("107"), sw("107")), row=0, trial=["Track e4"]),
-            dict(ends=(sw("135"), hx("H1")), row=0, trial=["Track e5"]),
-        ]
-        import plan_tracks  # on sys.path once build_device_map is loaded
-
-        plan_tracks.track_names(found)
-        self.assertEqual(
-            [t["name"] for t in found],
-            ["Track 101-105 2", "Track 101-105 1", "Track 113 Spur", "Track 107 Loop", "Track 135-H1"],
-        )
-
     def test_a_staging_part_keeps_its_bean_names_and_a_new_one_takes_the_next_free(self):
         """A part of a level whose beans the generator writes (the lower level) is a JMRI block of its own (owner,
         2026-11-20): its block and layout block names stay as its row has them, and a new part takes the next number
@@ -401,105 +383,6 @@ class Output(unittest.TestCase):
         }
         self.assertEqual(split, {"CP 107": ["Calgon Carbon", "McKees Rocks"]})
         self.assertEqual(over["stations"], {k: v["switches"] for k, v in over["control_points"].items()})
-
-
-class FacingOnRoute(unittest.TestCase):
-    """mast_routes.facing_on_route: the facing points a home mast's routes meet inside its control point."""
-
-    @staticmethod
-    def band(inner_cm=20.0):
-        """Bumper X - (A) switch 1 (B) - (A) switch 3, with switch 1's C leg and switch 3's B and C legs to bumpers."""
-        nodes = {k: dict(kind="bumper", ins={}, outs={}) for k in "XWYZ"}
-        nodes["S1"] = dict(kind="switch", label="1", ins={}, outs={})
-        nodes["S3"] = dict(kind="switch", label="3", ins={}, outs={})
-        strands = {}
-        for sid, (a, pa), (b, pb), cm in (
-            ("e0", ("X", "A"), ("S1", "A"), 200.0),
-            ("e1", ("S1", "B"), ("S3", "A"), inner_cm),
-            ("e2", ("S1", "C"), ("W", "A"), 200.0),
-            ("e3", ("S3", "B"), ("Y", "A"), 200.0),
-            ("e4", ("S3", "C"), ("Z", "A"), 200.0),
-        ):
-            strands[sid] = dict(src=(a, pa), dst=(b, pb), cm=cm)
-            nodes[a]["outs"][pa] = sid
-            nodes[b]["ins"][pb] = sid
-        return dict(nodes=nodes, strands=strands)
-
-    def test_routes_through_the_interlocking(self):
-        import mast_routes  # on sys.path once build_device_map is loaded
-
-        one_cp = {"1": "CP 1", "3": "CP 1"}
-        self.assertEqual(mast_routes.facing_on_route(self.band(), "S1", "A", one_cp), ["1", "3"])
-        self.assertEqual(mast_routes.facing_on_route(self.band(), "S3", "B", one_cp), [])  # trailing all the way
-        self.assertEqual(mast_routes.facing_on_route(self.band(), "S1", "A", {"1": "CP 1", "3": "CP 3"}), ["1"])
-        self.assertEqual(
-            mast_routes.facing_on_route(self.band(mast_routes.LONG_CM + 1), "S1", "A", one_cp), ["1"]
-        )  # own signals
-
-    def test_a_double_crossover_is_facing_from_any_leg(self):
-        import mast_routes
-
-        b = self.band()
-        b["nodes"]["S3"]["kind"] = "dx"  # a route into it from its B leg still has a choice
-        self.assertEqual(mast_routes.facing_on_route(b, "S3", "B", {"3": "CP 3"}), ["3"])
-
-
-class ReachesSignal(unittest.TestCase):
-    """mast_routes.reaches_signal: a home mast is placed only when a route it governs reaches another signal (owner,
-    2026-11-19), as Mast 126L into Switch 129's dark spurs is not."""
-
-    band = staticmethod(FacingOnRoute.band)  # X - (A) 1 (B) - (A) 3, 1's C and 3's B and C to bumpers
-
-    @staticmethod
-    def reaches(b, node, leg, posts, joined=None, bands=None):
-        import mast_routes as routes
-
-        return routes.reaches_signal(bands or [("Main level", b, {})], (0, node, leg), {0: set(posts)}, joined or {})
-
-    def test_a_mast_into_dark_spurs_is_not_kept(self):
-        # entering 1 at A: on to 3 and its two spurs, or 1's own spur; no mast faces on anywhere
-        self.assertFalse(self.reaches(self.band(), "S1", "A", {("S1", "A")}))
-
-    def test_a_mast_with_a_signal_beyond_it_is_kept(self):
-        b = self.band()
-        # a mast on 3's B leg faces a train coming back from it, not one going out: still dark that way
-        self.assertFalse(self.reaches(b, "S1", "A", {("S1", "A"), ("S3", "B")}))
-        # a train from bumper Y entering 3 at B trails to 1 at B, where a mast stands: a signal beyond
-        self.assertTrue(self.reaches(b, "S3", "B", {("S3", "B"), ("S1", "B")}))
-
-    def test_ends_that_run_on_reach_a_signal_and_bumpers_do_not(self):
-        b = self.band()
-        for sub, want in (("helix", True), ("open", True), ("bumper", False), ("link", False)):
-            with self.subTest(end=sub):
-                b["nodes"]["Z"].update(kind="end", sub=sub)
-                self.assertEqual(self.reaches(b, "S1", "A", {("S1", "A")}), want)
-
-    def test_a_joined_connector_is_followed_to_the_other_band(self):
-        # Z on band 0 is a connector joined to band 1's connector L, whose track runs to band 1's switch 5 at A
-        b = self.band()
-        b["nodes"]["Z"].update(kind="end", sub="link")
-        other = dict(
-            nodes={
-                "L": dict(kind="end", sub="link", ins={}, outs={"E": "f0"}),
-                "S5": dict(kind="switch", label="5", ins={"A": "f0"}, outs={}),
-            },
-            strands={"f0": dict(src=("L", "E"), dst=("S5", "A"), cm=50.0)},
-        )
-        bands = [("Main level", b, {}), ("Upper level", other, {})]
-        import mast_routes
-
-        joined = {(0, "Z"): (1, "L"), (1, "L"): (0, "Z")}
-        self.assertTrue(mast_routes.reaches_signal(bands, (0, "S1", "A"), {0: {("S1", "A")}, 1: {("S5", "A")}}, joined))
-        self.assertFalse(mast_routes.reaches_signal(bands, (0, "S1", "A"), {0: {("S1", "A")}, 1: set()}, joined))
-
-    def test_a_turnback_is_followed(self):
-        b = self.band()
-        # 1's C leg runs to a turnback and on round to 3's C leg, entered there with a mast facing on
-        b["nodes"]["T"] = dict(kind="turnL", ins={0: "e2"}, outs={1: "e4"})
-        b["strands"]["e2"] = dict(src=("S1", "C"), dst=("T", 0), cm=100.0)
-        b["strands"]["e4"] = dict(src=("T", 1), dst=("S3", "C"), cm=100.0)
-        b["nodes"]["S1"]["outs"]["C"], b["nodes"]["S3"]["outs"]["C"] = "e2", "e4"
-        self.assertTrue(self.reaches(b, "S1", "A", {("S1", "A"), ("S3", "C")}))
 
 
 if __name__ == "__main__":

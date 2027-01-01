@@ -15,15 +15,29 @@ from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import Any, NamedTuple, NotRequired, TypedDict
 
+import publish_draft  # noqa: F401  first: it puts the plugin on the path
 from hartlib.layout import railroad
 from map_error import MapError
-from mast_routes import LONG_CM, reaches_signal
-from plan_bands import Band, Bands, Levels, band_level
-from plan_tracks import Joined, Leg, LegKey, Track, TrackEnd, by_leg, leg_ends, letter_order
+from plan_bands import band_level
+from schematic.mast_routes import reaches_signal
+from schematic.plan_tracks import (
+    Band,
+    Bands,
+    Joined,
+    Leg,
+    LegKey,
+    Levels,
+    Track,
+    TrackEnd,
+    by_leg,
+    leg_ends,
+    letter_order,
+)
 
 base = railroad.switch_number
 natural = railroad.natural
 
+LONG_CM = 150.0  # a track inside a control point longer than this can hold a train
 TAU = {"A": -1, "B": 1, "C": 1, "D": -1}  # the plugin's leg sides (schematic.core.TAU)
 LOOP_HALF = {"B": 1, "C": 2}  # a balloon loop's half by the switch leg it leaves from
 LetterOrder = tuple[Any, ...]  # letter_order of a mast's track: sorts a switch's A and B masts

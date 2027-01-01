@@ -20,7 +20,7 @@ import publish_draft  # noqa: E402,F401  puts tools/hartlib/src on the path for 
 import mast_rule as mr  # noqa: E402
 from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
-import plan_tracks  # noqa: E402
+from schematic import plan_tracks  # noqa: E402
 
 
 def track(name: str, ends, legs, *, cm: float = 200.0, loop: bool = False, main: bool = False) -> plan_tracks.Track:
@@ -163,29 +163,6 @@ class HelixTracks(unittest.TestCase):
     def test_a_bad_helix_file_is_a_map_error(self):
         with self.assertRaises(MapError):
             plan_bands.read_helix_tracks(Path("/nonexistent/plan_overrides.json"))
-
-    def test_helix_tags_find_the_switch_by_its_number(self):
-        band = {"nodes": {"S": {"label": "131A"}}}
-        over = {"levels": {"bands": [{"name": "Upper", "level": 3, "below": 5}]}, "helix": {"131A": "H-1"}}
-        self.assertEqual(plan_bands.helix_tags([("Upper", band, {})], over), {3: "H1"})
-
-
-class PlanTracks(unittest.TestCase):
-    """plan_tracks: the keys a track is found by."""
-
-    def test_track_key_and_edge_key(self):
-        self.assertEqual(
-            plan_tracks.track_key(track("Track 1-3", (("sw", "3"), ("sw", "1")), [("A", "B"), ("C", "A")])), ("1", "3")
-        )
-        self.assertEqual(
-            plan_tracks.track_key(track("Track 1 Spur", (("sw", "1"), ("bumper", None)), [("A", "B"), ("E", "A")])),
-            ("1", ""),
-        )
-        self.assertIsNone(
-            plan_tracks.track_key(track("Track H", (("sw", "1"), ("helix", "H1")), [("A", "B"), ("H", "A")]))
-        )
-        self.assertEqual(plan_tracks.edge_key("e12x"), "e12")
-        self.assertEqual(plan_tracks.edge_key("e12"), "e12")
 
 
 class BlockOverrideRows(unittest.TestCase):

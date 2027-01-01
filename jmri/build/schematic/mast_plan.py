@@ -10,7 +10,7 @@ the level's block layer:
    from running track, a dwarf from a yard, lead or siding.
 2. Intermediates (APB pairs): at each block boundary inside a running track (main, running by rule, or a long track
    inside one interlocking) with at least one end in an interlocking, where both blocks hold a train (over
-   mast_routes.LONG_CM). Named from the milepost in tenths, odd westbound and even eastbound, after the level's line
+   mast_rule.LONG_CM). Named from the milepost in tenths, odd westbound and even eastbound, after the level's line
    code (levels.csv: A main, B upper, none on the lower level, where a name stops at 98 so it never reads as a
    three-digit home mast). A number another intermediate already holds moves on to the next free one of its parity
    (assign_numbers).
@@ -22,7 +22,7 @@ the level's block layer:
    Bumper 119 Spur: hartlib.layout.level_masts.bumper_name; owner ruling 47, 2026-11-29, ADR-024), outside the lever plan;
    its key is that whole name, where every other mast's key leaves out "Mast " (level_masts.user_name). The masts
    keep the order they had under the lever names: by the switch the track leaves, the direction, then the plan order
-   of their tracks (the switch leg each leaves: hartlib.layout.track_names.end_order).
+   of their tracks (the switch leg each leaves: plan_tracks.end_order).
 
 The block layer is each level's own: the lower level's from its device map's block rows and
 block_lengths.csv (device_map_as_built_masts.py), main and upper's generated one block per track, loop and split halves
@@ -41,18 +41,16 @@ from typing import Literal, NamedTuple, NotRequired, TypedDict
 
 import direction_breaks
 import le_names as ln
-import mast_routes
+from schematic import mast_routes
 import mast_rule as mr
 import plan_bands
-import plan_tracks
+from schematic import plan_tracks
 from map_error import MapError
-from plan_bands import Band, Bands
-from plan_tracks import Leg
+from schematic.plan_tracks import Band, Bands, Leg
 import publish_draft  # noqa: F401  imported for its side effect: it puts hartlib on the path before the hartlib import below
 from hartlib.layout import hand_lists
 from hartlib.layout import level_masts
 from hartlib.layout.levels import LINE_CODES
-from hartlib.layout.track_names import end_order
 
 RETIRED = hand_lists.RETIRED_MASTS  # the virtual masts dropped from a level (hartlib.layout.hand_lists)
 
@@ -156,13 +154,13 @@ class MastPlan(TypedDict):
 
 
 def run_blocks(band: Band, names: Mapping[str, Mapping[str, list[str]]]) -> list[Run]:
-    """Each run of the band (le_names.runs: tracks joined through turnbacks, crossover insides left out) with its
+    """Each run of the band (plan_tracks.runs: tracks joined through turnbacks, crossover insides left out) with its
     blocks from `names` ({"blocks": {strand: [block, ...]}}) in order from its start; a block that runs on through a
     turnback (Brick-Plane) counted once. A strand drawn between two crossover halves with blocks of their own (main
     and upper, whose half labels differ, 119A and 119B, so le_names keeps it in the run) is in no block: the run goes
     from one half's OS block straight into the other's."""
     out = []
-    for start, chain, end in ln.runs(band, ln.crossover_strands(band)):
+    for start, chain, end in plan_tracks.runs(band, ln.crossover_strands(band)):
         seq: list[str] = []
         for sid, rev in chain:
             bl = names["blocks"].get(sid, [])
@@ -291,7 +289,7 @@ def home_masts(drawn: Drawn, rules: HomeRules, running: set[str]) -> list[mr.Hom
     rule = mr.MastInputs(cp_of, corner_blocks or {}, running, spurs, split, no_train, rails_of(drawn))
     home = mr.masts(bands, found, rule, joined=joined, levels=levels)
     for m in home:
-        if m["heads"] == 1 and mast_routes.facing_on_route(bands[m["band"]][1], m["node"], m["leg"], cp_of):
+        if m["heads"] == 1 and mast_routes.facing_on_route(bands[m["band"]][1], m["node"], m["leg"], cp_of, mr.LONG_CM):
             m["heads"] = 2
         m["kind"] = f"{'two' if m['heads'] == 2 else 'one'}-{'searchlight' if m['running'] else 'low'}"
     return home
@@ -377,7 +375,7 @@ def intermediates(
     cp_of: Mapping[str, str],
     running: set[str],
 ) -> list[Intermediate]:
-    """Step 2 (module text): a pair at each boundary of two long blocks (over mast_routes.LONG_CM) inside a run that
+    """Step 2 (module text): a pair at each boundary of two long blocks (over mast_rule.LONG_CM) inside a run that
     takes intermediates (_signalled_run), named by assign_numbers. MapError on a band of runs with no level."""
     bands, levels = drawn.bands, drawn.levels
     layer, cm = blocks
@@ -401,7 +399,7 @@ def intermediates(
             body = [b for b in run.blocks if b not in (os_.get(run.start[0]), os_.get(run.end[0]))]
             _needs_lengths(run.blocks, cm)
             for a, b in zip(body, body[1:]):
-                if cm[a] > mast_routes.LONG_CM and cm[b] > mast_routes.LONG_CM:
+                if cm[a] > mr.LONG_CM and cm[b] > mr.LONG_CM:
                     pending += _boundary_pair(run, sw, a, b, at)
     return assign_numbers(pending)
 
@@ -468,7 +466,7 @@ def virtual_masts(
             raise MapError(f"buffer stop {e[1]} on {bands[bi][0]!r}: {exc}") from exc
         # ordered by switch, direction, then the plan order of the track to the buffer stop, by the switch leg it
         # leaves (end_order of its end_leg: Track 209 Spur 1 from 209B before Spur 2 from 209C)
-        order = (int(sw), letter, end_order(plan_tracks.end_leg(bands, joined, bi, (n, p))))
+        order = (int(sw), letter, plan_tracks.end_order(plan_tracks.end_leg(bands, joined, bi, (n, p))))
         placed.append(
             (
                 order,

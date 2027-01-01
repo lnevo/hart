@@ -78,7 +78,7 @@ from hartlib.core import paths  # noqa: E402
 
 if TYPE_CHECKING:
     from hartlib.layout import devices
-    from plan_bands import Bands
+    from schematic.plan_tracks import Bands
 
 
 def anyplan() -> ModuleType:

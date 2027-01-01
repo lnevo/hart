@@ -16,9 +16,9 @@ import le_common as lc
 import le_names as ln
 import publish_draft as pd
 from hartlib.layout import device_ids, layer_files, track_names
-from plan_bands import Band, Bands
-from plan_tracks import Leg
-from strand_records import Beyond, Joined, Ref, LowerLevelMapError
+from schematic import plan_tracks
+from schematic.plan_tracks import Band, Bands, Joined, Leg
+from strand_records import Beyond, Ref, LowerLevelMapError
 
 SHEET = "lower"  # the lower level's section of the layer files (plan_overrides.json, signals.json)
 TRACK_RE = re.compile(r"Track (\S+?(?: #\d+)?)(?: (\d+)/(\d+))?")  # a track by its piece (piece_refs), k-th of n blocks
@@ -67,7 +67,7 @@ def band_refs(bands: Bands, joined: Joined, bi: int) -> dict[str, Ref]:
             raise LowerLevelMapError(f"{bands[bi][0]}: connector {end[0]} is joined to no other band")
         bj, m = joined[(bi, end[0])]
         other = bands[bj][1]
-        for start, _chain, stop in ln.runs(other):
+        for start, _chain, stop in plan_tracks.runs(other):
             far = stop if start[0] == m else start if stop[0] == m else None
             if far is not None:
                 if other["nodes"][far[0]].get("sub") == "link":
@@ -120,7 +120,7 @@ def piece_refs(band: Band, beyond: Beyond | None = None) -> dict[str, Ref]:
     run has several pieces. Stops when two runs share ends, which could not be told apart."""
     out: dict[str, Ref] = {}
     seen: dict[str, str] = {}
-    for start, chain, stop in ln.runs(band, ln.crossover_strands(band)):
+    for start, chain, stop in plan_tracks.runs(band, ln.crossover_strands(band)):
         a, b = end_key(band, start, beyond), end_key(band, stop, beyond)
         flip = track_names.end_order(b) < track_names.end_order(a)
         run = f"{b}-{a}" if flip else f"{a}-{b}"
@@ -163,7 +163,7 @@ def _switch_halves(band: Band) -> dict[str, tuple[str, str]]:
     """{switch node: (its label, the end its leg A runs to when it is a crossover half, else "")}."""
     halves = crossover_halves(band)
     leg_a: dict[tuple[str, str], str] = {}
-    for start, _chain, stop in ln.runs(band, ln.crossover_strands(band)):
+    for start, _chain, stop in plan_tracks.runs(band, ln.crossover_strands(band)):
         leg_a[tuple(start)], leg_a[tuple(stop)] = end_key(band, stop), end_key(band, start)
     out: dict[str, tuple[str, str]] = {}
     for n, d in sorted(band["nodes"].items()):

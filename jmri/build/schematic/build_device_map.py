@@ -155,8 +155,10 @@ import device_map_as_built_masts  # noqa: E402  the lower level's mast and head 
 import mast_plan  # noqa: E402  the one mast process for every level
 import plan_bands  # noqa: E402  band_level
 from map_error import MapError  # noqa: E402
-from plan_bands import Bands, band_levels, read_helix_tracks  # noqa: E402,F401  callers read them from this module too
-from plan_tracks import Track  # noqa: E402  a named track
+from plan_bands import band_levels, read_helix_tracks  # noqa: E402,F401  callers read them from this module too
+from schematic import plan_tracks  # noqa: E402
+from schematic.core import SchematicError  # noqa: E402
+from schematic.plan_tracks import Track  # noqa: E402
 from strand_records import LowerLevelMapError  # noqa: E402
 from hartlib.layout import (  # noqa: E402,F401  facts, the master
     block_numbering,
@@ -418,13 +420,13 @@ class Started(NamedTuple):
 
 
 def _start(drawing: Drawing, inputs: MapInputs, given: Supplied) -> Started:
-    bands, joined, runs, _corners = drawing
+    bands, joined, _runs, _corners = drawing
     helix = helix_tracks() if given.helix is None else given.helix
     places = read_places() if given.places is None else given.places
     by_level = labels_by_level(bands)
     cp_keys = overrides_keys(inputs.cps, by_level)
     switches, cp_of, loc = _switch_facts(inputs.cps, inputs.local, by_level)
-    found = named_tracks(bands, joined, runs, inputs.overrides, TrackNaming(helix))
+    found = named_tracks(bands, joined, inputs.overrides, TrackNaming(helix))
     check_helix_ends(bands, joined, found, helix)
     planned = plan_masts(drawing, found, cp_of)
     if planned.lay.inside:  # the main and upper drawing gives each strand one block: a piece there is a part
@@ -640,7 +642,7 @@ def solve() -> Drawing:
 
     _sheet, le_mod, _core = bl.plugin()
     bands, opts = bl.schematic()
-    return Drawing(bands, le_mod.partners(bands), bl.runs, dx_corners(bands, le_mod, opts))
+    return Drawing(bands, le_mod.partners(bands), plan_tracks.runs, dx_corners(bands, le_mod, opts))
 
 
 # ---------------------------------------------------------------- the run
@@ -726,7 +728,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1 if os.environ.get("SCHEMATIC_REQUIRED") == "1" else 0
     try:
         want = wanted(drawing, inputs, args.check)
-    except (MapError, LowerLevelMapError, FactsError, layer_files.LayerFileError) as exc:
+    except (MapError, SchematicError, LowerLevelMapError, FactsError, layer_files.LayerFileError) as exc:
         return _stopped(exc)
     stale = [p for p, text in want.texts.items() if not p.exists() or p.read_text(encoding="utf-8") != text]
     return _report_stale(stale, want.held) if args.check else _write(want, stale)

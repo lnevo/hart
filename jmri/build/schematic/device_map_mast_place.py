@@ -9,15 +9,14 @@ import block_override_rows
 import le_names as ln
 import mast_plan
 import plan_bands
-import plan_tracks
+from schematic import plan_tracks
 import publish_draft as pd
 from device_map_inputs import LOWER_LEVEL_SHEET
 from device_map_mast_records import BlockNames, RuleError, Seqs, SolvedSheet, LowerLevelLayer, LowerLevelMast
-from hartlib.layout import layer_files, level_masts
+from hartlib.layout import layer_files, level_masts, railroad
 from mast_plan import Intermediate, MastPlan
 from mast_rule import HomeMast
-from plan_bands import Band
-from plan_tracks import Leg
+from schematic.plan_tracks import Band, Leg
 
 VIRTUAL_KIND = "one-low"
 
@@ -56,9 +55,9 @@ def plan_edge(band: Band, sids: Iterable[str], stored: Mapping[str, str]) -> tup
 
 
 def run_strands(band: Band) -> dict[Leg, list[str]]:
-    """{(node, port): [strand ids]} of the run that leaves each switch leg (le_names.runs, crossover insides left out)."""
+    """{(node, port): [strand ids]} of the run that leaves each switch leg (plan_tracks.runs, crossover insides left out)."""
     out: dict[Leg, list[str]] = {}
-    for start, chain, end in ln.runs(band, ln.crossover_strands(band)):
+    for start, chain, end in plan_tracks.runs(band, ln.crossover_strands(band)):
         sids = [sid for sid, _rev in chain]
         out[(start[0], start[1])] = out[(end[0], end[1])] = sids
     return out
@@ -115,7 +114,7 @@ def home_entry(layer: LowerLevelLayer, m: HomeMast, seqs: Seqs, chains: Mapping[
         heads=m["heads"],
         dir=m["dir"],
         toward=m["switch"],
-        run=f"{m['switch']};{plan_tracks.base(far_label) if far_label else ''}",
+        run=f"{m['switch']};{railroad.switch_number(far_label) if far_label else ''}",
         names=names_,
         edge_cm=round(track_cm, 1),
         cm_from_toward=round(back, 1),
@@ -217,11 +216,11 @@ def plan(
     (`no_train`, railroad.no_train_pairs). RuleError when the layer's band is not the lower level band `sheet` holds."""
     import device_map_schematic as dms
 
-    bands, joined, runs = sheet
+    bands, joined, _runs = sheet
     band = layer.band
     inside = {sid: [layer.parts.get(b, b) for b in held] for sid, held in layer.names["blocks"].items()}
     names = {"os": layer.names["os"], "blocks": inside}
-    found = plan_tracks.tracks(bands, runs, joined, {1: "H"}, levels=levels())
+    found = plan_tracks.tracks(bands, joined, {1: "H"}, levels=levels())
     plan_tracks.track_names(found)
     bi = [i for i, (title, _b, _o) in enumerate(bands) if plan_bands.band_level(title, levels())]
     if len(bi) != 1 or set(bands[bi[0]][1]["strands"]) != set(band["strands"]):

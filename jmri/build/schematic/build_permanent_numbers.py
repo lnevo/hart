@@ -46,6 +46,7 @@ from hartlib.layout.permanent_numbers import device_of
 from hartlib.layout.relabel_places import relabel_map
 from hartlib.layout.track_names import run_of
 from map_error import MapError
+from schematic.core import SchematicError
 from mast_rule import TAU
 from plan_switches import Reach, Switch, Switches
 
@@ -402,7 +403,7 @@ def main(argv: list[str] | None = None) -> int:
             stale += write_stale(texts, args.check)
             if args.check and stale:
                 return 1
-    except (HartlibError, lc.BuildError, main_route.RouteError, MapError) as exc:
+    except (HartlibError, lc.BuildError, main_route.RouteError, MapError, SchematicError) as exc:
         print(f"build_permanent_numbers.py: {exc}", file=sys.stderr)
         return 2
     if not stale:

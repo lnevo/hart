@@ -33,7 +33,7 @@ import publish_draft as pd  # noqa: E402  DATA, and the hartlib path
 from block_override_rows import resolve_track  # noqa: E402
 from hartlib.layout.hand_lists import key_problem  # noqa: E402
 from map_error import MapError  # noqa: E402
-from plan_tracks import Track  # noqa: E402
+from schematic.plan_tracks import Track  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import hand_lists, layer_files, railroad, track_names  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402

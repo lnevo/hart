@@ -91,8 +91,8 @@ import publish_draft as pd  # noqa: E402  DATA and the plugin cache
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import drawing_keys, railroad  # noqa: E402
 from hartlib.core import paths  # noqa: E402
-from plan_bands import Band  # noqa: E402  the plugin's solved band shapes
-from plan_tracks import Leg  # noqa: E402
+from schematic import plan_tracks  # noqa: E402
+from schematic.plan_tracks import Band, Leg  # noqa: E402
 from as_built_records import Idents, Row, LowerLevelNames, TrackRuns  # noqa: E402  the records
 from strand_records import Ref, LowerLevelMapError  # noqa: E402
 from as_built_mast_rows import (  # noqa: E402,F401  masts.csv's lower level rows; re-exported: callers read them here
@@ -200,11 +200,11 @@ def closed_legs() -> dict[str, str]:
 
 
 def run_blocks(band: Band, names: LowerLevelNames) -> list[tuple[Leg, list[str], Leg]]:
-    """[(start (node, port), [block, ...], end (node, port))]: each run of the band (le_names.runs: tracks joined
+    """[(start (node, port), [block, ...], end (node, port))]: each run of the band (plan_tracks.runs: tracks joined
     through turnbacks, crossover insides left out) with its blocks from `names` in order from its start; a block
     that runs on through a turnback (Brick-Plane) counted once."""
     out: list[tuple[Leg, list[str], Leg]] = []
-    for start, chain, end in ln.runs(band, ln.crossover_strands(band)):
+    for start, chain, end in plan_tracks.runs(band, ln.crossover_strands(band)):
         seq: list[str] = []
         for sid, rev in chain:
             bl = names["blocks"][sid]

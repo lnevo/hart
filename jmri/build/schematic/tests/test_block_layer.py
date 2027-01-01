@@ -59,7 +59,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         cls.runs = staticmethod(runs)
         over = bdm.layer_files.read("plan_overrides", bdm.LOWER_LEVEL_SHEET, bdm.OVERRIDES.parent)
         cls.levels = bdm.band_levels(over)
-        cls.found = bdm.named_tracks(cls.bands, cls.joined, cls.runs, over)
+        cls.found = bdm.named_tracks(cls.bands, cls.joined, over)
         cls.split = BL.split_edges(cls.found, cls.levels, bdm.block_overrides())
         cls.committed = filled_text(BL.overrides_path())
 
@@ -85,7 +85,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
     def main_upper(self, text: str | None = None) -> BL.Layer:
         """The main and upper layer (build_device_map.main_upper_layer) with block_overrides.csv's text `text`
         (default: the committed file)."""
-        found = bdm.named_tracks(self.bands, self.joined, self.runs)
+        found = bdm.named_tracks(self.bands, self.joined)
         rr = bdm.railroad.Railroad(bdm.sources(), upto="inputs")
         switches = bdm.railroad.join_main_upper(rr.level_control_points, rr.local_switches, bdm.SWITCHES.name)
         cp_of = {s: sw.cp for s, sw in switches.items() if sw.cp}
@@ -336,7 +336,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         for sid, name in names.items():
             owner[("1", device_ids.block_id([device_ids.strand_key(refs[sid][0])]))] = name
         over = bdm.layer_files.read("plan_overrides", bdm.LOWER_LEVEL_SHEET, bdm.OVERRIDES.parent)
-        return self.bands, bdm.named_tracks(self.bands, self.joined, self.runs, over, bdm.TrackNaming(owner=owner))
+        return self.bands, bdm.named_tracks(self.bands, self.joined, over, bdm.TrackNaming(owner=owner))
 
     def test_a_track_is_named_by_its_id_not_by_the_drawing(self):
         """The drawn strand names are not read: a strand renamed on the drawing keeps the store's name, and a rename
@@ -348,7 +348,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         for s in bands[bi][1]["strands"].values():
             s["name"] = "Drawn"
         over = bdm.layer_files.read("plan_overrides", bdm.LOWER_LEVEL_SHEET, bdm.OVERRIDES.parent)
-        names = {t["name"] for t in bdm.named_tracks(bands, self.joined, self.runs, over)}
+        names = {t["name"] for t in bdm.named_tracks(bands, self.joined, over)}
         self.assertEqual(names, {t["name"] for t in self.found})
         self.assertIn("Track S-1", names)
         _bands, found = self.renamed({"e22": "S-9"})
@@ -380,7 +380,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
     def test_a_track_cut_by_the_level_split_is_one_block_by_the_ordinary_rule(self):
         """A helix track arrives as two pieces, the lower level's and main or upper's, cut at the level split; both
         carry its one plan name, so the ordinary rule names them one block, "Track <plan name>"."""
-        found = bdm.named_tracks(self.bands, self.joined, self.runs)
+        found = bdm.named_tracks(self.bands, self.joined)
         by_name = {}
         for t in self.found + found:
             if any(k == "helix" for k, _v in t["ends"]):
