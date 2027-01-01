@@ -90,6 +90,21 @@ class LandRefusals(LandCase):
         self.assertEqual(len(self.merged()), 1)
         self.assertIn('["pr", "ready", "5"]', self.calls.read_text())
 
+    def test_a_head_older_than_the_branch_is_waited_out(self) -> None:
+        tip = self.elsewhere("refs/heads/agent/claude/t", "a.txt", "pushed\n")
+        failed = [GREEN[0] | {"conclusion": "FAILURE"}]
+        self.pr(isDraft=True, statusCheckRollup=failed)
+        with contextlib.redirect_stdout(io.StringIO()), unittest.mock.patch.object(MERGE, "HEAD_WAIT", -1):
+            self.fails(self.land, 5, text=f"its branch is at {tip[:12]}: nothing armed")
+        caught_up = lambda _: self.pr(headRefOid=tip, isDraft=True, statusCheckRollup=GREEN)  # noqa: E731
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            unittest.mock.patch.object(MERGE.time, "sleep", side_effect=caught_up) as slept,
+        ):
+            self.assertEqual(self.land(self.main, 5), 0)
+        slept.assert_called_once()
+        self.assertEqual([c[-1] for c in self.merged()], [tip])
+
     def test_a_pending_rerun_is_the_newest_check(self) -> None:
         old = GREEN[0] | {"startedAt": "2026-12-30T10:00:00Z", "completedAt": "2026-12-30T10:10:00Z"}
         for zero in ("0001-01-01T00:00:00Z", "", None):
