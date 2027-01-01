@@ -36,6 +36,7 @@ from hartlib.layout import layer_files, levels, permanent_numbers, plan_file
 from hartlib.layout.relabel_places import PX_PER_CM, nodes_at
 
 ROOT = hartlib.root.REPO_ROOT
+PANELS = ["make", "panels"]
 LEVEL_CUT_CM = "-5"  # the two levels part here
 HEIGHTS = {"lower": ("-100", LEVEL_CUT_CM), "main_upper": (LEVEL_CUT_CM, "100")}
 
@@ -223,6 +224,22 @@ def run(cmd: Sequence[str], env: Mapping[str, str]) -> tuple[int, list[str]]:
     return proc.returncode, step
 
 
+def rebuild(numbers: Sequence[str], env: Mapping[str, str]) -> tuple[int, str, list[str]]:
+    """Runs the `numbers` command if there is one, then make panels; (the exit code, where it stopped, its lines)."""
+    if numbers:
+        code, lines = run(numbers, env)
+        if code:
+            return code, "build_permanent_numbers.py", lines
+    code, lines = run(PANELS, env)
+    if code and lines[:1] == ["== plan-lengths"]:
+        # why: the lengths are found on the blocks that make panels has just written
+        code, lines = run(["python3", "jmri/build/schematic/plan_lengths.py"], env)
+        if code:
+            return code, "plan_lengths.py", lines
+        code, lines = run(PANELS, env)
+    return code, lines[0].removeprefix("== ") if lines else "make panels", lines
+
+
 def changed_folders() -> list[str]:
     status = subprocess.run(
         ["git", "status", "--porcelain", "-z", "--no-renames"], cwd=ROOT, check=True, capture_output=True, text=True
@@ -251,27 +268,24 @@ def swap(plan: Path, version: str) -> int:
         moved += carried.values()
         hand += left
     env = os.environ | {"ANYRAIL_PLAN": str(plan)}
-    code = 0
+    numbers: list[str] = []
     if moved:
         pieces = {r["number"]: r for r in csv.DictReader(at_base(permanent_numbers.PIECES, base).splitlines())}
         same = same_answers(moved, pieces, plan_switches.read(plan)[1])
         numbers = ["python3", "jmri/build/schematic/build_permanent_numbers.py", *same]
-        code, step = run(numbers, env)
-        if code:
-            hand.append(f"add the owner's answers to this command, then run this one again: {shlex.join(numbers)}")
-    if not code:
-        code, step = run(["make", "panels"], env)
+    code, stop, lines = rebuild(numbers, env)
     owner = []
     if code == 0:
         for script in ("jmri/build/anyrail/levels_svg.py", "jmri/layouts/hart/scripts/export_track_lengths.py"):
             code = code or subprocess.run([sys.executable, script], cwd=ROOT, env=env).returncode
     else:
-        name = step[0].removeprefix("== ") if step else "make panels"
-        owner = [line for line in step if "--retire N" in line]
-        if name.startswith("approved-"):
-            owner.append(f"approve the panel or desks that {name} names above")
+        owner = [line for line in lines if "--retire N" in line]
+        if owner and numbers:
+            hand.append(f"add the owner's answers to this command and run it: {shlex.join(numbers)}")
+        if stop.startswith("approved-"):
+            owner.append(f"approve the panel or desks that {stop} names above")
         if not owner:
-            hand.append(f"make panels stopped at {name}; its message is above")
+            hand.append(f"stopped at {stop}; its message is above")
     was, now = (len(json.loads(t)) for t in (at_base(plan_source.PARTS, base), plan_source.PARTS.read_text()))
     hand.append(f"ADR-046: add the amendment for plan {version} ({now} parts; the last plan has {was})")
     show("Changed files, by folder:", changed_folders())
