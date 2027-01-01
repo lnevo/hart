@@ -232,7 +232,7 @@ def problems(wiring_rows: list[dict[str, str]], tables_root: ET.Element) -> list
 
 
 def mast_class(system_name: str) -> str:
-    """The class a mast of this system name is written with (tables_build)."""
+    """The class a mast of this system name is written with (the plugin's jmri_xml)."""
     if system_name.startswith("IF$vsm:"):
         return jmri_xml.VIRTUAL_MAST_CLASS
     return jmri_xml.MAST_CLASS
