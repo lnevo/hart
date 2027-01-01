@@ -128,9 +128,11 @@ The stations were **Glenn, Woodville, Bower Hill, Kirwan, Bridgeville, Mayview, 
     https://historicpittsburgh.org/islandora/object/pitt:US-QQS-mss959/viewer
 14. Industry Today / PTT company history (founded 1929 by W.E. Kerr and Samuel Horelick; Canonsburg 1946; Cooper closure November 1994; Rahangdale 1996). U.S. EPA, Pennsylvania Transformer Technology, Canonsburg (DPC then Pennsylvania Transformer 1947; Cooper 1985; PTT 1996; site history gives McGraw-Edison as 1963).  
     https://web.archive.org/web/20241113173635/https://www.epa.gov/hwcorrectiveactioncleanups/hazardous-waste-cleanup-pennsylvania-transformer-technology-formerly
-15. *New York Times*, 12 Mar 1979 (Blount / WS-B tender for Washington Steel). UPI, 30 Mar 1992 (Lukens). Smithsonian / Bethlehem acquisition of Lukens; 1999 sheet-and-strip closure.  
+15. “WS-B Is Seeking Washington Steel,” *New York Times*, 12 Mar 1979, p. D4 (Blount / WS-B tender for Washington Steel). UPI, 30 Mar 1992 (Lukens). Smithsonian / Bethlehem acquisition of Lukens; *Baltimore Sun*, 8 Jan 1999 (sheet-and-strip closure).  
+    https://www.nytimes.com/1979/03/12/archives/wsb-is-seeking-washington-steel.html  
     https://www.upi.com/Archives/1992/03/30/Lukens-to-buy-Washington-Steel/2309701931600/  
-    https://sova.si.edu/record/nmah.ac.1443
+    https://sova.si.edu/record/nmah.ac.1443  
+    https://www.baltimoresun.com/1999/01/08/beth-steel-to-close-2-stainless-operations-both-were-lukens-plants-540-stand-to-lose-jobs-metals/
 16. *Observer-Reporter* (Hazel-Atlas 1907 on the Canton Township site; Brockway later; closed 1980s).  
     https://www.observer-reporter.com/news/2019/jun/07/redevelopment-work-to-begin-soon-at-former-brockway-glass-in-canton/
 17. Peter’s Model Railroading, Chartiers Branch stops (Kirwan industries; stations).  
@@ -145,9 +147,10 @@ The stations were **Glenn, Woodville, Bower Hill, Kirwan, Bridgeville, Mayview, 
 21. ScrapMonster company profile, McKees Rocks Forgings (Standard Forged Products); McConway & Torley history (1986 lease; Trinity 1989; Arcosa 2018).  
     https://www.scrapmonster.com/company/mckees-rocks-forgings-inc/97002  
     https://mcconway.com/our-history/
-22. Wikipedia, McGraw-Edison (formed 2 Jan 1957); Wikipedia, Washington Steel Corporation (founded 1945, citing a 1995 company book); *Leagle*, 1979 Blount / Washington Steel decision.  
+22. Wikipedia, McGraw-Edison (formed 2 Jan 1957); Wikipedia, Washington Steel Corporation (founded 1945, citing a 1995 company book); U.S. Court of Appeals, 602 F.2d 594, 1979 Blount / Washington Steel decision.  
     https://en.wikipedia.org/wiki/McGraw-Edison  
-    https://en.wikipedia.org/wiki/Washington_Steel_Corporation
+    https://en.wikipedia.org/wiki/Washington_Steel_Corporation  
+    https://law.justia.com/cases/federal/appellate-courts/F2/602/594/252429/
 23. Mid-Continent Railway Museum, Pressed Steel Car (incorporated 13 Jan 1899, New Jersey); *Leagle*, 16 F. Supp. 329 (1936).  
     https://museum.midcontinent.org/rollingstock/builders/pressedsteel1.htm
 24. Bridgeville Area Historical Society, “The J. B. Higbee Glass Company” (tableware through 1918); U.S. EPA, GE Lighting Bridgeville Glass (GE purchased 1919).  
