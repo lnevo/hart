@@ -2260,8 +2260,9 @@
       ]
     },
     "Eighty Four Mining (Eighty Four, PA)": {
-      "about": "This company ran Mine 84, an underground coal mine in Washington County that opened in the 1930s. Both power plants and steel mills could use its coal.",
+      "about": "This company ran Mine 84, an underground coal mine in Washington County that opened in the 1930s. Consol Energy was its last owner. Both power plants and steel mills could use its coal.",
       "today": "The mine stopped work in 2009",
+      "logo": "consol_energy",
       "bills": [
         {
           "way": "ships",
@@ -2352,6 +2353,7 @@
     "Frank Bryan (Pittsburgh, PA)": {
       "about": "A family concrete company, founded in 1883. Its mixer trucks load at a big old plant on Pittsburgh's South Side.",
       "today": "Still in business",
+      "logo": "frank_bryan",
       "bills": [
         {
           "way": "receives",
@@ -2510,6 +2512,7 @@
       "about": "Hanson digs limestone at the Springfield Pike quarry near Connellsville and crushes it for roads and building.",
       "today": "Now part of Heidelberg Materials",
       "url": "https://www.heidelbergmaterials.us/",
+      "logo": "hanson_aggregates",
       "bills": [
         {
           "way": "ships",
@@ -2637,6 +2640,7 @@
       "about": "Simplot turns Idaho potatoes into frozen fries. It sent them east from Caldwell in its own refrigerator cars.",
       "today": "Still in business",
       "url": "https://www.simplot.com/",
+      "logo": "j_r_simplot",
       "bills": [
         {
           "way": "ships",
@@ -2984,6 +2988,7 @@
     "Monteverde's (Crafton, PA)": {
       "about": "The Monteverde family has sold fresh produce around Pittsburgh for more than 135 years. Its restaurants, schools and hospitals also buy meat, seafood and dairy.",
       "today": "Now part of FreshEdge",
+      "logo": "monteverdes",
       "bills": [
         {
           "way": "receives",
@@ -3109,6 +3114,7 @@
     },
     "Pittsburgh Forgings (Coraopolis, PA)": {
       "about": "Pittsburgh Forgings opened its plant in Coraopolis, across the back channel from Neville Island, in 1919. It also owned Greenville Steel Car, a freight car builder.",
+      "logo": "pittsburgh_forgings",
       "bills": [
         {
           "way": "receives",
@@ -3202,6 +3208,7 @@
       "about": "A chemical company whose Deer Park plant was the largest in the world for methyl methacrylate, the liquid that clear acrylic plastic is made from.",
       "today": "Now part of Dow",
       "url": "https://www.dow.com/",
+      "logo": "rohm_and_haas",
       "bills": [
         {
           "way": "ships",
