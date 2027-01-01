@@ -1019,9 +1019,10 @@ function gaps() {
 const state = {
   panelMode: "both",
   panelSortCold: false,
-  range: BT.DEFAULT_RANGE,
+  range: "7d",
   waits: false
 };
+BT.setRange(state.range);
 /* "Include waiting" is remembered in this browser; off unless it was ticked. */
 const WAITS_KEY = "hart-build-waits";
 try { state.waits = localStorage.getItem(WAITS_KEY) === "1"; } catch (e) { /* storage blocked */ }
@@ -1408,11 +1409,11 @@ function factoryTime(view, last) {
     (gone.length ? `<small class="trace-partial">${gone[0]} not counted: ${why}</small>` : "");
 }
 function headlineTimes(view) {
-  const last = pickedPeriod().last;
+  const { last, current } = pickedPeriod();
   if (!state.waits) return factoryTime(view, last);
   const live = mergedToLive(view.from, view.to, last).map(h => `<small>${esc(h.name)}: ${h.n ? `typical ${mss(h.median)}, fastest ${mss(h.best)} · ${h.n} ${h.n === 1 ? "update" : "updates"}` : "no runs recorded"}</small>`).join("");
   return factoryTime(view, last) +
-    `<small class="trace-gap">Merged to live (${last ? (last === 1 ? "the newest update of each" : "the newest " + last + " updates of each") : "updates since " + esc(dayLabel(view.from))})</small>${live}`;
+    `<small class="trace-gap">Merged to live (${last ? (last === 1 ? "the newest update of each" : "the newest " + last + " updates of each") : current ? "updates, " + esc(BT.RANGE_WORDS[state.range]) : "updates since " + esc(dayLabel(view.from))})</small>${live}`;
 }
 
 function renderTrace() {
@@ -1456,9 +1457,8 @@ function renderTrace() {
   const partial = view.missing.length ? `No time shown, ${per.last ? "no runs recorded" : "fewer than " + BT.MIN_N + " runs"}: ${esc(view.missing.join(", "))}` : "";
   const fewNote = view.fewCold ? `<small class="trace-partial">${esc(view.fewCold)}</small>` : "";
   const gaps_ = (partial ? `<small class="trace-partial">${partial}</small>` : "") + fewNote;
-  /* The cards at the top already give these two times for the time span. */
-  const side = (per.current ? "" : (told ? `<small>Whole change</small><b>${mss(told.secs)}</b><small class="trace-whole">${toldNow ? "now " + mss(toldNow.secs) : ""}</small>` : "") + headlineTimes(view)) + gaps_;
-  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${why}</p></div>${side ? `<div class="trace-total">${side}</div>` : ""}</div>${per.current ? "" : `<p class="trace-vs">${per.past ? pastNote(per.past) + " " : ""}${FACTORY_IS}</p>`}`;
+  const side = (told ? `<small>Whole change</small><b>${mss(told.secs)}</b><small class="trace-whole">${toldNow ? "now " + mss(toldNow.secs) : ""}</small>` : "") + headlineTimes(view) + gaps_;
+  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${why}</p></div>${side ? `<div class="trace-total">${side}</div>` : ""}</div><p class="trace-vs">${per.past ? pastNote(per.past) + " " : ""}${FACTORY_IS}</p>`;
   const longest = timed.filter(r => r.step !== "wait").sort((p, q) => len(q) - len(p))[0];
   if (!state.waits && WAIT_STOPS.includes(traceState.station)) traceState.station = null;
   traceState.shown = traceState.station || (longest ? longest.step : "checks");
