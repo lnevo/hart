@@ -21,7 +21,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import le_common  # noqa: E402  bare: a switch label as the plan prints it
-import mast_plan  # noqa: E402  virtual_system_names
+import virtual_mast_names  # noqa: E402
 from device_map_nodes import NoBoardRoom  # noqa: E402
 from device_map_plant import add  # noqa: E402
 from device_map_rows import Device, Wired  # noqa: E402
@@ -37,8 +37,8 @@ from device_map_records import (  # noqa: E402
 from hartlib.layout import device_ids, devices, level_devices, level_masts  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from map_error import MapError  # noqa: E402
-from mast_plan import Intermediate, MastPlan, VirtualMast  # noqa: E402
-from mast_rule import HomeMast  # noqa: E402
+from schematic.mast_plan import Intermediate, MastPlan, VirtualMast  # noqa: E402
+from schematic.mast_rule import HomeMast  # noqa: E402
 
 HEAD_NOT_WIRED = "head planned, no board room on the draft plant: placed when the wiring plan is reworked"
 TWELVE_NOTE = "on the node's 12V board, with dropping resistors (mast_nodes.csv)"
@@ -133,7 +133,7 @@ class NamedMast(TypedDict):
 def virtual_memory(virtual: Iterable[NamedMast], old: Mapping[str, OldVirtual]) -> dict[int, dict[str, str]]:
     """{level: {user name: system name}} of the virtual masts' old system names (`old`: master_virtual_names,
     by ID), each under its mast's name now (`virtual`: the planned virtual masts, each with its `id` and final
-    `name`), an old ID the rule no longer places under its old name (mast_plan.virtual_system_names asks for it in
+    `name`), an old ID the rule no longer places under its old name (virtual_mast_names asks for it in
     retired_virtual_masts.csv). MapError when that old name is now another mast's."""
     now = {m["id"]: level_masts.user_name(m["name"]) for m in virtual}
     out: dict[int, dict[str, str]] = {}
@@ -240,7 +240,7 @@ def name_masts(
     old_virtual = virtual_memory(virtual, known.old_virtual)
     vnames: dict[str, str] = {}
     for lv in map(int, LEVELS):
-        vnames |= mast_plan.virtual_system_names(
+        vnames |= virtual_mast_names.virtual_system_names(
             [m["name"] for m in virtual if m["level"] == lv], lv, old_virtual.get(lv, {})
         )
     return vnames

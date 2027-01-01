@@ -27,7 +27,7 @@ from device_map_schematic import builder  # noqa: E402
 from hartlib.layout import block_numbering, railroad  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout.device_rows import DeviceRow  # noqa: E402
-from mast_plan import Bands  # noqa: E402  the plugin's solved bands
+from schematic.plan_tracks import Bands  # noqa: E402
 from map_error import MapError  # noqa: E402
 
 natural = railroad.natural

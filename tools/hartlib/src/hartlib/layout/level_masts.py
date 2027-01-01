@@ -29,7 +29,7 @@ internal head reaches MQTT or the field.
 
 A virtual mast (a hidden VirtualSignalMast, IF$vsm:basic:one-low($<n>)) stands where a visible
 mast's route reaches a buffer stop, as the destination of that route; it has no heads. It is named Bumper and the
-track it ends (Bumper W-1: bumper_name; user_name and mast_key turn mast_plan's keys into user names and back). Its ordinal is fixed once given
+track it ends (Bumper W-1: bumper_name; user_name and mast_key turn the mast rules' keys into user names and back). Its ordinal is fixed once given
 and comes from its level's own thousand: lower $1001 up, main $2001 up and upper $3001 up, so no level's new mast
 can take another's number and a main or upper one is known by its name alone (is_level_virtual).
 """
@@ -172,7 +172,7 @@ def with_prefix(key: str, prefix: str) -> str:
 
 
 def user_name(key: str) -> str:
-    """A mast's user name from its key as mast_plan names masts (no "Mast "): "2L" -> Mast 2L, Bumper W-1 stays
+    """A mast's user name from its key as the mast rules name masts (no "Mast "): "2L" -> Mast 2L, Bumper W-1 stays
     (with_prefix). ValueError on an empty key."""
     return with_prefix(key, "Mast ")
 

@@ -21,7 +21,7 @@ HandListError naming the file and line (every read of layout data goes through h
   jmri/layouts/hart/scripts/layout_facts.py and jmri/build/schematic/check_layout_facts.py.
   mast_cells.csv gives masts by permanent number.
 - retired_virtual_masts.csv (schematic/): read_retired_masts, {mast: system name} with each row checked, so a dropped
-  mast's ordinal stays taken. jmri/build/schematic/mast_plan.py (read_retired) reads it here.
+  mast's ordinal stays taken. jmri/build/schematic/virtual_mast_names.py (read_retired) reads it here.
 - sheets.csv (schematic/): read_sheet_rows, the rows with their lines; jmri/build/schematic/build_station_sets.py
   (read_sheets) checks them against the stations.
 - panel_items.json (schematic/): read_panel_items, the parsed file; jmri/build/schematic/panel_items.py (load) checks its

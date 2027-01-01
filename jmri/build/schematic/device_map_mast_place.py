@@ -7,16 +7,17 @@ from collections.abc import Iterable, Mapping
 
 import block_override_rows
 import le_names as ln
-import mast_plan
+import mast_inputs
 import plan_bands
-from schematic import plan_tracks
 import publish_draft as pd
 from device_map_inputs import LOWER_LEVEL_SHEET
 from device_map_mast_records import BlockNames, RuleError, Seqs, SolvedSheet, LowerLevelLayer, LowerLevelMast
 from hartlib.layout import layer_files, level_masts, railroad
-from mast_plan import Intermediate, MastPlan
-from mast_rule import HomeMast
+from schematic import mast_plan, plan_tracks
+from schematic.block_layer import BandBlocks, Layer
 from schematic.block_overrides import split_edges
+from schematic.mast_plan import Intermediate, MastPlan
+from schematic.mast_rule import HomeMast, Rules
 from schematic.plan_tracks import Band, Leg
 
 VIRTUAL_KIND = "one-low"
@@ -32,7 +33,7 @@ def levels() -> dict[str, int]:
 _LEVELS: dict[str, int] = {}
 
 
-def with_lengths(runs: list[mast_plan.Run], cm: Mapping[str, float]) -> list[mast_plan.Run]:
+def with_lengths(runs: list[mast_plan.BlockRun], cm: Mapping[str, float]) -> list[mast_plan.BlockRun]:
     """`runs` (mast_plan.run_blocks) when `cm` gives every block on them a length; RuleError naming the blocks it does
     not (a block with no plan length has no place to put a mast)."""
     missing = sorted({b for _start, seq, _end in runs for b in seq} - set(cm))
@@ -220,7 +221,7 @@ def plan(
     bands, joined = sheet
     band = layer.band
     inside = {sid: [layer.parts.get(b, b) for b in held] for sid, held in layer.names["blocks"].items()}
-    names = {"os": layer.names["os"], "blocks": inside}
+    blocks = BandBlocks(os=layer.names["os"], blocks=inside)
     found = plan_tracks.tracks(bands, joined, {1: "H"}, levels=levels())
     plan_tracks.track_names(found)
     bi = [i for i, (title, _b, _o) in enumerate(bands) if plan_bands.band_level(title, levels())]
@@ -229,11 +230,15 @@ def plan(
             f"the solved sheet has {len(bi)} lower level band(s), or its lower level band is not the device map's"
         )
     return mast_plan.plan(
-        mast_plan.Drawn(bands, joined, found, levels()),
-        mast_plan.HomeRules(
+        mast_inputs.drawn(bands, joined, found, levels()),
+        Rules(
             locks,
-            split=set(split_edges(found, levels(), block_override_rows.read_overrides(dms.block_overrides())).values()),
+            mast_inputs.LONG_CM,
+            split=frozenset(
+                split_edges(found, levels(), block_override_rows.read_overrides(dms.block_overrides())).values()
+            ),
             no_train=no_train,
         ),
-        mast_plan.Blocks({bi[0]: names}, layer.cm),
+        Layer(bands={bi[0]: blocks}, cm=dict(layer.cm)),
+        mast_inputs.NAMING,
     )

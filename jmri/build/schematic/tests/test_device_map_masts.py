@@ -24,9 +24,9 @@ import device_map_as_built_masts as dabm  # noqa: E402
 import device_map_level_masts as dmlm  # noqa: E402
 import device_map_mast_place as dmp  # noqa: E402
 import device_map_mast_records as dmr  # noqa: E402
-import mast_plan  # noqa: E402
 from device_map_records import OldVirtual  # noqa: E402
 from hartlib.layout import devices, level_masts, railroad  # noqa: E402
+from schematic import mast_plan  # noqa: E402
 
 
 def sw(label):
@@ -125,7 +125,7 @@ class Interlockings(unittest.TestCase):
 
 
 def home(name, node, leg, **more):
-    """A home mast as mast_rule.masts gives it."""
+    """A home mast as mast_rule.home_masts gives it."""
     m = dict(
         name=name,
         node=node,
@@ -144,7 +144,7 @@ def home(name, node, leg, **more):
 
 
 class Generate(unittest.TestCase):
-    """generate() with the plan readers stubbed: what it makes of the home masts mast_rule.masts gives it."""
+    """generate() with the plan readers stubbed: what it makes of the home masts mast_rule.home_masts gives it."""
 
     BAND = {
         "nodes": {"N1": sw("1"), "N3": sw("3"), "N5": sw("5"), "END": dict(kind="bumper", label="")},

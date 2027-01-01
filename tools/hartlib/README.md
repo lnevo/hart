@@ -229,7 +229,7 @@ path, names)`: `main_lines.csv`, each stop's block IDs named from the name store
 `read_uss_plants(data)`: the parked USS CTC board (`mast_cells.csv`, `uss_board_cells.csv`, `uss_board_plants.csv`);
 `layout_facts.py` re-exports them as `load_mast_cells` and the others. Step 13 added three: `read_retired_masts(path)`:
 `retired_virtual_masts.csv`, `{mast: system name}` of the dropped virtual masts, each ordinal once
-(`mast_plan.read_retired` wraps it, a `MapError`); `read_sheet_rows(path)`: `sheets.csv` (`sheet_id`, `level`, `sheet`, stations by `station_id`) as `(line, row)` pairs
+(`virtual_mast_names.read_retired` wraps it, a `MapError`); `read_sheet_rows(path)`: `sheets.csv` (`sheet_id`, `level`, `sheet`, stations by `station_id`) as `(line, row)` pairs
 (`railroad_facts.read_rows`, a `FactsError` on a missing column; `build_station_sets.read_sheets` checks the cells);
 `read_panel_items(path)`: `panel_items.json` parsed (`panel_items.load` checks the items, an `ItemsError`).
 `read_panel_lamps(path)`: `panel_lamps.csv`, one `PanelLamp` per status lamp keyed by system name, each value checked

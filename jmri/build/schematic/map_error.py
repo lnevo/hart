@@ -1,5 +1,5 @@
-"""MapError, the one error of the schematic's band, block-override and mast rules (plan_bands, block_override_rows,
-mast_rule) and of the device map builders over them, which raise it or a subclass."""
+"""MapError, the one error of the schematic's band, block-override and direction files (plan_bands, block_override_rows,
+plan_directions) and of the device map builders over them, which raise it or a subclass."""
 
 from __future__ import annotations
 

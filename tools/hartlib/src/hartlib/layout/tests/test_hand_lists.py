@@ -270,22 +270,22 @@ class UssBoard(Temp):
 
 
 class RetiredMasts(Temp):
-    """read_retired_masts (step 13): the committed file reads, a bad row stops, and mast_plan.read_retired wraps it."""
+    """read_retired_masts (step 13): the committed file reads, a bad row stops, and virtual_mast_names.read_retired wraps it."""
 
     def test_the_committed_file(self):
         retired = hand_lists.read_retired_masts()
         self.assertTrue(retired)
         self.assertTrue(all(m.startswith("Mast ") for m in retired))
-        import mast_plan
+        import virtual_mast_names
         from map_error import MapError
 
-        self.assertEqual(mast_plan.read_retired(), retired)
-        self.assertEqual(mast_plan.RETIRED, hand_lists.RETIRED_MASTS)
+        self.assertEqual(virtual_mast_names.read_retired(), retired)
+        self.assertEqual(virtual_mast_names.RETIRED, hand_lists.RETIRED_MASTS)
         path = self.copy(hand_lists.RETIRED_MASTS, lambda t: t.replace("system_name", "sysname", 1))
         with self.assertRaisesRegex(hand_lists.HandListError, f"{hand_lists.RETIRED_MASTS.name}: columns"):
             hand_lists.read_retired_masts(path)
         with self.assertRaisesRegex(MapError, f"{hand_lists.RETIRED_MASTS.name}: columns"):
-            mast_plan.read_retired(path)
+            virtual_mast_names.read_retired(path)
 
     def test_an_ordinal_given_twice_stops_naming_the_line(self):
         first = next(iter(hand_lists.read_retired_masts().items()))
