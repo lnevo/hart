@@ -1,6 +1,6 @@
 # From a track plan to JMRI and CATS
 
-Status: active (2026-12-31): stage 1 is done: the track, route and block rules are in the plugin. In stage 2 the signal rules are there too and follow the agreed standard, and the plugin proposes the main line and the interlockings; trying CSX-1998 is next.
+Status: active (2026-12-31): stage 1 is done: the track, route and block rules are in the plugin. In stage 2 the signal rules are there too and follow the agreed standard, and the plugin proposes the main line and the interlockings. CSX-1998 has been tried on a copy of HART's panel; the tables are next.
 
 Goal: Someone with an AnyRail plan can build working JMRI tables, a Layout Editor panel and a CATS panel with the public plugin, as HART does. Today the plugin draws the panels, but its Layout Editor file holds no blocks, turnouts, sensors or masts, because the code that makes them is only in HART.
 
@@ -63,13 +63,58 @@ The owner agreed this standard on 2026-12-31. HART's rules today are in [ADR-024
 3. An exit dwarf on a spur outside an interlocking has no source, so it is an override. HART has none.
 4. New: the plugin reports a home signal on the main with no signal governing the approach to it, except when leaving a yard or station ([236.310](https://www.law.cornell.edu/cfr/text/49/236.310)). It names none on HART.
 
-**What the signals show** is a separate choice and moves no mast. The plugin offers three of JMRI's stock systems: `basic` (the default), CSX-1998 (eastern speed signaling) and BNSF-1996 (western route signaling). HART stays on `basic`. Stage 2 tries CSX-1998 on a copy of HART's panel. JMRI's AAR-1946 is left out because its two-head mast cannot show a diverging route up to a Stop.
+**What the signals show** is a separate choice and moves no mast. The plugin offers three of JMRI's stock systems: `basic` (the default), CSX-1998 (eastern speed signaling) and BNSF-1996 (western route signaling). HART stays on `basic`. CSX-1998 was tried on a copy of HART's panel (below). JMRI's AAR-1946 is left out because its two-head mast cannot show a diverging route up to a Stop.
 
-**Open, for stage 2:**
+**Open:** the walk that gives a mast its second head (`facing_on_route`) ignores `no_train`: it stops at any track longer than a train, so a track with that cell could cost a mast its second head. HART has no such row.
 
-- A source for odd and even milepost numbers by direction. JMRI's help supports only numbering by milepost.
-- The walk that gives a mast its second head (`facing_on_route`) ignores `no_train`: it stops at any track longer than a train, so a track with that cell could cost a mast its second head. HART has no such row.
-- Whether Signal Mast Logic holds opposing trains apart from siding to siding, as absolute permissive block does.
+**CSX-1998 on a copy of HART's panel** (2027-01-01). Stock JMRI 5.16 loaded HART's tables with every connection made internal, in a container with no network. HART's 81 signal pairs all worked in both, and discovery added none. Each pair was lined, and its signal read for every aspect the next signal can show.
+
+| HART's mast | On `basic` | On CSX-1998 | Match |
+|-------------|------------|-------------|-------|
+| One head, high | `one-searchlight` | `CLS-3-hi` | Good: the same three aspects |
+| One head, dwarf, and the hidden masts | `one-low` | `CLS-3-lo` | Fair: Slow Clear, Slow Approach and Stop. It also shows yellow when the next signal shows a clear diverging route |
+| Two heads, high | `two-searchlight` | `CLS-3-3-hi` | Poor, see below. `CLS-3-3-3-hi`, with three heads, is good |
+| Two heads, dwarf | `two-low` | `CLS-3-3-lo` | Poor: a straight route up to a Stop shows Medium Approach, a diverging aspect. No dwarf has three heads |
+
+What a two-head high mast shows, with JMRI's default speeds:
+
+| Route | Next signal | `basic` | CSX-1998, two heads | CSX-1998, three heads, thrown speed Medium |
+|-------|-------------|---------|---------------------|--------------------------------------------|
+| Straight | Clear | Clear | Clear | Clear |
+| Straight | Stop | Approach | Approach | Approach |
+| Diverging | Clear | Diverging Clear | Medium Clear | Medium Clear |
+| Diverging | Stop | Diverging Approach | Medium Approach | Medium Approach |
+| Diverging | Approach | Diverging Clear | **Advance Approach** | Medium Advance Approach |
+| Diverging | Medium Clear (on `basic`, Diverging Clear) | Diverging Clear | **Approach Medium** | Medium Approach Medium |
+
+- **A diverging route up to a Stop can be shown** on both two-head masts. The high one shows Medium Approach, red over yellow. The dwarf shows Slow Approach, yellow over red, or Medium Approach if the thrown speed is Medium.
+- **The fault is in the bold cells.** Advance Approach and Approach Medium are straight-route aspects at Normal speed, shown over a thrown switch. JMRI's file for the two-head mast gives one choice after those next aspects, and Signal Mast Logic checks neither route nor speed when there is one choice. 19 of the 39 diverging routes from HART's two-head masts can show one; on `basic` none can. No speed setting mends it.
+- **Three heads on the high masts** mend it for every high mast when the thrown speed is Medium. One route from a dwarf is left (Mast 126LB to 122L). With JMRI's default, Restricted, four routes from high masts are wrong too.
+- **What must be set:** the default thrown speed of turnouts to Medium. Closed turnouts and blocks stay at Normal. Limited gives Limited Clear, after which the three-head file has no diverging choice either.
+
+**Recommendation:** HART stays on `basic`. Offer CSX-1998 in the plugin only with three heads on a high mast where a route can diverge, with the thrown speed set to Medium, and say that its two-head dwarf can show a wrong route. JMRI's files for BNSF-1996 (`SL-2A`, `SL-2L`) give a diverging choice after every aspect on two heads, so it is the better second system to offer; that was read from the files and not run.
+
+For stage 3, the mapping belongs in the plugin as data: for each signal system, the appearance and number of heads for each of the five mast kinds (one or two heads, high or dwarf, and hidden), and the default thrown speed. The mast rules do not change.
+
+**Odd and even milepost numbers.** Railroads do number signals by direction, but not the same way, so there is no source for one rule:
+
+- Even for eastward, odd for westward, as HART does: [Union Pacific, Special Instructions No. 19, 1970](https://utahrails.net/UP-ETT/UP-ETT-1970_OREGON-DIV_&_SPOKANE-INTERNATIONAL-SPECIAL-RULES_19_Don-Strack.pdf), with numbers in miles and tenths. This was read only as a search result; the site did not serve the file.
+- The reverse, odd for northbound and eastbound: [Wabash Railway signal department, in Railway Signaling, 1943](https://jonroma.net/media/signaling/railway-signaling/1943/Track%20Circuit%20Numbers.pdf).
+
+So which direction is even should be the owner's setting in the plugin, with even for eastward as the default.
+
+**Opposing trains.** Signal Mast Logic does not hold them apart from siding to siding. It looks at the turnouts and blocks between a signal and the next one, and at that next signal's aspect. It knows no direction of traffic (`DefaultSignalMastLogic.java`, `checkStateDetails`, JMRI 5.16). In the trial:
+
+- With Helix Inner empty, Masts 124R and 36RB both showed Clear into it, from its two ends. Once a train was in it, both showed Stop.
+- With an intermediate pair it fails. Switches 37 and 39 were thrown and a train stood on K-1, moving toward K-2. Mast 36RB still showed a diverging approach into K-2, toward that train.
+
+What would hold them apart:
+
+- **Sections and Dispatcher.** "Generate Sections" in the Signal Mast Logic table's Tools menu makes one section for each pair, and "Add Direction Sensors to SML" makes each signal wait for its section to be allocated in its direction. JMRI's [Sections help](https://www.jmri.org/help/en/html/tools/Sections.shtml) describes the sensors. Transits and Dispatcher do the allocating.
+- **JMRI's CTC tool.** Its [traffic locking](https://www.jmri.org/help/en/package/jmri/jmrit/ctc/CTC.shtml) rules can be generated from the Signal Mast Logic.
+- **Not enough:** requiring the opposing signal to be at Stop, in the logic's Signal Masts tab. The first signal goes to Stop behind its own train, and that frees the other.
+
+These were read in JMRI's source and help and not run. HART needs none of them for its placement, so this is a limit for the plugin to state.
 
 **What the plan gives and what the owner gives.** The rules read the main line, the interlockings and the longest train. HART lists its main lines in `main_lines.csv` and its interlockings in `interlockings.csv`. The plugin proposes both (`schematic propose`, plugin #123) and the owner corrects them in the plan overrides, which always win:
 
@@ -163,6 +208,6 @@ Stage 2, by the standard above, in this order:
 1. Done: `mast_rule.py`, `mast_plan.py` and `direction_breaks.py` moved with HART's masts unchanged. An independent review follows, since this is signal logic.
 2. Done (#3866 and #3867, plugin #121 and #122): the four changes of the standard, with one override for HART, and a track cut between two bands read whole.
 3. Done (#3868, plugin #123): the main line and the interlockings are proposed from the plan and compared with HART's lists (above).
-4. Try CSX-1998 on a copy of HART's panel, and answer the open points.
+4. Done: CSX-1998 tried on a copy of HART's panel, and the questions on milepost numbers and opposing trains answered (above). One open point is left, on `no_train`.
 
 For the worker: HART's facts reach the mast rules as `mast_rule.Rules` and `mast_plan.Naming`. `LOOP_HALF` is in `schematic.block_layer`, `TAU` in `schematic.core`, and `layer(posts=...)` takes the masts that decide a short link's block. Commit the plugin pin before running the tests: some refuse to run while the submodule is off its pin.
