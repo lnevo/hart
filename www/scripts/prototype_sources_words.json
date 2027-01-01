@@ -414,9 +414,15 @@
       "group": "web-archives-reference",
       "description": "How rail lines and factories started and who owned them over the years."
     },
+    "nvlpubs.nist.gov": {
+      "name": "National Institute of Standards and Technology",
+      "group": "government-courts",
+      "description": "A 1952 report on Green Bag cement."
+    },
     "law.justia.com": {
       "name": "Justia court cases",
-      "group": "government-courts"
+      "group": "government-courts",
+      "description": "Court cases on Pressed Steel Car and Washington Steel."
     },
     "explorepahistory.com": {
       "name": "ExplorePAHistory",
@@ -466,6 +472,15 @@
       "name": "Surface Transportation Board",
       "group": "government-courts",
       "description": "The Pittsburgh & Ohio Valley Railway’s yearly reports from the 1970s."
+    },
+    "baltimoresun.com": {
+      "name": "Baltimore Sun",
+      "group": "newspapers-journals"
+    },
+    "archive.org": {
+      "name": "Internet Archive",
+      "group": "web-archives-reference",
+      "description": "Yearbook pages on the Neville Island cement plant."
     }
   },
   "links": {
@@ -1706,6 +1721,30 @@
     },
     "https://museum.midcontinent.org/rollingstock/builders/pressedsteel2.htm": {
       "title": "Pressed Steel Car from U.S. Industries in 1954 to U.S. Steel in 1956"
+    },
+    "https://nvlpubs.nist.gov/nistpubs/Legacy/RPT/nbsreport1817.pdf": {
+      "title": "How Green Bag used slag from blast furnaces to make cement",
+      "note": "National Bureau of Standards Report 1817, 30 June 1952"
+    },
+    "https://archive.org/details/mineralindustryo00thom_0": {
+      "title": "Green Bag’s three kilns and wet process on Neville Island in 1960",
+      "note": "U.S. Bureau of Mines, “The mineral industry of Pennsylvania in 1960”"
+    },
+    "https://archive.org/details/mineralindustryo00kerr_0": {
+      "title": "Slag in the Neville Island cement in 1964",
+      "note": "U.S. Bureau of Mines, “The mineral industry of Pennsylvania in 1964”"
+    },
+    "https://archive.org/details/mineralindustryo00yelo_2": {
+      "title": "How limestone came by barge from West Virginia to the Neville Island cement plant",
+      "note": "U.S. Bureau of Mines, “The mineral industry of Pennsylvania in 1967”"
+    },
+    "https://www.baltimoresun.com/1999/01/08/beth-steel-to-close-2-stainless-operations-both-were-lukens-plants-540-stand-to-lose-jobs-metals/": {
+      "title": "Bethlehem Steel’s plan to close the Washington stainless plant",
+      "note": "Baltimore Sun, 8 January 1999"
+    },
+    "https://law.justia.com/cases/federal/appellate-courts/F2/602/594/252429/": {
+      "title": "Blount’s $40 a share offer for Washington Steel in a 1979 court case",
+      "note": "Washington Steel Corp. v. TW Corp., federal appeals court, 1979"
     }
   },
   "citations": {
@@ -1718,16 +1757,6 @@
     "New York Times, 6 July 1951 — PC&C rights offering to double Neville Island pig iron from 300,000 to 600,000 net tons a year. Scan.": {
       "title": "Pittsburgh Coke & Chemical’s plan to double pig iron production on Neville Island",
       "note": "The New York Times, 6 July 1951"
-    },
-    "National Bureau of Standards: Green Bag portland-pozzolan, pozzolan = blast-furnace slag.": {
-      "title": "How Green Bag used slag from blast furnaces to make cement",
-      "note": "National Bureau of Standards",
-      "group": "Neville Island plants"
-    },
-    "U.S. Bureau of Mines minerals yearbooks: slag portland at Neville Island; Morgantown limestone barged to the plant.": {
-      "title": "How limestone came by barge from Morgantown to the Neville Island cement plant",
-      "note": "U.S. Bureau of Mines, “Minerals Yearbook”",
-      "group": "Neville Island plants"
     },
     "HART, POHC line industries, McKees Rocks to Washington, for GE’s purchase date (1918 or 1919) and the later Universal Stainless history, with its own sources.": {
       "title": "The Bridgeville glass plant sale and the start of Universal Stainless",
