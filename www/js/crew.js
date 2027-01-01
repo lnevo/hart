@@ -644,8 +644,6 @@
   function wireCustomers(root) {
     const dlg = document.createElement("dialog");
     dlg.className = "customer-card";
-    dlg.setAttribute("aria-labelledby", "customer-name");
-    root.append(dlg);
     dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest("[data-close]")) dlg.close(); });
     const party = (b) => b.other.replace(/, [^()]*$/, ""); // an island industry without its track
     const show = (name, n) => {
@@ -674,6 +672,8 @@
     root.addEventListener("click", (e) => {
       const b = e.target.closest("[data-customer]");
       if (!b) return;
+      dlg.setAttribute("aria-labelledby", "customer-name");
+      root.append(dlg);
       show(b.dataset.customer, 0);
       dlg.showModal();
     });
