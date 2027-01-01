@@ -86,11 +86,7 @@
         <nav aria-label="Breadcrumb"><a href="index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="index.html#today">Today</a></nav>
         <h1>How agents work on HART</h1>
         <p class="lang-bar" hidden><span aria-hidden="true">🌐</span> <span class="lang-bar-text">Translated from English to Railroadese</span> · <button type="button" class="lang-bar-original" data-lang="en">Show original</button></p>
-        <div data-lang-zone="note"><p>
-          Claude agents do most of the work on the railroad’s files. An agent is an AI helper that does one job.
-          The owner decides safety, live changes to the railroad, new looks and the removal of data or features.
-          This page shows the setup on 1 January 2027.
-        </p></div>
+        <div data-lang-zone="note"><p>How AI helpers called agents work on the railroad’s files.</p></div>
       </div>
     </div>
     <div class="reader reference">
@@ -157,7 +153,7 @@
       <h2>The layout and the owner</h2>
       <p>One person or agent at a time holds the layout. The holder can run it and work on its computers, a Raspberry Pi and a Windows PC.</p>
       <p>Changes made live, such as car moves and panel edits, are copied back to the repository before a deploy to those computers. JMRI and CATS, which run the layout and dispatcher panels, are used as shipped.</p>
-      <p>Agents take hard questions to <code>advisor</code>. If the answer is uncertain, the owner gets the question with a recommended pick. Standing rulings are in <code>wiki/rulings.toml</code> and decisions in <code>wiki/decisions/</code>.</p>
+      <p>The owner decides safety, live changes to the railroad, new looks and the removal of data or features. Agents take hard questions to <code>advisor</code>. If the answer is uncertain, the owner gets the question with a recommended pick. Standing rulings are in <code>wiki/rulings.toml</code> and decisions in <code>wiki/decisions/</code>.</p>
       </section>
 
       <p class="ag-sources">Sources, as of 1 January 2027: <code>AGENTS.md</code>, <code>wiki/rulings.toml</code>, <code>.claude/agents</code>, <code>.claude/skills</code>, <code>.claude/hooks</code>, <code>.github/workflows/check.yml</code>, <code>.claude/skills/coordinate/merging.md</code>.</p>
@@ -176,10 +172,7 @@
     <a href="#land">Inspection and delivery</a>
     <a href="#owner">Layout token and owner</a>
   </template>
-  <template data-rr-zone="note"><p>
-        Claude agents do most of the work on the railroad’s files. Here an agent, an AI helper that does one job,
-        is called a crew. This page shows the setup on 1 January 2027.
-      </p></template>
+  <template data-rr-zone="note"><p>How AI helpers, called crews here, work on the railroad’s files.</p></template>
   <template data-rr-zone="job"><b>Ride along on one job</b><small>“Can you move that label?” One order, from crew call to the main line.</small></template>
   <template data-rr-zone="article">
 
@@ -218,7 +211,7 @@
       <h2>The layout token and the owner</h2>
       <p>One person or crew at a time holds the layout token. The holder can run the layout and work on its computers, a Raspberry Pi and a Windows PC.</p>
       <p>Changes made live, such as car moves and panel edits, come back to the repository before a delivery to those computers. JMRI and CATS, which run the layout and dispatcher panels, are used as shipped.</p>
-      <p>Crews take hard questions to <code>advisor</code>. If the answer is uncertain, the owner gets the question with a recommended pick. General orders are in <code>wiki/rulings.toml</code> and decisions in <code>wiki/decisions/</code>.</p>
+      <p>The owner decides safety, live changes to the railroad, new looks and the removal of data or features. Crews take hard questions to <code>advisor</code>. If the answer is uncertain, the owner gets the question with a recommended pick. General orders are in <code>wiki/rulings.toml</code> and decisions in <code>wiki/decisions/</code>.</p>
       </section>
 
       <p class="ag-sources">This is the Railroadese translation. The <a href="?lang=en" data-lang="en">English version</a> uses the technical names and lists its sources. Both show the setup on 1 January 2027.</p>
@@ -232,7 +225,7 @@
     <a href="#land">Checks and delivery</a>
     <a href="#owner">Layout and owner</a>
   </template>
-  <template data-tldr-zone="note"><p>The owner runs the railroad. Claude agents do most of the file work.</p></template>
+  <template data-tldr-zone="note"><p>How AI agents work on the railroad’s files.</p></template>
   <template data-tldr-zone="job"><b>Follow one job</b><small>One request, start to finish.</small></template>
   <template data-tldr-zone="article">
       <section class="ag-sec" id="leads" tabindex="-1">
