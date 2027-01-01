@@ -128,7 +128,7 @@ def fill(ln: Lane, group: Group, jobs: Jobs, now: datetime) -> bool:
     begun = [local(t) for t in [*(j["started"] for j in group.jobs), *(p.get("createdAt") for p in group.prs)] if t]
     ln.started = min(begun).isoformat(timespec="seconds") if begun else ""
     if job and job["blocked_on"]:
-        ln.status, ln.blocker = "blocked", job["blocked_on"].get("why") or job["blocked_on"]["kind"]
+        ln.status, ln.blocker = "blocked", job_record.blocked_why(job)
         ln.state = "waiting on you" if job["blocked_on"]["kind"] == "owner" else ""
     elif in_review or job:
         ln.status = "review" if in_review else "running"

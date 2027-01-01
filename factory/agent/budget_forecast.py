@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 import launch_log
+import session_spend
 from context_monitor import write_text_atomic
 
 # why: the $200 grant renews on the 21st with no rollover; $15 reserve until noon on the 20th, empty by 19:00 that day; fixed dates, moved by hand at each renewal; the balance reading is in the config file, not here
@@ -66,12 +67,18 @@ def cost(end: launch_log.End) -> float:
     return next((c for c in (end.cost, end.cap) if c is not None), UNKNOWN_CAP)
 
 
+def spent(launches: list[launch_log.Launch | launch_log.End], since: datetime, now: datetime) -> float:
+    """What the API key paid since then: the launcher's jobs, and the sessions billed to the key."""
+    jobs = sum(cost(e) for e in launches if isinstance(e, launch_log.End) and e.pool == "api" and e.at >= since)
+    sessions = session_spend.summarize(session_spend.sessions_path(), since, now)
+    return jobs + (sessions["api"] if sessions else 0.0)
+
+
 def daily(launches: list[launch_log.Launch | launch_log.End], now: datetime, reading: Reading) -> Daily:
     # why: today's real spend (local calendar day) against the daily ceiling, the reserve held until RESERVE_UNTIL
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    api = [e for e in launches if isinstance(e, launch_log.End) and e.pool == "api"]
-    today = sum(cost(e) for e in api if e.at >= day_start)
-    left = reading.balance - sum(cost(e) for e in api if e.at >= reading.at)
+    today = spent(launches, day_start, now)
+    left = reading.balance - spent(launches, reading.at, now)
     # why: the reading already holds today's spend before it, so left + today is the balance at midnight
     at_midnight = left + today
     reserve = RESERVE if now < _at(RESERVE_UNTIL, now) else 0.0

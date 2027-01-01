@@ -490,7 +490,6 @@ Added on 2026-12-26, a wish of the owner: the Windows Engineer's context is miss
 - Age out rows of `retired_paths.csv` at 60 days, after `check_retired_paths.py` accepts an empty list (today it fails on one).
 - Prune unread `reconcile-land-*.log` and `orient-agent-*.log` files.
 - Prune the per-PR files in `~/.cache/hart/land` after 30 days (4,627 files, none pruned). From the review of #3246: hold a lock with the writers in `factory/ship_merge.py` from the age check to the delete, so a retry's fresh file is never deleted; pin the folder so a swapped link cannot redirect the delete; skip a file that has already gone instead of stopping.
-- Close [housekeeping-rest](housekeeping-rest.md).
 
 ### W5a
 

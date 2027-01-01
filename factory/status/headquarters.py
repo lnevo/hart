@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import math
 import os
 import re
 import stat
@@ -15,6 +14,8 @@ from xml.etree import ElementTree  # nosec B405
 from zoneinfo import ZoneInfo
 
 import api_spend as api_spend_rows
+import budget_forecast
+import launch_log
 import model_pools
 import session_spend
 
@@ -318,7 +319,7 @@ def api_spend(path: Path, now: datetime) -> dict[str, Any] | None:
         summary = {**summary, "spent": round(float(summary["spent"]) + rec["api"], 2), "sessions": rec}
     reset = opened + timedelta(days=7)
     out = {**summary, "cap": API_CAP, "resets_at": int(reset.timestamp())}
-    out.update(api_left(path, now) or {})
+    out.update(api_left(now) or {})
     return out
 
 
@@ -330,32 +331,20 @@ def grant_open(now: datetime) -> datetime:
     return opened
 
 
-# why: the owner's console reading (balance, at) is the anchor; ledger spend since it is subtracted, so the figure is an estimate
-def api_left(ledger: Path, now: datetime) -> dict[str, Any] | None:
-    named = os.environ.get("HART_API_BALANCE")
-    try:
-        saved = tomllib.loads(
-            (Path(named) if named else Path.home() / ".config/hart/api-balance.toml").read_text("utf-8")
-        )
-        balance, at = saved["balance"], datetime.fromisoformat(str(saved["at"]))
-    except (OSError, ValueError, KeyError):
-        return None
-    if isinstance(balance, bool) or not isinstance(balance, (int, float)) or not math.isfinite(balance) or balance < 0:
-        return None
+# why: the launcher's own sum (budget_forecast), so the tile and the gate that lets a job start show one figure
+def api_left(now: datetime) -> dict[str, Any] | None:
     local = as_ny(now)
-    at = as_ny(at)
-    if at > local or at < grant_open(now):
+    try:
+        reading = budget_forecast.load_balance(budget_forecast.balance_path(), local)
+        launches, _ = launch_log.read(launch_log.log_path(), reading.at)
+    except (OSError, ValueError):
         return None
-    since = api_spend_rows.summarize(ledger, at, local)
-    rec = session_spend.summarize(session_spend.sessions_path(ledger), at, local)
-    if since is None and rec is None:
+    if not grant_open(now) <= reading.at <= local:
         return None
-    spent = float(since["spent"]) if since else 0.0
-    spent += rec["api"] if rec else 0.0  # why: plan-billed sessions are recorded for visibility, never subtracted
     return {
-        "left": round(max(balance - spent, 0.0), 2),
-        "read_at": int(at.timestamp()),
-        "reading": round(float(balance), 2),
+        "left": max(budget_forecast.daily(launches, local, reading).left, 0.0),
+        "read_at": int(reading.at.timestamp()),
+        "reading": round(reading.balance, 2),
         "estimate": True,
     }
 
