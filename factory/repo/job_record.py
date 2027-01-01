@@ -695,7 +695,7 @@ def here() -> tuple[str, str]:
 @quiet
 def block(why: str, kind: str) -> None:
     branch, name = here()
-    reason = {"why": " ".join(why.split()), "kind": kind} if why.strip() else {}
+    reason = {"why": " ".join(why.split()), "kind": kind, "at": now().isoformat()} if why.strip() else {}
     with locked():
         links = {link(branch), link(name)}
         hits = [j for j in read_all()[0] if j["state"] in OPEN and link(j["branch"]) in links]
@@ -704,6 +704,13 @@ def block(why: str, kind: str) -> None:
         # why: a job in review is the usual one to be blocked; beside a newer run of its lane, the newer run is meant
         job = min(hits, key=lambda j: bool(j["pr"])) if hits else fresh(job_id("", "", branch))
         save(filled(job, branch=branch) | {"blocked_on": reason})
+
+
+def blocked_why(job: Job) -> str:
+    """Why the job is blocked and when that was written: nothing checks the reason again."""
+    reason = job["blocked_on"]
+    why = str(reason.get("why") or reason.get("kind") or "")
+    return f"{why} (as of {local(reason['at']):%m-%d %H:%M})" if why and reason.get("at") else why
 
 
 def show() -> None:

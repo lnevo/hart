@@ -18,7 +18,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory")
-import capacity  # noqa: E402
+import capacity_report  # noqa: E402
 import ship_locks  # noqa: E402
 import worktree_list as WL  # noqa: E402
 
@@ -31,7 +31,7 @@ class Listing(unittest.TestCase):
             with mock.patch.object(WL, "git", return_value=said):
                 self.assertEqual([t.path for t in WL.worktrees("/r")], ["/r", "/r/.claude/worktrees/a"])
                 self.assertEqual(len(WL.worktrees("/r", held=True)), 3)
-            self.assertEqual(capacity.worktrees_live(lambda *a: (0, said)), 1)
+            self.assertEqual(capacity_report.worktrees_live(lambda *a: (0, said)), 1)
 
 
 class Locks(unittest.TestCase):

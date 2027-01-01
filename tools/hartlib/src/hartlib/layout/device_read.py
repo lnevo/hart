@@ -10,11 +10,12 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import NamedTuple
 
+from ..core.errors import FactsError
 from ..core.files import read_bytes
 from . import permanent_numbers, places
 from .device_merge import check_field, check_generated, merge
+from .device_rows import MasterRow
 from .device_schema import COLUMNS, MASTER_FILE, DevicesError, Files, check_rows, key_of, places_of, row_text
-from .railroad_facts import FactsError, MasterRow
 
 
 @lru_cache(maxsize=16)

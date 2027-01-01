@@ -12,6 +12,7 @@ from typing import NamedTuple
 from . import permanent_numbers
 from ..core.errors import FactsError
 from ..core.files import open_text
+from .device_files import ONE_FILE, master_path
 from .fact_rows import _int, _where, read_rows
 from .levels import ALL_LEVELS, LOWER, MAIN_UPPER, Level, parse_level
 
@@ -95,7 +96,7 @@ def switch_names(path: Path) -> Mapping[tuple[str, str], str]:
     from . import devices  # devices imports this module, so the import waits for the call
 
     data = Path(path).parent
-    for source in (devices.master_path(data), data / devices.ONE_FILE):
+    for source in (master_path(data), data / ONE_FILE):
         if source.is_file():
             return devices.user_names(source)
     return devices.user_names()  # a copy of switches.csv alone (a test's) names by this repo's master

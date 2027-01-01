@@ -44,7 +44,7 @@ from . import level_masts, levels
 from . import paths
 
 from . import layer_files, lcos_nodes, permanent_numbers
-from .railroad_facts import natural, read_rows
+from .fact_rows import natural, read_rows
 from ..core.errors import FactsError, HartlibError
 from ..core.files import open_text
 
