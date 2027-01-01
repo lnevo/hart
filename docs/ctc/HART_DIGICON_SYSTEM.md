@@ -264,7 +264,7 @@ Windows runs Win32-OpenSSH 10.4 (winget `Microsoft.OpenSSH.Preview`) on port 222
 | `archive/code/cats-scripts/wire_digicon.py` | Archived: built the hand-wired desks from `HART_Digicon.xml` before the CATS cut-over |
 | `cats/scripts/cats_turnout_io.py` | Turnout CSV → SWITCHPOINTS IO (used by `build_cats_panel.py`) |
 | `archive/code/cats-scripts/aar_aspect_bridge.py` | Archived with `wire_digicon.py`: Digicon R-codes ↔ Basic aspect names |
-| `jmri/layouts/hart/scripts/discover_sml.py` | PanelPro one-shot SML Discover (background; do not leave on Start Up) |
+| `external/model-railroad-skills/plugins/schematic-maps/jython/discover_sml.py` | PanelPro one-shot SML Discover (background; do not leave on Start Up) |
 | `jmri/layouts/hart/scripts/run_sml_discover.sh` | Launch PanelPro, Discover, store `tables.xml`, quit; then disable Digicon SML dests |
 | `jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py` | `--check`: Digicon SML dests are Enabled=no in `tables.xml` (`factory/check.sh`). The generator applies the rule and the deploy ships the committed bytes (R9c); `--panel` patches another tables file only |
 | `archive/code/cats-scripts/digicon_header.py` | Archived with `wire_digicon.py`: the publication title row (now `cats/data/generated_desk_header.xml`) |

@@ -29,7 +29,7 @@ FUTURE = re.compile(r"^\s*from\s+__future__\s+import\s+[^#\n]*\bprint_function\b
 
 # Run inside PanelPro by the automation launchers rather than installed by the deploy.
 LAUNCHED = [
-    "jmri/layouts/hart/scripts/discover_sml.py",
+    "external/model-railroad-skills/plugins/schematic-maps/jython/discover_sml.py",
 ]
 
 

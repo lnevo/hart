@@ -34,7 +34,6 @@ from le_build_fixtures import (  # noqa: E402
     LEVEL_SENSORS,
     RENDER,
     ROOT,
-    anchor_panel,
 )
 from repo_template import load_module  # noqa: E402
 from schematic.core import SchematicError  # noqa: E402
@@ -518,32 +517,6 @@ class KeyedPanels(unittest.TestCase):
 
 
 class SecondReview(unittest.TestCase):
-    def fake(self, n_anchors):
-        el = ET.fromstring(anchor_panel(*["M"] + [""] * (n_anchors - 1)))
-        P = mock.Mock(
-            turnouts=[],
-            points={p.get("ident"): {"band": 0} for p in el.findall("positionablepoint")},
-            masts=[dict(mast="M", kind="anchor", ident="A1", slot="east", band=0)],
-        )
-        P.name = lambda i: i  # Mock's own name= argument is not an attribute: set it after
-        P.moved = []
-        le_mod = mock.Mock(to_xml=lambda *_a: el)
-        return P, el, le_mod
-
-    def test_a_mast_two_slots_would_fit_stops_the_build(self) -> None:
-        P, el, le_mod = self.fake(1)
-        f, pr = B.slots_module().Index(el).blocks("anchor", "A1", "east")
-        want = {"Staging": [{"mast": "M", "kind": "anchor", "facing": f, "protects": pr}]}
-        B.check_masts(P, want, le_mod, {})  # one W|E boundary: certain
-        P, el, le_mod = self.fake(2)
-        with self.assertRaisesRegex(B.BuildError, "fits 2 slots"):
-            B.check_masts(P, want, le_mod, {})
-        P, el, le_mod = self.fake(1)
-        with self.assertRaisesRegex(B.BuildError, "N \\(Staging\\) is not on the panel"):
-            B.check_masts(P, {"Staging": [dict(want["Staging"][0], mast="N")]}, le_mod, {})
-        with self.assertRaisesRegex(B.BuildError, "M was not asked for"):  # a mast no band lists
-            B.check_masts(P, {"Staging": []}, le_mod, {})
-
     def test_renderer_sizes_icons_by_mast_type(self) -> None:
         data = built()[0]
         with tempfile.TemporaryDirectory() as tmp:

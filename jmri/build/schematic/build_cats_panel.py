@@ -24,8 +24,7 @@ Main and upper blocks are CTC on the CTC desk, as the lower level's are (CATS ho
 releases them, so a route set from the lower level up the helix stops at the first main or upper signal); the ABS twin
 turns them ABS with the rest. They take their names from the block rows of
 the main and upper rows of the device master (by the schematic tracks each holds). Their switches
-command and report the turnouts their device-master rows give (internal today, IT:HART:C3:<n>; cats_panel's
-split_system_name), closed on the drawn leg B, which is
+command and report the turnouts their device-master rows give (internal today, IT:HART:C3:<n>), closed on the drawn leg B, which is
 NORMAL; a double crossover too, its one turnout moving all four points, and a desk block per corner as in the
 Layout Editor, OS Switch <n>a to d on their corners' detectors, with the middle of its X a block of its own and no
 detector: the plugin's `corners` binding, which opens a row between its tracks), and their
@@ -97,7 +96,6 @@ from cats_panel_facts import (  # noqa: E402,F401
     template_by_type,
 )
 from cats_panel import (  # noqa: E402,F401
-    split_system_name,
     MAIN_UPPER_DISCIPLINE,
     block_bindings,
     dest,
