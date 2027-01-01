@@ -7,7 +7,7 @@ TT-23 timetable, the spot sheet, EQ-01 and the station map text. Two kinds of re
   hartops.map_revision (the schematic step of make panels, after a title block change) both call it. Its text is
   site_view(): the master less every `docx` object, with the spot
   sheet's industry names and anchors from ops/hart-ops/data/industries.csv, a job's `site_note` (a sentence only the
-  site prints) and the yardmaster and dispatcher rules appended to their summaries, each industry's history, traffic
+  site prints) and the yardmaster and dispatcher rules appended to their summaries, each industry's traffic
   and spots and each interchange yard's suppliers and customers from industry_facts (rulings 7 and 8 of 2026-11-28), each lineup row's route put before its action, and the schematic's revision and date
   from the title block, which the caller passes in (hartops.map_revision.fields). The masters come through
   hartops.operations only, which imports no hartops.map_revision, so hartops.map_revision can import this module.
@@ -127,7 +127,7 @@ def party_station(master: dict, name: str) -> str:
 
 
 def _site_industry(ind: dict) -> dict:
-    """A spot sheet industry of the site: the master's own fields, with its verified history, its traffic (the
+    """A spot sheet industry of the site: the master's own fields, with its traffic (the
     STS shipments, then the master's traffic_note) and, unless the master gives its tracks (trackHead), its spots."""
     iid = ind["industry_id"]
     out: dict = {}
@@ -136,7 +136,6 @@ def _site_industry(ind: dict) -> dict:
             continue
         if k == "served":
             out[k] = v
-            out["history"] = industry_facts.history(iid)
             out["traffic"] = traffic(ind)
             if "trackHead" not in ind:
                 out["spots"] = site_spots(iid)

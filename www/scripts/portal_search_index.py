@@ -265,11 +265,16 @@ def _glossary_records(dest_root: Path) -> list[dict]:
 
 def _industry_records(dest_root: Path) -> list[dict]:
     """One "industry" record per company: blurb and commodities (industries.json) merged with the
-    spot sheet's history, traffic and spots (crew.json). Links to the spot sheet, where the history,
+    spot sheet's story, traffic and spots (crew.json). Links to the spot sheet, where the story,
     traffic and every spot are; the Primer placard shows only the blurb and links there anyway."""
     cards = _read_json(dest_root / "data" / "industries.json").get("industries") or []
     sheet = _read_json(dest_root / "data" / "crew.json").get("spotsheet") or {}
-    sheets = {i["id"]: i for i in (sheet.get("industries") or []) if i.get("id")}
+    stories = _read_json(dest_root / "data" / "crew.json").get("customers") or {}
+    sheets = {
+        i["id"]: {**i, "history": [stories.get(i.get("name"), {}).get("about", "")]}
+        for i in (sheet.get("industries") or [])
+        if i.get("id")
+    }
     for o in sheet.get("offline") or []:
         if o.get("id"):
             sheets.setdefault(o["id"], o)

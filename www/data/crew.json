@@ -168,19 +168,6 @@
         "map": "east-end",
         "track": "S-1",
         "served": "NVL",
-        "history": [
-          "The Neville Island chemical works was operated by US Steel's USS Chemicals Division, which USX formed in 1966.",
-          "Continuous-cast acrylic sheet production began in 1970; chemical operations draw on the former USS Chemicals heritage dating to the 1960s.",
-          "The first customer shipment of continuous-cast acrylic sheet was in 1970.",
-          "Company-wide, Aristech sold acrylic sheet, but the sheet was cast at Florence, Kentucky, not on Neville Island. The acrylic division became Aristech Acrylics LLC in Oct 1997.",
-          "Founded 1986 as Aristech Chemical, spun off from U.S. Steel's USS Chemicals division with headquarters in Pittsburgh.",
-          "Aristech Chemical was incorporated on 14 Oct 1986 as a USX subsidiary and took over the USS Chemicals Division's assets on 4 Dec 1986.",
-          "The Neville Island plant made plasticizers for flexible vinyl (PVC). Aristech's acrylic sheet and polypropylene came from other plants.",
-          "Mitsubishi Corporation and Aristech management bought Aristech on 7 Mar 1990. Through 2000 the island plant made plasticizers, about 210 million lb a year in 1997, by batch process.",
-          "Sunoco bought Aristech Chemical Corp. from Mitsubishi in Nov 2000 for $695 million; Neville Island was one of five Aristech plants in the deal.",
-          "Sunoco sold its plasticizer business to BASF in 2003 and stopped making plasticizers at Neville Island by March 2007.",
-          "The facility was sold to Ashland in Dec 2007 and used as a terminal for BASF shipping."
-        ],
         "traffic": "Plastic pellets (HP) and process chemicals (TA) in; plastic resins (XM) out. NVL serves the plant.",
         "spots": [
           [
@@ -220,11 +207,6 @@
         "map": "east-end",
         "track": "S-2",
         "served": "NVL",
-        "history": [
-          "A Pittsburgh-based rail parts supplier dating from 1911.",
-          "In 1982 A. Stucki was at North McKees Rocks, beside J&M Shovel and Keystone Lumber, not on Neville Island.",
-          "All divisions operate under the A. Stucki Company name from 1 Jan 2025."
-        ],
         "traffic": "Steel (XM/FM/GA), general freight (XM), steel plate (FM) and steel billets (GA) in; general freight (XM/FM/GA) out. NVL serves the plant.",
         "spots": [
           [
@@ -257,13 +239,6 @@
         "map": "east-end",
         "track": "S-4",
         "served": "NVL",
-        "history": [
-          "Traces to 1942, when Pittsburgh Coke & Chemical developed coal-based activated carbon for U.S. military gas masks during World War II.",
-          "Calgon Corporation bought Pittsburgh Activated Carbon in 1965.",
-          "Merck bought Calgon Corporation in 1968 and its carbon division became Calgon Carbon.",
-          "A management buyout in 1985 created Calgon Carbon Corporation, which went public in 1987.",
-          "Kuraray acquired Calgon Carbon in March 2018."
-        ],
         "traffic": "Coal (HK/HT) and process chemicals (TA) in; activated carbon (HC) out. NVL serves the plant.",
         "spots": [
           [
@@ -303,7 +278,6 @@
         "map": "east-end",
         "track": "S-2",
         "served": "NVL",
-        "history": [],
         "traffic": "LPG (TA) in; empties out. NVL serves the plant.",
         "spots": [
           [
@@ -329,12 +303,6 @@
         "map": "east-end",
         "track": "S-3",
         "served": "NVL",
-        "history": [
-          "Kentucky's only Portland cement maker shipped from Kosmosdale from 1905; K-named boats towed cement and rock.",
-          "The Horner heirs sold the company in 1957; a new kiln line came in 1974.",
-          "A two-year strike hit the plant in 1982.",
-          "Eagle Materials bought Kosmos Cement in 2020."
-        ],
         "traffic": "Cement (HC) and aggregate (GA/HC) in; empties out. NVL serves the plant.",
         "spots": [
           [
@@ -367,10 +335,6 @@
         "map": "shenango",
         "track": "K-1 / K-2",
         "served": "CK1 (NVL may set out deliveries)",
-        "history": [
-          "In 1962 Shenango Furnace purchased PC&C. The coke-and-iron division became Shenango Inc. and kept making coke and coke by-products on the same site for decades after the PC&C name disappeared.",
-          "Shenango Furnace bought Pittsburgh Coke & Chemical in 1962 and kept making coke on the island until early 2016."
-        ],
         "traffic": "Coke (HM) and coal (HM) in; coke (HM) out. Coke loads leave from Shipping 1 and Shipping 2 (no numbered spots); CK1 lifts them for the South Yard scale. NVL may set out deliveries; no Shenango empty pickup on the NVL return.",
         "trackHead": [
           "Track",
@@ -1520,7 +1484,7 @@
   },
   "customers": {
     "A. Stucki Company": {
-      "about": "Swiss engineer Arnold Stucki started this Pittsburgh maker of railroad car parts in 1911. Its real shop was at McKees Rocks, not on the island.",
+      "about": "Freight cars rock, and at speed an empty one can sway hard enough to wear itself out. Stucki makes the parts that calm it down. Side bearings sit between the car and its wheels, and hydraulic stabilizers work much like the shock absorbers under your own car.\n\nIt's a Pittsburgh company, started by a Swiss engineer named Arnold Stucki, and it has been at this for more than a century. The real shop was nearby in McKees Rocks. Our railroad gives it a spot on the island.",
       "today": "Still in business",
       "url": "https://stucki.com/",
       "logo": "stucki",
@@ -1720,8 +1684,8 @@
       ]
     },
     "Aristech Chemical Corp.": {
-      "about": "U.S. Steel spun off its chemical division as Aristech in 1986. The Neville Island plant made plasticizers, which soften vinyl.",
-      "today": "Closed by 2007; the site became a shipping terminal",
+      "about": "Vinyl starts out stiff. This plant made plasticizers, the oily liquids that turn it soft enough for things like flooring, wire insulation and shower curtains. It could turn out about 210 million pounds of them a year.\n\nAristech was U.S. Steel's chemical business before it went out on its own, with its head office in Pittsburgh. Its other plants made different things. One in Kentucky cast acrylic sheet, the glossy plastic many bathtubs and spas are made from.",
+      "today": "Aristech is gone, and the site became a shipping terminal",
       "logo": "aristech",
       "bills": [
         {
@@ -1938,7 +1902,7 @@
       ]
     },
     "Calgon Carbon Corporation": {
-      "about": "The plant began by turning coal into activated carbon for gas masks in World War II. Activated carbon cleans water and air.",
+      "about": "Activated carbon is coal that has been baked until every grain is full of tiny holes. Run dirty water or air through it, and the holes trap the chemicals, tastes and smells. Calgon Carbon says it makes more of the granular kind than anyone else in the world.\n\nMuch of it goes to towns that use it to clean their drinking water. The business began with gas masks in World War II, and the company still makes carbon on Neville Island. If the name makes you think of bath soak, the two were once part of the same company.",
       "today": "Still on the island, owned by Kuraray",
       "url": "https://www.calgoncarbon.com/",
       "logo": "calgon",
@@ -2340,7 +2304,7 @@
       ]
     },
     "Ferrellgas": {
-      "about": "A.C. Ferrell started selling bottled gas in Atchison, Kansas, in 1939. The company grew into a national propane dealer.",
+      "about": "Propane is what heats the house when the gas main doesn't come down your road. Ferrellgas delivers it to homes, farms and businesses all over the country. If you've ever swapped an empty grill tank at the store for a Blue Rhino, that's Ferrellgas too.\n\nIt began as one family's bottled gas business in Atchison, Kansas, and is now one of the biggest propane sellers in the country. Propane rides the rails as a liquid under pressure, so it comes to the island in tank cars.",
       "today": "Still in business",
       "url": "https://www.ferrellgas.com/",
       "logo": "ferrellgas",
@@ -2747,7 +2711,7 @@
       ]
     },
     "Kosmos Cement Co.": {
-      "about": "Kosmos has made cement near Louisville, Kentucky, since 1905. A terminal in Pittsburgh stored it for local customers.",
+      "about": "Cement is the gray powder that holds concrete together, and Kosmos has made it beside the Ohio River near Louisville for more than a century. The company once had its own town around the plant, called Kosmosdale, with houses, churches, a school and a store. It had its own towboats too, and every one had a name that started with K.\n\nThe town is gone, but the plant still runs. Kosmos also kept a terminal in Pittsburgh, where cement could be stored close to the people building with it.",
       "today": "Still making cement, now part of Eagle Materials",
       "url": "https://www.kosmoscement.com/",
       "logo": "kosmos",
@@ -3358,8 +3322,8 @@
       ]
     },
     "Shenango Inc.": {
-      "about": "Shenango Furnace bought the island's coke ovens in 1962. Coke is baked coal, the fuel for blast furnaces.",
-      "today": "Closed in January 2016; the stacks came down in 2018",
+      "about": "You can't run a blast furnace on plain coal. It has to be baked first, in ovens as hot as 2,000 degrees, until only hard carbon is left. That's coke, and making it for the steel mills was Shenango's whole job.\n\nEveryone nearby knew the plant was there. People across the river complained for years about the smoke and the smell, and some of them met with the company every month to work on it. When the steel business slumped it closed, and 173 people lost their jobs.",
+      "today": "Closed in 2016, and the smokestacks came down two years later",
       "logo": "shenango",
       "bills": [
         {
