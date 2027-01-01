@@ -612,9 +612,19 @@
     const names = (title, items) => `<div><h4>${title}</h4><ul>${listItems(items, name)}</ul></div>`;
     const offsite = (c) => {
       const o = data.spotsheet.offline.find((y) => y.id === c.spot);
-      return `<div class="offsite" id="${esc(c.id)}"><h3>${chip(c)} <a href="${spotHref(c.spot)}">${esc(c.dest)}</a> <small>${esc(c.train)}</small></h3>` +
+      const yard = still
+        ? `<a href="${spotHref(c.spot)}">${esc(c.dest)}</a>`
+        : `<button type="button" class="customer" data-yard="${esc(c.spot)}">${esc(c.dest)}</button>`;
+      return `<div class="offsite" id="${esc(c.id)}"><h3>${chip(c)} ${yard} <small>${esc(c.train)}</small></h3>` +
         `<div class="offsite-lists">${names("Ship to the island", o.inbound)}${names("Receive from the island", o.outbound)}` +
         `${names("Passing through: from", o.through_in)}${names("Passing through: to", o.through_out)}</div></div>`;
+    };
+    // An interchange yard's card: what the real yard was, and the jobs that work it here.
+    const yardCard = (id) => {
+      const o = data.spotsheet.offline.find((y) => y.id === id);
+      return `<div class="customer-info"><h2 id="customer-name">${esc(o.name)}</h2><p class="customer-place">${esc(o.tag)}</p>` +
+        story({ about: o.story }) + `<h3>In a session</h3><ul class="yard-list">${listItems(o.jobs)}</ul>` +
+        `<p><a href="${spotHref(o.id)}">Spot sheet</a></p></div>`;
     };
     root.innerHTML =
       group("island", "Local industries") +
@@ -623,7 +633,7 @@
       join(data.colors.filter((c) => c.group === "interchange"), offsite) + "</section>" +
       actions(printButton() + ghostLink("crew/index.html", "Crew sheets"));
     wirePrint(root);
-    if (!still) wireCustomers(root);
+    if (!still) wireCustomers(root, yardCard);
   }
 
   // A customer's card: its waybill as the CC/WB form prints it, what it ships and receives, and the company.
@@ -641,10 +651,11 @@
       `<p class="wb-ship">${esc(b.code)}</p><p class="wb-form">Form HART-CCWB-001</p></div>`;
   }
 
-  function wireCustomers(root) {
+  function wireCustomers(root, yardCard) {
     const dlg = document.createElement("dialog");
     dlg.className = "customer-card";
     dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest("[data-close]")) dlg.close(); });
+    const close = `<button type="button" class="customer-close" data-close aria-label="Close">×</button>`;
     const party = (b) => b.other.replace(/, [^()]*$/, ""); // an island industry without its track
     const show = (name, n) => {
       const c = data.customers[name];
@@ -657,8 +668,7 @@
         const rows = c.bills.map((b, i) => (b.way === way && same(b) === i ? item(b, i) : "")).join("");
         return rows && `<h3>${title}</h3><ul class="bills">${rows}</ul>`;
       };
-      dlg.innerHTML = `<button type="button" class="customer-close" data-close aria-label="Close">×</button>` +
-        `<div class="customer-info"><h2 id="customer-name">${esc(short)}</h2>${place || local ? `<p class="customer-place">${esc(place || "Neville Island")}</p>` : ""}` +
+      dlg.innerHTML = `${close}<div class="customer-info"><h2 id="customer-name">${esc(short)}</h2>${place || local ? `<p class="customer-place">${esc(place || "Neville Island")}</p>` : ""}` +
         story(c) +
         list("ships", "Ships") + list("receives", "Receives") +
         (local ? `<p><a href="${spotHref(local.id)}">Where to spot its cars</a></p>` : "") + `</div>${waybill(name, c, c.bills[n])}`;
@@ -669,11 +679,13 @@
       }));
     };
     root.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-customer]");
+      const b = e.target.closest("[data-customer], [data-yard]");
       if (!b) return;
       dlg.setAttribute("aria-labelledby", "customer-name");
       root.append(dlg);
-      show(b.dataset.customer, 0);
+      dlg.classList.toggle("yard-card", Boolean(b.dataset.yard));
+      if (b.dataset.yard) dlg.innerHTML = close + yardCard(b.dataset.yard);
+      else show(b.dataset.customer, 0);
       dlg.showModal();
     });
   }

@@ -239,6 +239,8 @@
         "map": "shenango",
         "tag": "POHC interchange · McKees Rocks offline",
         "party_station": "McKees Rocks-PA",
+        "story": "Scully was the Pennsylvania Railroad's yard just west of Pittsburgh, near Crafton. Trains came in from the main line to the west and from the Chartiers Branch to the south, and their cars were sorted here. A 1923 study of the city's railroads listed Scully among the yards that did the most sorting, and one of the few the Pennsylvania still had room to make much bigger.\n\nConrail sold the branch in 1996, and a few years later it became the Pittsburgh & Ohio Central, a short line based in McKees Rocks. A railfan who followed it around 2000 saw two crews go out each morning. They traded cars with Norfolk Southern at Duff Junction and sorted them there or at Scully. Then one crew went up to Neville Island to switch the plants, the same work NVL does on our railroad.",
+        "story_source": "http://pghbridges.com/articles/railroads/RRhistory_pghplanreview2.htm http://towns-and-nature.blogspot.com/2021/10/mckees-rocks-pa-double-roundhouse.html https://en.wikipedia.org/wiki/Pittsburgh_Industrial_Railroad http://www.lundsten.dk/railfan_pa/poc/index.html",
         "about": [
           "POHC gateway. NVL takes its session-start block here. McKees Rocks-PA party tracks hold offline suppliers and customers.",
           "Connections beyond the offline tracks are typically POHC and NS."
@@ -256,6 +258,8 @@
         "map": "shenango",
         "tag": "CSX interchange · McKeesport offline",
         "party_station": "Mckeesport-PA",
+        "story": "Demmler was the Baltimore & Ohio's yard in McKeesport, on a shelf of land beside the Monongahela River. The Pittsburgh & Lake Erie's Riverton Yard sat right next to it, and the two railroads traded cars here. A 1923 study found Demmler busy with finished steel and already as big as its site allowed. It suggested building a wall along the river and filling in behind it to make room.\n\nIn 1968 the two railroads worked together to get the tracks out of downtown McKeesport, with a new bridge over the Youghiogheny to carry trains around it. CSX later took over both. In 1995 it still kept an engine in McKeesport for local work, and on our railroad D749 heads there with the cars from the island.",
+        "story_source": "http://pghbridges.com/articles/railroads/RRhistory_pghplanreview3.htm https://www.railpictures.net/photo/565782 https://en.wikipedia.org/wiki/McKeesport_Bridge_(Pittsburgh_and_Lake_Erie_Railroad) https://en.wikipedia.org/wiki/Pittsburgh_and_Lake_Erie_Railroad",
         "about": [
           "CSX gateway. D749 lifts its inbound block here at session start. McKeesport-PA party tracks hold offline suppliers and customers.",
           "Connections beyond the offline tracks are typically CSX (URR territory historically adjacent at McKeesport)."
