@@ -83,7 +83,7 @@ publishes them; `jmri_profile` ships in the host packages (`HARTLIB_HOST_MODULES
 owner has its own `paths` module (D12, below).
 
 `hartlib.layout` holds Layout's modules (ADR-044, amended 2026-12-09: four subpackages). The first cluster is
-`wiring`, `wiring_rows`, `lcos_nodes`, `lcos_routes` and `head_lamps`: they read and write `wiring.csv`, Layout's
+`wiring`, `wiring_rows`, `wires`, `lcos_nodes`, `lcos_routes` and `head_lamps`: they read and write `wiring.csv`, Layout's
 master. The second is the device master's modules (`devices`, `device_*`; `device_files` holds its file names, paths
 and column values and reads no rows) and the levels (`levels`, `level_devices`, `level_masts`). The third is `tables.xml`'s reader and builders (`tables`, `tables_*`) and the Store splitter
 (`store_*`). The fourth is the rest: the railroad's facts and readers (`railroad*`, `fact_rows`, `plan_facts`,
@@ -633,10 +633,12 @@ Each module's docstring gives its rules; these have no section above.
 | `hartlib.layout.level_devices` | the naming rule of the main and upper levels' virtual JMRI devices (`block_sensor`, `head_name`, `planned_note`, the startup actions' `turnout_states` and `clear_sensors`) |
 | `hartlib.layout.railroad_facts` | the fact files read strictly into typed objects (`read_switch_rows`, `read_switches`, `read_interlockings`, `read_stations`); `hartlib.layout.railroad` has the layers and rules |
 | `hartlib.layout.railroad_invariants` | the rules that join the fact files, each an `Invariant` that `Railroad.check` runs |
+| `hartlib.layout.railroad_layers` | `RailroadFacts`, each fact file read once and by layer; `Railroad` is it with `check`, and the rules take it |
 | `hartlib.layout.switch_rows` | `switches.csv`'s rows read and checked, one step per concern (`railroad_facts.read_switch_rows` calls it) |
 | `hartlib.layout.device_rows` | the device master's row as a record: `MasterRow` (any row of the merged view) and `DeviceRow` (a row with a level) |
 | `hartlib.layout.device_row_checks` | the device master's invariants, one step per concern (`devices.check_rows` calls it) |
 | `hartlib.layout.wiring_rows` | `wiring.csv`'s rows read and checked, one step per concern (`wiring.read` calls it) |
+| `hartlib.layout.wires` | one device of `wiring.csv`: `Wire`, the file's columns and kinds, and the ids of its rows (`wiring` gives every name) |
 | `hartlib.layout.device_ids` | a device's ID, a key that is not its name (ADR-033): `switch_id`, `block_id`, `head_id` and the rest |
 | `hartlib.layout.permanent_numbers` | the permanent number of every switch, mast and block, and the plan facts a switch is recognised by (ADR-033); `filled` and `filled_rows` put the switch number or ID it has now in place of each number a hand list gives (the signal lever in a `Mast` or `Head` name) |
 | `hartlib.layout.device_changes` | what a write of the device master changes, by device ID (ADR-033) |
