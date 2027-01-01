@@ -39,16 +39,15 @@ ops/hart-ops/bin/cars cards           # print cards for queued cars and locos
 
 | Location | Contents |
 |----------|----------|
-| `ops/hart-ops/card_pipeline/assets/` | **Poker Size Sticker Sheet Template.docx** (git) |
-| `ops/hart-ops/card_pipeline/output/` | Equipment template, spot waybills (git) |
+| `ops/hart-ops/card_pipeline/assets/` | The card logo and icons (git) |
+| `ops/hart-ops/card_pipeline/output/` | Equipment card mail-merge template (git; a finished file, nothing regenerates it) |
 | `ops/hart-ops/docs/print/waybills/` | Session CC/WB label decks (git) |
 | `ops/car-cards/print/` | Full `HART_All_Car_Cards.docx` mirror (~345 MB, not git) |
 
-Regenerate the blank equipment-card template:
+The cards and waybill labels are drawn by the car-cards plugin (`external/model-railroad-skills`), nine to a page on full Letter sheets. Build the full fleet deck (large):
 
 ```bash
 ./ops/packages/car-cards/run_generate_print.sh
-GENERATE_ALL_CARDS=1 ./ops/packages/car-cards/run_generate_print.sh   # also the full fleet deck (large)
 ```
 
 **Waybills to print** (`make waybills`) and the session scripts: [`WAYBILL_SCRIPTS.md`](WAYBILL_SCRIPTS.md).

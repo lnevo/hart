@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 import car_repo  # noqa: F401  (sets HART_CAR_CARDS_ROOT before car_paths loads)
-from car_paths import CardPipelineError
+from card_errors import CardPipelineError
 from car_records import FieldDiff
 from hartops import operations
 

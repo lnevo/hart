@@ -63,7 +63,8 @@ from car_fields import NOT_CARS
 from car_intake import cmd_add, cmd_import_legacy, stage
 from car_live_sts import LiveStsError, fetch_live_cars
 from car_ops_roster import merge_ops, ops_ids, ops_out_of_service
-from car_paths import FINAL_DIR, CardPipelineError
+from car_paths import FINAL_DIR
+from card_errors import CardPipelineError
 from car_records import QueueItem
 from car_sync import cmd_sync
 from hartops import operations  # car_paths put it on sys.path

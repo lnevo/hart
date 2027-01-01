@@ -21,7 +21,7 @@ import car_sync  # noqa: E402
 import cars  # noqa: E402
 import locos  # noqa: E402
 import site_gallery  # noqa: E402
-from car_paths import CardPipelineError  # noqa: E402
+from card_errors import CardPipelineError  # noqa: E402
 from car_records import FieldDiff, QueueItem  # noqa: E402
 
 URL = "http://sts.example.invalid/sts/api/v1"

@@ -434,20 +434,6 @@ inputs = [
   "cats/data/hart_trains.csv",
 ]
 
-# HART's card_pipeline against the car-cards plugin (car-cards-optimize lane CO-L4): each function pair in the sync
-# ledger keeps the body hashes on its row, so a change on either side shows until the row is updated. It reads the
-# plugin as text and skips that side when the submodule is not checked out.
-[[step]]
-name = "card-plugin-sync"
-group = "static"
-cmd = ["python3", "factory/audit/check_card_plugin_sync.py"]
-inputs = [
-  "ops/hart-ops/card_plugin_sync.csv",
-  "ops/hart-ops/card_pipeline",
-]
-# the plugin's cards/ folder in the submodule (external/model-railroad-skills/plugins/car-cards/cards)
-quiet_inputs = ["external/model-railroad-skills"]
-
 # The DecoderPro roster master (ADR-039 amendment 2026-11-26, lane N8): it parses, roster.xml names exactly the entry
 # files the folder holds, each entry agrees with its index line, every roster id is a locos.csv roster_id, and those
 # rows carry the roster's dcc_address and long_address (check_roster.py --write fills them).

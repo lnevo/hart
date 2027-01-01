@@ -15,7 +15,7 @@ A check on 2026-11-09 found no personal data in it: no email addresses, phone nu
 1. hart-ops lives at `ops/hart-ops/` in this repo. It came in as one snapshot of `lnevo/hart-ops` at `b82b317`, without its history, because two old commits spell out the private name. `lnevo/hart-ops` is archived as the history record.
 2. The private name is never written in a file. The checks that keep it off the cards and the website compare word pairs against a SHA-256 fingerprint (`ops/hart-ops/card_pipeline/private_name.py`), and `tools/audit/check_public_text.py` runs the same check over every tracked file, Office files included.
 3. Office files carry no person's name in their author fields. The same audit fails on one, and `--fix` blanks it. Library names (python-docx, python-pptx, openpyxl) are allowed.
-4. Logos move too; `ops/hart-ops/operator_logos/SOURCES.md` records where every file came from and how sure that is. They are used non-commercially to identify real companies, and stay as they are. The Apostrophe Games sticker template is their file, so it stays out of git: the card tools read a local copy and print the download link when it is missing.
+4. Logos move too; `ops/hart-ops/operator_logos/SOURCES.md` records where every file came from and how sure that is. They are used non-commercially to identify real companies, and stay as they are. The Apostrophe Games sticker template is their file, so it stays out of git; nothing has read it since 2027-01-01 ([ADR-018](ADR-018-staged-intake-workflow.md#amendment-2027-01-01)).
 5. The hart-ops tests run in `factory/check.sh` off CI, not in CI. The working environment is `ops/hart-ops/.venv`.
 
 ## Consequences
@@ -23,4 +23,3 @@ A check on 2026-11-09 found no personal data in it: no email addresses, phone nu
 - One PR per change. `bin/cars` and the publication scripts keep working unchanged, because `ops/hart-ops` sits at the same depth as `external/hart-ops` did.
 - `external/` holds only submodules and the STS data again; hart-ops is no longer one of them.
 - Logos are trademarks of their owners, used for reference on a non-commercial layout; SOURCES.md says so and invites removal requests. Several have no recorded origin; those are marked there.
-- A new machine needs the sticker template downloaded once before printing cards.

@@ -55,9 +55,9 @@ class Cards(unittest.TestCase):
             assert len(t["Orders"]) <= 7
             assert all(len(line) <= 62 for line in t["Orders"])
 
-    def test_cards_are_blank_image_cards(self) -> None:
+    def test_cards_have_no_picture_and_list_their_orders(self) -> None:
         cards = train_cards.train_cards()
-        assert len(cards) == 6 and all(c[1] is None and c[0]["Blank"] for c in cards)
+        assert len(cards) == 6 and all(c[1] is None and "Orders" in c[0] for c in cards)
 
 
 class MasterErrors(unittest.TestCase):

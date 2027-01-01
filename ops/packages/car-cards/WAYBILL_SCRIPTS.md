@@ -50,7 +50,7 @@ docker exec -u www-data sts-docker-web-1 \
 1. **`begin_session.sh --session N`** — creates/locks session artifacts under `sts-docker-data/backups/`
 2. **Warm-start / traffic scripts** — populate orders for session N
 3. **`make waybills`**: the waybills to print (above): the open car orders less the pairs on hand, plus shipments never printed
-4. **Print** the sticker docx; `--record` adds the printed pairs to the inventory
+4. **Print** the label docx; `--record` adds the printed pairs to the inventory
 5. **`rebuild_waybill_pages.php`** — fix page breaks for sessions 1…N without changing snapshot bodies
 
 ## Archived session label decks (git)
