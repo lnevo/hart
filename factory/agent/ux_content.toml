@@ -23,7 +23,7 @@ pages = ["/library/chartiers-valley-railroads.html", "/library/neville-island-co
 [[conflict]]
 id = "era"
 what = "The layout's era against the POHC dates: the setting must start no earlier than Ohio Central's purchase of the line (December 2000)"
-pages = ["/", "/briefing/", "/library/neville-island-coke-cement-chemical-history.html"]
+pages = ["/about/", "/library/neville-island-coke-cement-chemical-history.html"]
 
 [[conflict]]
 id = "csx-ple"

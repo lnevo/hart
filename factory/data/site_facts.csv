@@ -99,10 +99,9 @@ sessions,34 sessions,/ap/;/ap/log.html;/ai/mmr.html,,site-ap-log,"Page does not 
 sessions-hours,108 hours,/ap/;/ap/log.html;/ai/mmr.html,,site-ap-log,"Page does not list source yet: /ap/, /ap/log.html, /ai/mmr.html. Checklist claim sessions: hours on other layouts."
 ap-hosted,"with 3, 5, 5 and 5 attendees",/ap/opsig.html,,site-ap-log,"Page does not list source yet: /ap/opsig.html. Checklist claim ap-hosted. The log page shows the same counts as a table (Total, 4 sessions; 18 attendees), split across cells, so only the OPSIG page's sentence is pinned."
 ap-hosted-total,"Total, 4 sessions",/ap/log.html,,site-ap-log,Page does not list source yet: /ap/log.html. Checklist claim ap-hosted on the log page.
-era,set between December 2000 and 2016,/,,site-home,"Page does not list source yet: /. Checklist conflict era. Pages differ in wording: the Neville page says ""HART operates in a freelanced December 2000–2016 setting"" (fact era-neville). /briefing/ does not give the years."
-era-neville,HART operates in a freelanced December 2000–2016 setting,/library/neville-island-coke-cement-chemical-history.html,,site-home,Page does not list source yet: /library/neville-island-coke-cement-chemical-history.html. Checklist conflict era on the Neville page. The era is the layout's own choice and the home page is its record; the Neville page's Sources list does not cite it.
+era-neville,HART operates in a freelanced December 2000–2016 setting,/library/neville-island-coke-cement-chemical-history.html,,site-about,Page does not list source yet: /library/neville-island-coke-cement-chemical-history.html. Checklist conflict era on the Neville page. The era is the layout's own choice and /about/ is its record; the Neville page's Sources list does not cite it.
 era-about,"HART runs between December 2000 and 2016, while Shenango was still making coke.",/about/,visitor-era,site-about,"The setting on /about/, worded 2026-12-12 after a voice review"
-visitor-ho-scale,HART Railroad is an HO scale layout inspired by the island’s plants and the railroad that served them,/,visitor-what,site-home,Page does not list source yet: /.
+visitor-ho-scale,HART Railroad is an HO scale layout inspired by Neville Island.,/,visitor-what,site-home,Page does not list source yet: /.
 visitor-about,HO scale model railroad set on Neville Island,/about/,visitor-what,site-home,Page does not list source yet: /about/.
 visitor-photos-layout,"The room on a session night, from the crew lounge to the dispatcher's desk, the yards, the scale and the paperwork",/photos/,visitor-see,site-photos,Page does not list source yet: /photos/. The Layout album's description; the album's photos are drawn by JavaScript.
 about-last-coke,the last coke came out of the ovens in 2016,/about/,historian-plant,cbs-ap-2016,Page does not list source yet: /about/.
@@ -113,7 +112,6 @@ build-helix-loops,four inches between loops,/build/,modeller-build,site-build,Pa
 build-main-height,The main level sits 15 inches above the lower level,/build/;/ai/construction.html,modeller-build,site-build,"Page does not list source yet: /build/, /ai/construction.html."
 crew-first-primer,First session? Read the New Operator Primer first.,/crew/,crew-first,site-crew,Page does not list source yet: /crew/.
 crew-first-sheet,Start with your crew sheet.,/operators/cards/,crew-first,site-cards,"The page cites itself. /briefing/ says ""you get a crew sheet for your job"" only in its <noscript> copy, which the scorer does not read."
-crew-first-home,"Read the primer, car cards and station maps before a first session.",/,crew-first,site-home,Page does not list source yet: /.
 crew-nvl,"Scully, South Yard, switches all the local industries",/crew/,crew-jobs,site-crew,Page does not list source yet: /crew/.
 crew-d749,runs the interchange on the island,/crew/,crew-jobs,site-crew,Page does not list source yet: /crew/.
 crew-ck1,"Shenango, the scale, the sort",/crew/,crew-jobs,site-crew,Page does not list source yet: /crew/.
