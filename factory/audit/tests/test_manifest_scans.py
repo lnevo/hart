@@ -30,7 +30,7 @@ PORTAL_VIEWS = tuple(
     # why: the site's industries (ops/hart-ops/publications/build_industries_json.py)
     "ops/hart-ops/data/industries.csv",
     "ops/hart-ops/data/HART_Spot_Waybills.csv",
-    # why: the rule page's data (site_views) and the counts on behind/agents.html (agents_page)
+    # why: the rule page's data (site_views), the system map (system_map_page) and the repository guide
     "wiki/rulings.toml",
     "archive/rulings-withdrawn.toml",
     ".claude/agents/*.md",

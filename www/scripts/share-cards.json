@@ -76,7 +76,7 @@
     "behind/agents.html": {
       "image": "assets/share/behind-agents.jpg",
       "alt": "Track diagram of the change route: three lanes leave the orient station, run through worktree, build, ready and review, and join on main for land and deploy.",
-      "from": "drawn by make_share_cards.py (behind-agents) from the route diagram on behind/agents.html"
+      "from": "a drawing of the route diagram behind/agents.html had until 2027-01-01"
     },
     "behind/bridge.html": {
       "image": "assets/share/behind-bridge.jpg",
