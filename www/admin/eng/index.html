@@ -1695,17 +1695,17 @@ function renderDeck() {
   const have = cards.filter(x => x.c);
   const top = Math.max(2, Math.ceil(Math.max(0, ...have.map(x => x.c.cores || 0))));
   const gauge = (j, c) => {
-    if (!c || c.cores == null) return `<svg width="92" height="56" viewBox="0 0 96 60" role="img" aria-label="${esc(j.label)} processor dial: not recorded in this time span">
+    if (!c || c.cores == null) return `<svg width="96" height="76" viewBox="0 0 96 76" role="img" aria-label="${esc(j.label)} processor dial: not recorded in this time span">
             <path d="M 10 52 A 38 38 0 0 1 86 52" fill="none" stroke="var(--border-strong)" stroke-width="6" stroke-dasharray="5 4"/>
             <circle cx="48" cy="52" r="4" fill="var(--text-muted)"/>
-            <text x="48" y="39" text-anchor="middle" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="9.5">NO DATA</text>
+            <text x="48" y="72" text-anchor="middle" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="12">No data</text>
           </svg>`;
     const a = Math.PI * (1 - Math.min(1, c.cores / top));
-    return `<svg width="92" height="56" viewBox="0 0 96 60" role="img" aria-label="${esc(j.label)}: ${c.cores.toFixed(1)} processor cores busy on average, on a scale of ${top}">
+    return `<svg width="96" height="76" viewBox="0 0 96 76" role="img" aria-label="${esc(j.label)}: ${c.cores.toFixed(1)} processor cores busy on average, on a scale of ${top}">
             <path d="M 10 52 A 38 38 0 0 1 86 52" fill="none" stroke="var(--border-strong)" stroke-width="6"/>
             <line x1="48" y1="52" x2="${(48 + 34 * Math.cos(a)).toFixed(1)}" y2="${(52 - 34 * Math.sin(a)).toFixed(1)}" stroke="var(--brand)" stroke-width="2.5"/>
             <circle cx="48" cy="52" r="4" fill="var(--brand)"/>
-            <text x="48" y="39" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="11" font-weight="700">${c.cores.toFixed(1)}</text>
+            <text x="48" y="73" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="14" font-weight="700">${c.cores.toFixed(1)} cores</text>
           </svg>`;
   };
   document.getElementById("cpu-sub").textContent = `"Time you wait" is the time on the clock. "Processor time" is the work all the Mac's processor cores did, added together. The dial shows how many cores were busy on average, from 0 to ${top}. Typical values over the time span.`;
