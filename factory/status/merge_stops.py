@@ -1,5 +1,6 @@
-"""What stops every merge (make land refuses while it lasts), for the portal's bell: a red main, a serious CodeQL alert,
-a leaked secret. Read from GitHub each time, so an alert ends when GitHub says so and shows as resolved for a day."""
+"""What is wrong on GitHub, for the portal's bell, the sessions' owner alarms and make orient: what stops every merge (a
+red main, a serious CodeQL alert, a leaked secret: make land refuses while it lasts) and a Dependabot alert. Read from
+GitHub each time, so an alert ends when GitHub says so and shows as resolved for a day."""
 
 from __future__ import annotations
 
@@ -17,9 +18,15 @@ from work_model import Run
 CACHE = Path.home() / ".cache" / "hart" / "status" / "merge-stops-cache.json"
 TTL = 180
 SHOWN = timedelta(hours=24)
-# why: the rules of make land: RED and SERIOUS in factory/ship_merge.py
+# why: make land (factory/ship_merge.py) stops on the same two
 RED = ("failure", "cancelled", "timed_out", "startup_failure", "action_required")
 SERIOUS = ("critical", "high", "error")
+KINDS = {
+    "code-scanning": ("CodeQL", "codeql"),
+    "secret-scanning": ("Leaked secret", "secret"),
+    "dependabot": ("Dependabot", "dependabot"),
+}
+ENDED = ("fixed_at", "dismissed_at", "auto_dismissed_at", "resolved_at", "updated_at")
 
 
 def when(ts: str) -> str:
@@ -54,10 +61,11 @@ def alerts(kind: str, found: list[dict[str, Any]]) -> list[dict[str, str]]:
         rule = a.get("rule") or {}
         if kind == "code-scanning" and (rule.get("security_severity_level") or rule.get("severity")) not in SERIOUS:
             continue
-        name, prefix = ("CodeQL", "codeql") if kind == "code-scanning" else ("Leaked secret", "secret")
-        ended = "" if a["state"] == "open" else a.get("fixed_at") or a.get("dismissed_at") or a.get("resolved_at") or ""
-        what = rule.get("description") or a.get("secret_type_display_name") or ""
-        out.append(stop(f"{prefix}-{a['number']}", f"{name}: {what}", a["created_at"], ended or "", a["html_url"]))
+        name, prefix = KINDS[kind]
+        ended = "" if a["state"] == "open" else next(a[k] for k in ENDED if a.get(k))
+        advisory = a.get("security_advisory") or {}
+        what = rule.get("description") or a.get("secret_type_display_name") or advisory.get("summary") or ""
+        out.append(stop(f"{prefix}-{a['number']}", f"{name}: {what}", a["created_at"], ended, a["html_url"]))
     return out
 
 
@@ -67,23 +75,28 @@ def ask(run: Run, *cmd: str) -> list[dict[str, Any]]:
     return found
 
 
+def saved(cache: Path = CACHE) -> tuple[float, list[dict[str, str]]]:
+    """When GitHub last answered (epoch seconds) and what it said; the portal's minute build keeps it fresh."""
+    try:
+        last = json.loads(cache.read_text(encoding="utf-8"))
+        return float(last["at"]), last["stops"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0.0, []
+
+
 def read(run: Run = gh_gate.run, cache: Path = CACHE, clock: float | None = None) -> list[dict[str, str]]:
     stamp = time.time() if clock is None else clock
-    try:
-        saved = json.loads(cache.read_text(encoding="utf-8"))
-        kept: list[dict[str, str]] = saved["stops"]
-        if 0 <= stamp - float(saved["at"]) < TTL:
-            return kept
-    except (OSError, ValueError, KeyError, TypeError):
-        kept = []
+    at, kept = saved(cache)
+    if 0 <= stamp - at < TTL:
+        return kept
     fields = "databaseId,status,conclusion,createdAt,updatedAt,url"
     try:
         main = ("--workflow", "check.yml", "--branch", "main", "--event", "push", "--limit", "100")
         stops = red_mains(ask(run, "run", "list", *main, "--json", fields))
-        for kind in ("code-scanning", "secret-scanning"):
+        for kind in KINDS:
             url = f"repos/{{owner}}/{{repo}}/{kind}/alerts?per_page=100&sort=updated&direction=desc"
             stops += alerts(kind, ask(run, "api", url))
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, StopIteration):
         return kept  # why: an alert must not look resolved because GitHub did not answer
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"at": stamp, "stops": stops}), encoding="utf-8")

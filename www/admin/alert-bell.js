@@ -3,7 +3,7 @@
      network  netdata.json: the internet or JMRI reported down, a link status marked bad, or a CRIT or ERROR line (or a
               WARN line that says unreachable, down or failed) in the newest alert batch
      decision a decision still waiting in summary.json
-     merge    what stops every merge, in summary.json: failed checks on main, a serious CodeQL alert, a leaked secret. Once
+     merge    summary.json: failed checks on main, a serious CodeQL alert, a leaked secret, a Dependabot alert. Once
               fixed it is a green row, resolved: true, for a day (factory/status/merge_stops.py)
    A late lane or project raises none; the pages mark it themselves. alertRows(summary, net, now) gives them as board rows; order(alerts) puts unacknowledged above acknowledged,
    newest first inside each group (raised, epoch ms: when the fault began, not the newest sample). mount(opts) wires a page with no board of its own: it reads the

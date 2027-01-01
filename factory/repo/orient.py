@@ -34,11 +34,10 @@ import json
 import os
 import subprocess
 import sys
-import textwrap
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple
@@ -48,14 +47,13 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/repo", "factory/agent")
+hartlib.root.use("factory/repo", "factory/agent", "factory/status")
 from orient_overlap import OverlapError, ahead_counts, full_lines, overlap_report, parse_prs  # noqa: E402
 from orient_overlap import statuses_cached, worktree_status  # noqa: E402
 import orient_deploy  # noqa: E402
 from orient_deploy import BASE, GIT_TIMEOUT, first_line, summarize_deploy  # noqa: E402
-import events  # noqa: E402
 import git_cmd  # noqa: E402
-import owner_notify  # noqa: E402
+import merge_stops  # noqa: E402
 import tab_title  # noqa: E402
 import job_record  # noqa: E402
 import project_pages  # noqa: E402
@@ -421,43 +419,19 @@ def open_pr_lines(prs: list[dict] | str) -> list[str]:
 
 
 FIX_BRANCH = "agent/claude/main-red-"  # why: the job make land gives one session (one_fixer in ship_merge.py)
-EVENTS_BACK = timedelta(days=2)
-
-
-def main_red(evs: Iterable[Mapping[str, Any]]) -> str:
-    state = ""
-    for ev in sorted(evs, key=lambda e: str(e.get("at"))):
-        if ev.get("kind") == "notice" and ev.get("trigger") == "main-red":
-            state = f"{ev.get('text') or 'main-red notice'}"
-    return state
-
-
-def main_green(runs: Callable[[], list[dict[str, Any]]] = owner_notify.check_runs) -> bool:
-    try:
-        done = [r for r in runs() if r.get("status") == "completed" and r.get("event") in ("push", "schedule")]
-    except (OSError, RuntimeError, ValueError):
-        return False
-    return bool(done) and done[0].get("conclusion") == "success"
 
 
 def main_red_lines(
     prs: list[dict] | str,
-    now: datetime | None = None,
-    folder: Path | None = None,
-    green: Callable[[], bool] = main_green,
+    stops: Callable[[], list[dict[str, str]]] = merge_stops.read,
 ) -> list[str]:
     if isinstance(prs, str) or any(str(p.get("headRefName") or "").startswith(FIX_BRANCH) for p in prs):
         return []
-    try:
-        evs = list(events.read(((now or datetime.now().astimezone()) - EVENTS_BACK).date(), folder, kinds=("notice",)))
-    except (OSError, ValueError):
-        return []
-    red = main_red(evs)
-    # why: no event says that main turned green again; gh is asked only after a main-red notice
-    if not red or green():
+    red = next((s for s in stops() if s["id"].startswith("main-red-") and not s["ended"]), None)
+    if not red:
         return []
     return [
-        f"Main is red ({textwrap.shorten(red, 80, placeholder='...')}) and no open PR fixes it: make jobs shows who has "
+        f"Main is red (since {red['url']}) and no open PR fixes it: make jobs shows who has "
         "job main-red-<run>; if nobody, make land gives it to the first session it stops"
     ]
 

@@ -132,12 +132,6 @@ class RowsCase(unittest.TestCase):
         self.assertEqual((line["kind"], line["pr"], line["commit"]), ("merge", 3168, "a" * 40))
         self.assertEqual((line["project"], line["lane"]), ("unowned", "U-3168"))
 
-    def test_the_main_red_notice_is_not_sent_twice_for_one_run(self) -> None:
-        self.events.mkdir()
-        (self.events / f"{self.day()}.jsonl").write_text(json.dumps({"kind": "notice", "key": "main-red:4"}) + "\n")
-        self.assertTrue(ROWS.noticed("main-red:4"))
-        self.assertFalse(ROWS.noticed("main-red:5"))
-
 
 class TidyBase(unittest.TestCase):
     def setUp(self) -> None:

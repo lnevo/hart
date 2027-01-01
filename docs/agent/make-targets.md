@@ -258,7 +258,7 @@ The status portal as it will look once branches merge: origin/main with each mer
 
 `make housekeeping [DRY=1]`
 
-Runs the worktree sweep and the owner alarms (main red twice, portal stale). Notes over 30 days old are moved to `.claude/progress/archive` and kept for good. Logs, per-session context files and Codex job folders over 30 days old are deleted (`age_prune.py`), as are worktrees held for 30 days (`held_prune.py`) and merged local branches (`git branch -d`). Comments on PR #2780 over 2 days old are moved to `~/.local/share/hart/crew-channel-archive/pr2780-comments.jsonl` and deleted on GitHub (`crew_archive.py`), except the newest for each Engineer and those of a job with no RESULT. It rebuilds the data of the Build Times and Code Size pages and sends that one file to the website. `DRY=1` only says what would go. Cron runs it hourly.
+Runs the worktree sweep and the owner alarm for a stale portal. Notes over 30 days old are moved to `.claude/progress/archive` and kept for good. Logs, per-session context files and Codex job folders over 30 days old are deleted (`age_prune.py`), as are worktrees held for 30 days (`held_prune.py`) and merged local branches (`git branch -d`). Comments on PR #2780 over 2 days old are moved to `~/.local/share/hart/crew-channel-archive/pr2780-comments.jsonl` and deleted on GitHub (`crew_archive.py`), except the newest for each Engineer and those of a job with no RESULT. It rebuilds the data of the Build Times and Code Size pages and sends that one file to the website. `DRY=1` only says what would go. Cron runs it hourly.
 
 ### ux-measure
 
