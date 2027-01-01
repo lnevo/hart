@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 import subprocess
 import sys
@@ -20,6 +21,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/pipeline", "tools/hosts/deploy")
 import deploy_lock  # noqa: E402
+import deploy_row  # noqa: E402
 import events  # noqa: E402
 import flow_rows as F  # noqa: E402
 import golden_warm as W  # noqa: E402
@@ -92,6 +94,13 @@ class Deploy(Case):
         end = self.rows("deploy")[-1]
         self.assertEqual((end[2], end[4], self.words(end)["what"]), ("pi-win", "failed", "layout"))
         self.assertAlmostEqual(int(end[3]), 400, delta=5)
+
+    def test_a_windows_failure_after_the_pi_has_the_deploy_gives_each_host_its_own_exit(self) -> None:
+        deploy_row.main(["layout deploy to pi+win exit 3", "host=pi+win", "exit=3", "done=pi"])
+        (log,) = (self.tmp / "events").glob("*.jsonl")
+        found = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([(e["host"], e["exit"]) for e in found], [("pi", 0), ("win", 3)])
+        self.assertEqual([(r[2], r[4]) for r in self.rows("deploy")], [("pi-win", "failed")])
 
     def test_an_end_with_no_open_start_says_start_none(self) -> None:
         self.seed(f"{stamp(60)}\tdeploy\tpi\t50\tok\t\thart\t\t\t\thost=pi")

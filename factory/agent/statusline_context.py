@@ -22,7 +22,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/repo", "factory/status", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
 import job_record  # noqa: E402
-import model_pools  # noqa: E402
 import plan_usage  # noqa: E402
 import session_registry  # noqa: E402
 import session_spend  # noqa: E402
@@ -33,6 +32,7 @@ EVERY = timedelta(minutes=10)  # why: or when this long passed since the last on
 SOURCE = "statusline"  # why: factory/status/work.py keeps a lane's blocker through a note a tool posted
 TEXT = "lead context"  # why: the text of a lead's context reading
 ANY = "*"  # why: the state key of the session's own reading, beside one key per led project
+POSTED = "*posted"  # why: the reading the last context event carried; the throttle counts from it, not from ANY
 SESSION = re.compile(r"\A[A-Za-z0-9_-]{1,128}\Z")
 
 
@@ -79,7 +79,7 @@ def status_line(data: dict[str, Any]) -> str:
 
 
 def state_dir() -> Path:
-    return model_pools.stamp_path().parent
+    return plan_usage.usage_path().parent
 
 
 def load_state(path: Path) -> dict[str, Reading]:
@@ -128,7 +128,7 @@ def record(data: dict[str, Any], now: datetime) -> list[str]:
             state[project] = Reading(pct, now)
             wrote.append(project)
     if due(
-        state.get(ANY), pct, now, datetime.min.replace(tzinfo=now.tzinfo)
+        state.get(POSTED), pct, now, datetime.min.replace(tzinfo=now.tzinfo)
     ):  # why: every session, lead or not; the desk and one-offs post nothing else
         model = field(data, "model", "display_name")
         events.append(
@@ -141,9 +141,9 @@ def record(data: dict[str, Any], now: datetime) -> list[str]:
             context=pct,
             model=model if isinstance(model, str) else None,
         )
-        state[ANY] = Reading(pct, now)
-    if wrote or state.get(ANY) == Reading(pct, now):
-        save_state(path, {p: r for p, r in state.items() if p in led or p == ANY})
+        state[POSTED] = Reading(pct, now)
+    state[ANY] = Reading(pct, now)  # why: every refresh; the handover order reads it (context_monitor.reading)
+    save_state(path, {p: r for p, r in state.items() if p in led or p in (ANY, POSTED)})
     return wrote
 
 
@@ -162,16 +162,6 @@ def main(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> int:
         return 0
     now = datetime.now().astimezone().replace(microsecond=0)
     if os.environ.get("HART_EVENTS_DIR") != "off":
-        try:
-            weekly = ("rate_limits", "seven_day")
-            model_pools.capture(
-                model_pools.stamp_path(),
-                field(data, *weekly, "used_percentage"),
-                field(data, *weekly, "resets_at"),
-                now,
-            )
-        except OSError:
-            pass
         with contextlib.suppress(
             Exception
         ):  # why: make capacity reads this file; the statusline never fails on writing it
