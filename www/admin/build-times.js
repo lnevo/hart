@@ -106,11 +106,10 @@
   /* The parts of a landing in which a GitHub computer is working on the change; the others are waiting. */
   const WORK_PARTS = ["plan", "schematic_warm", "group", "docs", "gate"];
 
-  /* Working time per landed change: its ci-time point (last Mac run, waits already left out) with the GitHub time cut to
-     the working parts of its landing. "work-time" is [time, seconds, path, cache]; "ci-pr-work" is the GitHub side of the
-     full-path runs, also by cache state. A change with no landing split is in neither. */
+  /* GitHub's working time on a landed change that took the full path, also by cache state: [time, seconds, path, cache],
+     from the working parts of its landing. A change with no landing split is left out. */
   function workSeries(id) {
-    const found = /^(work-time|ci-pr-work)(?:-(warm|cold))?$/.exec(id);
+    const found = /^ci-pr-work(?:-(warm|cold))?$/.exec(id);
     const ci = found && rawSeries("ci-time"), landed = found && rawSeries("landing");
     if (!ci || !landed) return null;
     const github = new Map();
@@ -118,15 +117,14 @@
       const parts = WORK_PARTS.map(k => (p[3] || {})[k]).filter(v => typeof v === "number");
       if (parts.length) github.set(p[2], parts.reduce((a, b) => a + b, 0));
     });
-    const whole = found[1] === "work-time";
-    const points = ci.points.filter(p => github.has(p[6]) && typeof p[4] === "number" && (whole || p[2] === "full") && (!found[2] || p[3] === found[2]))
-      .map(p => [p[0], (whole ? p[4] : 0) + github.get(p[6]), p[2], p[3]]);
-    return { id, source: ci.source, label: whole ? "Working time per change" : "PR checks, working time (GitHub)", points };
+    const points = ci.points.filter(p => github.has(p[6]) && p[2] === "full" && (!found[1] || p[3] === found[1]))
+      .map(p => [p[0], github.get(p[6]), p[2], p[3]]);
+    return { id, source: ci.source, label: "PR checks, working time (GitHub)", points };
   }
 
   /* A series id, or one of the two path series made from ci-pr: ci-pr-full and ci-pr-docs (docs and light). */
   function series(id) {
-    if (/^(work-time|ci-pr-work)\b/.test(id)) return workSeries(id);
+    if (/^ci-pr-work\b/.test(id)) return workSeries(id);
     /* ci-pr-full by the cache state its run was tagged with (point value 4): "ci-pr-full-warm" and "ci-pr-full-cold". */
     const mode = /^ci-pr-full-(warm|cold)$/.exec(id);
     if (mode) {
@@ -376,6 +374,27 @@
     return { label: m.short, value, arrow };
   }
 
+  /* The parts of a whole change (feed series "change-whole", www/scripts/build_times_whole.py), by the stages table's groups. */
+  const WHOLE_GROUPS = { making: ["static", "panels", "tests"], send: ["send"], github: ["github"], after: ["main", "golden", "site"] };
+  /* What one change took in all over a [from, to] window in ms, or its newest changes: {secs, n, panels, without, live, groups},
+     each a {secs, n} or null with no change there. secs is the middle change's own total (the lower of two). making counts only
+     the changes that ran something in it; the other groups count every change. */
+  function whole(win, last) {
+    const s = series("change-whole");
+    const pts = !s || !win ? [] : last ? newestOf(s.points, last) : inside(s, win);
+    const mid = v => (v.length ? { secs: v.sort((a, b) => a - b)[(v.length - 1) >> 1], n: v.length } : null);
+    const all = mid(pts.map(p => p[1]));
+    if (!all) return null;
+    const sums = keys => pts.map(p => keys.filter(k => k in p[3]).reduce((t, k) => t + p[3][k], 0));
+    const groups = Object.fromEntries(Object.entries(WHOLE_GROUPS).map(([id, keys]) => [id, mid(id === "making" ? sums(keys).filter(x => x > 0) : sums(keys))]));
+    return Object.assign(all, {
+      groups, panels: mid(pts.filter(p => "panels" in p[3]).map(p => p[1])), without: mid(pts.filter(p => !("panels" in p[3])).map(p => p[1])),
+      live: mid(pts.filter(p => "live" in p[3]).map(p => p[3].live))
+    });
+  }
+  /* When the record of whole changes begins (ms), or null. */
+  const wholeSince = () => { const s = series("change-whole"); return s ? Date.parse(s.points[0][0]) : null; };
+
   /* Splits series ids into those with at least one point in the range and those with none. */
   function recorded(ids, rangeId, now) {
     const have = [], missing = [];
@@ -454,14 +473,14 @@
      lower of two), and the parts shown are that landing's own. Medians of the parts would not add up to it.
      [feed key, name, what it is, true when the feed writes 0 for a job that did not run] */
   const LANDING_PARTS = [
-    ["before_push", "Earlier tries and fixes", "From the request being opened to the last time the change was sent: earlier tries and the fixes between them."],
+    ["before_push", "Earlier tries and fixes", "From the PR being opened to the last push. Earlier tries and the fixes between them."],
     ["push", "GitHub starting the checks", "From the last send to the checks starting."],
-    ["plan", "Working out the kind of change", "Decides which checks this change needs."],
-    ["schematic_warm", "Drawing the track schematic", "Draws the schematic ahead of the tests.", true],
+    ["plan", "Choosing the checks", "Decides which checks this change needs."],
+    ["schematic_warm", "Drawing the schematic for the cache", "Draws it and keeps it when the cache is missing.", true],
     ["wait", "Waiting for a GitHub computer", "The time in the checks when no part of them was running, added together."],
     ["group", "Repo checks", "Whether the panels, tables, data and site still match their sources. Before 30 Dec, the slowest of three groups.", true],
-    ["docs", "Documents-only check", "The short check a documents change gets in place of the tests.", true],
-    ["gate", "Final pass mark", "Passes only when the other parts have passed."],
+    ["docs", "Light checks (documents only)", "The short check a documents change gets in place of the tests.", true],
+    ["gate", "Final pass or fail", "Passes only when the other parts have passed."],
     ["merge", "Merge after checks passed", "From the checks passing to the merge. A review still open is inside it."]
   ];
   /* last: the newest that many landings in place of the timeframe's; one is the newest that did not take the docs path. */
@@ -518,7 +537,7 @@
     };
     const gh = [
       { name: "Checks on a code change", id: "ci-pr-full" },
-      { name: "Checks after merging", id: "ci-main", note: "main" },
+      { name: "GitHub's checks on main", id: "ci-main", note: "main" },
       { name: "The part that runs the tests", id: "ci-pr-slowest-shard" }
     ];
     const fill = rows => rows.map(r => ({
@@ -530,7 +549,7 @@
       rows: fill(rows).map(r => {
         r.a = span(r.id, a.from, a.to); r.b = span(r.id, b.from, b.to);
         /* Main stops at #2935 until the feed tags ran and reused passes (series("ci-main")). */
-        if (r.main && mainStopped() && b.to > MAIN_MIXED) r.note = "Stops at " + PRN(2935) + ". Later runs are not marked as having run the checks or not.";
+        if (r.main && mainStopped() && b.to > MAIN_MIXED) r.note = "Some runs after " + PRN(2935) + " do not say whether they ran the checks, and are left out.";
         return r;
       })
     });
@@ -572,19 +591,19 @@
      wiki/projects/timings.md; www/scripts/build_times_series.csv holds the same list). */
   const GOLDEN_STEPS = [["publications", "publications"], ["site-data", "site data"], ["site", "the full site"],
     ["wiring-deck", "wiring deck"], ["lcos-signal-plan", "LCOS signal plan"], ["card-template", "card template"]];
-  /* The page calls the golden gate the comparison with main. */
+  /* The page calls the golden gate the build comparison. */
   /* Each golden gate build step over a range: {id, step, label, median, low, high, n}; median, low and high are null and
      n is 0 when the feed has no point of it in the range. */
   function goldenSteps(range, now) {
     return GOLDEN_STEPS.map(([step, words]) => {
       const id = "golden-step-" + step, st = stat(id, range, now);
-      return { id, step, label: "Comparison copy, building " + words, median: st ? st.median : null, low: st ? st.low : null, high: st ? st.high : null, n: st ? st.n : 0 };
+      return { id, step, label: "Building the " + words.replace(/^the /, ""), median: st ? st.median : null, low: st ? st.low : null, high: st ? st.high : null, n: st ? st.n : 0 };
     });
   }
 
   window.HartBuildTimes = {
     GOLDEN_STEPS, goldenSteps, RANGES, RANGE_WORDS, DEFAULT_RANGE, ROWS, MIN_N, CHECKS_CHANGE, setRange, range: () => state.range, windowOf, bestOf, load, series, stat, steps, newestOf, cpuStat, measures, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
-    MARKS, WORK_PARTS, figure, landMerges, landing, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
+    MARKS, WORK_PARTS, figure, landMerges, landing, whole, wholeSince, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()
