@@ -171,7 +171,11 @@
       if (!isOpen()) return;
       lb.classList.remove("open");
       // The opener may have been redrawn (a save re-renders the grid); then focus stays put.
-      if (returnTo && returnTo.focus && document.contains(returnTo)) returnTo.focus();
+      // After the browser's own step back, which drops the focus when the address has a #part.
+      var opener = returnTo;
+      setTimeout(function () {
+        if (opener && opener.focus && !isOpen() && document.contains(opener)) opener.focus();
+      });
       returnTo = null;
     }
 

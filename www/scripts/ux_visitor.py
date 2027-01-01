@@ -138,7 +138,12 @@ def fold(text: str) -> str:
 
 
 def quoted(quote: str, read: Iterable[str]) -> bool:
-    return len(fold(quote)) >= 2 and any(fold(quote) in fold(text) for text in read)
+    # why: a visitor joins two passages or drops a word, so most runs of three words must be there, not the whole quote
+    words = fold(quote).split()
+    runs = [" ".join(words[i : i + 3]) for i in range(max(len(words) - 2, 1))] if words else []
+    pages = [f" {fold(text)} " for text in read]
+    found = sum(any(f" {run} " in page for page in pages) for run in runs)
+    return bool(runs) and found >= 0.6 * len(runs)
 
 
 def open_page(tab: ux_cdp.Tab, url: str, probe: str) -> None:
@@ -209,7 +214,7 @@ def run_errand(
     tab = browser.tab(spec["width"], False)
     walk = Walk()
     answer = ""
-    backed = False
+    quote = ""
     try:
         open_page(tab, f"{base}/", probe)
         view = look(tab)
@@ -220,7 +225,7 @@ def run_errand(
             walk.log.append(f"on {view.title}: {step['action']} {step['link'] or ''} ({step['why']})")
             if step["action"] == "answer":
                 answer = step["answer"]
-                backed = quoted(step["quote"], walk.read)
+                quote = step["quote"]
                 break
             if step["action"] == "give_up":
                 break
@@ -234,7 +239,15 @@ def run_errand(
                 view = click(tab, view, step["link"], base, probe, walk)
     finally:
         tab.close()
-    return {"id": errand["id"], "answer": answer, "quoted": backed, "wrong": walk.wrong, "log": walk.log}
+    backed = quoted(quote, walk.read)
+    return {
+        "id": errand["id"],
+        "answer": answer,
+        "quote": quote,
+        "quoted": backed,
+        "wrong": walk.wrong,
+        "log": walk.log,
+    }
 
 
 def mark_errands(spec: Mapping[str, Any], done: list[dict[str, Any]]) -> None:
@@ -267,7 +280,9 @@ def on_page(browser: ux_cdp.Browser, spec: Mapping[str, Any], probe: str, url: s
         tab.close()
 
 
-def guesses(spec: Mapping[str, Any], items: list[str], question: str, truths: list[str]) -> list[dict[str, Any]]:
+def guesses(
+    spec: Mapping[str, Any], items: list[str], question: str, rule: str, truths: list[str]
+) -> list[dict[str, Any]]:
     # why: the visitor answers before the judge sees what is there, and never sees it itself
     numbered = "\n\n".join(f"<item n='{i}'>\n{t}\n</item>" for i, t in enumerate(items, 1))
     said = ask(spec["visitor_model"], VISITOR, f"{question}\n\n{numbered}", listed(record(n=NUMBER, answer=TEXT)))
@@ -276,7 +291,7 @@ def guesses(spec: Mapping[str, Any], items: list[str], question: str, truths: li
         f"<item n='{i}'>\n<visitor>{answers.get(i, 'no answer')}</visitor>\n<there>{truth}</there>\n</item>"
         for i, truth in enumerate(truths, 1)
     )
-    task = f"The visitor was asked: {question}\nMark each answer against what is really there.\n\n{pairs}"
+    task = f"The visitor was asked: {question}\n{rule}\nMark each answer against what is really there.\n\n{pairs}"
     marks = {
         m["n"]: m
         for m in ask(spec["judge_model"], JUDGE, task, listed(record(n=NUMBER, mark=MARKS, reason=TEXT)))["items"]
@@ -297,10 +312,27 @@ PAGE_QUESTION = (
     "page is about, who it is for and what you can do there. If you cannot tell, say so."
 )
 
+LABEL_RULE = (
+    "right: the visitor would not be surprised on arrival; the page may hold more than they said, as one line cannot "
+    "list it all. partly: the subject is right and the kind of page is not, or the other way round. wrong: they could "
+    "not tell, or expected another subject."
+)
+PAGE_RULE = (
+    "right: the visitor has the subject and the main purpose. They saw only the top of the page, so do not take off "
+    "for what they left out, unless it is what the page is mainly about. partly: the subject is right and the main "
+    "purpose is missed or mistaken. wrong: they could not tell, or have another subject."
+)
+
 
 def label_runs(browser: ux_cdp.Browser, base: str, probe: str, spec: Mapping[str, Any]) -> list[dict[str, Any]]:
     paths = spec["labels"]["paths"]
-    found = dict(zip(paths, pooled(lambda p: on_page(browser, spec, probe, base + p, "__visitor.labels()"), paths, 3), strict=True))
+    found = dict(
+        zip(
+            paths,
+            pooled(lambda p: on_page(browser, spec, probe, base + p, "__visitor.labels()"), paths, 3),
+            strict=True,
+        )
+    )
 
     @functools.cache
     def there(path: str) -> str:
@@ -317,9 +349,15 @@ def label_runs(browser: ux_cdp.Browser, base: str, probe: str, spec: Mapping[str
     def one(job: tuple[str, int]) -> list[dict[str, Any]]:
         path, run = job
         links = [x for x in found[path] if x["path"] in truth]
-        shown = [f"heading: {x['under']}\nlink: {x['label']}" + (f"\nbeside it: {x['near']}" if x["near"] else "") for x in links]
-        got = guesses(spec, shown, LABEL_QUESTION, [truth[x["path"]] for x in links]) if links else []
-        return [{"id": f"{path} -> {x['path']}", "label": x["label"], "run": run, **g} for x, g in zip(links, got, strict=True)]
+        shown = [
+            f"heading: {x['under']}\nlink: {x['label']}" + (f"\nbeside it: {x['near']}" if x["near"] else "")
+            for x in links
+        ]
+        got = guesses(spec, shown, LABEL_QUESTION, LABEL_RULE, [truth[x["path"]] for x in links]) if links else []
+        return [
+            {"id": f"{path} -> {x['path']}", "label": x["label"], "run": run, **g}
+            for x, g in zip(links, got, strict=True)
+        ]
 
     return [row for rows in pooled(one, [(p, r) for r in range(spec["runs"]["labels"]) for p in paths]) for row in rows]
 
@@ -334,7 +372,7 @@ def page_runs(browser: ux_cdp.Browser, base: str, probe: str, spec: Mapping[str,
     def one(job: tuple[int, int]) -> list[dict[str, Any]]:
         at, run = job
         part = slice(at, at + 6)
-        marked = guesses(spec, tops[part], PAGE_QUESTION, whole[part])
+        marked = guesses(spec, tops[part], PAGE_QUESTION, PAGE_RULE, whole[part])
         return [{"id": p, "run": run, **m} for p, m in zip(paths[part], marked, strict=True)]
 
     jobs = [(at, r) for r in range(spec["runs"]["pages"]) for at in range(0, len(paths), 6)]
@@ -356,7 +394,7 @@ def measure(base: str, spec: Mapping[str, Any]) -> dict[str, Any]:
     probe = PROBE.read_text(encoding="utf-8")
     with ux_cdp.Browser() as browser:
         jobs = [e for _ in range(spec["runs"]["errands"]) for e in spec["errand"]]
-        errands = pooled(lambda e: run_errand(browser, base, probe, spec, e), jobs, 4)
+        errands = pooled(lambda e: run_errand(browser, base, probe, spec, e), jobs, 6)
         labels = label_runs(browser, base, probe, spec)
         pages = page_runs(browser, base, probe, spec)
     mark_errands(spec, errands)

@@ -92,7 +92,7 @@ def footer_html(site: dict, base: str) -> str:
         if ch.get(k)
     ]
     if follow:
-        out += " · Follow along: " + " · ".join(follow)
+        out += ' · <span class="follow">Follow along: ' + " · ".join(follow) + "</span>"
     return out
 
 

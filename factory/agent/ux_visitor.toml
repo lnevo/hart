@@ -34,7 +34,7 @@ expect = "Between December 2000 and 2016. The years 2000 and 2016 are both neede
 id = "visitor-see"
 who = "someone who has never seen this model railroad"
 task = "Find photographs of the model railroad itself. Your answer is the name of the page or album that has them."
-expect = "The Photos page (or its album of the layout or the room), or another page whose main purpose is pictures of the layout, such as the build timeline."
+expect = "The Photos page or any of its albums of the layout or the room (the Session night album is one), or another page whose main purpose is pictures of the layout, such as the build timeline."
 
 [[errand]]
 id = "visitor-size"
@@ -70,7 +70,7 @@ expect = "A train or job on the layout, numbered after a real CSX train. Saying 
 id = "modeller-signals"
 who = "a model railroader who builds signal systems"
 task = "Find out how many signal masts this layout has."
-expect = "62."
+expect = "62. Of these 43 are real signals and 19 are hidden ones at buffer stops, so 43 alone is partly right."
 
 [[errand]]
 id = "modeller-dispatch"

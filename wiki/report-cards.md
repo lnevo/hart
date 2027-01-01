@@ -9,7 +9,7 @@ The status portal (www.hartrailroad.com/status/work/) and the admin pages show t
 | Project overall | `v6` | yes |
 | Code quality | `v3` | yes |
 | Data | `v2-repo` | yes |
-| Website UX | `v2-nightly` | yes, from 2026-12-27 |
+| Website UX | `v3-visitor` | yes, from 2027-01-02 |
 | Agent experience | `v5` | yes, scored since 2026-12-28 |
 | Lean factory (counts) | `counts-v2` | yes |
 
@@ -64,7 +64,12 @@ The run reads the repo only. Live drift is not measured, so `v2-repo` started a 
 The nightly run scores UX from 2026-12-27. Until its first nightly score the card keeps its older one, A+ 9.714 of 2026-12-22, marked old.
 
 - Ten areas by script, rubric `ux-6` (`factory/agent/ux_rubric.toml`): navigation, layout, mobile, accessibility, clarity, consistency, weight, links, facts sourced and value to readers.
-- `v2-nightly` starts a new line: the older points come from measures someone started by hand.
+- From 2027-01-02 a first-time visitor test takes the place of two areas, clarity and value to readers (owner, 2027-01-01). It starts the line `v3-visitor`.
+  - `www/scripts/ux_visitor.py` opens the live site in Chrome. A small model that knows nothing of the site is the visitor, and a second model marks it. The errands, expected answers, pages and models are in `factory/agent/ux_visitor.toml`.
+  - Finding things: the visitor starts on the home page with an errand, such as "find out how big this layout is", and follows links until it has an answer. The answer must quote a page it read, so a guess from memory earns nothing.
+  - Understanding: the visitor says what each link on the hub pages leads to, and what each of 24 pages is about from its first screen. Both are marked against the page itself.
+  - Each night's answers and marks are kept in `~/.cache/hart/ux-visitor/`.
+- The two old areas are still measured and recorded every night. When the visitor test fails, the card is scored on them, on the older line `v2-nightly`.
 
 How to measure again:
 - `make ux-measure` (`www/scripts/ux_measure.py`) scores the pages of the three slices below on the live site. Facts come from `factory/data/site_facts.csv` and `site_sources.csv`.

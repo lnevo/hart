@@ -37,11 +37,16 @@ REF = "origin/main"
 FILE = "nightly.jsonl"
 UX_RUBRIC = "ux-6"
 UX_LIMIT_S = 90 * 60
+VISITOR_LIMIT_S = 45 * 60
+VISITOR = ("visitor_found_share", "visitor_labels_share", "visitor_pages_share")
+# why: the visitor test takes the place of these two areas; a night without it is scored on them, on their own line
+VISITOR_REPLACES = ("Clarity for a first-time reader", "Value to readers")
+UX_BACKUP_LABEL = "v2-nightly"
 # why: a label names one comparable line of points; data lost drift and reads the repo only, so it starts a new one
 # why: the code card takes no points off a file with no test, as v2 did
 # why: the project card holds other areas than before; lean is shown and gets no score
-# why: the ux points scored by hand are v2
-LABELS = {"code": "v3", "data": "v2-repo", "project": "v6", "lean": "counts-v2", "ux": "v2-nightly", "ax": "v5"}
+# why: the ux points scored by hand are v2, and v3 is graded by the first-time visitor test
+LABELS = {"code": "v3", "data": "v2-repo", "project": "v6", "lean": "counts-v2", "ux": "v3-visitor", "ax": "v5"}
 UNSCORED = ("lean",)
 READERS = re.compile(r"load_workbook|read_excel")
 
@@ -162,7 +167,23 @@ def ux_measures(tree: Tree, rubric: Mapping[str, Any]) -> tuple[Measures, dict[s
     wrote = re.findall(r"^wrote (\S+\.json)$", out, re.M)
     if not wrote:
         raise cc.MeasureError(f"ux-measure kept no result: {out.strip().splitlines()[-1:]}")
-    return ux_areas(json.loads(Path(wrote[-1]).read_text(encoding="utf-8"))), {}
+    measures = ux_areas(json.loads(Path(wrote[-1]).read_text(encoding="utf-8")))
+    try:
+        return {**measures, **visitor_measures(tree)}, {}
+    except Exception as err:  # noqa: BLE001  # why: any failure of the visitor test leaves the backup score
+        return measures, {"errors": {"visitor": cc.no_value("visitor", err)}}
+
+
+def visitor_measures(tree: Tree) -> Measures:
+    with tempfile.TemporaryDirectory(prefix="hart-visitor-") as tmp:
+        keep = Path(tmp) / "visitor.json"
+        run_group(["hart-python", "www/scripts/ux_visitor.py", "--keep", str(keep)], tree.checkout, VISITOR_LIMIT_S)
+        text = keep.read_text(encoding="utf-8")
+    got = json.loads(text)
+    kept = Path.home() / ".cache/hart/ux-visitor"
+    kept.mkdir(parents=True, exist_ok=True)
+    (kept / f"{date.today().isoformat()}.json").write_text(text, encoding="utf-8")
+    return {k: float(got[k]) for k in VISITOR}
 
 
 COLLECT = {
@@ -179,9 +200,19 @@ def table_score(x: float, points: cc.Table) -> float:
     return min(max(cc.interp(x, points, flat_start=False), 0.0), 10.0)
 
 
+def by_visitor(measures: Measures) -> bool:
+    return all(k in measures for k in VISITOR)
+
+
+def label_of(card: str, measures: Measures) -> str:
+    return UX_BACKUP_LABEL if card == "ux" and not by_visitor(measures) else LABELS[card]
+
+
 def areas_of(card: str, measures: Measures, rubric: Mapping[str, Any]) -> list[dict[str, Any]]:
     if card == "code":
         spec = {"Line-weighted grade": {"code_grade_point": [[0, 0], [4, 10]]}}
+    elif card == "ux" and by_visitor(measures):
+        spec = {k: v for k, v in rubric["ux"].items() if k not in VISITOR_REPLACES} | rubric["ux_visitor"]
     else:
         spec = rubric[card]
     areas = []
@@ -205,7 +236,7 @@ def score_card(card: str, tree: Tree, rubric: Mapping[str, Any]) -> dict[str, An
     value = None if not scores or None in scores else round(sum(scores) / len(scores), 3)
     return {
         "value": value,
-        "label": LABELS[card],
+        "label": label_of(card, measures),
         "commit": tree.commit,
         "rubric": rubric_hash(),
         "measures": measures,

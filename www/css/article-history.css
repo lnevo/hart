@@ -511,7 +511,7 @@ div:is(#sections, #guide-links) a[aria-current] {
   .story h2 { gap: .6rem; font-size: 1.77rem }
   .story h2::before { min-width: 1.3rem; padding-top: .25rem; font-size: .9rem }
   .inset { float: none; width: auto; max-width: 18rem; margin: 1rem auto 1.25rem }
-  .story li > a:only-child { display: inline; padding: 0; min-height: 0 }
+  .story li > a:only-child:not(.placard) { display: inline; padding: 0; min-height: 0 }
   .story .post-links a { max-width: 100% }
   .story .src li { padding-inline: .75rem }
   .table-scroll, .tree, .bibliography { margin-inline: -.65rem }

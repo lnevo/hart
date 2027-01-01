@@ -228,6 +228,10 @@
     select(0);
     followHash();
     window.addEventListener("hashchange", followHash);
+    // The browser scrolls to the panel once the page has loaded, which leaves the tabs under the header.
+    window.addEventListener("load", function () {
+      requestAnimationFrame(followHash);
+    });
     if (window.HARTA11y) window.HARTA11y.tabs(list);
   }
 
@@ -454,7 +458,7 @@
       .map(function (c) {
         return '<a href="' + esc(ch[c[0]]) + '">' + c[1] + "</a>";
       });
-    return links.length ? " · Follow along: " + links.join(" · ") : "";
+    return links.length ? ' · <span class="follow">Follow along: ' + links.join(" · ") + "</span>" : "";
   }
 
   // True when the page came from a developer's own machine (localhost or file://), where the
