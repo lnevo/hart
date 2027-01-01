@@ -20,8 +20,8 @@ Inputs (jmri/layouts/hart/data/schematic/):
 - lcos_nodes.csv: every level's LCOS radio addresses. The lower level's are the nodes in service (inventory v86), which
   this never hands out; main and upper's are the ones each level and area may use, in order (each row's source says
   where its address was first taken from: the upper level's from the old inventory v85, the rest from the owner's
-  node grid
-  media/hart-research/wiring-drafts/lcos-node-grid-2025-10-06c.xlsx, local), where an address 0XN is device X off
+  node grid,
+  docs/wiring/node_grid.csv), where an address 0XN is device X off
   node 0N.
 - the solved schematic bands (the inputs publish_draft.py draws), for tracks, their ends and which way is east.
 

@@ -13,7 +13,7 @@ builder,www/scripts/*.py
 builder,www/scripts/*.js
 builder,www/scripts/*.sh
 builder,docs/wiring/scripts/lcos_head_rules.py
-builder,docs/wiring/scripts/node_grid_svg.py
+builder,docs/wiring/scripts/node_grid.py
 builder,jmri/build/anyrail/levels_page.py
 builder,jmri/build/site/*.py
 builder,docs/wiring/scripts/build_wiring_json.py

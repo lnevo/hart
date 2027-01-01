@@ -2,15 +2,14 @@
 """The website's files that are made from railroad data, gathered into one folder, site-package/ (gitignored).
 
     python3 jmri/build/site/site_package.py             # (make site-package) build the folder
-    python3 jmri/build/site/site_package.py --list      # the views' paths in it (--list-tracked: those also committed)
-    python3 jmri/build/site/site_package.py --tracked   # write the committed copies into www/ (--only PATH)
+    python3 jmri/build/site/site_package.py --list      # the views' paths in it
 
 Each file sits at its path in the site. contents.json lists them and names the HART commit they were made from.
 The site build and the local preview take these files from the folder. It also holds what site_sources.py names:
 the listed documents, the operator logos and the remote dispatcher's profile. page-values/ holds the numbers and
 lists pages state about the checkout (page_values.py), which are not published.
 
-VIEWS are not committed (ADR-036); TRACKED are committed too; FILLED are committed without the facts the build fills in
+VIEWS are not committed (ADR-036); FILLED are committed without the facts the build fills in
 (hartops.map_revision). Each maps a path to the builder that returns its checked text or raises one of ERRORS. The two layout indexes are built once per process: the CATS index joins to
 the layout index.
 """
@@ -62,10 +61,6 @@ class ViewError(Exception):
     """A view that cannot be built or written; the message names it and says why."""
 
 
-class SourceAbsent(OSError):
-    """The source is a file only the owner's Mac holds."""
-
-
 @functools.cache
 def _layout_index() -> dict:
     return build_layout_index.build()
@@ -96,10 +91,15 @@ def _levels_page() -> str:
         raise ViewError(str(err)) from err
 
 
+def _node_grid() -> str:
+    return _load_tool("docs/wiring/scripts/node_grid.py").svg()
+
+
 # site path -> builder of its checked text
 VIEWS = {
     "data/crew.json": _crew_json,
     "build/track-plan.html": _levels_page,
+    "assets/behind/lcos-node-grid.svg": _node_grid,
     tables_data.OUT_REL.as_posix(): tables_data.view,
     build_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _layout_index_text,
     build_cats_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _cats_index_text,
@@ -119,21 +119,6 @@ def _map_files() -> dict[str, bytes]:
 def _map_pages() -> dict[str, bytes]:
     return {rel.removeprefix("crew/maps/"): data for rel, data in _map_files().items() if rel.startswith("crew/maps/")}
 
-
-# why: Layout and Documents entries (P-5B2); a producer loads on first use, so the build needs no openpyxl
-def _node_grid() -> str:
-    try:
-        grid = _load_tool("docs/wiring/scripts/node_grid_svg.py")
-    except ImportError as err:
-        raise ViewError(f"Cannot build the node grid: {err}") from err
-    if not grid.GRID.is_file():
-        raise SourceAbsent(f"no grid workbook at {grid.GRID} (it lives in the local media mirror)")
-    return grid.svg(grid.GRID)
-
-
-TRACKED: dict[str, Callable[[], str | bytes | dict[str, bytes]]] = {
-    "assets/behind/lcos-node-grid.svg": _node_grid,
-}
 
 FILLED: dict[str, Callable[[], str | bytes | dict[str, bytes]]] = {
     "data/publications.json": lambda: _map_files()["data/publications.json"],
@@ -178,9 +163,9 @@ def write(out: Path, text: str) -> None:
         raise ViewError(f"{out} reads back different from the text written")
 
 
-def build_tracked(rel: str) -> dict[str, bytes]:
+def build_filled(rel: str) -> dict[str, bytes]:
     try:
-        got = {**TRACKED, **FILLED}[rel]()
+        got = FILLED[rel]()
     except (*ERRORS, ViewError, ValueError) as err:
         raise ViewError(f"Cannot build {rel}:\n{err}") from err
     if isinstance(got, dict):
@@ -198,18 +183,6 @@ def _write_files(root: Path, rel: str, files: dict[str, bytes]) -> list[str]:
     return made
 
 
-def write_tracked(root: Path = PORTAL, only: list[str] | None = None) -> list[str]:
-    failed = []
-    for rel in TRACKED if only is None else only:
-        try:
-            files = build_tracked(rel)
-        except ViewError as err:
-            failed.append(str(err))
-            continue
-        _write_files(root, rel, files)
-    return failed
-
-
 def _held(folder: Path) -> list[str]:
     try:
         return json.loads((folder / CONTENTS).read_text(encoding="utf-8"))["files"]
@@ -225,13 +198,12 @@ def _commit() -> str:
 def build_folder(
     folder: Path = FOLDER,
     views: dict | None = None,
-    tracked: list[str] | None = None,
+    filled: list[str] | None = None,
     sources: bool = True,
     pages: list[str] | None = None,
 ) -> tuple[list[str], list[str]]:
     """Build the package into `folder`: (the paths written, the error of each that was not). A file an earlier build
-    held and this one did not write is removed, so nothing takes it stale. A TRACKED file whose source this machine
-    lacks is its committed copy."""
+    held and this one did not write is removed, so nothing takes it stale."""
     folder.mkdir(parents=True, exist_ok=True)
     before = _held(folder)
     made, failed = [], []
@@ -241,15 +213,12 @@ def build_folder(
             made.append(rel)
         except ViewError as err:
             failed.append(str(err))
-    for rel in [*TRACKED, *FILLED] if tracked is None else tracked:
+    for rel in FILLED if filled is None else filled:
         try:
-            files = build_tracked(rel)
+            files = build_filled(rel)
         except ViewError as err:
-            if not isinstance(err.__cause__, SourceAbsent):
-                failed.append(str(err))
-                continue
-            print(f"{rel}: {err.__cause__}; the committed copy is taken")
-            files = {"": (PORTAL / rel).read_bytes()}
+            failed.append(str(err))
+            continue
         made += _write_files(folder, rel, files)
     made += page_values.write(folder, pages)
     if sources:
@@ -269,24 +238,7 @@ def build_folder(
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--list", action="store_true", help="print the views' paths and build nothing")
-    ap.add_argument("--list-tracked", action="store_true", help="print the tracked paths under www/ it can write")
-    ap.add_argument("--tracked", action="store_true", help="write the tracked files and folders into www/")
-    ap.add_argument(
-        "--only", action="append", metavar="PATH", help="with --tracked, only this path under www/ (repeatable)"
-    )
     args = ap.parse_args(argv)
-    if args.list_tracked:
-        print("\n".join(f"www/{rel}" for rel in TRACKED))
-        return 0
-    if args.only and not args.tracked:
-        ap.error("--only goes with --tracked")
-    if args.tracked:
-        unknown = [rel for rel in args.only or [] if rel not in TRACKED]
-        if unknown:
-            ap.error(f"not a tracked path: {', '.join(unknown)} (see --list-tracked)")
-        failed = write_tracked(only=args.only)
-        print("\n".join(failed), file=sys.stderr)
-        return 1 if failed else 0
     if args.list:
         print("\n".join(VIEWS))
         return 0
