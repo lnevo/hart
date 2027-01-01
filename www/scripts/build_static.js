@@ -94,7 +94,7 @@ async function draw(crewPath, kind, id, opts) {
 // One built page: its scripts after js/nav.js (inline ones, and js/crew.js) run and its DOMContentLoaded fired.
 async function drawPage(root, rel) {
   const text = fs.readFileSync(path.join(root, rel), "utf8");
-  const tags = [...text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+  const tags = [...text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)]
     .map(([, attrs, code]) => ({ src: (/\bsrc=["']([^"'?]+)/.exec(attrs) || [])[1], code }));
   const nav = tags.findIndex((t) => t.src && /^((\.\.\/)*|\/)js\/nav\.js$/.test(t.src));
   if (nav < 0) return { html: {}, text: {}, errors: ["no js/nav.js script"] };
