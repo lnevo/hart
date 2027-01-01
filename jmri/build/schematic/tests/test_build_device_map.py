@@ -12,6 +12,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from device_map_fixtures import BD, R, cp, rows, track  # noqa: E402
 import device_map_master as master  # noqa: E402
+from schematic.core import SchematicError  # noqa: E402
 
 
 class Pure(unittest.TestCase):
@@ -45,7 +46,7 @@ class Pure(unittest.TestCase):
                     if isinstance(want, dict):
                         self.assertEqual(BD.split_edges(p, found=found), want)
                     else:
-                        with self.assertRaisesRegex(BD.MapError, want):
+                        with self.assertRaisesRegex((BD.MapError, SchematicError), want):
                             BD.split_edges(p, found=found)
 
     def test_control_point_lists_only_its_own_band_halves(self):
@@ -79,7 +80,7 @@ class Pure(unittest.TestCase):
                 {},
             )
         ]
-        cps, drawing = [cp("CP 105", 2, "105")], BD.Drawing(bands, {}, lambda b: [], {})
+        cps, drawing = [cp("CP 105", 2, "105")], BD.Drawing(bands, {}, {})
         over = {"edits": []}
         with self.assertRaisesRegex(BD.MapError, "switch 101 is in no control point"):
             BD.build(drawing, BD.MapInputs(over, cps, []))

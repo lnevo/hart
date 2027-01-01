@@ -105,7 +105,7 @@ class Rebuild(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.sheet = dabm.SolvedSheet(*bdm.solve()[:3])
+        cls.sheet = dabm.SolvedSheet(*bdm.solve()[:2])
         cls.got = cls.build_with()
 
     @classmethod

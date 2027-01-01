@@ -1,12 +1,12 @@
-"""block_layer.py, the one block process of every level, and device_map_as_built, which makes the lower level's
-block and occupancy rows from it: the rule, block_overrides.csv's rows and stops, and the invariants. Runs over the committed drawing (needs the plugin; skipped without it,
-failing with SCHEMATIC_REQUIRED=1); every write goes to a temporary folder."""
+"""The one block process of every level on the committed drawing (device_map_schematic over the schematic plugin's
+block_layer, whose own tests hold the rules and their stops): HART's links and pieces, block_overrides.csv as the one
+file of every kind of row, and the name store's names. Needs the plugin (skipped without it, failing with
+SCHEMATIC_REQUIRED=1); every write goes to a temporary folder."""
 
 from __future__ import annotations
 
 import os
 import sys
-import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -18,15 +18,13 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")  # filled_copy.py
 hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")  # repo_read_only.py
-import block_layer as BL  # noqa: E402
 import build_device_map as bdm  # noqa: E402
 from filled_copy import filled_text  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
-from block_layer_fixtures import HEAD, remove, temp_file  # noqa: E402
+from block_layer_fixtures import remove, temp_file  # noqa: E402
+from schematic import block_layer  # noqa: E402
+from schematic.core import SchematicError  # noqa: E402
 
-# a piece of track at one end inside an OS block, its length given (a row OS Switch 7 no longer has); the OS block
-# by its device ID
-SCALE_AT_7 = "1,track,5,7,2,7,os:7:A-13C,23,,a test row\n"
 # the 10 main level links (tracks between two switches under LINK_CM), each in the lower-numbered switch's OS block
 # (LINK_CM 50 on every level), but where a home mast stands at a switch's points facing the link: then in the OS block
 # at its other end (115-119, for Mast 116LB: the block boundary is at the mast)
@@ -51,38 +49,18 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         import build_layout_le as bl
 
         try:
-            cls.bands, cls.joined, runs, cls.corners = bdm.solve()
+            cls.bands, cls.joined, cls.corners = bdm.solve()
         except bl.BuildError as exc:
             if os.environ.get("SCHEMATIC_REQUIRED") == "1":
                 raise AssertionError(f"needs the plugin (SCHEMATIC_REQUIRED=1): {exc}")
             raise unittest.SkipTest(str(exc))
-        cls.runs = staticmethod(runs)
         over = bdm.layer_files.read("plan_overrides", bdm.LOWER_LEVEL_SHEET, bdm.OVERRIDES.parent)
         cls.levels = bdm.band_levels(over)
         cls.found = bdm.named_tracks(cls.bands, cls.joined, over)
-        cls.split = BL.split_edges(cls.found, cls.levels, bdm.block_overrides())
-        cls.committed = filled_text(BL.overrides_path())
+        cls.committed = filled_text(bdm.block_overrides())
+        cls.lower, cls.lower_band, _found = bdm.lower_level_layer(cls.bands, cls.joined)
 
-    def layer(self, text: str | None = None) -> BL.Layer:
-        """The lower level layer with block_overrides.csv's text `text` (default: the committed file)."""
-        if text is None:
-            return BL.layer(
-                self.bands,
-                self.runs,
-                self.found,
-                self.levels,
-                BL.Given(self.split, BL.read_exceptions(self.found, self.bands, self.levels)),
-            )
-        p = temp_file("block_overrides.csv", text)
-        try:
-            ex = BL.read_exceptions(self.found, self.bands, self.levels, p)
-        finally:
-            remove(p)
-        return BL.layer(self.bands, self.runs, self.found, self.levels, BL.Given(self.split, ex))
-
-    posts = None  # the home masts' places for main_upper (None: the rule's)
-
-    def main_upper(self, text: str | None = None) -> BL.Layer:
+    def main_upper(self, text: str | None = None) -> block_layer.Layer:
         """The main and upper layer (build_device_map.main_upper_layer) with block_overrides.csv's text `text`
         (default: the committed file)."""
         found = bdm.named_tracks(self.bands, self.joined)
@@ -96,9 +74,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
                 bdm.mast_plan.Drawn(self.bands, self.joined, found, bdm.LEVELS),
                 bdm.mast_plan.HomeRules(cp_of, corners, set(split.values())),
             )
-            self.last_posts, self.mu_found = posts, found
-            marks = bdm.LayerMarks(split, corners, posts if self.posts is None else self.posts)
-            return bdm.main_upper_layer(self.bands, self.runs, found, marks, overrides=p)
+            return bdm.main_upper_layer(self.bands, found, corners, posts, overrides=p)
         finally:
             if text is not None:
                 remove(p)
@@ -106,184 +82,54 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
     def without(self, needle: str) -> str:
         return "".join(line for line in self.committed.splitlines(True) if needle not in line)
 
-    def stops(self, text: str, message: str):
-        with self.assertRaisesRegex(BL.BlockError, message):
-            self.layer(text)
-
-    # ---------------------------------------------------------------- the rule and the rows
-
     def test_a_link_is_part_of_the_lower_numbered_switchs_os_block_by_rule(self):
-        parts = self.layer().parts
+        parts = self.lower.parts
         self.assertEqual(parts["Track 9-11"]["part_of"], "OS Switch 9")
         self.assertIn("the rule", parts["Track 9-11"]["why"])
         self.assertEqual(parts["Track 13-15"]["part_of"], "OS Switch 15")
         self.assertIn("block_overrides.csv line", parts["Track 13-15"]["why"])
 
-    def test_without_its_row_the_rule_gives_the_lower_numbered_switch(self):
-        self.assertEqual(self.layer(self.without("1,track,13,15,")).parts["Track 13-15"]["part_of"], "OS Switch 13")
-        self.assertEqual(self.layer(self.without("1,track,23,31,")).parts["Track 23-31"]["part_of"], "OS Switch 23b")
-
-    def test_pieces_at_both_ends_part_the_track_with_no_block_of_its_own(self):
-        lay = self.layer()
-        self.assertEqual(
-            {k: v["part_of"] for k, v in lay.parts.items() if k.startswith("Track 1-3")},
-            {"Track 1-3 at 1": "OS Switch 1", "Track 1-3 at 3": "OS Switch 3"},
-        )
-        self.assertNotIn("Track 1-3", lay.tracks)
-
     def test_a_piece_marked_inside_stays_in_its_os_block_with_no_block_of_its_own(self):
         """block_overrides.csv's `inside`: the two halves of 35-39 stay inside OS Switch 35b and
         OS Switch 39, with no JMRI or layout block, so Mast 36RB's route to Mast 81 is 3 blocks, not 5; every other
         part follows the rule (a JMRI block of its own)."""
-        lay = self.layer()
+        lay = self.lower
         self.assertEqual(lay.inside, {"Track 35-39 at 35": "OS Switch 35b", "Track 35-39 at 39": "OS Switch 39"})
         self.assertFalse({"Track 35-39 at 35", "Track 35-39 at 39"} & set(lay.parts))
         self.assertEqual(len(lay.parts), 14)
-        bi = next(iter(lay.rows))
-        self.assertIn(["OS Switch 35b", "OS Switch 39"], [sorted(v) for v in lay.rows[bi].values()])
+        self.assertIn(["OS Switch 35b", "OS Switch 39"], [sorted(v) for v in lay.rows[self.lower_band].values()])
         self.assertNotIn("Track 35-39", lay.tracks)
-
-    def test_inside_is_yes_or_empty_and_only_for_a_track_row(self):
-        self.stops(HEAD + "1,track,9,11,,,os:9,,no,\n", "inside is yes or empty")
-        self.stops(HEAD + "1,crossover_half,7,13,1,,os:7:A-13C,,yes,\n", "with no end, cm or inside")
-
-    def test_a_piece_at_one_end_leaves_the_rest_its_own_block(self):
-        lay = self.layer(self.committed + SCALE_AT_7)
-        self.assertEqual(lay.parts["Track Scale at 7"]["part_of"], "OS Switch 7a")  # generated; the field name wins
-        self.assertIn("Track Scale", lay.tracks)
 
     def test_os_switch_7_ends_at_the_switch(self):
         # Track Scale is one block, none of it inside OS Switch 7
-        lay = self.layer()
+        lay = self.lower
         self.assertNotIn("Track Scale at 7", lay.parts)
         scale = next(t for t, _h in lay.tracks.values() if t["name"] == "Track Scale")
         self.assertEqual(lay.cm["Track Scale"], scale["cm"])
 
-    def test_a_crossover_without_rows_is_one_os_block(self):
-        lay = self.layer(self.without("1,crossover_half,7,"))
-        bi = next(iter(lay.bands))
-        os_ = {b for n, b in lay.bands[bi]["os"].items() if self.bands[bi][1]["nodes"][n]["label"] == "7"}
-        self.assertEqual(os_, {"OS Switch 7"})
-
     def test_every_level_folds_its_links(self):
-        self.assertFalse(hasattr(BL, "FOLD_LINKS"))  # one rule for every level
         lay = self.main_upper()
         self.assertEqual({k: v["part_of"] for k, v in lay.parts.items()}, MAIN_UPPER_LINKS)
         for name in MAIN_UPPER_LINKS:
             self.assertNotIn(name, lay.tracks)
         self.assertIn("Track 119-121", lay.tracks)  # over LINK_CM, a block of its own
 
-    def test_a_mast_at_a_links_end_puts_the_boundary_at_the_mast(self):
-        ends = {"125": "OS Switch 125", "129": "OS Switch 129"}
-        t = {"name": "Track 125-129"}
-        bad = []
-        self.assertEqual(BL.masted_block(t, ends, {}, BL.Problems(2, "x.csv", bad))[0], "OS Switch 125")
-        block, why = BL.masted_block(t, ends, {"125": "126RB"}, BL.Problems(2, "x.csv", bad))
-        self.assertEqual(block, "OS Switch 129")
-        self.assertIn("Mast 126RB", why)
-        self.assertEqual(BL.masted_block(t, ends, {"129": "130L"}, BL.Problems(2, "x.csv", bad))[0], "OS Switch 125")
-        self.assertEqual(bad, [])
-
-    def test_a_link_with_a_mast_facing_it_at_both_ends_stops(self):
-        bad = []
-        got = BL.masted_block(
-            {"name": "Track 125-129"},
-            {"125": "OS Switch 125", "129": "OS Switch 129"},
-            {"125": "126RB", "129": "130L"},
-            BL.Problems(2, "x.csv", bad),
-        )
-        self.assertEqual(got, (None, None))
-        self.assertEqual(len(bad), 1)
-        self.assertIn("Mast 126RB at Switch 125, Mast 130L at Switch 129", bad[0])
-        # and through the layer: a mast placed at Switch 119 facing 115-119 too
-        lay = self.main_upper()
-        self.posts = dict(self.last_posts)
-        t = next(t for t in self.mu_found if t["name"] == "Track 115-119")
-        far = next((n, p) for (n, p), (k, v) in zip(t["legs"], t["ends"]) if v == "119")
-        self.posts[(t["band"], *far)] = "120X"
-        try:
-            with self.assertRaisesRegex(
-                BL.BlockError,
-                "Track 115-119 has a home mast facing it at both ends "
-                r"\(Mast 116LB at Switch 115, Mast 120X at Switch 119\)",
-            ):
-                self.main_upper()
-        finally:
-            self.posts = None
-        self.assertIn("Track 115-119", lay.parts)
-
-    def test_a_link_drawn_to_a_connector_takes_the_os_block_at_its_end_on_the_band(self):
-        # {end switch: its OS block on the link's band, None for a switch across a connector}
-        self.assertEqual(BL.link_block({"121": None, "127": "OS Switch 127"}), "OS Switch 127")
-        self.assertEqual(BL.link_block({"121": "OS Switch 121", "127": "OS Switch 127"}), "OS Switch 121")
-        self.assertIsNone(BL.link_block({"121": None, "127": None}))
-
-    # ---------------------------------------------------------------- the stops
-
-    def test_columns_kinds_and_shapes(self):
-        self.stops("level,switch_a\n", "columns")
-        self.stops(HEAD + "1,spur,9,11,,,OS Switch 9,,,\n", "kind one of split, track, crossover_half")
-        self.stops(HEAD + "4,track,9,11,,,OS Switch 9,,,\n", "level is 1, 2 or 3")
-        self.stops(HEAD + "1,track,9,11,,,Track Barn,,,\n", "is no OS block")
-        self.stops(HEAD + "1,track,9,11,,13,os:9,,,\n", "its end empty or one of them")
-        self.stops(HEAD + "1,crossover_half,7,13,1,7,os:7:A-13C,,,\n", "with no end, cm or inside")
-        self.stops(HEAD + "1,crossover_half,7,13,,,os:7:A-13C,,,\n", r"parallel 1 or 2 \(its letter a or b\)")
-        self.stops(HEAD + "1,crossover_half,7,13,1,,OS Switch 7,,,\n", "is no crossover half's OS block ID")
-        self.stops(HEAD + "1,crossover_half,7,13,1,,os:7:A-5B,,,\n", "as its block ID has them")
-
-    def test_a_row_that_matches_no_track_or_half_stops(self):
-        self.stops(self.committed + "1,track,2,4,,,os:2,,,\n", "no track runs Switch 2 to Switch 4")
-        self.stops(
-            self.without("1,crossover_half,7,13,") + "1,crossover_half,7,9,1,,os:7:A-9B,,,\n",
-            "no crossover half of Switch 7 has its leg A track running to Switch 9",
-        )
-
     def test_a_track_rows_block_is_an_os_block_id(self):
         """A track row gives its OS block's device ID (os:<n>, a crossover half's
-        os:<n>:A-<end>), which comes back as the generated name; a name, or a half no crossover_half row has, stops."""
-        rows = BL.block_override_rows.read_block_overrides(bdm.block_overrides(), ("track",))
+        os:<n>:A-<end>), which comes back as the generated name."""
+        rows = bdm.block_override_rows.read_block_overrides(bdm.block_overrides(), ("track",))
         got = {(r["switch_a"], r["switch_b"], r["end"]): (r["id"], r["block"]) for r in rows if r["level"] == "1"}
         self.assertEqual(got[("13", "15", "")], ("os:15", "OS Switch 15"))
         self.assertEqual(got[("35", "37", "")], ("os:35:A-33A", "OS Switch 35a"))
-        self.stops(self.without("1,track,13,15,") + "1,track,13,15,,,OS Switch 15,,,\n", "is no OS block ID")
-        self.stops(
-            self.committed + "1,track,9,11,,,os:9:A-99A,,,\n",
-            "no crossover_half row of Switch 9 whose leg A runs to Switch 99",
-        )
-
-    def test_a_row_given_twice_stops(self):
-        self.stops(self.committed + "1,track,13,15,,,os:15,,,\n", "Track 13-15 is given a block on line")
-        self.stops(self.committed + "1,crossover_half,7,13,1,,os:7:A-13C,,,\n", "Switch 7's half a is given on line")
-        self.stops(
-            self.without("1,crossover_half,7,5,") + "1,crossover_half,7,13,2,,os:7:A-13C,,,\n",
-            "given its block on line",
-        )
-
-    def test_a_block_that_is_not_the_os_block_at_its_end_stops(self):
-        self.stops(
-            self.without("1,track,13,15,") + "1,track,13,15,,,os:17,,,\n",
-            "Track 13-15 is given OS Switch 17, the OS block of neither",
-        )
-        self.stops(
-            self.without("1,track,1,3,,1,") + "1,track,1,3,,1,os:3,,,\n",
-            "the piece of Track 1-3 at Switch 1 is given OS Switch 3, not that switch's OS block OS Switch 1",
-        )
-
-    def test_one_crossover_half_alone_stops(self):
-        self.stops(self.without("1,crossover_half,7,5,"), "crossover 7: give both halves")
-
-    def test_a_split_track_with_rows_stops(self):
-        self.stops(self.committed + "1,track,37,39,,,os:37,,,\n", "split in halves and given to OS blocks")
 
     def test_a_split_comes_from_the_same_file_as_the_other_rows_on_staging(self):
         """lower_level_layer reads every kind of block_overrides.csv from the one file it is given: without the Princess
         split, K-1 and K-2 are one track carrying two plan names, which stops."""
         p = temp_file("block_overrides.csv", self.without("1,split,37,39,"))
         try:
-            with self.assertRaisesRegex(bdm.MapError, r"Track 37-39 carries plan names \['K-1', 'K-2'\]"):
-                bdm.lower_level_layer(self.bands, self.joined, self.runs, p)
-            lay, _bi, _found = bdm.lower_level_layer(self.bands, self.joined, self.runs, BL.overrides_path())
-            self.assertIn("Track K-1", lay.tracks)
+            with self.assertRaisesRegex(SchematicError, r"Track 37-39 carries names \['K-1', 'K-2'\]"):
+                bdm.lower_level_layer(self.bands, self.joined, p)
+            self.assertIn("Track K-1", self.lower.tracks)
         finally:
             remove(p)
 
@@ -291,7 +137,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         """No committed row splits a main level track. A split row of the file given is read there too: 107-109 is not
         drawn folded, so halving it stops."""
         self.assertIn("Track 107-109", self.main_upper().tracks)
-        with self.assertRaisesRegex(bdm.MapError, "Track 107-109 is drawn as 1 track"):
+        with self.assertRaisesRegex(SchematicError, "Track 107-109 is drawn as 1 track"):
             self.main_upper(self.committed + "2,split,107,109,,,,,,\n")
 
     def test_a_main_or_upper_row_applies_on_its_level(self):
@@ -301,27 +147,6 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         self.assertEqual(self.main_upper().parts["Track 117-119"]["part_of"], "OS Switch 117")  # the rule
         lay = self.main_upper(self.committed + "3,track,117,119,,,os:119,,,\n")
         self.assertEqual(lay.parts["Track 117-119"]["part_of"], "OS Switch 117")  # a row of another level
-
-    # ---------------------------------------------------------------- lengths
-
-    def test_a_piece_at_one_end_takes_its_length_off_the_rest(self):
-        lay = self.layer(self.committed + SCALE_AT_7)
-        scale = next(t for t, _h in lay.tracks.values() if t["name"] == "Track Scale")
-        self.assertEqual(lay.parts["Track Scale at 7"]["cm"], 23.0)
-        self.assertEqual(lay.cm["Track Scale"], round(scale["cm"] - 23.0, 1))
-
-    def test_pieces_at_both_ends_share_the_track_evenly(self):
-        lay = self.layer()
-        self.assertEqual(lay.parts["Track 1-3 at 1"]["cm"], lay.parts["Track 1-3 at 3"]["cm"])
-        self.assertEqual(lay.parts["Track 9-11"]["cm"], 38.9)
-
-    def test_a_piece_at_one_end_needs_its_length(self):
-        self.stops(self.committed + SCALE_AT_7.replace(",23,", ",,"), "Track Scale at 7: give its cm")
-        self.stops(self.committed + SCALE_AT_7.replace(",23,", ",500,"), "is not under the track's")
-        self.stops(self.committed + SCALE_AT_7.replace(",23,", ",x,"), "cm 'x' is a length")
-        self.stops(self.without("1,track,13,15,") + "1,track,13,15,,,os:15,10,,\n", "only a piece at one end")
-
-    # ---------------------------------------------------------------- halves
 
     def renamed(self, names: dict):
         """(bands, found) with the name store's names of lower level strands changed ({strand: name}): each strand's
@@ -355,27 +180,9 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         self.assertIn("Track S-9", {t["name"] for t in found})
         self.assertNotIn("Track S-1", {t["name"] for t in found})
 
-    def halves_layer(self, names: dict) -> BL.Layer:
-        bands, found = self.renamed(names)
-        split, ex = (
-            BL.split_edges(found, self.levels, bdm.block_overrides()),
-            BL.read_exceptions(found, bands, self.levels),
-        )
-        return BL.layer(bands, self.runs, found, self.levels, BL.Given(split, ex))
-
-    def test_halves_with_one_plan_name_are_numbered_not_merged(self):
-        lay = self.halves_layer({"e15.0": "K", "e15.1": "K"})
-        self.assertIn("Track K 1", lay.tracks)
-        self.assertIn("Track K 2", lay.tracks)
-        self.assertNotIn("Track K", lay.tracks)
-
-    def test_a_half_named_like_another_block_stops(self):
-        with self.assertRaisesRegex(BL.BlockError, "Track Barn names two blocks"):
-            self.halves_layer({"e15.0": "Barn"})
-
     def test_a_helix_track_its_plan_name_does_not_name_stops(self):
-        with self.assertRaisesRegex(BL.BlockError, "which is not a helix track of plan_overrides.json"):
-            BL.name_tracks([dict(t) for t in self.found], {})
+        with self.assertRaisesRegex(bdm.MapError, "which is not a helix track of plan_overrides.json"):
+            bdm.named_tracks(self.bands, self.joined, naming=bdm.TrackNaming({}))
 
     def test_a_track_cut_by_the_level_split_is_one_block_by_the_ordinary_rule(self):
         """A helix track arrives as two pieces, the lower level's and main or upper's, cut at the level split; both
@@ -386,63 +193,6 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
             if any(k == "helix" for k, _v in t["ends"]):
                 by_name.setdefault(t["name"], set()).add(t["level"])
         self.assertEqual(by_name, {"Track Helix Outer": {1, 2}, "Track Helix Inner": {1, 2}})
-
-    def test_a_track_with_two_plan_names_must_be_split(self):
-        with self.assertRaisesRegex(
-            BL.BlockError,
-            r"Track 37-39 carries plan names \['K-1', 'K-2'\] but is one "
-            "block",
-        ):
-            BL.layer(
-                self.bands,
-                self.runs,
-                self.found,
-                self.levels,
-                BL.Given({}, BL.read_exceptions(self.found, self.bands, self.levels)),
-            )
-
-
-class Drawings(RepoReadOnly, unittest.TestCase):
-    """A band's drawing (the plan input its edge ids belong to) is the plan-overrides section that holds its level,
-    not a level number written in the code."""
-
-    def test_each_level_is_on_the_section_that_holds_it(self):
-        self.assertEqual(BL.drawings(), {1: "lower", 2: "main_upper"})
-
-    def test_a_level_no_section_holds_stops(self):
-        with self.assertRaisesRegex(BL.BlockError, "no band level 4"):
-            BL.drawing(4)
-
-    def test_a_level_in_two_sections_stops(self):
-        whole = bdm.layer_files.read_file("plan_overrides", bdm.OVERRIDES.parent)
-        whole["more"] = {"level_title": "Another main", "level": 2}
-        folder = Path(tempfile.mkdtemp())
-        p = folder / "plan_overrides.json"
-        p.write_text(bdm.layer_files.dumps(whole), encoding="utf-8")
-        try:
-            with self.assertRaisesRegex(BL.BlockError, "level 2 is in sections main_upper and more"):
-                BL.drawings(folder)
-        finally:
-            remove(p)
-
-    def test_an_unreadable_file_is_a_block_error(self):
-        folder = Path(tempfile.mkdtemp())
-        try:
-            with self.assertRaises(BL.BlockError):
-                BL.drawings(folder)
-            with self.assertRaisesRegex(BL.BlockError, "plan_overrides"):  # the store's lookup too
-                BL.store_names([], [], {}, {}, BL.NameSource(folder))
-        finally:
-            os.rmdir(folder)
-
-    def test_a_missing_level_names_its_band(self):
-        with self.assertRaisesRegex(BL.BlockError, "level 4 \\(band 'Attic'\\)"):
-            BL.drawing(4, title="Attic")
-
-    def test_the_drawing_follows_the_section_not_the_level_number(self):
-        with unittest.mock.patch.object(BL, "drawings", return_value={1: "a", 2: "b", 3: "b"}):
-            self.assertEqual(BL.drawing(1), "a")
-            self.assertEqual(BL.drawing(3), "b")
 
 
 class TheCommand(RepoReadOnly, unittest.TestCase):

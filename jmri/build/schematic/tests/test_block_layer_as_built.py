@@ -17,7 +17,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")
-import block_layer as BL  # noqa: E402
 import build_device_map as bdm  # noqa: E402
 import device_map_as_built as AB  # noqa: E402
 import device_map_master as master  # noqa: E402
@@ -46,10 +45,9 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         )
 
         try:
-            cls.bands, cls.joined, runs, _corners = bdm.solve()
+            cls.bands, cls.joined, _corners = bdm.solve()
         except bl.BuildError as exc:
             raise unittest.SkipTest(str(exc))
-        cls.runs = staticmethod(runs)
 
     def pair(self, edit=None) -> devices.Files:
         """A copy of the master's two files in a temporary folder, its field file's rows `edit`ed (the owner's hand:
@@ -71,7 +69,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         return self.general(self.files, extra_exception=extra_exception, pins=pins, places=places, names=names)
 
     def sources(self, extra_exception="", pins=None, places=None, names=None):
-        ex = temp_file("block_overrides.csv", BL.overrides_path().read_text(encoding="utf-8") + extra_exception)
+        ex = temp_file("block_overrides.csv", bdm.block_overrides().read_text(encoding="utf-8") + extra_exception)
         self.addCleanup(remove, ex)
         text = re.sub(r"(?m),(?:N\d{4})?,\w*$", "", bdm.WIRING.read_text(encoding="utf-8"))
         pf = temp_file("wiring.csv", pins(text) if pins else text)
@@ -80,7 +78,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
 
     def general(self, files, **changed):
         """lower_level_generated_rows' rows as master_outputs finishes them."""
-        made = AB.lower_level_generated_rows(self.bands, self.joined, self.runs, files, self.sources(**changed))
+        made = AB.lower_level_generated_rows(self.bands, self.joined, files, self.sources(**changed))
         rows, generated = bdm.owned_rows([], [*self.main_blocks(), *made], files)
         final = bdm.device_merge.follow_renames(rows, generated)
         return [dict(r) for r in final if r["level"] == "1"]
@@ -182,7 +180,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
                 "jmri_comment": "Part of OS Switch 33, the track from Switch 33 to Switch 35; "
                 "occupancy Block 12-8 / M2S1207",
                 "notes": "a piece of the 285.8 cm track from Switch 33 to Switch 35, part of OS Switch 33 "
-                f"(block_overrides.csv line {len(BL.overrides_path().read_text(encoding='utf-8').splitlines()) + 1})",
+                f"(block_overrides.csv line {len(bdm.block_overrides().read_text(encoding='utf-8').splitlines()) + 1})",
                 "layout_block": "ILB999",
                 "cats_discipline": "",
                 "part_of": "OS Switch 33",
@@ -440,9 +438,9 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         own = self.field(devices.field_rows(), "Track Barn")
         held = {own["id"]: master.Beans(own["jmri_name"], own["layout_block"])}
         sources = self.sources()._replace(part_names=names._replace(mine=names.mine | held))
-        AB.lower_level_generated_rows(self.bands, self.joined, self.runs, self.pair(edit), sources)
+        AB.lower_level_generated_rows(self.bands, self.joined, self.pair(edit), sources)
         with self.assertRaisesRegex(bdm.MapError, "numbers block:7A-13C, which is no lower level block"):
-            AB.lower_level_generated_rows(self.bands, self.joined, self.runs, self.pair(), sources)
+            AB.lower_level_generated_rows(self.bands, self.joined, self.pair(), sources)
 
     @staticmethod
     def unpin(ident):

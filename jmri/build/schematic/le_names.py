@@ -282,8 +282,8 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
             continue
         key = band_key(title)
         try:
-            loop_half = bdm.loop_halves(band, plan_tracks.runs)  # a balloon loop is two blocks, parted at its turnback
-        except bdm.MapError as exc:
+            loop_half = bdm.loop_halves(band)  # a balloon loop is two blocks, parted at its turnback
+        except (bdm.MapError, le_mod.SchematicError) as exc:
             raise BuildError(f"{title}: {exc}") from exc
         names = _switch_names(_BandAt(title, key, band), le_mod, page, bdm, halves.get(level, {}))
         try:

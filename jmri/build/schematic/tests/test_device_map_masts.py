@@ -667,7 +667,7 @@ class CommittedData(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.sheet = dmr.SolvedSheet(*bdm.solve()[:3])
+        cls.sheet = dmr.SolvedSheet(*bdm.solve()[:2])
         files = devices.Files.here()
         cls.master = [r.cells() for r in devices.load(files)]
         cls.got = dabm.lower_level_masts(cls.sheet, cls.master, files)

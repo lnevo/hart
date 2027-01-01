@@ -218,46 +218,6 @@ def split(level, a, b, parallel="", notes=""):
     return f"{level},split,{a},{b},{parallel},,,,,{notes}\n"
 
 
-class BlockSplits(unittest.TestCase):
-    """block_override_rows.read_block_splits: the owner's block splits (block_overrides.csv kind split), by level and end
-    switches."""
-
-    FOUND = [
-        track("Track 227-241", [("A", "B"), ("B", "C")], (("sw", "227"), ("sw", "241")), level=3),
-        track("Track 5-7", [("C", "B"), ("D", "C")], (("sw", "5"), ("sw", "7")), level=1),
-    ]
-
-    def read(self, text, levels=None):
-        with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "block_overrides.csv"
-            path.write_text(text, encoding="utf-8")
-            return block_override_rows.read_block_splits(path, self.FOUND, levels or {"Upper": 3})
-
-    def test_a_row_names_its_track(self):
-        self.assertEqual(self.read(HEAD + split(3, 227, 241, notes="x")), {"Track 227-241"})
-
-    def test_a_row_of_another_level_is_left_out(self):
-        self.assertEqual(self.read(HEAD + split(3, 227, 241, notes="x"), {"Staging level": 1}), set())
-
-    def test_the_other_kinds_are_not_splits(self):
-        text = HEAD + "3,track,227,241,,,os:227,,,x\n" + split(1, 5, 7)
-        self.assertEqual(self.read(text), set())
-
-    def test_errors(self):
-        for text, msg in (
-            ("level,switch_a,switch_b,parallel,notes\n3,227,241,,\n", "columns"),
-            (HEAD + split(4, 227, 241), r"line 2 \(level 4, kind split\): level is 1, 2 or 3"),
-            (HEAD + split(3, 5, 7), "no track runs Switch 5 to Switch 7"),
-            (HEAD + split(3, 227, 241) * 2, "already split on line 2"),
-        ):
-            with self.assertRaisesRegex(MapError, msg):
-                self.read(text)
-
-    def test_a_missing_file_is_a_map_error(self):
-        with self.assertRaisesRegex(MapError, "cannot read"):
-            block_override_rows.read_block_splits(Path("/nonexistent/block_overrides.csv"), self.FOUND, {"Upper": 3})
-
-
 class BlockOverrides(unittest.TestCase):
     """block_override_rows.read_block_overrides: the one reader of block_overrides.csv, which checks every row's shape for its
     kind whichever kinds the caller asks for, and names the file and line of a bad one."""
@@ -300,6 +260,8 @@ class BlockOverrides(unittest.TestCase):
         for row, msg in (
             ("1,spur,9,11,,,OS Switch 9,,,\n", "kind one of split, track, crossover_half"),
             ("3,split,227,241,,,OS Switch 227,,,\n", "no end, block, cm or inside"),
+            ("3,split,x,241,,,,,,\n", "are switch numbers"),
+            ("3,split,227,241,5,,,,,\n", "parallel '5'"),
             ("3,split,227,241,,241,,,,\n", "no end, block, cm or inside"),
             ("3,split,227,241,,,,,yes,\n", "no end, block, cm or inside"),
             ("1,track,9,11,,,os:9,,no,\n", "inside is yes or empty"),
@@ -337,6 +299,24 @@ class BlockOverrides(unittest.TestCase):
     def test_an_unknown_kind_asked_for_stops(self):
         with self.assertRaisesRegex(MapError, "no kind helix"):
             self.read(HEAD, ("helix",))
+
+    def test_the_rows_as_the_plugins_overrides(self):
+        text = (
+            HEAD
+            + split(3, 227, 241, parallel=2)
+            + "1,track,1,3,,1,os:1,12.5,yes,a\n"
+            + "1,crossover_half,7,13,1,,os:7:A-13C,,,b\n"
+            + "2,crossover_half,119,,2,,os:119:B,,,c\n"
+        )
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "block_overrides.csv"
+            path.write_text(text, encoding="utf-8")
+            got = block_override_rows.read_overrides(path)
+        self.assertEqual(got.where, "block_overrides.csv")
+        self.assertEqual(got.splits, [(2, 3, ("227", "241"), 2)])
+        self.assertEqual(got.tracks, [(3, 1, ("1", "3"), "OS Switch 1", None, "1", 12.5, True)])
+        # a lower level half by where its leg A track runs, a main or upper one by its plan label
+        self.assertEqual(got.halves, [(4, 1, "7", "OS Switch 7a", "13"), (5, 2, "119B", "OS Switch 119b", "")])
 
     def test_the_committed_file_reads(self):
         import build_device_map as bdm

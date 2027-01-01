@@ -30,10 +30,11 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, and the hartlib path
-from block_override_rows import resolve_track  # noqa: E402
 from hartlib.layout.hand_lists import key_problem  # noqa: E402
 from map_error import MapError  # noqa: E402
-from schematic.plan_tracks import Track  # noqa: E402
+from schematic.block_layer import half_name  # noqa: E402
+from schematic.core import SchematicError  # noqa: E402
+from schematic.plan_tracks import Track, find_track  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import hand_lists, layer_files, railroad, track_names  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
@@ -96,7 +97,7 @@ def read_pins(
     detector rows: detectors the owner put on a given input ("Block <k>" of a node, 1 to 8), which the rule then hands
     to no other block (the helix node 41). A row's level (2 or 3; the lower level's rows, level 1, are
     read_lower_level_pins') is the level its track is looked for on. A track's block is named by its end switches
-    (switch_a, switch_b, parallel), plus `half` for a balloon loop or a track in `split` (names, split_tracks): resolved
+    (switch_a, switch_b, parallel), plus `half` for a balloon loop or a track in `split` (names): resolved
     in `found` (tracks with names, build_device_map.named_tracks) to the generated block name. A helix or OS block is
     named by its id (det:<block id>): `ids` ({block id: block name} of this build's tracks) names a track by it, so a
     helix track the owner renamed is found under its new name before the device master is written again; without `ids`,
@@ -131,11 +132,15 @@ def read_pins(
                 continue
             name = device
         else:
-            r = dict(switch_a=w.switch_a, switch_b=w.switch_b, parallel=w.parallel, half=w.half)
-            problem = key_problem(r)
-            t = None if problem else resolve_track(r, [t for t in found if t["level"] == w.level])
-            if t is None:
-                bad.append(f"line {i}: {problem or r['problem']}")
+            problem = key_problem(dict(switch_a=w.switch_a, switch_b=w.switch_b, parallel=w.parallel))
+            if problem:
+                bad.append(f"line {i}: {problem}")
+                continue
+            here = [t for t in found if t["level"] == w.level]
+            try:
+                t = find_track(here, (w.switch_a, w.switch_b), int(w.parallel) if w.parallel else None)
+            except SchematicError as exc:
+                bad.append(f"line {i}: {exc}")
                 continue
             looped = t["loop"] or t["name"] in split
             if w.half not in ("", "1", "2") or looped != bool(w.half):
@@ -144,7 +149,7 @@ def read_pins(
                     + ("in two halves: give half 1 or 2" if looped else "one block: no half")
                 )
                 continue
-            name = loop_placeholder(t["name"], int(w.half) if w.half else None)
+            name = half_name(t["name"], int(w.half) if w.half else None)
         if name in out:
             bad.append(f"line {i}: block {name} pinned twice")
         else:
@@ -263,12 +268,6 @@ def helix_pins(path: Path | None = None, helix_map: Mapping[str, str] | None = N
     if bad:
         raise MapError(f"{(path or WIRING).name}: " + "; ".join(bad))
     return out
-
-
-def loop_placeholder(placeholder: str, half: int | None) -> str:
-    """The block name of one half of a balloon loop or split track ("Track 107 Loop" -> "Track 107 Loop 1", as
-    block_layer.half_name); any other track's is unchanged."""
-    return placeholder if half is None else f"{placeholder} {half}"
 
 
 def frozen_wires(path: Path | None = None) -> list[wiring.Wire]:

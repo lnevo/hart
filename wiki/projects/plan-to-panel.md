@@ -1,6 +1,6 @@
 # From a track plan to JMRI and CATS
 
-Status: active (2026-12-31): the boundary is set; the first code is moving (stage 1).
+Status: active (2026-12-31): stage 1 is done: the track, route and block rules are in the plugin. Stage 2, the signal rules, is next.
 
 Goal: Someone with an AnyRail plan can build working JMRI tables, a Layout Editor panel and a CATS panel with the public plugin, as HART does. Today the plugin draws the panels, but its Layout Editor file holds no blocks, turnouts, sensors or masts, because the code that makes them is only in HART.
 
@@ -27,9 +27,8 @@ Paths are in `jmri/build/schematic/` unless given. "Tied by" is what has to be c
 
 | Piece | Files | Tied by |
 |-------|-------|---------|
-| Tracks and bands of a solved sheet | `plan_tracks.py`, `plan_bands.py` | `railroad`, `bands` and `track_names` in `hartlib.layout` |
-| Block rules: a block per switch and track, short links, splits | `block_layer.py`, `block_pieces.py` | HART's layer files and `publish_draft` |
-| Signal rules | `mast_rule.py`, `mast_routes.py`, `mast_plan.py` | HART's hand lists, line codes and `le_names` |
+| Done: tracks, routes, block rules | `plan_tracks.py`, `mast_routes.py`, `block_layer.py`, `block_pieces.py` and `block_overrides.py`, now in the plugin's `schematic/` | HART keeps `plan_bands.py` and `block_override_rows.py`, which read its files |
+| Signal rules | `mast_rule.py`, `mast_plan.py` | HART's hand lists, line codes and `le_names` |
 | Which way each switch faces | `direction_breaks.py` | HART's layer files |
 | A switch's own ID in a `.any` file | `plan_switches.py` | `le_common` only |
 | Order and form of a JMRI tables file | `tables_sections.py`, `tables_normal.py` in `hartlib.layout` | Little; to confirm |
@@ -118,5 +117,13 @@ Owner, 2026-12-31: at some point the blocks should be defined properly in the An
 
 ## Next
 
-1. Stage 1, second job: the block rules and their overrides. The first job, tracks and routes, landed on 2026-12-31 (#3858, plugin #118).
-2. Stage 2: the signal rules, by the standard above.
+Stage 1 landed on 2026-12-31: tracks and routes (#3858, plugin #118), block rules (#3863, plugin #119). HART's builders lost about 1,150 code lines and the plugin gained about 800.
+
+Stage 2, by the standard above, in this order:
+
+1. Move `mast_rule.py`, `mast_plan.py` and `direction_breaks.py` with HART's masts unchanged. An independent review follows, since this is signal logic.
+2. Make the four changes of the standard, with an override for each place where HART differs.
+3. Propose the main line and the interlockings from the plan, and compare them with HART's lists.
+4. Try CSX-1998 on a copy of HART's panel, and answer the open points.
+
+For the worker: `LOOP_HALF` is in `schematic.block_layer`, `TAU` in `schematic.core`, and `layer(posts=...)` takes the masts that decide a short link's block. Commit the plugin pin before running the tests: some refuse to run while the submodule is off its pin.
