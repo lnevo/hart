@@ -77,7 +77,7 @@
       "hex": "#FFA500",
       "ink": "#000",
       "dest": "Scully Yard; McKees Rocks",
-      "train": "P&OV (NVL return)",
+      "train": "POHC (NVL return)",
       "group": "interchange",
       "spot": "scully"
     }
