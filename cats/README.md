@@ -52,6 +52,8 @@ CATS **must** be copied into your JMRI folder (`cats.jar` next to `jmri.jar`). R
 # Never run both on the same profile; never Store tables with CATS open.
 ./cats/scripts/launch_cats.sh
 # Digicon XML is auto-opened (default: ~/JMRI_UserFiles/cats/panels/HART_CTC.xml)
+# After the panel loads, wait 30 seconds before setting any route: CATS is reading the layout's
+# state (Initial Refresh). Never use Refresh Layout during operations.
 
 ./cats/scripts/launch_designer.sh       # optional polish only
 ```

@@ -132,6 +132,7 @@
   <TRAINSTATLABEL />
   <COMPRESSIONTAG />
   <ROWWRAPTAG />
+  <REFRESHTAG />
   <OPERATIONS CONNECT="false" />
   <JMRINAME JMRIPREFIX="IO" XMLTYPE="Route">jmri.managers.DefaultRouteManager</JMRINAME>
   <JMRINAME JMRIPREFIX="IS" XMLTYPE="Sensor">jmri.managers.InternalSensorManager</JMRINAME>
