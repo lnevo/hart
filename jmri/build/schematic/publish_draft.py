@@ -573,6 +573,24 @@ def set_fields(prefs, date, rev):
     prefs.write(section)
 
 
+def put_back_fields(prefs: layer_files.Section, original: str) -> bool:
+    """For a drawing that is main's again: main's date and revision in place of the branch's next_fields; whether it
+    changed them."""
+    main_prefs = prefs_on_main(prefs)
+    fields = next_fields(main_prefs, datetime.date.today())
+    if not fields or "date" not in main_prefs or prefs.of(original).get("revision") != fields[1]:
+        return False
+    set_fields(prefs, main_prefs["date"], main_prefs["revision"])
+    print(f"drawing is main's again: title block put back to {main_prefs['date']}, revision {main_prefs['revision']}")
+    return True
+
+
+def pdf_on_main(path: Path) -> bytes | None:
+    rel = path.relative_to(REPO).as_posix()
+    r = subprocess.run(["git", "-C", str(REPO), "show", f"{main_base()}:{rel}"], capture_output=True)
+    return r.stdout if r.returncode == 0 else None
+
+
 def pdf(svg_path: Path, pdf_path: Path) -> None:
     """Print the SVG to a Letter landscape PDF with headless Chrome. PublishError when there is no Chrome; a failed
     print is the subprocess error."""
@@ -711,9 +729,16 @@ def publish(sheet: str, target: Path, prefs: layer_files.Section, original: str,
             set_fields(prefs, *fields)
             print(f"drawing changed: title block set to {fields[0]}, revision {fields[1]}")
             sheet = draw()
+    elif on_main(target) and put_back_fields(prefs, original):
+        sheet = draw()
     pdf_file = OUT / "schematic-system-draft.pdf"
     if target.exists() and target.read_text() == sheet and pdf_file.exists():
         print(f"{target.relative_to(REPO)} is current: SVG and PDF left as they are")
+        return
+    if sheet == on_main(target) and (main_pdf := pdf_on_main(pdf_file)):
+        pdf_file.write_bytes(main_pdf)
+        target.write_text(sheet)
+        print(f"{target.relative_to(REPO)} is main's again: main's SVG and PDF put back")
         return
     with tempfile.TemporaryDirectory() as tmp:
         svg, printed = Path(tmp) / target.name, Path(tmp) / "sheet.pdf"
