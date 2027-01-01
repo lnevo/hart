@@ -211,7 +211,7 @@ html:has(.main-hub) { scroll-behavior: auto; }
 .plans .entry-text strong { font: 600 1.08rem/1.2 var(--font-body); color: var(--link); }
 .plans .card[data-card-style="entry"]:last-child { border-bottom: 1px solid var(--rule); }
 .article-rows { list-style: none; margin: 1.15rem 0; padding: 0; }
-.article-rows .entry { align-items: start; height: 100%; }
+.article-rows .entry { display: flex; align-items: start; height: 100%; }
 .article-rows .entry::after, .main-hub #more-grid .card::after {
   content: "";
   flex: none;
@@ -375,13 +375,6 @@ html:has(.main-hub) { scroll-behavior: auto; }
   .feature .related a { font-size: .86rem; }
   .main-hub .card[data-card-style="entry"] { gap: .6rem; }
   .main-hub .card[data-card-style="entry"] .card-thumb { width: 4.25rem; aspect-ratio: 1; align-self: start; }
-  .main-hub .paired .card.has-thumb[data-card-style="entry"] { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr) auto; }
-  .main-hub .paired .card.has-thumb .entry-text, .main-hub .paired .card.has-thumb > picture { display: contents; }
-  .main-hub .paired .card.has-thumb .card-thumb { grid-row: 1 / 3; }
-  .main-hub .paired .card.has-thumb .forward { grid-column: 3; grid-row: 1 / 3; }
-  .main-hub .paired .card.has-thumb .eyebrow { align-self: end; margin: 0; }
-  .main-hub .paired .card.has-thumb strong { grid-column: 2; align-self: start; }
-  .main-hub .paired .card.has-thumb .detail { grid-column: 1 / -1; margin: 0; }
   .main-hub .detail { font-size: .93rem; }
   .chapter-end { margin-top: .9rem; }
   .reading { margin-top: 1.25rem; }
