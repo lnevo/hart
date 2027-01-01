@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields
 
 from ..core.errors import FactsError
+from .device_files import ROLES
 from .levels import Level, level_text, parse_level
 
 DEVICE_LIST = ";"  # the separator of a list column (blocks, protects, a line block's cp)
@@ -112,14 +113,12 @@ class MasterRow:
         return self.assignment == "field"
 
     def __post_init__(self) -> None:
-        from . import devices
-
         if self.level is None and not self.role:  # a Store's level-less row: no role until it has a level
             return
-        if self.role not in devices.ROLES:  # no role is read off a name (hand-off row 8)
+        if self.role not in ROLES:  # no role is read off a name (hand-off row 8)
             raise FactsError(
                 f"level {self.level} {self.layer} {self.user_name!r} has role {self.role!r}, not one of "
-                f"{', '.join(devices.ROLES)}"
+                f"{', '.join(ROLES)}"
             )
 
     @property

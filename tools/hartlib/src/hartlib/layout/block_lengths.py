@@ -33,15 +33,15 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from collections.abc import Container, Iterable, Mapping
-from typing import TYPE_CHECKING, NamedTuple
+from typing import NamedTuple
 
 from . import level_devices
 from . import paths
+from ..core.errors import FactsError
+from .device_files import GENERATED_FILE, Files
+from .device_rows import MasterRow, device_list
+from .fact_rows import read_rows
 from .levels import ALL_TEXTS, LOWER_TEXT
-from .railroad_facts import FactsError, MasterRow, device_list, read_rows
-
-if TYPE_CHECKING:
-    from . import devices as devices_mod
 
 PLAN_NAME = "block_lengths.csv"
 MEASURED_NAME = "block_lengths_measured.csv"
@@ -161,12 +161,10 @@ def _measured_row(r: Mapping[str, str], where: str, line: int, plan: _PlanIds, s
     )
 
 
-def _files_beside(path: Path) -> devices_mod.Files | None:
+def _files_beside(path: Path) -> Files | None:
     """The device master beside a plan file (a test's copy), else the repo's."""
-    from . import devices
-
     data = Path(path).parent
-    return devices.Files.under(data) if (data / devices.GENERATED_FILE).is_file() else None
+    return Files.under(data) if (data / GENERATED_FILE).is_file() else None
 
 
 def occupancy_sensor(level: str, name: str, part_of: str, detectors: Mapping[tuple[str, str], MasterRow]) -> str:
@@ -183,7 +181,7 @@ def occupancy_sensor(level: str, name: str, part_of: str, detectors: Mapping[tup
     return f"Block {m.group(1)}-{m.group(2)}" if m else row.user_name
 
 
-def plan_blocks(path: Path = PLAN, files: devices_mod.Files | Path | str | None = None) -> dict[str, Block]:
+def plan_blocks(path: Path = PLAN, files: Files | Path | str | None = None) -> dict[str, Block]:
     """{user name: Block} of the plan file, in file order, each with its block's user name and occupancy sensor from
     the device master (`files`, default the one beside `path`, else the repo's). FactsError on a row whose (level,
     id) is no block of the device master (the owner moves its length to the new id, or plan_lengths.py drops it), or
@@ -219,12 +217,12 @@ def plan_blocks(path: Path = PLAN, files: devices_mod.Files | Path | str | None 
     return out
 
 
-def plan_lengths(path: Path = PLAN, files: devices_mod.Files | Path | str | None = None) -> dict[str, float]:
+def plan_lengths(path: Path = PLAN, files: Files | Path | str | None = None) -> dict[str, float]:
     """{user name: plan inches} of every block: the length the drawings and the signal rules measure by."""
     return {name: b.plan_in for name, b in plan_blocks(path, files).items()}
 
 
-def plan_cm(path: Path = PLAN, files: devices_mod.Files | Path | str | None = None) -> dict[str, float]:
+def plan_cm(path: Path = PLAN, files: Files | Path | str | None = None) -> dict[str, float]:
     """{user name: plan length in cm} of every block."""
     return {name: inches * 2.54 for name, inches in plan_lengths(path, files).items()}
 
@@ -237,7 +235,7 @@ def plan_length(ident: str, path: Path = PLAN) -> float:
         raise FactsError(f"{Path(path).name}: no row for {ident}") from exc
 
 
-def measured_lengths(path: Path = PLAN, files: devices_mod.Files | Path | str | None = None) -> dict[str, Measured]:
+def measured_lengths(path: Path = PLAN, files: Files | Path | str | None = None) -> dict[str, Measured]:
     """{user name: Measured} of the measured blocks, in the measured file's order: for the pages that print a measured
     length beside the plan length. A plan-side reader never takes it as the block's length."""
     names = {b.id: name for name, b in plan_blocks(path, files).items()}
@@ -253,7 +251,7 @@ def detector_blocks(blocks: Mapping[str, Block]) -> dict[tuple[str, str], list[s
     return out
 
 
-def operating_lengths(path: Path = PLAN, files: devices_mod.Files | Path | str | None = None) -> dict[str, float]:
+def operating_lengths(path: Path = PLAN, files: Files | Path | str | None = None) -> dict[str, float]:
     """{user name: inches} of every block: the plan length, except on a detector speed matching timed. A measured
     length is the timing of the whole detector, so the detector's blocks add up to it: each other block on it (a part
     of an OS block) keeps its plan length, and the measured block takes the measured length less theirs. The

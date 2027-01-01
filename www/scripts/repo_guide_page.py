@@ -130,6 +130,7 @@ HARTLIB_PARTS = {
     "railroad_invariants": "railroad",
     "device_rows": "railroad",
     "device_describe": "devices",
+    "device_files": "devices",
     "device_schema": "devices",
     "device_merge": "devices",
     "device_read": "devices",
