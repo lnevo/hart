@@ -189,7 +189,7 @@
 </g>
 
 <!-- Parallel tracks, with the crossover in front of the cars -->
-<g transform="translate(0 105) skewY(-4.6)">
+<g transform="translate(0 50)">
   <path fill="url(#ground)" d="M0 216H1200V320H0Z"/>
   <path fill="#e3d4b4" d="M0 216H1200V222H0Z"/>
   <path fill="#7d887d" opacity=".45" d="M0 231H1200V263H0ZM0 266H1200V298H0Z"/>
