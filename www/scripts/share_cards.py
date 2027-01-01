@@ -143,6 +143,8 @@ def add_card_thumbs(
     A link with its own entry in "links" (a page section, or an address off the site) uses that
     picture instead.
 
+    A card marked data-card-icon holds its own drawn icon and gets no picture.
+
     Returns (new text, {thumb path: share image path}) so the build can write the small copies.
     Cards with no picture, and cards whose picture would
     appear twice in the grid (pages marked "shared" in share-cards.json), get class no-thumb: the
@@ -167,6 +169,8 @@ def add_card_thumbs(
         repeated = {i for i in images.values() if i and list(images.values()).count(i) > 1}
 
         def add(m: re.Match) -> str:
+            if "data-card-icon" in m.group(1):  # the card draws its own icon
+                return m.group(0)
             image = images.get(m.start())
             if not image or image in repeated:
                 return f'<a class="card no-thumb"{m.group(1)}>'

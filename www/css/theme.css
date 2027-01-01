@@ -182,6 +182,16 @@ html:has(.main-hub) { scroll-behavior: auto; }
   filter: none;
   opacity: 1;
 }
+/* A row marked data-card-icon: a drawn icon in the frame a picture would have. */
+.main-hub .card-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(5rem, 8vw, 7rem);
+  aspect-ratio: 1.3;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
 /* The small square of the cut sheet shows both parts and the radius between them. */
 .main-hub .card[href$="cut-book.html"] .card-thumb { object-position: 100% 50%; }
 .entry strong, .entry-text strong, .main-hub #more-grid .card h3 {
@@ -377,6 +387,8 @@ html:has(.main-hub) { scroll-behavior: auto; }
   .feature .related a { font-size: .86rem; }
   .main-hub .card[data-card-style="entry"] { gap: .6rem; }
   .main-hub .card[data-card-style="entry"] .card-thumb { width: 4.25rem; aspect-ratio: 1; align-self: start; }
+  .main-hub .card-icon { width: 4.25rem; aspect-ratio: 1; align-self: start; }
+  .main-hub .card-icon .deck { width: 2.6rem; }
   .main-hub .detail { font-size: .93rem; }
   .chapter-end { margin-top: .9rem; }
   .reading { margin-top: 1.25rem; }
