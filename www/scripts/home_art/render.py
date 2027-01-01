@@ -1,8 +1,8 @@
 #!/usr/bin/env hart-python
 """Draw the home page's still pictures: scripts/home_art/*.svg to assets/home/*.webp, and the steam puff.
 
-The banner on ai/index.html is the home page's bridge scene held still: the same backdrops, with the bridge and train
-taken from index.html.
+The banner on ai/index.html is the home page's bridge scene held still, in sepia, with the bridge and train taken
+from index.html.
 
 The drawings hold thousands of shapes, slow for a browser to redraw while the page scrolls, so the page gets images.
 Run it after editing a drawing: hart-python www/scripts/home_art/render.py (needs Google Chrome).
@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 HERE = Path(__file__).resolve().parent
 SITE = HERE.parents[1]
@@ -32,8 +32,21 @@ PICTURES = {
     "bridge-light": ((1600, 520), (2000,)),
     "bridge-dark": ((1600, 520), (2000,)),
 }
-# the banner's sky, top and foot: the layer's own in css/home.css
-SKIES = {"light": ("#e7edef", "#cfdad8"), "dark": ("#0e1418", "#304855")}
+SKY = ("#e7edef", "#cfdad8")  # the banner's sky, top and foot: the layer's own in css/home.css
+# the sepia of the photograph on operators/index.html, by brightness
+SEPIA = (
+    (0, 30, 74, 108, 143, 175, 212, 255),
+    (
+        (39, 25, 8),
+        (58, 45, 29),
+        (94, 78, 54),
+        (123, 107, 81),
+        (158, 142, 115),
+        (190, 174, 147),
+        (225, 211, 185),
+        (241, 228, 202),
+    ),
+)
 BANNER_HEAD = 735  # where the engine's nose stands on the bridge, left end 0, right end 842
 
 
@@ -61,15 +74,17 @@ def banner_train(svg: str) -> str:
     return svg[:start] + moved
 
 
-def banner(theme: str) -> None:
+def banner() -> None:
     page = (SITE / "index.html").read_text(encoding="utf-8")
     start = page.index('<svg class="br-land"')
     bridge = banner_train(page[start : page.index("</svg>", start) + 6])
-    top, foot = SKIES[theme]
-    back = (HERE / f"bridge-{theme}.svg").read_text(encoding="utf-8")
-    css = f"body{{height:520px;background:linear-gradient({top},{foot} 58%)}}svg{{position:absolute;inset:0}}"
-    full = shoot(f"<style>{css}</style>{back}{bridge}", 1600, 520, 2000)
-    full.convert("RGB").save(OUT / f"banner-{theme}-2000.webp", quality=80, method=6)
+    back = (HERE / "bridge-light.svg").read_text(encoding="utf-8")
+    # In one color the train would sink into the bridge, so it is lightened.
+    css = f"body{{height:520px;background:linear-gradient({SKY[0]},{SKY[1]} 58%)}}svg{{position:absolute;inset:0}}#br-train{{filter:brightness(1.3)}}"
+    gray = ImageOps.autocontrast(shoot(f"<style>{css}</style>{back}{bridge}", 1600, 520, 2000).convert("L"), cutoff=0.5)
+    levels, tones = SEPIA
+    toned = np.dstack([np.interp(np.asarray(gray), levels, band) for band in zip(*tones, strict=True)])
+    Image.fromarray(toned.round().astype("uint8"), "RGB").save(OUT / "banner-sepia-2000.webp", quality=80, method=6)
 
 
 def draw(name: str) -> None:
@@ -117,4 +132,4 @@ if __name__ == "__main__":
     steam()
     with ThreadPoolExecutor() as pool:
         list(pool.map(draw, PICTURES))
-        list(pool.map(banner, SKIES))
+        pool.submit(banner).result()
