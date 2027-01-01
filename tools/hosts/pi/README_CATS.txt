@@ -18,6 +18,10 @@ Launch CATS (after quitting PanelPro):
   /home/pi/JMRI_UserFiles/cats/launch/launch_cats.sh
   # default panel = HART_CTC.xml
 
+After the panel loads, wait 30 seconds before setting any route: CATS is
+reading the layout's state from JMRI (Initial Refresh). Never use
+Appearance > Refresh Layout during operations.
+
 Desktop icons:
   CATS CTC -> HART_CTC.xml  (/home/pi/JMRI_UserFiles/cats/launch/launch_cats_ctc_desktop.sh)
   CATS ABS -> HART_ABS.xml  (HOLD_ONLY; paint JMRI/SML)

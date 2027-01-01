@@ -61,6 +61,11 @@ On HART, **CATS grants routes and throws turnouts**; **JMRI Signal Logic (SML)**
 aspects once a mast is released from Hold. You request permission; the plant decides
 Clear vs Approach vs Stop from occupancy and points.
 
+**After the panel loads, wait 30 seconds before you set any route.** Both desks have the CATS
+option Initial Refresh on: once the panel is up, CATS reads every detector and switch from JMRI,
+so blocks already occupied and switches already thrown show. A route set before that read ends
+can give a wrong signal (the CATS manual asks for 20 to 30 seconds).
+
 At session start, CTC homes are **Held** (Stop). A successful route **Unholds** the
 entrance mast; SML then shows the best aspect the conditions allow.
 
@@ -215,8 +220,8 @@ feature — verbal permission).
    territory** — no CTC homes. Westbound into OS Barn from the yard lead is the
    **T6** dwarf on the 7 plant. K-stub tracks are restricted speed beyond
    the dwarfs, prepared to stop.
-7. **Refresh Screen** is safe after glitches; avoid **Refresh Layout** during ops (pushes
-   panel state at JMRI).
+7. **Refresh Screen** is safe after glitches; never use **Refresh Layout** during
+   operations (it sends the panel's state to JMRI and the railroad).
 
 ---
 

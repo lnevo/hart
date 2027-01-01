@@ -132,6 +132,8 @@ Live Digicon follows field feedback for most plants; Digicon `SELECTEDREPORT` an
 
 CATS is stock. A turnout report that arrives during panel load can kill `RREventManager`, which freezes occupancy until CATS restarts (`requestLockClear`). Do not move turnouts while CATS starts; restart CATS if occupancy stops; after start use Appearance, Refresh Screen, never Refresh Layout.
 
+Both desks have the CATS option Initial Refresh on (`<REFRESHTAG />` in `cats/data/generated_desk_header.xml`; Designer manual 14.1.15). JMRI loads before CATS, and CATS hears only changes, so without it a block occupied or a switch thrown before the panel loads stays unseen until it changes. With it CATS reads every device from JMRI about a second after the load. After the panel loads, wait 30 seconds before setting any route.
+
 ---
 
 ## 4. Signals — nature and LCOS heads
@@ -281,6 +283,6 @@ Windows runs Win32-OpenSSH 10.4 (winget `Microsoft.OpenSSH.Preview`) on port 222
 
 1. **CATS CTC** and **CATS ABS** both `HOLD_ONLY`: SML sets aspects; Digicon paints JMRI appearances. CTC also Held/Unhold on coded routes. ABS Hold/Unhold follows Digicon ABS vital logic. Layout Editor is always SML.
 2. Never publish turnout “fix” commands at launch.
-3. Digicon Refresh Screen = safe (JMRI → Digicon). Refresh Layout pushes Digicon → JMRI — avoid for boot paint fixes.
+3. Digicon Refresh Screen = safe (JMRI → Digicon). Refresh Layout pushes Digicon → JMRI — never use it during operations. Wait 30 seconds after the panel loads before setting any route (Initial Refresh).
 4. All Digicon lamps are packed `IH*` SHSM on the **Basic** signal system. No aspects are disabled.
 5. After a schematic or switch-fact change, run `make panels` (its cats step), or `make desks` for the desks alone. Both rebuild both desks, so `HOLD_ONLY` and mast bindings stay in sync.

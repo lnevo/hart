@@ -18,11 +18,15 @@ Fixes where the Digicon desk gets each turnout's state (feedback versus command)
    [`wiki/pipelines/switch-facts.md`](../../wiki/pipelines/switch-facts.md). Do **not** publish MQTT or command JMRI turnouts to “fix” paint.
 5. Agents / `launch_cats.sh` must **not** throw field points.
 6. **Appearance → Refresh Screen** = JMRI → Digicon (safe). **Refresh Layout** =
-   Digicon → JMRI — do not use it to fix boot paint.
+   Digicon → JMRI — never use it during operations, nor to fix boot paint.
 7. **Load safety:** CATS is stock, so a turnout report during panel load can kill
    `RREventManager` and freeze occupancy until CATS restarts. Launch does **not** write MQTT.
-8. **No boot fill from MQTT retain.** State arrives from live LCOS reports. If frogs look wrong, use
-   **Appearance → Refresh Screen** in Digicon.
+8. **Initial Refresh is on** in both desks (`<REFRESHTAG />`, from
+   `cats/data/generated_desk_header.xml`). About a second after the panel loads, CATS reads every
+   device's state from JMRI, so blocks occupied and switches thrown before the load show. Wait 30
+   seconds after the load before setting a route.
+9. **No boot fill from MQTT retain.** The refresh reads what JMRI knows, and JMRI gets that from live
+   LCOS reports. If frogs look wrong later, use **Appearance → Refresh Screen** in Digicon.
 
 ## Stock CATS load race
 
