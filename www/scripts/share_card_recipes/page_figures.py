@@ -64,7 +64,7 @@ def repo_guide() -> Image.Image:
     # why: the committed figure holds placeholders for its counts
     values = repo_guide_page.regions(repo_guide_page.facts())
     figure = repo_guide_page.REGION.sub(lambda m: values[m.group(1)], kit._svg(page, "repo-svg"))
-    return kit.card(kit.draw("repo", f"<div class=w>{figure}</div>", style, ("css/ops.css", "css/article.css")))
+    return kit.card(kit.draw("repo", f"<div class=w>{figure}</div>", style, ("css/ops.css",)))
 
 
 def build_story() -> Image.Image:
