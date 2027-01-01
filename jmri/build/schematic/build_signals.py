@@ -50,6 +50,7 @@ from hartlib.layout import (  # noqa: E402  the signals file; masts.csv; plan le
     railroad,
 )
 from schematic.block_layer import LOOP_HALF  # noqa: E402  a balloon loop's half by its leg
+from schematic.plan_tracks import leg_keys  # noqa: E402  a track's two ends, each past any connector
 from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 
@@ -330,7 +331,8 @@ def home_row(plan: MainUpperPlan, r: Mapping[str, Any], name: str) -> Placed:
         )
     band = plan.bands[m["band"]][1]
     t = track_of(plan, m["track"], r["mast"])
-    far = [v for (n, p), (_k, v) in zip(t["legs"], reversed(t["ends"])) if (n, p) == (m["node"], m["leg"])]
+    at = (m["band"], m["node"], m["leg"])
+    far = [v for leg, (_k, v) in zip(leg_keys(t), reversed(t["ends"])) if leg == at]
     if not far:
         raise SignalsError(f"{r['mast']}: {t['name']} has no end at leg {m['leg']} of Switch {r['switch']}")
     if t["loop"] and loop_leg(r["facing"]) != m["leg"]:
