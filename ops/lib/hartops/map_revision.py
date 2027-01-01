@@ -113,5 +113,5 @@ def site_files(prefs: layer_files.Section | None = None, www: Path = WWW) -> dic
         if len(PUB_LINE.findall(text)) != 1:
             raise ValueError(f"{rel}: expected one page-pub line")
         line = pub_line(m["pub"], rev, effective)
-        out[rel] = PUB_LINE.sub(lambda g, line=line: g[1] + line + g[3], text)
+        out[rel] = PUB_LINE.sub(rf"\g<1>{line}\g<3>", text)
     return {rel: text.encode("utf-8") for rel, text in out.items()}
