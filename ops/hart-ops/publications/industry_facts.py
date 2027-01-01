@@ -46,7 +46,6 @@ DATA = REPO / "ops/hart-ops/data"
 INDUSTRIES, HISTORY, USAGES = operations.INDUSTRIES, operations.INDUSTRY_HISTORY, operations.SPOT_USAGES
 LOCATIONS, SHIPMENTS = operations.STS_LOCATIONS, operations.STS_SHIPMENTS
 SPOTS = DATA / "spot_assignments.csv"
-CUSTOMERS = DATA / "customers.csv"
 LOGOS = DATA.parent / "operator_logos/party_logo_map.json"
 # Logo files that are only the company's name in small type: the site's waybill sets the name itself.
 NAME_ONLY = {
@@ -308,7 +307,7 @@ def customers() -> dict[str, dict]:
     (customers.csv), its logo, and a waybill for each shipment as the CC/WB form prints it: the empty bill where it
     loads, the freight bill where it unloads. Both carry its own logo."""
     locs = {r["code"]: r for r in _tables()[1]}
-    facts = operations.read_customers(CUSTOMERS)
+    facts = operations.read_customers()
     logos = json.loads(LOGOS.read_text(encoding="utf-8"))["by_party"]
     local_ids = {r.name: r.industry_id for r in _tables()[0]}
 
