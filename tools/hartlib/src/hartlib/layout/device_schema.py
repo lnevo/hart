@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 
 from . import places
@@ -165,12 +165,3 @@ def is_unplaced(row: MasterRow | Mapping[str, str]) -> bool:
     """A device not on the layout yet: added in PanelPro, kept as its Store beans in jmri_bean, with no level until the
     owner gives its details."""
     return row.level is None if isinstance(row, MasterRow) else not row["level"]
-
-
-def check_rows(rows: Iterable[Mapping[str, str]], where: str = "the device master") -> None:
-    """The master's invariants; DevicesError listing every problem (a row is named by its key: name, level and
-    layer, never a line, as the merged view is two files). Run on every load and after every write. The steps are in
-    hartlib.layout.device_row_checks."""
-    from . import device_row_checks  # it reads this module
-
-    device_row_checks.check_rows(rows, where)

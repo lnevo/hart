@@ -233,7 +233,7 @@ def gather(
 def collect(words_citations: dict[str, dict[str, str]]) -> Sources:
     read = []
     for item in json.loads((WWW / "data/articles.json").read_text(encoding="utf-8"))["items"]:
-        if item["href"].startswith("library/"):
+        if item["href"].startswith("library/") and item["id"] != "prototype-sources":  # why: the page this fills
             page = (WWW / item["href"]).read_text(encoding="utf-8")
             links, citations = read_article(item, page)
             article = Article(item["id"], item["title"], item["href"], 'id="sources"' in page)

@@ -636,7 +636,7 @@ Each module's docstring gives its rules; these have no section above.
 | `hartlib.layout.railroad_layers` | `RailroadFacts`, each fact file read once and by layer; `Railroad` is it with `check`, and the rules take it |
 | `hartlib.layout.switch_rows` | `switches.csv`'s rows read and checked, one step per concern (`railroad_facts.read_switch_rows` calls it) |
 | `hartlib.layout.device_rows` | the device master's row as a record: `MasterRow` (any row of the merged view) and `DeviceRow` (a row with a level) |
-| `hartlib.layout.device_row_checks` | the device master's invariants, one step per concern (`devices.check_rows` calls it) |
+| `hartlib.layout.device_row_checks` | the device master's invariants, one step per concern (`check_rows`, which `devices` also gives) |
 | `hartlib.layout.wiring_rows` | `wiring.csv`'s rows read and checked, one step per concern (`wiring.read` calls it) |
 | `hartlib.layout.wires` | one device of `wiring.csv`: `Wire`, the file's columns and kinds, and the ids of its rows (`wiring` gives every name) |
 | `hartlib.layout.device_ids` | a device's ID, a key that is not its name (ADR-033): `switch_id`, `block_id`, `head_id` and the rest |
