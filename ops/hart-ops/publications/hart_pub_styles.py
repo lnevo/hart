@@ -2,7 +2,7 @@
 text, lists, table rows and color swatches.
 
 hart_pub_helpers.py imports every name here, and the rebuild scripts import them from hart_pub_helpers. Cell shading
-is hart_ooxml.shade_cell, shared with the card pipeline.
+is hart_ooxml.shade_cell.
 """
 
 from __future__ import annotations

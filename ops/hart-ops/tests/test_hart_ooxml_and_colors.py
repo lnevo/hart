@@ -21,8 +21,8 @@ use("ops/hart-ops/publications")
 from docx import Document  # noqa: E402
 from docx.oxml.ns import qn  # noqa: E402
 
-import card_template_cc_label as ctcc  # noqa: E402
 import crew_master  # noqa: E402
+import generate_cc_waybill_labels as gcl  # noqa: E402
 import hart_ooxml  # noqa: E402
 import hart_pub_colorkey  # noqa: E402
 import hart_pub_helpers as hph  # noqa: E402
@@ -65,9 +65,9 @@ class MasterColours(unittest.TestCase):
 
     def test_cards_take_the_master_fill(self):
         sw = crew_master.swatches(MASTER)
-        self.assertEqual(ctcc.sts_color_hex()["pink"], sw["pink"].fill)
-        self.assertEqual(ctcc.sts_color_hex()["mediumblue"], sw["blue"].fill)
-        self.assertEqual(ctcc.sts_color_hex()["white"], "FFFFFF")  # STS-only
+        self.assertEqual(gcl.sts_color_hex()["pink"], sw["pink"].fill)
+        self.assertEqual(gcl.sts_color_hex()["mediumblue"], sw["blue"].fill)
+        self.assertEqual(gcl.sts_color_hex()["white"], "FFFFFF")  # STS-only
 
     def test_primer_legend_is_the_master_colours(self):
         sw = crew_master.swatches(MASTER)

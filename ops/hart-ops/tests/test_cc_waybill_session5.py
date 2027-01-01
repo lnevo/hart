@@ -76,8 +76,8 @@ class ToPrint(unittest.TestCase):
         tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
         inv, out_docx = tmp / "inv.csv", tmp / "out.docx"
         inv.write_bytes(inventory.encode())
-        # generate() needs the vendor sticker sheet (not in git); the labels it gets are what these tests check
-        fake = mock.patch.object(gcl, "generate", side_effect=lambda labels, path: path.write_bytes(b"docx"))
+        # these tests check what is printed and recorded, not the drawing
+        fake = mock.patch.object(gcl, "generate", side_effect=lambda shipments, path: path.write_bytes(b"docx"))
         with fake, contextlib.redirect_stdout(io.StringIO()) as out:
             gcl.main(
                 ["--to-print", "--inventory", str(inv), "--output", str(out_docx), *args],

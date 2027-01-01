@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate the blank equipment-card template (GENERATE_ALL_CARDS=1 adds the full fleet deck).
+# Print the full fleet deck of car cards (large).
 # Run from anywhere. The spot waybill deck (HART-WB-001) is retired; make waybills prints CCWB-001 labels.
 set -euo pipefail
 
@@ -19,13 +19,8 @@ if [[ ! -d .venv ]]; then
   .venv/bin/pip install -r requirements.txt
 fi
 
-echo "=== equipment card template ==="
-.venv/bin/python card_pipeline/generate_card_template.py
-
-if [[ "${GENERATE_ALL_CARDS:-0}" == "1" ]]; then
-  echo "=== full fleet (large) ==="
-  .venv/bin/python card_pipeline/generate_all_cards.py
-fi
+echo "=== full fleet (large) ==="
+.venv/bin/python card_pipeline/generate_all_cards.py
 
 echo "Print outputs: $HOPS/card_pipeline/output/"
 ls -lah "$HOPS/card_pipeline/output/"

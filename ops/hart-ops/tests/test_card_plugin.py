@@ -1,5 +1,6 @@
-"""The car-cards plugin behind bin/cars: the crop picker on the review page, sheet-import and the plugin's errors."""
+"""The car-cards plugin behind bin/cars: the crop picker on the review page, sheet-import, the card writer and errors."""
 
+import re
 import sys
 import tempfile
 import unittest
@@ -13,6 +14,9 @@ sys.path[:0] = [
 from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
+
+from docx import Document  # noqa: E402
+from docx.oxml.ns import qn  # noqa: E402
 
 import card_plugin  # noqa: E402
 import intake_stages as stages  # noqa: E402
@@ -107,6 +111,39 @@ class SheetImport(unittest.TestCase):
             with mock.patch.object(stages, "BATCH_ROOT", root), mock.patch.object(stages, "refresh_rows"):
                 stages.cmd_sheet_import(SimpleNamespace(batch="b1", file=str(root / "down.csv")), None)
             self.assertEqual(stages.read_csv(root / "b1" / "review.csv")[0]["crop"], "")
+
+
+def record(number: str, **fields) -> dict:
+    return {"Type": "Hopper", "RoadName": "CSX", "RoadNumber": number, "Description": "Black", **fields}
+
+
+class WriteCards(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.out = Path(tmp.name) / "out" / "deck.docx"
+
+    def test_cards_and_trains_run_on_in_order_nine_to_a_page(self):
+        cards = [(record(f"N{i}"), None) for i in range(9)] + [(record("EXTRA", Type="Train", Orders=[]), None)]
+        card_plugin.write_cards(cards, self.out)
+        pages = ["".join(t.text or "" for t in page._tbl.iter(qn("w:t"))) for page in Document(str(self.out)).tables]
+        self.assertEqual(len(pages), card_plugin.page_count(10))
+        self.assertEqual(re.findall(r"N\d", pages[0]), [f"N{i}" for i in range(9)])
+        self.assertIn("Form HART-CC-001    Rev A", pages[0])
+        self.assertIn("TRAINWORK ORDERS", pages[1])
+        self.assertEqual([p.name for p in self.out.parent.iterdir()], ["deck.docx"])
+
+    def test_no_cards_stop_and_write_nothing(self):
+        with self.assertRaisesRegex(stages.CardPipelineError, "no cards to write"):
+            card_plugin.write_cards([], self.out)
+        self.assertFalse(self.out.exists())
+
+    def test_a_refused_waybill_is_a_pipeline_error_and_leaves_the_old_file(self):
+        self.out.parent.mkdir()
+        self.out.write_bytes(b"old")
+        with self.assertRaisesRegex(stages.CardPipelineError, "load_location is missing or blank"):
+            card_plugin.write_waybills([{"code": "S1"}], {}, self.out)
+        self.assertEqual(self.out.read_bytes(), b"old")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # Print archive — session waybill labels
 
-Generated CC/WB shipment labels (poker sticker format) and inventory exports.
+Generated CC/WB shipment labels (the size of a car card, nine to a page) and inventory exports.
 
 | File | Description |
 |------|-------------|
@@ -15,5 +15,3 @@ Print what the session needs, from the live STS:
 ```bash
 make waybills   # from the repo root: the waybills to print (ops/packages/car-cards/WAYBILL_SCRIPTS.md)
 ```
-
-Sticker template: `card_pipeline/assets/Poker Size Sticker Sheet Template.docx` (local only; download link in `operator_logos/SOURCES.md`)

@@ -18,7 +18,7 @@ New photos (cars and locomotives) go through the staged flow in [intake-stages.m
 1. `bin/cars cards` writes `ops/car-cards/print/HART_New_Car_Cards_<date>.docx` for every queued car.
 2. After printing, run `bin/cars cards --mark-printed`.
 
-The whole fleet's cards (a sticker sheet, 9 per page) come from `.venv/bin/python card_pipeline/generate_all_cards.py` in `ops/hart-ops/` (set up its `.venv` as in its README). It reads `data/HART_MergedCarRoster.xml`, `data/locos.csv` (maker, model and length of loco cards), `data/image_metadata.csv` and the photos in `CarImagesFinal/`, and writes `card_pipeline/output/HART_All_Car_Cards.docx`. Related scripts in `card_pipeline/`: `generate_card_template.py`, `build_merged_car_roster.py` and `card_plugin.py`, which calls the car-cards plugin for the photo crop and OCR. Agent notes: `ops/hart-ops/AGENTS.md`.
+The whole fleet's cards (9 per page) come from `.venv/bin/python card_pipeline/generate_all_cards.py` in `ops/hart-ops/` (set up its `.venv` as in its README). It reads `data/HART_MergedCarRoster.xml`, `data/locos.csv` (maker, model and length of loco cards), `data/image_metadata.csv` and the photos in `CarImagesFinal/`, and writes `card_pipeline/output/HART_All_Car_Cards.docx`. Related scripts in `card_pipeline/`: `build_merged_car_roster.py` and `card_plugin.py`, which calls the car-cards plugin for the photo crop, the OCR and the drawing of the cards and waybills. Agent notes: `ops/hart-ops/AGENTS.md`.
 
 ## Publish
 

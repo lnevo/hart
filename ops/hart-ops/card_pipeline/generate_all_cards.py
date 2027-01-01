@@ -2,7 +2,7 @@
 """Generate filled HART car cards for every row in image_metadata.csv.
 
 Reads cropped images from CarImagesCardFillPrint/, CarImagesCardFill/ and CarImagesFinal/ (then the row's
-cropped_image), sticker-sheet layout (9 cards per page), and writes a single review document.
+cropped_image) and writes a single review document, 9 cards to a page, drawn by the car-cards plugin (card_plugin).
 """
 
 from __future__ import annotations
@@ -14,10 +14,7 @@ from typing import NamedTuple, TypedDict
 import car_paths  # first: puts hartlib and publications/ on sys.path
 from hartops import operations
 
-from docx.table import _Cell
-
-import card_template_sheet
-import generate_card_template as g
+import card_plugin
 from card_description import build_freight_description, normalize_car_type, format_type_label as format_type
 from card_errors import CardPipelineError
 from card_template_records import CardRecord
@@ -37,9 +34,8 @@ OUTPUT_DIR = car_paths.OUTPUT_DIR
 METADATA_CSV = operations.CARS_CSV
 ROSTER_XML = DATA / "OperationsCarRoster.xml"
 OUTPUT = OUTPUT_DIR / "HART_All_Car_Cards.docx"
-CARDS_PER_PAGE = card_template_sheet.CARDS_PER_PAGE
 
-FINAL_DIR = car_paths.FINAL_DIR  # the folder finalize_car_images.py writes
+FINAL_DIR = car_paths.FINAL_DIR  # the finished pictures bin/cars review and crop write
 CARD_FILL_DIR = BASE / "CarImagesCardFill"
 CARD_FILL_PRINT_DIR = BASE / "CarImagesCardFillPrint"
 
@@ -58,7 +54,7 @@ class RosterCar(TypedDict):
 
 
 class CardEntry(NamedTuple):
-    """One card of the sheet: its fields, its picture (None prints the placeholder) and the row it came from."""
+    """One card of the sheet: its fields, its picture (None prints NO PHOTO) and the row it came from."""
 
     record: CardRecord
     image: Path | None
@@ -171,15 +167,9 @@ def load_cards() -> list[CardEntry]:
     return cards
 
 
-def _fill_slot(cell: _Cell, idx: int, card: CardEntry) -> None:
-    record, image, _row = card
-    g.build_card(cell, advance_record=False, idx=idx, record=record, image_path=image)
-
-
 def generate(cards: Sequence[CardEntry]) -> None:
-    """Write the cards to OUTPUT, nine to a sticker page."""
-    sticker_sheet = car_paths.require_sticker_sheet()
-    card_template_sheet.write_sticker_deck(cards, _fill_slot, sticker_sheet=sticker_sheet, output=OUTPUT)
+    """Write the cards to OUTPUT, nine to a page."""
+    card_plugin.write_cards([(record, image) for record, image, _row in cards], OUTPUT)
 
 
 def main() -> None:
@@ -190,7 +180,7 @@ def main() -> None:
     matched = sum(1 for _, _, row in cards if row.get("roster_id"))
 
     print(f"Wrote {OUTPUT}")
-    print(f"  {len(cards)} cards · {card_template_sheet.page_count(len(cards))} pages · {with_image} with photos")
+    print(f"  {len(cards)} cards · {card_plugin.page_count(len(cards))} pages · {with_image} with photos")
     print(f"  {matched} roster matches (review remaining in the doc)")
 
 

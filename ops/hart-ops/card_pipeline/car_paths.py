@@ -21,7 +21,7 @@ from card_errors import CardPipelineError  # noqa: E402  re-exported: callers th
 PIPELINE = Path(__file__).resolve().parent
 HART_OPS_ROOT = PIPELINE.parent
 PUBLICATIONS = HART_OPS_ROOT / "publications"
-# The card scripts import the OOXML helpers (hart_ooxml.py) and the crew master's colours (crew_master.py) from
+# The waybill labels take the crew master's colours (crew_master.py) from
 # publications/. After card_pipeline, so a card_pipeline module of the same name would still win.
 use("ops/hart-ops/card_pipeline", "ops/hart-ops/publications")
 
@@ -52,25 +52,6 @@ else:
 OCR_DIR = ROOT / "OcrZoom"
 CARD_FILL_PRINT_DIR = ROOT / "CarImagesCardFillPrint"
 
-STICKER_SHEET = ASSETS / "Poker Size Sticker Sheet Template.docx"  # local only, not in git
-STICKER_SHEET_URL = "https://www.apostrophegames.com/pages/blank-sticker-templates"
-
-
-def require_sticker_sheet() -> Path:
-    """The Apostrophe Games poker-size sticker template every card sheet starts from.
-
-    It is their file, so it is not kept in the repo: download the Word version once.
-    """
-    if not STICKER_SHEET.is_file():
-        raise CardPipelineError(
-            f"Missing the sticker sheet template {STICKER_SHEET}.\n"
-            f"Download the poker-size Word template (US Letter) from {STICKER_SHEET_URL}\n"
-            f"and save it there under that name."
-        )
-    return STICKER_SHEET
-
-
-EQUIPMENT_TEMPLATE = OUTPUT_DIR / "HART_Equipment_Card_Template.docx"
 ALL_CAR_CARDS = OUTPUT_DIR / "HART_All_Car_Cards.docx"
 
 PRINT_ARCHIVE = REPO_ROOT / "docs/ops" / "print"

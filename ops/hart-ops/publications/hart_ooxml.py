@@ -1,8 +1,7 @@
-"""OOXML cell and table helpers shared by the card pipeline and the publications.
+"""OOXML cell and table helpers shared by the publications.
 
 python-docx has no API for cell shading, exact cell widths in twips, cell margins, exact row heights or nil table
-borders, so these write the WordprocessingML elements directly. card_pipeline reaches this module through car_paths, which puts
-publications/ on sys.path.
+borders, so these write the WordprocessingML elements directly.
 """
 
 from __future__ import annotations

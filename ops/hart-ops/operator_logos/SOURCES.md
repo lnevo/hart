@@ -1,4 +1,4 @@
-# Logo and template sources
+# Logo sources
 
 Where every logo under `operator_logos/` came from is in the archive catalogue,
 [`www/scripts/archive_catalogue.csv`](../../../www/scripts/archive_catalogue.csv): one row of collection `logo` per
@@ -20,13 +20,3 @@ file pages.
 |---|---|
 | `downloads/industry_logo_stickers.pdf`, `downloads/industry_logo_stickers_preview.png` | Sticker sheet on the Apostrophe Games poker-size layout, filled with the CSX, Aristech, Calgon Carbon, A. Stucki, Ferrellgas and Kosmos logos; the PNG is a render of the PDF. Made here |
 | `party_logo_map.json` | Made here: which logo each industry party uses |
-
-## Templates
-
-The car cards, waybills and sticker sheets are printed on Apostrophe Games' free poker-size
-sticker template (9 per US Letter page): https://www.apostrophegames.com/pages/blank-sticker-templates
-
-It is their file and their page states no terms for passing it on, so it is **not in the repo**.
-The card tools read the Word version from `card_pipeline/assets/Poker Size Sticker Sheet Template.docx`
-(gitignored); download it once from that page and save it under that name. Without it the tools
-stop and print the link. The PDF version is not used.
