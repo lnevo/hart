@@ -1,0 +1,358 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="sky" x2="0.85" y2="1">
+      <stop stop-color="#f5ead0"/>
+      <stop offset=".48" stop-color="#e9e5d2"/>
+      <stop offset="1" stop-color="#b5c9c4"/>
+    </linearGradient>
+    <linearGradient id="haze" x2="0" y2="1">
+      <stop stop-color="#ced6c7"/>
+      <stop offset="1" stop-color="#8fa9a3"/>
+    </linearGradient>
+    <linearGradient id="wood" x2=".85" y2=".3">
+      <stop stop-color="#f0d6a5"/>
+      <stop offset=".48" stop-color="#e0bc84"/>
+      <stop offset="1" stop-color="#cda16b"/>
+    </linearGradient>
+    <linearGradient id="beam" x2="0" y2="1">
+      <stop stop-color="#f1d5a0"/>
+      <stop offset=".65" stop-color="#dfbc85"/>
+      <stop offset="1" stop-color="#c69b66"/>
+    </linearGradient>
+    <linearGradient id="endgrain" x2=".85" y2="1">
+      <stop stop-color="#f0d5a3"/>
+      <stop offset=".6" stop-color="#d8ad76"/>
+      <stop offset="1" stop-color="#bd8c57"/>
+    </linearGradient>
+    <linearGradient id="post" x2="1" y2="0">
+      <stop stop-color="#e8c992"/>
+      <stop offset=".7" stop-color="#d4ac74"/>
+      <stop offset="1" stop-color="#b78c5d"/>
+    </linearGradient>
+    <linearGradient id="underwood" x2="0" y2="1">
+      <stop stop-color="#71533c" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#9d7953" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="deck" x2="0" y2="1">
+      <stop stop-color="#e8d6b5"/>
+      <stop offset=".47" stop-color="#cdbd9c"/>
+      <stop offset="1" stop-color="#aa9676"/>
+    </linearGradient>
+    <linearGradient id="fascia" x2=".82" y2=".85">
+      <stop stop-color="#356575"/>
+      <stop offset=".6" stop-color="#204c59"/>
+      <stop offset="1" stop-color="#163b47"/>
+    </linearGradient>
+    <linearGradient id="engine" x2="0" y2="1">
+      <stop stop-color="#47777a"/>
+      <stop offset=".48" stop-color="#326267"/>
+      <stop offset="1" stop-color="#23494f"/>
+    </linearGradient>
+    <linearGradient id="window" x2=".6" y2="1">
+      <stop stop-color="#e8e6cd"/>
+      <stop offset=".6" stop-color="#a6bfba"/>
+      <stop offset="1" stop-color="#759796"/>
+    </linearGradient>
+    <linearGradient id="steel" x2=".2" y2="1">
+      <stop stop-color="#a0aeaa"/>
+      <stop offset=".24" stop-color="#738986"/>
+      <stop offset=".7" stop-color="#435b5d"/>
+      <stop offset="1" stop-color="#263e42"/>
+    </linearGradient>
+    <linearGradient id="brass" x2=".1" y2="1">
+      <stop stop-color="#f9d783"/>
+      <stop offset=".23" stop-color="#edb64f"/>
+      <stop offset=".7" stop-color="#d89835"/>
+      <stop offset="1" stop-color="#b77628"/>
+    </linearGradient>
+    <linearGradient id="goldface" x2=".85" y2=".45">
+      <stop stop-color="#f3c668"/>
+      <stop offset=".5" stop-color="#e9ad43"/>
+      <stop offset="1" stop-color="#ce8a2d"/>
+    </linearGradient>
+    <linearGradient id="goldrim" x2="0" y2="1">
+      <stop stop-color="#ffe8a5"/>
+      <stop offset=".3" stop-color="#edbc60"/>
+      <stop offset=".72" stop-color="#bb7b28"/>
+      <stop offset="1" stop-color="#865023"/>
+    </linearGradient>
+    <linearGradient id="rubber" x2=".25" y2="1">
+      <stop stop-color="#52666a"/>
+      <stop offset=".35" stop-color="#2c434b"/>
+      <stop offset=".85" stop-color="#1a3039"/>
+      <stop offset="1" stop-color="#12252e"/>
+    </linearGradient>
+    <linearGradient id="recess" x2=".2" y2="1">
+      <stop stop-color="#12272c"/>
+      <stop offset=".6" stop-color="#263e40"/>
+      <stop offset="1" stop-color="#526462"/>
+    </linearGradient>
+    <linearGradient id="glass" x2="0" y2="1">
+      <stop stop-color="#607f69"/>
+      <stop offset=".16" stop-color="#d2e5a4"/>
+      <stop offset=".42" stop-color="#e1eb9e"/>
+      <stop offset=".73" stop-color="#b3cf6d"/>
+      <stop offset="1" stop-color="#698d55"/>
+    </linearGradient>
+    <linearGradient id="bubble" x2=".15" y2="1">
+      <stop stop-color="#fffde0"/>
+      <stop offset=".48" stop-color="#e8f0c4"/>
+      <stop offset="1" stop-color="#a7c591"/>
+    </linearGradient>
+    <radialGradient id="port" cx=".38" cy=".33" r=".72">
+      <stop stop-color="#7e9991"/>
+      <stop offset=".72" stop-color="#405e5e"/>
+      <stop offset="1" stop-color="#1c343a"/>
+    </radialGradient>
+    <filter id="mist" x="-5%" y="-12%" width="110%" height="124%">
+      <feGaussianBlur stdDeviation="2.8"/>
+    </filter>
+    <filter id="soft" x="-15%" y="-30%" width="130%" height="170%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <filter id="near" x="-10%" y="-15%" width="120%" height="135%">
+      <feGaussianBlur stdDeviation="1.15"/>
+    </filter>
+    <pattern id="ties" width="19" height="36" patternUnits="userSpaceOnUse">
+      <rect x="3" width="9" height="36" rx="1.5" fill="#776e59"/>
+      <rect x="3" width="3" height="36" fill="#998d72"/>
+    </pattern>
+    <g id="joist">
+      <rect x="3" y="4" width="55" height="65" rx="2" fill="#9d7650"/>
+      <rect width="53" height="66" rx="2" fill="url(#endgrain)"/>
+      <path d="M0 2Q0 0 3 0H51L53 4H0Z" fill="#f8e2b7"/>
+      <path d="M0 4H4V65H0Z" fill="#edcd95"/>
+      <path d="M6 18C24 14 42 22 49 37V43C38 24 24 19 6 21Z
+               M6 28C24 25 36 34 42 50L43 57C34 38 22 30 6 31Z
+               M7 39C20 37 29 47 31 60H28C24 47 17 42 7 42Z"
+            fill="#ae7f4e" opacity=".35"/>
+      <path d="M32 5C39 8 46 14 50 21V24C45 17 39 12 29 6Z" fill="#ffdfa4" opacity=".65"/>
+      <rect y="61" width="53" height="5" fill="#ae7e4f" opacity=".36"/>
+    </g>
+    <g id="support">
+      <rect x="6" y="0" width="56" height="183" fill="#9e7952"/>
+      <rect width="52" height="183" fill="url(#post)"/>
+      <rect width="5" height="183" fill="#f0d7a6"/>
+      <path d="M15 11C12 50 18 85 14 121L15 180H18C19 143 16 105 20 74L18 11Z
+               M37 26C42 71 34 102 38 145L41 175H43C39 126 44 84 40 26Z"
+            fill="#af8052" opacity=".28"/>
+      <path d="M24 103C16 109 19 126 27 129C34 124 33 109 24 103Z" fill="#bd8a59" opacity=".55"/>
+      <ellipse cx="25" cy="115" rx="3" ry="7" fill="#996c46" opacity=".6"/>
+      <rect width="62" height="31" fill="url(#underwood)"/>
+      <rect y="178" width="62" height="5" fill="#95704e" opacity=".6"/>
+    </g>
+    <g id="wheel">
+      <circle r="15" fill="#172d32"/>
+      <circle r="11" fill="#435355"/>
+      <circle cy="-1" r="7.5" fill="#263b3e"/>
+      <circle cx="-1.5" cy="-2" r="4" fill="#89938a"/>
+    </g>
+    <g id="screw">
+      <circle cx="1.5" cy="2" r="6.5" fill="#142d34" opacity=".6"/>
+      <circle r="6" fill="url(#steel)"/>
+      <path d="M-4 1L3-3L4-1L-3 3Z" fill="#273f43"/>
+      <path d="M-4-2Q-1-6 3-4Q-1-4-4-1Z" fill="#e3e4d3"/>
+    </g>
+    <g id="vial">
+      <rect x="-42" y="-13" width="84" height="29" rx="11" fill="#192f34"/>
+      <rect x="-40" y="-13" width="80" height="25" rx="10" fill="url(#glass)"/>
+      <rect x="-37" y="-10" width="70" height="4" rx="2" fill="#f4f6d4" opacity=".76"/>
+      <rect x="-12" y="-12" width="3" height="23" rx="1" fill="#47634c"/>
+      <rect x="9" y="-12" width="3" height="23" rx="1" fill="#47634c"/>
+      <rect x="14" y="-9" width="21" height="16" rx="8" fill="url(#bubble)"/>
+      <ellipse cx="23" cy="-6" rx="6" ry="2" fill="#fffde6"/>
+      <rect x="-44" y="-14" width="9" height="28" rx="3" fill="url(#steel)"/>
+      <rect x="35" y="-14" width="9" height="28" rx="3" fill="url(#steel)"/>
+    </g>
+    <g id="porthole">
+      <circle cy="3" r="54" fill="#f1c46e"/>
+      <circle r="54" fill="url(#goldrim)"/>
+      <circle r="49" fill="#885625"/>
+      <circle cy="1" r="46" fill="url(#rubber)"/>
+      <circle cy="1" r="39" fill="url(#port)"/>
+      <path d="M-36-12A38 38 0 0 1 19-32Q-10-35-36-12Z" fill="#c3d6c8" opacity=".48"/>
+    </g>
+    <g id="cap">
+      <rect x="-24" y="-77" width="48" height="160" rx="11" fill="#112831"/>
+      <rect x="-24" y="-81" width="46" height="157" rx="10" fill="url(#rubber)"/>
+      <path d="M-24-68Q-24-81-12-81H18L21-75H-11Q-19-75-19-66V60L-24 65Z" fill="#6b7d7c"/>
+      <rect x="-15" y="-57" width="26" height="113" rx="7" fill="#1b323b"/>
+      <rect x="-12" y="-53" width="20" height="104" rx="6" fill="#293f46"/>
+      <path d="M-11-44H7V-39H-11ZM-11-29H7V-24H-11ZM-11-14H7V-9H-11ZM-11 1H7V6H-11ZM-11 16H7V21H-11ZM-11 31H7V36H-11Z" fill="#40565a"/>
+    </g>
+  </defs>
+
+  <!-- Painted scenery behind the open timberwork -->
+  <rect width="1200" height="800" fill="url(#sky)"/>
+  <g filter="url(#mist)">
+    <path d="M-10 140Q48 117 102 115L162 97L213 102L273 77L324 69L366 84L416 78L477 99L531 109L598 88L650 79L708 86L764 62L808 59L859 77L899 79L950 95L1003 78L1055 71L1106 83L1161 70L1210 68V390H-10Z" fill="#bdcbc1"/>
+    <path d="M-10 174L62 150L115 143L174 153L229 136L275 128L337 142L401 129L466 146L532 159L586 155L645 138L709 143L763 127L820 121L875 139L936 148L986 133L1057 141L1119 125L1210 117V400H-10Z" fill="url(#haze)"/>
+    <path d="M-10 233Q82 198 164 213T313 222T470 212T637 228T820 221T1009 206T1210 211V402H-10Z" fill="#c4cec0"/>
+    <path d="M-10 336L18 323L36 327L58 310L78 313L92 301L114 308L132 303L156 315L178 316L205 330L238 325L258 334L280 326L306 338L333 329L369 340L399 330L435 333L482 318L520 322L581 305L638 315L700 296L752 308L804 301L868 322L940 305L998 319L1056 301L1120 311L1171 292L1210 300V454H-10Z" fill="#819e95"/>
+    <path d="M-10 373L12 357L31 360L46 349L63 356L79 344L99 352L115 345L141 361L158 359L175 369L208 367L240 382L280 372L319 380L356 369L399 375L438 364L472 371L508 359L545 366L589 351L641 366L700 352L751 372L820 359L897 368L941 349L990 361L1031 343L1082 350L1131 339L1163 347L1210 329V460H-10Z" fill="#587c77"/>
+    <g fill="#708e87">
+      <path d="M897 356V324H923V313L956 295V313L989 295V313L1022 295V356Z"/>
+      <rect x="1004" y="262" width="10" height="73"/>
+      <rect x="1001" y="259" width="16" height="6"/>
+      <rect x="1111" y="286" width="8" height="68"/>
+      <rect x="1136" y="302" width="6" height="48"/>
+    </g>
+  </g>
+
+  <!-- Finished lower deck and fascia -->
+  <rect y="447" width="1200" height="78" fill="url(#deck)"/>
+  <rect y="447" width="1200" height="7" fill="#ebdcbc"/>
+  <rect y="457" width="1200" height="35" fill="url(#ties)"/>
+  <rect y="457" width="1200" height="7" fill="#465353"/>
+  <rect y="457" width="1200" height="2.5" fill="#c9c8ae"/>
+  <rect y="482" width="1200" height="7" fill="#4e5956"/>
+  <rect y="482" width="1200" height="3" fill="#d2ceb3"/>
+  <rect y="495" width="1200" height="4" fill="#9c8c71"/>
+  <rect y="500" width="1200" height="14" fill="#e1d0ae"/>
+  <rect y="513" width="1200" height="6" fill="#8d785b"/>
+  <rect y="519" width="1200" height="281" fill="#132d38"/>
+  <rect y="519" width="1200" height="187" fill="url(#fascia)"/>
+  <rect y="519" width="1200" height="9" fill="#153945"/>
+  <rect y="529" width="1200" height="3" fill="#47737a" opacity=".6"/>
+  <rect y="699" width="1200" height="7" fill="#315966"/>
+  <rect x="80" y="706" width="42" height="94" fill="#1c3b46"/>
+  <rect x="1082" y="706" width="42" height="94" fill="#1c3b46"/>
+  <use xlink:href="#screw" x="96" y="559"/>
+  <use xlink:href="#screw" x="1104" y="559"/>
+
+  <!-- Posts bear directly on the lower deck -->
+  <g fill="#6e5b43" opacity=".32" filter="url(#near)">
+    <rect x="77" y="445" width="82" height="8" rx="4"/>
+    <rect x="508" y="445" width="82" height="8" rx="4"/>
+    <rect x="1045" y="445" width="82" height="8" rx="4"/>
+  </g>
+  <use xlink:href="#support" x="83" y="265"/>
+  <use xlink:href="#support" x="514" y="265"/>
+  <use xlink:href="#support" x="1051" y="265"/>
+
+  <!-- A single horizontal carrying beam with exposed joist ends above -->
+  <rect y="219" width="1200" height="56" fill="#a47c50"/>
+  <rect y="217" width="1200" height="51" fill="url(#beam)"/>
+  <rect y="217" width="1200" height="6" fill="#f7dfb1"/>
+  <path d="M0 234Q107 229 205 235T408 235T613 234T814 235T1011 233T1200 234V237Q1114 233 1005 237T815 238T609 237T406 238T204 238T0 237Z
+           M0 254Q102 258 186 252T365 252T555 254T758 250T948 253T1200 251V254Q1080 260 950 256T758 254T555 257T365 255T185 255T0 257Z"
+        fill="#b78855" opacity=".25"/>
+  <path d="M275 245Q299 235 323 245Q302 258 275 245Z" fill="#c39764" opacity=".65"/>
+  <ellipse cx="300" cy="245" rx="9" ry="3.5" fill="#ae7e50"/>
+  <rect y="265" width="1200" height="4" fill="#c29865"/>
+  <rect y="275" width="1200" height="5" fill="#71583e" opacity=".21"/>
+  <g>
+    <use xlink:href="#joist" x="-16" y="151"/>
+    <use xlink:href="#joist" x="105" y="151"/>
+    <use xlink:href="#joist" x="226" y="151"/>
+    <use xlink:href="#joist" x="347" y="151"/>
+    <use xlink:href="#joist" x="468" y="151"/>
+    <use xlink:href="#joist" x="589" y="151"/>
+    <use xlink:href="#joist" x="710" y="151"/>
+    <use xlink:href="#joist" x="831" y="151"/>
+    <use xlink:href="#joist" x="952" y="151"/>
+    <use xlink:href="#joist" x="1073" y="151"/>
+    <use xlink:href="#joist" x="1194" y="151"/>
+  </g>
+  <g fill="#8f704e">
+    <circle cx="108" cy="242" r="4"/>
+    <circle cx="539" cy="242" r="4"/>
+    <circle cx="1076" cy="242" r="4"/>
+  </g>
+  <g fill="#f0d4a3">
+    <circle cx="107" cy="241" r="1.5"/>
+    <circle cx="538" cy="241" r="1.5"/>
+    <circle cx="1075" cy="241" r="1.5"/>
+  </g>
+
+  <!-- Working switcher, square to the viewer -->
+  <g filter="url(#near)">
+    <ellipse cx="315" cy="455" rx="153" ry="6" fill="#253b3b" opacity=".35"/>
+    <rect x="163" y="424" width="307" height="9" rx="2" fill="#263c40"/>
+    <rect x="281" y="428" width="77" height="23" rx="4" fill="#304549"/>
+    <rect x="285" y="432" width="69" height="14" rx="3" fill="#405653"/>
+    <use xlink:href="#wheel" x="205" y="442"/>
+    <use xlink:href="#wheel" x="254" y="442"/>
+    <use xlink:href="#wheel" x="372" y="442"/>
+    <use xlink:href="#wheel" x="421" y="442"/>
+    <rect x="188" y="427" width="83" height="12" rx="4" fill="#30484b"/>
+    <rect x="355" y="427" width="83" height="12" rx="4" fill="#30484b"/>
+    <rect x="181" y="415" width="267" height="13" rx="2" fill="#1d383e"/>
+    <rect x="172" y="408" width="284" height="11" rx="2" fill="#c79945"/>
+    <rect x="172" y="408" width="284" height="3" fill="#f0cb75"/>
+    <rect x="193" y="349" width="80" height="60" fill="url(#engine)"/>
+    <rect x="187" y="344" width="91" height="9" rx="4" fill="#26474b"/>
+    <rect x="190" y="344" width="84" height="3" rx="1.5" fill="#628583"/>
+    <rect x="202" y="357" width="26" height="23" rx="2" fill="url(#window)"/>
+    <rect x="235" y="357" width="26" height="23" rx="2" fill="url(#window)"/>
+    <path d="M203 358H222L203 374ZM236 358H255L236 374Z" fill="#f3eed0" opacity=".6"/>
+    <rect x="201" y="385" width="27" height="22" rx="1" fill="#2a5055"/>
+    <rect x="267" y="374" width="168" height="35" rx="5" fill="url(#engine)"/>
+    <rect x="270" y="372" width="160" height="5" rx="2" fill="#568184"/>
+    <rect x="290" y="355" width="11" height="18" fill="#2e484b"/>
+    <rect x="287" y="353" width="17" height="5" rx="2" fill="#263f42"/>
+    <rect x="344" y="358" width="10" height="15" fill="#324c4d"/>
+    <rect x="341" y="355" width="16" height="5" rx="2" fill="#263f42"/>
+    <path d="M282 381H286V403H282ZM296 381H300V403H296ZM310 381H314V403H310ZM324 381H328V403H324ZM338 381H342V403H338ZM352 381H356V403H352Z" fill="#24484e"/>
+    <rect x="386" y="379" width="35" height="24" rx="2" fill="#25464a"/>
+    <path d="M389 382H418V384H389ZM389 387H418V389H389ZM389 392H418V394H389ZM389 397H418V399H389Z" fill="#618181"/>
+    <rect x="193" y="402" width="243" height="5" fill="#d7ab55"/>
+    <rect x="433" y="380" width="5" height="9" rx="2" fill="#f5dc90"/>
+    <path d="M177 409V385H194V389H181V409ZM439 409V386H451V409H448V390H442V409Z" fill="#d7ba74"/>
+    <rect x="164" y="420" width="13" height="6" rx="1" fill="#34494b"/>
+    <rect x="451" y="420" width="14" height="6" rx="1" fill="#34494b"/>
+  </g>
+
+  <!-- Foreground carpenter's level -->
+  <g transform="translate(728 330) rotate(-18) scale(.9)">
+    <rect x="-307" y="-65" width="630" height="166" rx="17" fill="#102a30" opacity=".42" filter="url(#soft)"/>
+    <rect x="-307" y="-73" width="614" height="160" rx="12" fill="#734724"/>
+    <rect x="-305" y="-78" width="610" height="158" rx="10" fill="url(#brass)"/>
+    <rect x="-290" y="-61" width="580" height="122" rx="7" fill="url(#goldface)"/>
+    <rect x="-290" y="-77" width="580" height="9" rx="3" fill="#ffe39a"/>
+    <rect x="-291" y="-67" width="582" height="5" rx="2" fill="#be812f"/>
+    <rect x="-290" y="-61" width="580" height="3" rx="1.5" fill="#f6ce77"/>
+    <rect x="-291" y="60" width="582" height="6" rx="2" fill="#a86a26"/>
+    <rect x="-290" y="66" width="580" height="7" rx="2" fill="#edb751"/>
+    <rect x="-290" y="74" width="580" height="5" rx="2" fill="#a56829"/>
+    <path d="M-282-56H-225L-279 54H-287ZM-144-56H-110L-165 54H-199ZM168-56H201L147 54H114Z" fill="#fff1b8" opacity=".1"/>
+
+    <use xlink:href="#porthole" x="-206"/>
+    <g transform="translate(-206 0) rotate(-90)">
+      <use xlink:href="#vial"/>
+    </g>
+    <use xlink:href="#porthole" x="206"/>
+    <g transform="translate(206 0) rotate(-45)">
+      <use xlink:href="#vial"/>
+    </g>
+
+    <!-- Recessed central glass vial -->
+    <rect x="-129" y="-42" width="258" height="92" rx="24" fill="#f4c66b"/>
+    <rect x="-129" y="-47" width="258" height="93" rx="24" fill="url(#goldrim)"/>
+    <rect x="-123" y="-41" width="246" height="82" rx="20" fill="#865727"/>
+    <rect x="-119" y="-38" width="238" height="77" rx="18" fill="url(#rubber)"/>
+    <rect x="-110" y="-30" width="220" height="60" rx="13" fill="url(#recess)"/>
+    <rect x="-95" y="-19" width="190" height="43" rx="16" fill="#132d30"/>
+    <rect x="-93" y="-21" width="186" height="41" rx="15" fill="url(#glass)"/>
+    <path d="M-85-14Q-85-18-76-18H75Q83-18 85-13Q16-16-85-10Z" fill="#f3f7d7" opacity=".87"/>
+    <rect x="-92" y="12" width="184" height="5" rx="2.5" fill="#91b663" opacity=".62"/>
+    <rect x="-27" y="-20" width="5" height="39" rx="2" fill="#3d6250"/>
+    <rect x="22" y="-20" width="5" height="39" rx="2" fill="#3d6250"/>
+    <rect x="-34" y="-20" width="2" height="39" rx="1" fill="#5a7955"/>
+    <rect x="32" y="-20" width="2" height="39" rx="1" fill="#5a7955"/>
+    <rect x="39" y="-16" width="47" height="30" rx="15" fill="#8eaf77"/>
+    <rect x="40" y="-17" width="45" height="28" rx="14" fill="url(#bubble)"/>
+    <ellipse cx="57" cy="-11" rx="11" ry="3.5" fill="#fffde5"/>
+    <rect x="-104" y="-24" width="19" height="48" rx="5" fill="url(#steel)"/>
+    <rect x="85" y="-24" width="19" height="48" rx="5" fill="url(#steel)"/>
+    <rect x="-101" y="-20" width="4" height="34" rx="2" fill="#a2b0a5" opacity=".65"/>
+    <rect x="88" y="-20" width="4" height="34" rx="2" fill="#a2b0a5" opacity=".65"/>
+
+    <use xlink:href="#screw" x="-142" y="-36"/>
+    <use xlink:href="#screw" x="-142" y="36"/>
+    <use xlink:href="#screw" x="142" y="-36"/>
+    <use xlink:href="#screw" x="142" y="36"/>
+    <use xlink:href="#cap" x="-291"/>
+    <use xlink:href="#cap" transform="translate(291 0) scale(-1 1)"/>
+  </g>
+</svg>
