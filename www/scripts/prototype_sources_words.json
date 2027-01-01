@@ -466,7 +466,8 @@
     },
     "nytimes.com": {
       "name": "The New York Times",
-      "group": "newspapers-journals"
+      "group": "newspapers-journals",
+      "description": "The sale of Marquette Cement and an offer for Washington Steel."
     },
     "stb.gov": {
       "name": "Surface Transportation Board",
