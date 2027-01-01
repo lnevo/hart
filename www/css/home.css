@@ -149,6 +149,25 @@
   grid-area: 1 / 1;
 }
 
+/* js/home-helix.js draws the turning helix over the picture, on a canvas a little larger than it. */
+.layer-helix canvas {
+  display: none;
+  position: absolute;
+  left: calc(-80% / 9);
+  top: calc(-60% / 6.8);
+  width: calc(980% / 9);
+  height: calc(740% / 6.8);
+  pointer-events: none;
+}
+
+.layer-helix .is-live canvas {
+  display: block;
+}
+
+.layer-helix .is-live img {
+  opacity: 0;
+}
+
 .layer-helix .layer-copy {
   width: min(86%, 36ch);
   text-align: left;
@@ -442,7 +461,7 @@ main + .site-footer a {
   }
 
   html[data-theme="dark"] .layer.layer-island .layer-scene img,
-  html[data-theme="dark"] .layer.layer-helix .layer-scene img {
+  html[data-theme="dark"] .layer.layer-helix .layer-scene :is(img, canvas) {
     filter: brightness(.8) saturate(.83);
   }
 }
@@ -472,7 +491,7 @@ main + .site-footer a {
   }
 
   html[data-theme="device"] .layer.layer-island .layer-scene img,
-  html[data-theme="device"] .layer.layer-helix .layer-scene img {
+  html[data-theme="device"] .layer.layer-helix .layer-scene :is(img, canvas) {
     filter: brightness(.8) saturate(.83);
   }
 }
