@@ -25,13 +25,13 @@ from decisions_side import (
     ticket_ids,
     ticket_lines,
 )
+from decisions_side import PROJECT_FOLDERS
 from decisions_side import append_once as append_once  # why: the callers of decisions.<name> keep working
 from decisions_side import read_jsonl as read_jsonl
 from decisions_side import refused_ids as refused_ids
 from decisions_side import side_file as side_file
 
 NAME_CHECK = "ops/hart-ops/card_pipeline/private_name.py"
-PROJECT_FOLDERS = ("wiki/projects", "archive/history/wiki/projects")
 LETTERS = "ABCDEF"
 MAX_QUESTION = 400
 MAX_OPTION = 160

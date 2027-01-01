@@ -69,7 +69,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/pipeline", "factory", root=hartlib.root.find_root(__file__))
 import claude_busy  # noqa: E402
-import ship_locks  # noqa: E402
 import timing_rows  # noqa: E402
 from session_registry import alive as pid_alive  # noqa: E402
 
@@ -602,37 +601,7 @@ def main_can(opts: argparse.Namespace, out: TextIO) -> int:
     return EXIT_GO if go else EXIT_HOLD
 
 
-def worktrees_live(git: Callable[..., tuple[int, str]] = git_out) -> int | None:
-    code, out = git("worktree", "list", "--porcelain")
-    if code != 0:
-        return None
-    paths = [line.removeprefix("worktree ") for line in out.splitlines() if line.startswith("worktree ")]
-    return sum(not ship_locks.held(path) for path in paths[1:])
-
-
-def worktrees_line(live: int | None) -> str:
-    # why: decision 2 of wiki/projects/housekeeping-rest.md: the count is shown here, not scored on the card
-    return "worktrees: not read" if live is None else f"worktrees: {live} live besides the main checkout (unscored)"
-
-
-def print_slots(out: TextIO) -> int:
-    import pool_lines
-
-    print(*pool_lines.lines(snapshot, remote_snapshot), worktrees_line(worktrees_live()), sep="\n", file=out)
-    return EXIT_GO
-
-
-def print_advice(kind: str, out: TextIO) -> int:
-    import pool_lines
-
-    print(*pool_lines.advice(kind, snapshot, remote_snapshot), sep="\n", file=out)
-    return EXIT_GO
-
-
-def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
-    args = list(sys.argv[1:] if argv is None else argv)
-    if args[:1] == ["heavy"]:
-        return main_heavy(args[1:])
+def parse(args: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Free agent and heavy-job slots now.", epilog=USAGE)
     parser.add_argument("--can", choices=("light", "edit", "heavy"))
     parser.add_argument("--wait", action="store_true", help="with --can: check every 30 s until it fits")
@@ -655,9 +624,18 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
         parser.error("--wait and --timeout need --can")
     if opts.timeout is not None and not opts.wait:
         parser.error("--timeout needs --wait")
-    if opts.job:
-        return print_advice(opts.job, out)
-    return main_can(opts, out) if opts.can else print_slots(out)
+    return opts
+
+
+def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args[:1] == ["heavy"]:
+        return main_heavy(args[1:])
+    opts = parse(args)
+    if not opts.can:
+        print("capacity.py takes --can or heavy; make capacity prints the pools", file=sys.stderr)
+        return EXIT_USAGE
+    return main_can(opts, out)
 
 
 if __name__ == "__main__":

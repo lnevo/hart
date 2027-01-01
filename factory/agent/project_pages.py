@@ -14,13 +14,15 @@ import hartlib.root  # noqa: E402
 hartlib.root.use(
     "factory/agent", "factory/repo", "factory/status", root=hartlib.root.find_root(__file__)
 )  # why: build copy
-from decisions import PROJECT_FOLDERS  # noqa: E402
+from decisions_side import PROJECT_FOLDERS  # noqa: E402
 import events  # noqa: E402
 import orient_pages  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
-ARCHIVED = Path(PROJECT_FOLDERS[1])  # why: decisions.py names the archive folder, so one file reaches into archive/
+ARCHIVED = Path(
+    PROJECT_FOLDERS[1]
+)  # why: decisions_side.py names the archive folder, so one file reaches into archive/
 # why: P-L16, U-fix-forward, G7, G6b, and capitals-only E, SW, D (case-sensitive in re.I), so "Lane changes" is prose
 ID = r"(?:[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+|[A-Z](?=[A-Za-z]*\d)[A-Za-z0-9]+|(?-i:[A-Z]{1,4}))"
 LANES_HEADING = re.compile(r"^## Lanes\b")
