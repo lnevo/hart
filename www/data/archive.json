@@ -1087,9 +1087,9 @@
         "flannery-bolt",
         "glass"
       ],
-      "credit": "Google Earth imagery (likely)",
+      "credit": "Google Earth imagery",
       "source_url": "",
-      "credit_confidence": "likely",
+      "credit_confidence": "verified",
       "rights": "",
       "reason": "Restored from the old photo gallery; not yet curated.",
       "origin": "Desktop/HART → media/hart-research"
