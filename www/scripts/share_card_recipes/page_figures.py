@@ -20,9 +20,11 @@ if TYPE_CHECKING:  # Pillow is imported inside each recipe, so --list runs witho
 # ---- Page figures, rendered at card size ----------------------------------------------------
 
 
-def _page_style(page: str) -> str:
-    """The text of every <style> block in PAGE (a path under www/), joined, so a card draws a figure as the page does."""
-    styles = re.findall(r"<style>(.*?)</style>", (PORTAL / page).read_text(encoding="utf-8"), re.S)
+def _page_style(page: str, text: str | None = None) -> str:
+    """The text of every <style> block in PAGE (a path under www/, or TEXT for a page the build makes), joined, so a
+    card draws a figure as the page does."""
+    text = (PORTAL / page).read_text(encoding="utf-8") if text is None else text
+    styles = re.findall(r"<style>(.*?)</style>", text, re.S)
     if not styles:
         raise CardError(f"{page} has no <style> block, so its figure would be drawn unstyled")
     return "".join(styles)

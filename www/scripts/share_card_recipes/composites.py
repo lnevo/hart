@@ -164,12 +164,14 @@ def _plan_figures(text: str) -> str:
 
 def build_track_plan() -> Image.Image:
     """build-track-plan: the level drawings of the track plan article side by side, the helix ramps dotted in orange."""
+    import site_views
+
     page = "build/track-plan.html"
-    text = (PORTAL / page).read_text(encoding="utf-8")
+    text = site_views.build(page)
     if "</style>" not in text:  # the drawings take their track colours from the page's own style
         raise CardError(f"build-track-plan: {page} has no <style>; the drawings would lose their colours")
     style = (
-        _page_style(page)
+        _page_style(page, text)
         + "svg text,.tp,.tk{display:none}body{background:"
         + PAPER
         + ";display:flex;justify-content:center;gap:40px;"
