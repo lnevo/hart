@@ -616,14 +616,10 @@ tuple; any other script is a `CoordinatorError`.
 ### `hartops.map_revision`
 
 The station maps carry the system schematic's revision and date (the title block in `page_prefs()`). `fields(prefs)`
-reads them, `planned(www, prefs)` gives the text each file it owns should have (`www/data/crew.json`,
-`www/data/publications.json`, each current `www/crew/maps/<id>/index.html`), `drift()` names the files that differ
-and `apply()` writes them. It writes `crew.json` whole through `crew_master.build()` in `ops/hart-ops/publications/`,
-the file's one writer, which `build_crew_json.py` calls too; `crew_master` imports nothing from hartlib, so there is no
-cycle. When the crew master does not build (a schema problem, a missing master or `industries.csv`), it only sets the
-revision and date in the existing `crew.json` and prints a one-line warning naming the file; the crew-json job of
-`check.sh` fails until the master is fixed. `jmri/build/schematic/publish_draft.py` applies it after a publish and checks
-it in `--check`.
+reads them. `site_files()` gives the files the site build publishes with facts filled in: `data/publications.json` (the
+maps' revision, and the revision and source file of each crew sheet, TT-23 and EQ-01 from the crew master) and each
+current `crew/maps/<id>/index.html`. The committed files leave those facts out. It builds the crew data through
+`crew_master.build()` in `ops/hart-ops/publications/`, which `build_crew_json.py` calls too.
 
 ### Other modules
 

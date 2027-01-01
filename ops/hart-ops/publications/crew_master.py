@@ -3,8 +3,8 @@
 The master holds the crew jobs (key: `code`, the train symbol for a crew job), the destination colors (key: `id`), the
 TT-23 timetable, the spot sheet, EQ-01 and the station map text. Two kinds of reader use it:
 
-- build() is the one writer of www/data/crew.json: build_crew_json.py (make publications, check.sh) and
-  hartops.map_revision (the schematic step of make panels, after a title block change) both call it. Its text is
+- build() gives the site's data/crew.json: build_crew_json.py (the site build and check.sh) and
+  hartops.map_revision (the station map pages and the shelf) both call it. Its text is
   site_view(): the master less every `docx` object, with the spot
   sheet's industry names and anchors from ops/hart-ops/data/industries.csv, a job's `site_note` (a sentence only the
   site prints) and the yardmaster and dispatcher rules appended to their summaries, each industry's traffic
@@ -165,7 +165,7 @@ NOTE = (
 
 
 def site_view(master: dict, industries: dict[str, dict], schematic: tuple[str, str]) -> dict:
-    """The content of www/data/crew.json. schematic is (revision, effective) from the title block."""
+    """The content of the site's data/crew.json. schematic is (revision, effective) from the title block."""
     m = _drop_docx(master)
     out: dict = {"_note": NOTE}
     for key, value in m.items():
@@ -194,15 +194,12 @@ def site_view(master: dict, industries: dict[str, dict], schematic: tuple[str, s
 
 
 def dump(data) -> str:
-    """The file text: the format hartops.map_revision writes too."""
+    """The file text."""
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
-SITE = REPO / "www/data/crew.json"
-
-
 def build(schematic: tuple[str, str], master: Path | None = None, industries: Path | None = None) -> str:
-    """The text of www/data/crew.json; schematic is (revision, effective) from the title block. Raises ValueError
+    """The text of the site's data/crew.json; schematic is (revision, effective) from the title block. Raises ValueError
     starting with the file at fault (the master or industries.csv) and naming the problem: each one
     crew_schema.problems() finds, a file that is not JSON or CSV with the columns it needs. A missing file raises
     OSError, which names it."""

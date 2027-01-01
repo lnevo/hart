@@ -16,8 +16,7 @@ the graphs, the merged view's layer files the plugin reads, the published SVG an
 While the fingerprint taken now equals it, --check skips the drawing; otherwise it draws, compares, and on a
 difference names the inputs that changed, the first differing lines of each sheet, and the commands to republish
 or preview. A publish while it equals it (and the PDF is there) takes the published sheets as the drawing and
-draws only if it moves the title block. The station sheets draw once, in parallel (station_jobs). The station map
-pages are checked every time.
+draws only if it moves the title block. The station sheets draw once, in parallel (station_jobs).
 --preview DIR draws the SVG and its PDF into DIR for the owner to look at; docs/ops, the layer files and the
 title block's date and revision are left alone.
 When the drawing itself (everything but the title block), or a station sheet's, differs from main's, publishing sets `date` to today and
@@ -27,8 +26,8 @@ whole number is left alone. If anything fails after that, the preferences file i
 Main is where this branch left origin/main (`git merge-base HEAD origin/main`). If git cannot find that commit
 (no origin/main, a shallow clone), publishing stops before it writes anything and names the git command that
 brings it in; it also stops if git fails to read a file there. --check and --preview never need it.
-The station map pages are drawn from this sheet, so publishing then copies the title block's revision and date to
-them through jmri/build/site/site_package.py (hartops.map_revision rebuilds www/data/crew.json), and --check fails while any differs.
+The website's station map pages show the title block's revision and date; the site build fills them in
+(hartops.map_revision).
 After a commit that changes the drawing, run jmri/build/schematic/evolution.py to keep its picture.
 
 The plugin's solved-sheet cache (SCHEMATIC_CACHE, default <main checkout>/.cache/hart/schematic, shared by every worktree; HART_CACHE_DIR moves the base; a folder only this user can open)
@@ -47,7 +46,6 @@ import datetime
 import difflib
 import functools
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -646,32 +644,15 @@ def check_published() -> int:
     same, differ = compare_drawing()
     print("published draft is current" if same else "published draft differs from the drawing")
     print(f"station sheets differ: {', '.join(differ)}" if differ else "station sheets are current")
-    try:
-        pages = [p.relative_to(REPO).as_posix() for p in map_revision.drift(prefs=page_prefs())]
-        pages = [
-            f"{p} (differs from crew_master.build: the crew master or the title block)"
-            if p == "www/data/crew.json"
-            else p
-            for p in pages
-        ]
-    except ValueError as e:
-        pages = [str(e)]
-    print(
-        f"station map pages differ from the title block: {', '.join(pages)}"
-        if pages
-        else "station map pages carry the title block's revision and date"
-    )
-    return 0 if same and not differ and not pages else 1
+    return 0 if same and not differ else 1
 
 
 def run_publish(target: Path) -> int:
     try:
         prefs = page_prefs()
-        map_revision.planned(REPO / "www", prefs)  # the station map data holds together before any write
     except ValueError as e:
-        raise PublishError(f"station map pages: {e}; nothing written") from e
+        raise PublishError(f"title block: {e}; nothing written") from e
     main_base()  # stops here, before any write, if git cannot find it
-    site_package = site_package_that_builds()
     kept = {p: p.read_text() for p in (prefs.path,)}  # put back if anything below fails
     try:
         if _same(*fingerprints()) and (OUT / "schematic-system-draft.pdf").exists():
@@ -685,7 +666,6 @@ def run_publish(target: Path) -> int:
             sheets = draw_stations()  # publish set the title block's date and revision: the station sheets carry it
         write_stations(sheets, STATIONS)
         print(f"wrote the station sheets in {STATIONS.relative_to(REPO)}")
-        write_station_map_pages(site_package)
         write_fingerprint()
     except BaseException:
         for p, text in kept.items():
@@ -694,51 +674,6 @@ def run_publish(target: Path) -> int:
                 print(f"put back {p.name}")
         raise
     return 0
-
-
-# why: the site package holds the one builder of these files; it writes them, not this script
-SITE_PACKAGE = REPO / "jmri/build/site/site_package.py"
-STATION_MAP_FILES = ["data/publications.json", "crew/maps", "data/crew.json"]
-
-
-def _site_package():
-    spec = importlib.util.spec_from_file_location("site_package", SITE_PACKAGE)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def site_package_that_builds():
-    try:
-        site_package = _site_package()
-    except (ImportError, OSError, SystemExit) as e:
-        raise PublishError(f"cannot load {SITE_PACKAGE.relative_to(REPO)}: {e}; nothing written") from e
-    try:
-        site_package.build_tracked("data/crew.json")
-    except site_package.ViewError as e:
-        raise PublishError(f"station map pages: {e}; nothing written") from e
-    return site_package
-
-
-def _site_files() -> dict[Path, bytes]:
-    out = {}
-    for rel in STATION_MAP_FILES:
-        path = REPO / "www" / rel
-        files = sorted(path.rglob("*")) if path.is_dir() else [path]
-        out.update({f: f.read_bytes() for f in files if f.is_file()})
-    return out
-
-
-def write_station_map_pages(site_package):
-    before = _site_files()
-    problems = site_package.write_tracked(only=STATION_MAP_FILES)
-    if problems:
-        raise PublishError("station map pages not all written:\n" + "\n".join(problems))
-    changed = [p.relative_to(REPO).as_posix() for p, data in _site_files().items() if before.get(p) != data]
-    for page in changed:
-        print(f"set {page} to the title block's revision and date")
-    if not changed:
-        print("the station map pages already carry the title block's revision and date")
 
 
 def preview(sheet, folder):

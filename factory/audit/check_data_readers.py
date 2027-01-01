@@ -92,7 +92,19 @@ ALLOWED: dict[str, dict[str, str]] = {
         ("sts_jobs.csv", "sts_locations.csv", "sts_shipments.csv", "sts_stations.csv"),
         "compares its rows, cell by cell, with the live STS snapshot's",
     ),
-    "factory/audit/portal_inputs.py": {"HART_Spot_Waybills.csv": LISTS, "industries.csv": LISTS},
+    "factory/audit/portal_inputs.py": dict.fromkeys(
+        (
+            "HART_Spot_Waybills.csv",
+            "customers.csv",
+            "industries.csv",
+            "industry_history.csv",
+            "spot_assignments.csv",
+            "spot_usages.csv",
+            "sts_locations.csv",
+            "sts_shipments.csv",
+        ),
+        LISTS,
+    ),
     "factory/audit/check_name_copies.py": dict.fromkeys(
         (
             "discovered_sml.xml",
