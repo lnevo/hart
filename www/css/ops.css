@@ -2155,14 +2155,14 @@ table.roster th {
   color: var(--muted);
 }
 
-/* Home: the band under the section doors that leads to the Extra East game (play/). The game's title
+/* Operations: the band above Regular crews that leads to the Extra East game (play/). The game's title
    screen as one still frame, set in the teal with a margin. */
 .play-band {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
   margin: 1.25rem 0 0;
-  scroll-margin-top: 6rem; /* the intro links here; clear the site header */
+  scroll-margin-top: 6rem; /* links jump here; clear the site header */
   overflow: hidden;
   background: var(--brand-bg);
   box-shadow: var(--shadow);
@@ -2265,7 +2265,11 @@ table.roster th {
   }
 
   .play-band-art {
-    padding: 0.75rem 0.75rem 0;
+    padding: 1rem 1rem 0;
+  }
+
+  .play-band-text {
+    padding: 0.75rem 1rem 1rem;
   }
 
   .play-band-art canvas {
