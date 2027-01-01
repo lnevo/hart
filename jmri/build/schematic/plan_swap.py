@@ -1,0 +1,252 @@
+#!/usr/bin/env hart-python
+"""Swap the AnyRail plan the railroad is built from (wiki/pipelines/schematic-panels.md, "A new plan").
+
+    make plan-swap PLAN=<file.any> VERSION=5.6N
+
+Names the plan in plan.json, reads its track graphs, carries the switch numbers to the switches that moved, runs
+`make panels`, and lists what is left to do by hand and by the owner. Safe to run again after a stop: the earlier
+plan is always the one on main."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any, NamedTuple
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root
+
+hartlib.root.use("jmri/build/schematic")
+import plan_source
+import publish_draft as pd
+from hartlib.layout import layer_files, levels, plan_file
+from hartlib.layout.relabel_places import PX_PER_CM, nodes_at
+
+ROOT = hartlib.root.REPO_ROOT
+LEVEL_CUT_CM = "-5"  # the two levels part here
+HEIGHTS = {"lower": ("-100", LEVEL_CUT_CM), "main_upper": (LEVEL_CUT_CM, "100")}
+
+Graph = Mapping[str, Any]
+Place = dict[str, Any]
+Around = tuple[str, int, dict[str, tuple[str, str]]]  # kind, hand, {leg: (what it leads to, that one's leg)}
+
+
+class SwapError(Exception):
+    pass
+
+
+class Carried(NamedTuple):
+    moved: dict[str, float]  # {switch: cm}
+    lost: dict[str, list[str]]  # {switch with no place in the plan: the ids of the switches it may be}
+    names: dict[str, str]  # {a switch's id in either graph: its name}
+
+
+def place_name(place: Place) -> str:
+    return f"Switch {place['label']}{place.get('alias', '')}"
+
+
+def spot(node: Mapping[str, Any]) -> list[float]:
+    return [round(c / PX_PER_CM, 1) for c in node["xy"]]
+
+
+def found(places: Sequence[Place], graph: Graph) -> dict[str, str]:
+    """{node id: switch} of the places with one switch."""
+    hits = {place_name(p): nodes_at(p, graph["nodes"]) for p in places}
+    return {ids[0]: name for name, ids in hits.items() if len(ids) == 1}
+
+
+def around(node: str, graph: Graph, names: Mapping[str, str]) -> Around:
+    legs = {}
+    for e in graph["edges"]:
+        for a, leg, b, far in ((e["u"], e["up"], e["v"], e["vp"]), (e["v"], e["vp"], e["u"], e["up"])):
+            if a == node:
+                end = graph["nodes"][b]
+                legs[leg] = names.get(b) or ((end.get("sub") or "cut") if end["kind"] == "end" else "?"), far
+    d = graph["nodes"][node]
+    return d["kind"], d["hand"], legs
+
+
+def carry(old: Graph, old_places: Sequence[Place], new: Graph, places: Sequence[Place]) -> Carried:
+    """Gives each of `places` with no switch the one new switch of the same kind and hand between the same neighbours,
+    and writes its position in the place."""
+    was, now = found(old_places, old), found(places, new)
+    still = {n: name for n, name in was.items() if name in now.values()}
+    free = {n: around(n, new, now) for n, d in new["nodes"].items() if d["kind"] != "end" and n not in now}
+    missing = {place_name(p): p for p in places if place_name(p) not in now.values()}
+    old_around = {name: around(n, old, still) for n, name in was.items() if name in missing}
+    fits = {name: [n for n in free if free[n] == old_around.get(name)] for name in missing}
+    claims = Counter(n for ids in fits.values() for n in ids)
+    moved, lost = {}, {}
+    for name, place in missing.items():
+        ids = fits[name]
+        if len(ids) == 1 and claims[ids[0]] == 1:
+            node = new["nodes"][ids[0]]
+            moved[name] = math.dist(place["cm"], spot(node))
+            place.update(cm=spot(node), z=round(node["z"], 1))
+            now[ids[0]] = name
+        else:
+            lost[name] = ids or [n for n in free if name in old_around and free[n][:2] == old_around[name][:2]]
+    return Carried(moved, lost, was | now)
+
+
+def at_base(path: Path, base: str) -> str:
+    rel = path.relative_to(ROOT).as_posix()
+    return subprocess.run(["git", "show", f"{base}:{rel}"], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+
+
+def places_of(section: Mapping[str, Any]) -> list[Place]:
+    return [p for e in section["edits"] if e.get("op") == "relabel" for p in e["places"]]
+
+
+def name_plan(plan: Path, version: str) -> None:
+    data = json.loads(plan_file.PLAN_JSON.read_text(encoding="utf-8"))
+    inside = plan.is_relative_to(plan_source.LAYOUT)
+    data["file"] = plan.relative_to(plan_source.LAYOUT).as_posix() if inside else plan.name
+    data["version"] = version
+    plan_file.PLAN_JSON.write_text(layer_files.dumps(data), encoding="utf-8")
+    if not inside:
+        print(f"{plan} is not under {plan_source.LAYOUT}: set ANYRAIL_PLAN to it for any command you run by hand")
+
+
+def schematic(*args: str | Path) -> list[str]:
+    done = subprocess.run([pd.plugin() / "bin/schematic", *args], stdout=subprocess.PIPE, text=True)
+    if done.returncode:
+        raise SwapError(f"{done.stdout}schematic {args[0]} stopped")
+    return done.stdout.splitlines()
+
+
+def read_graphs(plan: Path, base: str) -> dict[str, list[str]]:
+    """Writes parts.json and the plan graphs; {sheet: what the plugin says is new or gone}."""
+    schematic("anyplan", plan, "--parts", plan_source.PARTS)
+    graphs = {sheet: pd.DATA / rel for sheet, rel in levels.PLAN_GRAPHS.items()}
+    changes = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for sheet, path in graphs.items():
+            old = Path(tmp) / path.name
+            old.write_text(at_base(path, base), encoding="utf-8")
+            notes = schematic("plan", plan, path, "--z-range", *HEIGHTS[sheet], "--like", old)
+            like = [n.removeprefix(f"like {old}: ") for n in notes if n.startswith(f"like {old}: ")]
+            changes[sheet] = [n for n in like if n.startswith(("new: ", "no longer "))]
+    schematic("anyplan", plan, "--cut", LEVEL_CUT_CM, "--stubs", *graphs.values())
+    for path in graphs.values():
+        graph = json.loads(path.read_text(encoding="utf-8"))
+        kept = {k: v for k, v in graph.items() if k not in ("notes", "cuts")}
+        path.write_text(json.dumps(kept, indent=1), encoding="utf-8")
+    return changes
+
+
+def carry_sheet(sheet: str, changes: Sequence[str], base: str) -> tuple[list[str], list[str]]:
+    """Carries one sheet's switch numbers; (what was carried, the hand edits left)."""
+    path = pd.DATA / levels.PLAN_GRAPHS[sheet]
+    old, new = json.loads(at_base(path, base)), json.loads(path.read_text(encoding="utf-8"))
+    overrides = layer_files.path("plan_overrides")
+    whole = json.loads(overrides.read_text(encoding="utf-8"))
+    old_places = places_of(json.loads(at_base(overrides, base))[sheet])
+    got = carry(old, old_places, new, places_of(whole[sheet]))
+    if got.moved:
+        overrides.write_text(layer_files.dumps(whole), encoding="utf-8")
+
+    def where(n: str) -> str:
+        node = new["nodes"][n]
+        return f"{node['label']} at {spot(node)}, height {node['z']:g} cm"
+
+    hand = []
+    for name, ids in got.lost.items():
+        may_be = "; ".join(map(where, ids)) or "none"
+        hand.append(f"{name} has no place in the plan (`relabel` in plan_overrides.json). It may be: {may_be}")
+    # why: on a second run a switch carried by the first one is found at its place, not moved
+    carried = {n for n in got.names if sum(name == got.names[n] for name in got.names.values()) > 1}
+    for line in changes:
+        words = line.split()
+        if not carried.intersection(words):
+            hand.append(" ".join(got.names.get(w, w) for w in words))
+    return [f"{name} moved {cm:.1f} cm: number carried over" for name, cm in got.moved.items()], hand
+
+
+def run_panels(env: Mapping[str, str]) -> tuple[int, list[str]]:
+    """Runs make panels; (its exit code, the last step's lines)."""
+    step: list[str] = []
+    with subprocess.Popen(
+        ["make", "panels"], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+    ) as proc:
+        for line in proc.stdout or ():
+            print(line, end="", flush=True)
+            if line.startswith("== "):
+                step = []
+            step.append(line.strip())
+    return proc.returncode, step
+
+
+def changed_folders() -> list[str]:
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "-z", "--no-renames"], cwd=ROOT, check=True, capture_output=True, text=True
+    ).stdout
+    folders = Counter(str(Path(entry[3:]).parent) for entry in status.split("\0") if entry)
+    return [f"{folder}: {count}" for folder, count in sorted(folders.items())]
+
+
+def show(title: str, lines: Sequence[str]) -> None:
+    print(f"\n{title}")
+    print("\n".join(f"- {line}" for line in lines or ["nothing"]))
+
+
+def swap(plan: Path, version: str) -> int:
+    base = subprocess.run(
+        ["git", "merge-base", "HEAD", "origin/main"], cwd=ROOT, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    name_plan(plan, version)
+    changes = read_graphs(plan, base)
+    hand: list[str] = []
+    for sheet, lines in changes.items():
+        carried, left = carry_sheet(sheet, lines, base)
+        print("\n".join(carried), end="\n" if carried else "")
+        hand += left
+    env = os.environ | {"ANYRAIL_PLAN": str(plan)}
+    code, step = run_panels(env)
+    owner = []
+    if code == 0:
+        for script in ("jmri/build/anyrail/levels_svg.py", "jmri/layouts/hart/scripts/export_track_lengths.py"):
+            code = code or subprocess.run([sys.executable, script], cwd=ROOT, env=env).returncode
+    else:
+        name = step[0].removeprefix("== ") if step else "make panels"
+        owner = [line for line in step if "--retire N" in line]
+        if name.startswith("approved-"):
+            owner.append(f"approve the panel or desks that {name} names above")
+        if not owner:
+            hand.append(f"make panels stopped at {name}; its message is above")
+    was, now = (len(json.loads(t)) for t in (at_base(plan_source.PARTS, base), plan_source.PARTS.read_text()))
+    hand.append(f"ADR-046: add the amendment for plan {version} ({now} parts; the last plan has {was})")
+    show("Changed files, by folder:", changed_folders())
+    show("Left to do by hand:", hand)
+    show("For the owner:", owner)
+    return code
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+    ap.add_argument("plan", type=Path, help="the AnyRail .any file")
+    ap.add_argument("version", help="its version, such as 5.6N")
+    args = ap.parse_args(argv)
+    if not args.plan.is_file() or not args.version:
+        ap.error(
+            f"give PLAN=<file.any> that exists and VERSION=<its version>, not {str(args.plan)!r}, {args.version!r}"
+        )
+    try:
+        return swap(args.plan.resolve(), args.version)
+    except (SwapError, pd.PluginMissing) as exc:
+        print(f"plan_swap.py: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

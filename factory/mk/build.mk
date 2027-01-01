@@ -9,6 +9,10 @@ panels:  ## Rebuild every panel drawn from the schematic
 panels-wait:  ## Wait for this checkout's panels BG=1 job
 	@$(PY) factory/pipeline/panels_job.py wait
 
+.PHONY: plan-swap
+plan-swap:  ## Swap the AnyRail plan: PLAN=<file.any> VERSION=5.6N
+	@$(PY) jmri/build/schematic/plan_swap.py $(call sh_arg,PLAN) $(call sh_arg,VERSION)
+
 wiring-freeze:  ## Freeze a wired control point's wiring: CP="CP 107"
 	$(PY) jmri/build/schematic/freeze_wiring.py --cp $(call sh_arg,CP)
 	$(PY) jmri/build/schematic/build_device_map.py --check
