@@ -92,6 +92,7 @@ DEPLOY_READS = (
     "ops/lib/hartops/",
     "ops/hart-ops/card_pipeline/private_name.py",
     "docs/wiring/scripts/",
+    "docs/wiring/node_grid.csv",
     "docs/wiring/lcos-lower-plan.json",
     "docs/wiring/README.md",
     "tools/hartlib/src/hartlib/layout/",

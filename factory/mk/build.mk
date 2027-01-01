@@ -41,7 +41,6 @@ site-package:  ## Gather the site's files made from railroad data into site-pack
 
 publications:  ## Regenerate docs/ops from hart-ops
 	./ops/hart-ops/bin/rebuild_publications.sh
-	$(PY) jmri/build/site/site_package.py --tracked
 
 submodules:  ## Check out every external/ submodule
 	git submodule update --init --recursive

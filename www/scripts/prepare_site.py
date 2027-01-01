@@ -129,10 +129,10 @@ from portal_search_index import (  # noqa: E402,F401
 
 
 # Files the site publishes that are built from their sources: BUILT_PAGES are not committed (ADR-036), each site path
-# with its builder; TRACKED_PAGES are also committed (some without the facts the build fills in). Those made from
+# with its builder; FILLED_PAGES are committed without the facts the build fills in. Those made from
 # railroad data are built into the site package (jmri/build/site/site_package.py) and taken from it.
 BUILT_PAGES = site_views.VIEWS
-TRACKED_PAGES = [*site_package.TRACKED, *site_package.FILLED]
+FILLED_PAGES = list(site_package.FILLED)
 # Build scripts, the owner's review desk, and pages that only work at the layout (localhost tools,
 # workspace pointers) stay off the public site.
 SKIP_DIRS = {Path("scripts"), Path("review"), Path("review-data"), Path("tools"), Path("reference")}
@@ -340,7 +340,7 @@ def _pages_from_package(dest: Path, package: Path) -> bool:
     never publishes a stale or missing page in its place."""
     packed = {rel: make for rel, make in BUILT_PAGES.items() if rel in site_package.VIEWS}
     pages = [name for name, (page, _) in page_values.PAGES.items() if (dest / page).is_file() or page in BUILT_PAGES]
-    made, failed = site_package.build_folder(package, packed, TRACKED_PAGES, sources=False, pages=pages)
+    made, failed = site_package.build_folder(package, packed, FILLED_PAGES, sources=False, pages=pages)
     if failed:
         print("\n".join(failed), file=sys.stderr)
         return False
@@ -506,7 +506,7 @@ def _fill_station_maps(dest: Path, rels: list[Path]) -> None:
         if not any(r == Path(rel) or Path(rel) in r.parents for r in rels):
             continue
         try:
-            files = site_package.build_tracked(rel)
+            files = site_package.build_filled(rel)
         except site_package.ViewError as e:
             raise PortalBuildError(str(e)) from e
         for name, data in files.items():
