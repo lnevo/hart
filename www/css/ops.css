@@ -92,7 +92,6 @@
   --marker-hover: #ffe08a;
   --hotspot-edge: #fff;
   --hotspot-shade: rgba(0, 0, 0, 0.4);
-  --play-outline: rgba(255, 255, 255, 0.2);
   --badge-bg: #0f4761;
   /* Signal and semaphore drawings (exam/signals.js): pole and outline ink, lamp housing outline. */
   --fig-ink: #1d2733;
@@ -2090,8 +2089,7 @@ table.roster th {
 }
 
 /* —— Home and section hubs —— */
-/* Operations: the band below the tabs that leads to the Extra East game (play/). The game's title
-   screen as one still frame, set in the teal with a margin. */
+/* Operations: the band below the tabs that leads to the Extra East game (play/), with the game's row icon from Backshop. */
 .play-band {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -2112,13 +2110,6 @@ table.roster th {
 
 .play-band-art {
   padding: 0.75rem 0 0.75rem 0.75rem;
-}
-
-.play-band-art canvas {
-  display: block;
-  width: 192px;
-  height: auto;
-  outline: 1px solid var(--play-outline);
 }
 
 .play-band-text {
@@ -2195,20 +2186,13 @@ table.roster th {
 }
 
 @media (max-width: 760px) {
-  .play-band {
-    grid-template-columns: 1fr;
-  }
-
   .play-band-art {
-    padding: 1rem 1rem 0;
+    align-self: start;
+    padding: 1rem 0 0 1rem;
   }
 
   .play-band-text {
     padding: 0.75rem 1rem 1rem;
-  }
-
-  .play-band-art canvas {
-    width: 100%;
   }
 }
 

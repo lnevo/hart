@@ -462,6 +462,11 @@
       "alt": "Drawing of a hand holding a wireless throttle beside the layout, with a track diagram on the fascia and a switcher beyond.",
       "from": "scripts/share-card-sources/primer-first-throttle.svg (drawn by Astra for this card, 2027-01-01), rendered at 2400 x 1600, focus 50,53"
     },
+    "build/index.html": {
+      "image": "assets/share/link-build-level.jpg",
+      "alt": "Drawing of a yellow spirit level in front of the layout, with a switcher on the finished lower level and bare timber joists for the level above.",
+      "from": "scripts/share-card-sources/build-spirit-level.svg (drawn by Astra for this card, 2027-01-01), rendered at 2400 x 1600, focus 50,46"
+    },
     "build/timeline.html": {
       "image": "assets/share/link-build-timeline.jpg",
       "alt": "The first open-grid framing standing in the blue layout room, August 2025.",

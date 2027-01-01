@@ -1,8 +1,7 @@
 (function(){
 "use strict";
 /* The Extra East: HART Railroad title screen: the coke works at dusk, in pixel art. Drawn into
-   #xwTitleCv on the game page (play/index.html) and in the game band on Operations (operators/index.html).
-   It stands still when the reader asks for reduced motion or the canvas has data-still (the home page),
+   #xwTitleCv on the game page (play/index.html). It stands still when the reader asks for reduced motion,
    and pauses while scrolled out of view. */
 const $=id=>document.getElementById(id);
 const reduced=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -84,13 +83,12 @@ function title(){
   }
   function draw(t){
     g.drawImage(bg,0,0);smoke(t);g.drawImage(fg,0,0);
-    const span=W+120,x=still?96:((t/45)%span)-110;
+    const span=W+120,x=reduced?96:((t/45)%span)-110;
     train(x,Math.floor(t/140));
     // the cast flickers
     g.fillStyle=`rgba(255,179,71,${.35+.25*Math.sin(t/220)})`;g.fillRect(146,58,18,6);
   }
-  const still=reduced||cv.hasAttribute("data-still"); // the home page shows one frame
-  if(still||typeof IntersectionObserver!=="function"){draw(0);return}
+  if(reduced||typeof IntersectionObserver!=="function"){draw(0);return}
   let raf=0;const loop=t=>{draw(t);raf=requestAnimationFrame(loop)};
   const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting&&!raf)raf=requestAnimationFrame(loop);else if(!e.isIntersecting&&raf){cancelAnimationFrame(raf);raf=0}})});
   io.observe(cv);draw(0);
