@@ -6,7 +6,7 @@ states only what the readers depend on: the keys they need, the types they take 
 reader still makes its own deeper checks (an XML snippet that parses, a track ID the name store has).
 
     jmri/layouts/hart/data/schematic/plan_overrides.json   hartlib.layout.layer_files, plan_bands.band_places, track_names,
-                                                           build_layout_docs.py (lower level scale_ratio)
+                                                           layout_docs_facts.py (lower level scale_ratio)
     jmri/layouts/hart/data/schematic/preferences.json      hartlib.layout.layer_files, map_revision (revision, date),
                                                            host_screen.py, track_names.pref_section, build_station_sets
     jmri/layouts/hart/data/schematic/panel_items.json      hartlib.layout.hand_lists.read_panel_items, panel_items.load
@@ -396,7 +396,7 @@ PLAN_SECTION_KEYS: dict[str, Schema] = {
     "levels": obj({"bands": arr(BAND, min=1, unique="name"), "assign": obj(other=number())}, other=ANY),
     "helix": obj(other=text(pattern=BLOCK)),  # {helix junction: its helix track's block} (device_map_inputs)
     "mast_prefix": text(),  # cats_panel, render_le_layout
-    "scale_ratio": number(above=0),  # build_layout_docs.car_inches
+    "scale_ratio": number(above=0),  # layout_docs_facts
     "left_end": text(pattern=BLOCK),  # track_names: the lower level's left end, by block
 }
 PLAN_OVERRIDES = obj(

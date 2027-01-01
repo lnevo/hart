@@ -3,13 +3,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from hartlib.layout.levels import ALL_LEVELS, SHORT_NAMES
 from portal_nojs_shared import esc, read_json
 
 WIRING_REL = Path("behind/wiring.html")
 DATA_REL = "data/wiring-inventory.json"
 MARKER = "<!--wiring-zones-->"
-LEVEL_ORDER = [SHORT_NAMES[n] for n in ALL_LEVELS]
 COLUMNS = ("Zone", "Level", "Node", "Switches", "Signals", "Blocks")
 
 
@@ -18,13 +16,10 @@ def place_of(node: dict) -> tuple[str, str]:
     return parts[0], parts[1] if len(parts) > 1 else ""
 
 
-def _level_rank(level: str) -> int:
-    return LEVEL_ORDER.index(level) if level in LEVEL_ORDER else len(LEVEL_ORDER)
-
-
 def zone_rows(inv: dict) -> list[tuple[str, str, dict]]:
+    rank = {level: i for i, level in enumerate(inv["levels"])}
     rows = [(*place_of(n), n) for n in inv["nodes"]]
-    return [r for _, r in sorted(enumerate(rows), key=lambda ir: (ir[1][0], _level_rank(ir[1][1]), ir[0]))]
+    return sorted(rows, key=lambda r: (r[0], rank.get(r[1], len(rank))))
 
 
 def _cell(items: list[str]) -> str:

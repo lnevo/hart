@@ -24,6 +24,7 @@ tags and provenance), portal_nojs.py (the no-JavaScript header, footer and prime
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import re
 import shutil
@@ -338,7 +339,7 @@ def _pages_from_package(dest: Path, package: Path) -> bool:
     would be committed again, or named in the manifest), or when a written view does not read back as built: a build
     never publishes a stale or missing page in its place."""
     packed = {rel: make for rel, make in BUILT_PAGES.items() if rel in site_package.VIEWS}
-    pages = [name for name, (page, _) in page_values.PAGES.items() if (dest / page).is_file()]
+    pages = [name for name, (page, _) in page_values.PAGES.items() if (dest / page).is_file() or page in BUILT_PAGES]
     made, failed = site_package.build_folder(package, packed, TRACKED_PAGES, sources=False, pages=pages)
     if failed:
         print("\n".join(failed), file=sys.stderr)
@@ -357,6 +358,8 @@ def _pages_from_package(dest: Path, package: Path) -> bool:
                 out.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(package / rel, out)
             else:
+                if rel in site_views.FROM_VALUES:
+                    make = functools.partial(site_views.FROM_VALUES[rel], package)
                 site_views.write(out, site_views.build(rel, make))  # writes, then reads back
         except site_views.ViewError as e:
             print(e, file=sys.stderr)

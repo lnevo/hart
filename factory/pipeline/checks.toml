@@ -130,9 +130,6 @@ inputs = [
   "www/scripts/layout_docs_labels.csv",
   "www/assets/behind/layout-docs/drawings",
 ]
-outputs = [
-  "www/behind",
-]
 # the page template the desc names (the map has no box for it), and the plan graphs hartlib.layout.layer_files reads with
 # plan_overrides.json (seen in the 2026-11-25 traced run, ADR-037 stage 4c)
 quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",

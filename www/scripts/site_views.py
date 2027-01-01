@@ -4,8 +4,8 @@
     python3 www/scripts/site_views.py           # (make site-data) build every view into www/, for a plain http.server
     python3 www/scripts/site_views.py --list    # the views' paths under www/, one a line
 
-The views made from railroad data are the site package's (jmri/build/site/site_package.py); the rule page's data is
-the one view built here. The site build (prepare_site.py, stage 1b) and the local preview (serve_portal.py) take the
+The views made from railroad data are the site package's (jmri/build/site/site_package.py); the rule page's data and
+the pages filled from the package's values (FROM_VALUES) are built here. The site build (prepare_site.py, stage 1b) and the local preview (serve_portal.py) take the
 package's files from its folder, site-package/; factory/check.sh builds each view in memory and runs its checks (its
 own step in factory/pipeline/checks.toml).
 """
@@ -43,8 +43,19 @@ def _rulings_text() -> str:
     return json.dumps({"ruling": rows, "withdrawn": gone}, ensure_ascii=False) + "\n"
 
 
+def _layout_docs(package: Path | None = None) -> str:
+    import build_layout_docs
+
+    try:
+        return build_layout_docs.view(package)
+    except build_layout_docs.PageError as err:
+        raise ViewError(str(err)) from err
+
+
+# site path -> builder of its text from the values in a site package folder, or worked out now with no folder
+FROM_VALUES = {"behind/layout-docs.html": _layout_docs}
 # site path -> builder of its checked text
-OWN = {"admin/data/rulings.json": _rulings_text}
+OWN = {"admin/data/rulings.json": _rulings_text, **FROM_VALUES}
 VIEWS = {**OWN, **site_package.VIEWS}
 
 
