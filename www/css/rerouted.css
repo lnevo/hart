@@ -76,7 +76,7 @@
 }
 /* The drawn icon fills the picture band of its card. */
 .rerouted .plates .card-icon { width: 100%; height: auto; aspect-ratio: 560 / 294; border: 0; border-bottom: 1px solid var(--rule); background: var(--surface-2); }
-.rerouted .plates .card-icon .deck { width: 5rem; }
+.rerouted .plates .card-icon .deck { width: 6.5rem; }
 .plates .topic-text { padding: 1rem 1rem 1.15rem; }
 .rerouted .workbench .plates h3 { font-size: 1.35rem; letter-spacing: 0; margin: 0 2rem .45rem 0; }
 .rerouted .workbench .plates p { line-height: 1.45; margin: 0; }
