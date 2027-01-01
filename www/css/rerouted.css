@@ -6,20 +6,18 @@
 .rerouted .panorama::after {
   background: linear-gradient(90deg, #081f28 41%, #081f28db 49%, transparent 68%); /* colour-ok: the bridge illustration */
 }
+/* The home page's bridge scene, held still: scripts/home_art/render.py draws it. */
 .land {
-  --sun: #ffbf47; /* colour-ok: the bridge illustration */
-  --sky-cloud: #fffbeb; /* colour-ok: the bridge illustration */
-  --far: #b3cebe; /* colour-ok: the bridge illustration */
-  --mid: #80afa6; /* colour-ok: the bridge illustration */
-  --hill: #407e7d; /* colour-ok: the bridge illustration */
-  --pine: #1b4c57; /* colour-ok: the bridge illustration */
-  --near: #0b2833; /* colour-ok: the bridge illustration */
   position: absolute;
   inset: 0 0 0 auto;
   width: 58%;
   height: 100%;
-  background: linear-gradient(#f8eed8, #ffe5a6); /* colour-ok: the bridge illustration */
+  background: url("../assets/home/banner-light-2000.webp") center / cover no-repeat;
   z-index: -2;
+}
+html[data-theme="dark"] .land { background-image: url("../assets/home/banner-dark-2000.webp"); }
+@media (prefers-color-scheme: dark) {
+  html[data-theme="device"] .land { background-image: url("../assets/home/banner-dark-2000.webp"); }
 }
 .rerouted .panorama h1 {
   display: flex;
