@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Print STS CC/WB shipment waybills as slim poker-sticker labels.
+"""Print STS CC/WB shipment waybills as car-card-sized labels.
 
 Source: same data as Reports → CC/WB Waybills based on Shipments
 (``printable_ccwaybill.php``), which pairs an empty-car bill with a freight
-bill. Here each half is one car-card-sized label on the Apostrophe sticker
-sheet (same template as equipment cards).
+bill. Here each half is one label the size of a car card, nine to a page,
+drawn by the car-cards plugin (card_plugin.py).
 
 Form HART-CCWB-001. Data: the STS REST API of a named stack, the Pi (``--stack live``) by default, read
 by cc_waybill_api.py; ``--json`` reads a saved list instead. ``--shipments`` prints only the codes it
@@ -22,23 +22,16 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Literal, TypedDict, cast
 
-from docx.table import _Cell
-
-import car_paths
+import card_plugin
 import cc_waybill_api as api
-import card_template_sheet
-import generate_card_template as g
+import crew_master  # car_paths, which card_plugin imports, puts publications/ on sys.path
 from card_errors import CardPipelineError
-from card_template_records import CcLabelRecord
 from hartlib.root import REPO_ROOT
 
 BASE = REPO_ROOT / "ops/hart-ops"
 OUTPUT = BASE / "archive" / "docs" / "HART_CC_Waybill_Labels.docx"
 LOGO_MAP = BASE / "operator_logos" / "party_logo_map.json"
 HART_LOGO = BASE / "operator_logos" / "hart.png"
-CARDS_PER_PAGE = card_template_sheet.CARDS_PER_PAGE
-
-BillKind = Literal["empty", "freight"]
 
 
 class Shipment(TypedDict):
@@ -68,20 +61,19 @@ class Shipment(TypedDict):
 
 SHIPMENT_FIELDS = tuple(Shipment.__annotations__)
 
-# A blank freight label that fills the last sticker page.
-FILLER: CcLabelRecord = {
-    "BillKind": "freight",
-    "ShipmentCode": "",
-    "ToLocation": "",
-    "Station": "",
-    "Track": "",
-    "Spot": "",
-    "CarCode": "",
-    "Consignment": "",
-    "FromLocation": "",
-    "FromStation": "",
-    "Color": "lightgrey",
+# STS location colour names → RRGGBB, as the STS shipment-label palette has them. The names the crew master
+# (ops/hart-ops/data/crew.json) also has take its fill; STS's mediumblue is the master's blue. The rest are STS-only.
+_STS_NAME_TO_MASTER_ID: dict[str, str] = {
+    "pink": "pink",
+    "red": "red",
+    "orange": "orange",
+    "yellow": "yellow",
+    "green": "green",
+    "mediumblue": "blue",
+    "purple": "purple",
+    "black": "black",
 }
+_STS_ONLY_HEX: dict[str, str] = {"lightblue": "ADD8E6", "lightgrey": "D3D3D3", "white": "FFFFFF"}
 
 
 @functools.cache
@@ -93,43 +85,11 @@ def party_logos() -> dict[str, str]:
     return dict(data.get("by_party") or {})
 
 
-def logo_for_party(party: str) -> str:
-    """The party's logo file, else the HART logo, else the card logo; blank when none of them exists."""
-    rel = party_logos().get(party.strip(), "")
-    if rel:
-        path = BASE / rel
-        if path.exists():
-            return str(path)
-    if HART_LOGO.exists():
-        return str(HART_LOGO)
-    if g.LOGO.exists():
-        return str(g.LOGO)
-    return ""
-
-
-def normalize_staging(track: str, spot: str, *, bill_kind: str) -> tuple[str, str, str]:
-    """Keep STS staging IN/OUT aligned with empty vs freight flow.
-
-    Empty bill → car goes to the *loading* spot (STAGING IN offline).
-    Freight bill → car goes to the *unloading* spot (STAGING OUT offline).
-    Non-staging tracks (INBOUND/OUTBOUND/island) are left unchanged.
-    """
-    track = (track or "").strip()
-    spot = (spot or "").strip()
-    flow = ""
-    if track.lower() == "staging":
-        track = "STAGING"
-        if bill_kind == "empty":
-            spot = "IN"
-            flow = "IN"
-        elif bill_kind == "freight":
-            spot = "OUT"
-            flow = "OUT"
-        else:
-            flow = spot.upper() if spot.upper() in {"IN", "OUT"} else ""
-    elif spot.upper() in {"IN", "OUT"}:
-        flow = spot.upper()
-    return track, spot, flow
+@functools.cache
+def sts_color_hex() -> dict[str, str]:
+    """STS location colour name → RRGGBB fill, the master's fills first."""
+    swatch = crew_master.swatches(crew_master.load())
+    return {**{name: swatch[cid].fill for name, cid in _STS_NAME_TO_MASTER_ID.items()}, **_STS_ONLY_HEX}
 
 
 def read_shipments(path: Path) -> list[Shipment]:
@@ -164,84 +124,46 @@ def _station(shipment: Mapping[str, object], end: Literal["load", "unload"]) -> 
     return _text(shipment, f"{end}_rpt") or _text(shipment, f"{end}_sta")
 
 
-def empty_label(s: Shipment) -> CcLabelRecord:
-    """The empty bill (STS mtybill): the empty car goes to the loading location."""
-    party = _station(s, "load")
-    track, spot, flow = normalize_staging(s["load_trk"], s["load_spot"], bill_kind="empty")
+def _color(shipment: Mapping[str, object], end: Literal["load", "unload"]) -> str:
+    """The STS colour of an end of the shipment; a name with no colour here reads as blank, which prints grey."""
+    name = _text(shipment, f"{end}_color").lower()
+    return name if name in sts_color_hex() else ""
+
+
+def waybill_row(s: Shipment) -> dict[str, str]:
+    """A shipment in the plugin's waybill columns."""
     return {
-        "BillKind": "empty",
-        "ShipmentCode": _text(s, "code"),
-        "ToLocation": _text(s, "load_loc"),
-        "Station": party,
-        "Track": track,
-        "Spot": spot,
-        "Flow": flow,
-        "CarCode": _text(s, "car_code"),
-        "Consignment": _text(s, "consignment"),
-        "Color": _text(s, "load_color"),
-        "Description": _text(s, "description"),
-        "LogoParty": party,
-        "LogoPath": logo_for_party(party),
+        "code": _text(s, "code"),
+        "commodity": _text(s, "consignment"),
+        "car_type": _text(s, "car_code"),
+        "description": _text(s, "description"),
+        "load_location": _text(s, "load_loc"),
+        "load_station": _station(s, "load"),
+        "load_track": _text(s, "load_trk"),
+        "load_spot": _text(s, "load_spot"),
+        "load_color": _color(s, "load"),
+        "unload_location": _text(s, "unload_loc"),
+        "unload_station": _station(s, "unload"),
+        "unload_track": _text(s, "unload_trk"),
+        "unload_spot": _text(s, "unload_spot"),
+        "unload_color": _color(s, "unload"),
     }
 
 
-def freight_label(s: Shipment) -> CcLabelRecord:
-    """The freight bill (STS waybill): the load goes from the loading to the unloading location."""
-    party = _station(s, "unload")
-    track, spot, flow = normalize_staging(s["unload_trk"], s["unload_spot"], bill_kind="freight")
+def waybill_settings() -> dict[str, object]:
+    """The plugin's [waybills] settings. A party whose logo file is missing gets the HART logo, as one with none does."""
     return {
-        "BillKind": "freight",
-        "ShipmentCode": _text(s, "code"),
-        "ToLocation": _text(s, "unload_loc"),
-        "Station": party,
-        "Track": track,
-        "Spot": spot,
-        "Flow": flow,
-        "CarCode": _text(s, "car_code"),
-        "Consignment": _text(s, "consignment"),
-        "FromLocation": _text(s, "load_loc"),
-        "FromStation": _station(s, "load"),
-        "Color": _text(s, "unload_color"),
-        "Description": _text(s, "description"),
-        "Special": _text(s, "special"),
-        "LogoParty": party,
-        "LogoPath": logo_for_party(party),
+        "form": "Form HART-CCWB-001",
+        "logo": str(HART_LOGO) if HART_LOGO.is_file() else "",
+        "logos": {party: str(BASE / logo) for party, logo in party_logos().items() if (BASE / logo).is_file()},
+        "colors": sts_color_hex(),
+        "staging_in_out": True,
     }
 
 
-def labels_from_shipments(shipments: Sequence[Shipment]) -> list[CcLabelRecord]:
-    """Two labels per shipment: empty (mtybill) then freight (waybill).
-
-    STS is the source of truth for locations/commodities/car codes. Staging
-    spots are normalized so empty bills are Staging IN and freight bills are
-    Staging OUT (matching CC/WB flow).
-    """
-    labels: list[CcLabelRecord] = []
-    for s in shipments:
-        labels.append(empty_label(s))
-        labels.append(freight_label(s))
-    return labels
-
-
-def pad_to_page(deck: list[CcLabelRecord]) -> list[CcLabelRecord]:
-    """The deck with blank FILLER labels added until the last page is full."""
-    need = (CARDS_PER_PAGE - len(deck) % CARDS_PER_PAGE) % CARDS_PER_PAGE
-    return deck + [FILLER.copy() for _ in range(need)]
-
-
-def _fill_slot(cell: _Cell, idx: int, record: CcLabelRecord) -> None:
-    g.build_cc_waybill_label(cell, idx=idx, record=record)
-
-
-def generate(labels: list[CcLabelRecord], output: Path = OUTPUT) -> None:
-    """Write the labels to ``output``, nine to a sticker page, the last page filled with blanks."""
-    sticker_sheet = car_paths.require_sticker_sheet()
-    card_template_sheet.write_sticker_deck(pad_to_page(labels), _fill_slot, sticker_sheet=sticker_sheet, output=output)
-
-
-def count_kind(labels: Sequence[CcLabelRecord], kind: BillKind) -> int:
-    """How many of the labels are ``kind`` bills."""
-    return sum(1 for label in labels if label["BillKind"] == kind)
+def generate(shipments: Sequence[Shipment], output: Path = OUTPUT) -> None:
+    """Write an empty and a freight bill for each shipment to ``output``, the last page filled with blank bills."""
+    card_plugin.write_waybills([waybill_row(s) for s in shipments], waybill_settings(), output)
 
 
 def select_shipments(shipments: Sequence[Shipment], codes: Sequence[str]) -> list[Shipment]:
@@ -342,13 +264,12 @@ def main(argv: Sequence[str] | None = None, get_all: api.GetAll | None = None) -
         unknown = sorted({s["code"] for s in shipments} - set(api.read_inventory(args.inventory)))
         if unknown:
             raise CardPipelineError(f"{args.inventory} has no row for {', '.join(unknown)}: add it, then print")
-    labels = labels_from_shipments(shipments)
-    generate(labels, args.output)
-    pages = card_template_sheet.page_count(len(labels))
+    generate(shipments, args.output)
+    count = len(shipments)
     print(f"Wrote {args.output}")
     print(
-        f"  {len(shipments)} shipments → {count_kind(labels, 'empty')} empty + {count_kind(labels, 'freight')} freight "
-        f"labels · {pages} sticker pages (9/page)"
+        f"  {count} shipments → {count} empty + {count} freight labels · {card_plugin.page_count(2 * count)} "
+        "sticker pages (9/page)"
     )
     if args.record:
         api.record_printed([s["code"] for s in shipments], args.inventory)

@@ -2,7 +2,7 @@
 
 You give an AI coding agent a folder of phone photos of your cars and locomotives. It crops and straightens each photo, reads the reporting marks and number, and puts every photo on a review page that you check in your browser. Once you approve the page, it prints poker-size cards, nine to a sheet. Each card shows the photo, the road name, the number and a short description.
 
-The work is done by **car-cards**, a free plugin in [model-railroad-skills](https://github.com/lnevo/model-railroad-skills/tree/main/plugins/car-cards). It is the same workflow we use for our fleet, described on [Car cards from photos](https://www.hartrailroad.com/ai/operations.html#cards), without the steps that send our cars on to JMRI Operations Pro, our traffic simulator and our website. It is version 0.1.0 and still in development.
+The work is done by **car-cards**, a free plugin in [model-railroad-skills](https://github.com/lnevo/model-railroad-skills/tree/main/plugins/car-cards). It is the same workflow we use for our fleet, described on [Car cards from photos](https://www.hartrailroad.com/ai/operations.html#cards), without the steps that send our cars on to JMRI Operations Pro, our traffic simulator and our website. It is version 0.2.1 and still in development.
 
 ## What you need
 
@@ -128,7 +128,7 @@ bin/cars locos status, which lists what each locomotive still needs.
 
 LOCOMOTIVE PICTURES
 Don't use the car crop on locomotives: it crops them too tight, tilts them
-and overexposes them. Write loco_backdrop.py instead. It takes an upright
+and overexposes them. Write a separate script for them. It takes an upright
 photo and a box I draw by eye around the loco and track, with a margin.
 - Leave the loco and track exactly as photographed: no rotation, no
   exposure change.

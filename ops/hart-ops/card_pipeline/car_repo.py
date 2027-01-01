@@ -28,7 +28,8 @@ HART_ROOT = REPO_ROOT
 # Set before car_paths is imported, because car_paths reads it at import.
 os.environ.setdefault("HART_CAR_CARDS_ROOT", str(HART_ROOT / "ops/car-cards"))
 
-from car_paths import DATA, ROOT, CardPipelineError  # noqa: E402
+from car_paths import DATA, ROOT  # noqa: E402
+from card_errors import CardPipelineError  # noqa: E402
 from car_records import CarMerge, CarRow, MergeOutcome, QueueItem  # noqa: E402
 from hartops import operations  # noqa: E402
 

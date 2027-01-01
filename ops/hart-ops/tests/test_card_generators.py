@@ -1,5 +1,5 @@
-"""Behaviour of the CC/WB label generator: the shipment reader, the labels a shipment gives and the STS export's
-errors. Each run writes to a temp directory against a stand-in sticker sheet."""
+"""Behaviour of the CC/WB label generator: the shipment reader, the row a shipment gives the plugin and the docx it
+writes. Each run writes to a temp directory."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from hartlib.root import use  # noqa: E402
 use("ops/hart-ops/card_pipeline")
 
 from docx import Document  # noqa: E402
+from docx.oxml.ns import qn  # noqa: E402
 
 import generate_cc_waybill_labels as gcl  # noqa: E402
 from card_errors import CardPipelineError  # noqa: E402
@@ -31,13 +32,6 @@ def shipment(**fields: str) -> gcl.Shipment:
     row = dict.fromkeys(gcl.SHIPMENT_FIELDS, "")
     row.update(fields)
     return cast("gcl.Shipment", row)  # the keys are SHIPMENT_FIELDS, the TypedDict's own
-
-
-def stand_in_sheet(path: Path) -> Path:
-    doc = Document()
-    doc.add_table(rows=3, cols=3)
-    doc.save(str(path))
-    return path
 
 
 class TempDir(unittest.TestCase):
@@ -77,78 +71,58 @@ class ReadShipments(TempDir):
         self.assertIsInstance(cm.exception.__cause__, ValueError)
 
 
-class Labels(unittest.TestCase):
-    def test_one_shipment_gives_an_empty_then_a_freight_label(self) -> None:
-        s = shipment(
-            code=" S1 ",
-            consignment="Coal",
-            car_code="HT",
-            load_loc="MINE",
-            load_sta="Mine",
-            load_trk="Staging",
-            load_spot="OUT",
-            unload_loc="AEP",
-            unload_rpt="AEP plant",
-            unload_sta="Columbus",
-            unload_trk="T4",
-            unload_spot="in",
-            special=" hold ",
-            load_color="pink",
+class WaybillRow(unittest.TestCase):
+    def test_a_shipment_in_the_plugins_columns(self) -> None:
+        row = gcl.waybill_row(
+            shipment(
+                code=" S1 ",
+                consignment="Coal",
+                car_code="HT",
+                load_loc="MINE",
+                load_sta="Mine",
+                unload_rpt="AEP plant",
+                unload_sta="Columbus",
+                load_color="Pink",
+                unload_color="no-such-colour",
+            )
         )
-        with mock.patch.object(gcl, "logo_for_party", lambda party: f"logo:{party}"):
-            empty, freight = gcl.labels_from_shipments([s])
         self.assertEqual(
-            empty,
-            {
-                "BillKind": "empty",
-                "ShipmentCode": "S1",
-                "ToLocation": "MINE",
-                "Station": "Mine",
-                "Track": "STAGING",
-                "Spot": "IN",
-                "Flow": "IN",
-                "CarCode": "HT",
-                "Consignment": "Coal",
-                "Color": "pink",
-                "Description": "",
-                "LogoParty": "Mine",
-                "LogoPath": "logo:Mine",
-            },
+            (row["code"], row["commodity"], row["car_type"], row["load_location"]), ("S1", "Coal", "HT", "MINE")
         )
-        self.assertEqual(freight["Station"], "AEP plant")  # the reporting station wins over the routing one
-        self.assertEqual((freight["Track"], freight["Spot"], freight["Flow"]), ("T4", "in", "IN"))
-        self.assertEqual((freight["FromLocation"], freight["FromStation"]), ("MINE", "Mine"))
-        self.assertEqual(freight["Special"], "hold")
+        self.assertEqual(row["load_station"], "Mine")
+        self.assertEqual(row["unload_station"], "AEP plant")  # the reporting station wins over the routing one
+        self.assertEqual((row["load_color"], row["unload_color"]), ("pink", ""))
 
     def test_a_null_field_reads_as_blank(self) -> None:
         s = shipment(code="S1")
-        s["special"] = None  # type: ignore[typeddict-item]  # what the STS JSON holds for an empty column
-        with mock.patch.object(gcl, "logo_for_party", lambda party: ""):
-            self.assertEqual(gcl.labels_from_shipments([s])[1]["Special"], "")
+        s["description"] = None  # type: ignore[typeddict-item]  # what the STS JSON holds for an empty column
+        self.assertEqual(gcl.waybill_row(s)["description"], "")
 
-    def test_padding_fills_the_last_page_with_blank_freight_labels(self) -> None:
-        padded = gcl.pad_to_page([{"BillKind": "empty"}] * 10)
-        self.assertEqual(len(padded), 18)
-        self.assertEqual(padded[-1], gcl.FILLER)
-        self.assertIsNot(padded[-1], gcl.FILLER)
-        self.assertEqual(len(gcl.pad_to_page([{"BillKind": "empty"}] * 9)), 9)
+    def test_a_party_whose_logo_file_is_missing_is_left_out(self) -> None:
+        logos = {"Here": "operator_logos/hart.png", "Gone": "operator_logos/no-such.png"}
+        with mock.patch.object(gcl, "party_logos", lambda: logos):
+            settings = gcl.waybill_settings()
+        self.assertEqual(settings["logos"], {"Here": str(gcl.BASE / "operator_logos/hart.png")})
+        self.assertEqual(settings["logo"], str(gcl.HART_LOGO))
 
 
 class CcMain(TempDir):
     def test_main_writes_two_labels_a_shipment_on_whole_pages(self) -> None:
-        sheet = stand_in_sheet(self.tmp / "sheet.docx")
+        rows = [
+            shipment(code=f"S{i}", load_loc="MINE", unload_loc="AEP", load_trk="Staging", load_spot="OUT")
+            for i in range(5)
+        ]
         data = self.tmp / "cc.json"
-        data.write_text(json.dumps([shipment(code=f"S{i}") for i in range(5)]), encoding="utf-8")
+        data.write_text(json.dumps(rows), encoding="utf-8")
         out = self.tmp / "out" / "labels.docx"
-        built: list[int] = []
-        with (
-            mock.patch.object(gcl.car_paths, "require_sticker_sheet", lambda: sheet),
-            mock.patch.object(gcl.g, "build_cc_waybill_label", lambda cell, *, idx, record: built.append(idx)),
-            contextlib.redirect_stdout(io.StringIO()) as stdout,
-        ):
+        with contextlib.redirect_stdout(io.StringIO()) as stdout:
             gcl.main(["--json", str(data), "--output", str(out)])
-        self.assertEqual(built, list(range(18)))
-        self.assertEqual(len(Document(str(out)).tables), 2)
+        pages = Document(str(out)).tables
+        text = ["".join(t.text or "" for t in page._tbl.iter(qn("w:t"))) for page in pages]
+        self.assertEqual(len(pages), 2)
+        self.assertEqual("".join(text).count("Form HART-CCWB-001"), 18)
+        self.assertEqual((text[0].count("EMPTY"), text[0].count("FREIGHT")), (5, 4))
+        self.assertEqual("".join(text).count("STAGING  ·  IN"), 5)
         self.assertIn("5 shipments → 5 empty + 5 freight labels · 2 sticker pages", stdout.getvalue())
 
 

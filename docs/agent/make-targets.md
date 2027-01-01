@@ -306,7 +306,7 @@ Runs a command on the Windows box's WSL, at this commit. A commit origin lacks g
 
 `make snapshot DIR=<empty folder> [REV=<commit>] [PACKAGE=1]`, or `make snapshot A=<folder> B=<folder>`
 
-Rebuilds a commit's generated outputs, all but the panels, in a temporary clone and keeps them in a folder: publications, site data and the builds of `factory/pipeline/golden.toml` (the full site, wiring deck, LCOS plan, card template). `make panels CHECK=1` checks the panels. `PACKAGE=1` adds the stage-only host packages; nothing is sent. It holds a heavy slot, about 4 minutes. It is the before-and-after proof of ADR-044's moves.
+Rebuilds a commit's generated outputs, all but the panels, in a temporary clone and keeps them in a folder: publications, site data and the builds of `factory/pipeline/golden.toml` (the full site, wiring deck, LCOS plan). `make panels CHECK=1` checks the panels. `PACKAGE=1` adds the stage-only host packages; nothing is sent. It holds a heavy slot, about 4 minutes. It is the before-and-after proof of ADR-044's moves.
 
 With `A` and `B` it compares two snapshots instead, and exits 0 only when every file, step and deletion matches, each file by its kind in `factory/pipeline/golden.toml`: bytes, photos by name, Office files by zip contents, the LE panel by structure.
 

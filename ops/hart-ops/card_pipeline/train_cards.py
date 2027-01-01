@@ -1,4 +1,4 @@
-"""Train cards for the poker-size sticker sheet.
+"""The wording of the train cards.
 
 Six cards fill the empty slots after the equipment cards. They use the equipment card
 layout: the title box says TRAIN (or STREETCAR), the three data rows are operator, train
@@ -141,4 +141,4 @@ def trains(master: Path = operations.TRAINS_CSV) -> list[dict]:
 
 def train_cards(master: Path = operations.TRAINS_CSV) -> list[tuple[dict, None, dict]]:
     """Card tuples in the shape generate_all_cards.generate reads."""
-    return [({**t, "Blank": "1"}, None, {}) for t in trains(master)]
+    return [(t, None, {}) for t in trains(master)]

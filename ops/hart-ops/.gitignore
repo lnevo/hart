@@ -28,5 +28,5 @@ sts-docker/
 .env
 .env.local
 
-# Apostrophe Games sticker template: their file, downloaded locally (operator_logos/SOURCES.md)
+# Apostrophe Games sticker template: their file, which nothing reads any more; never commit a local copy
 card_pipeline/assets/Poker Size Sticker Sheet Template.docx
