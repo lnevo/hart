@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 import api_spend as api_spend_rows
 import budget_forecast
 import launch_log
-import model_pools
+import plan_usage
 import session_spend
 
 BACKUPS = {
@@ -349,6 +349,20 @@ def api_left(now: datetime) -> dict[str, Any] | None:
     }
 
 
+def claude_pool(saved: dict[str, Any], now: datetime) -> dict[str, Any] | None:
+    week = saved.get("seven_day")
+    try:
+        if not week["observed_at"] <= now.timestamp() < week["resets_at"]:
+            return None
+        return {
+            "used_percentage": week["percent"],
+            "resets_at": week["resets_at"],
+            "observed_at": week["observed_at"],
+        }
+    except (KeyError, TypeError):
+        return None
+
+
 def usage_file(env: str, name: str) -> Path:
     # why: outside Documents, which macOS guards and may hold a program until someone answers on the screen
     return Path(os.environ.get(env) or Path.home() / ".cache/hart/usage" / name)
@@ -363,7 +377,7 @@ def build(
 ) -> tuple[dict[str, Any], list[str]]:
     backups: dict[str, Any] = dict.fromkeys((*BACKUPS, "pi_tables"))
     pools: dict[str, Any] = {
-        "claude": None,
+        "claude": claude_pool(plan_usage.load(plan_usage.usage_path()), now),
         "grok": cursor_pool(usage_file("HART_CURSOR_USAGE", "cursor.json"), now),
         "codex": codex_pool(
             Path(os.environ.get("HART_CODEX_DIR") or Path.home() / ".codex/sessions"),
@@ -409,7 +423,4 @@ def build(
         data["speed_match"] = speed_match(read(ROSTER), read(SPEED_RUNS))
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, ElementTree.ParseError):
         warnings.append("headquarters.json: speed matching unavailable")
-    weekly = model_pools.read(model_pools.stamp_path(), now)
-    if weekly:
-        pools["claude"] = weekly._asdict()
     return data, warnings

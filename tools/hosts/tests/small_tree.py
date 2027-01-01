@@ -26,6 +26,11 @@ OPERATIONS = (
     "OperationsTrainRoster.xml",
 )
 NOOP_PY = "raise SystemExit(0)\n"
+DEPLOY_ROW_PY = (  # why: the deploy's event as the script asked for it, one line a call
+    "import os, sys\n"
+    "with open(os.environ['HART_TEST_TMP'] + '/deploy_row.log', 'a') as out:\n"
+    "    print(*sys.argv[1:], sep='|', file=out)\n"
+)
 PLACEHOLDER_PY = (
     "jmri/layouts/hart/scripts/audit_panel_contracts.py",
     "jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py",
@@ -33,7 +38,6 @@ PLACEHOLDER_PY = (
     "jmri/build/schematic/check_approved.py",
     "external/model-railroad-skills/plugins/schematic-maps/schematic/slots.py",
     "tools/hosts/deploy/deploy_lock.py",
-    "tools/hosts/deploy/deploy_row.py",
     "tools/hosts/live_paths.py",
 )
 STAGE_RECORDER = r"""#!/usr/bin/env bash
@@ -145,6 +149,7 @@ def build(tree: Path, holds: bool = False) -> Path:
     copy_env(tree)
     # why: the deploy's phase rows (tools/hosts/deploy/timing.sh) are written by this file's step_timing
     write(tree, "factory/pipeline/step_timings.sh", (REPO / "factory/pipeline/step_timings.sh").read_text("utf-8"))
+    write(tree, "tools/hosts/deploy/deploy_row.py", DEPLOY_ROW_PY)
     for rel in PLACEHOLDER_PY:
         write(tree, rel, REAL_HOLDS_PY if holds and rel == "tools/hosts/deploy/deploy_lock.py" else NOOP_PY)
     write(tree, "tools/hosts/pi/jython_scripts.txt", "startup a.py\n")  # why: read six times a run, installed never

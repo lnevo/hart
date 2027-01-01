@@ -1,5 +1,5 @@
 /* Secondary pages use the section masthead, panorama and folio from theme.css. */
-html:has(.finder) { scroll-behavior: auto; --mast: 4.15rem; scroll-padding-top: calc(var(--mast) + 1rem); }
+html:has(.finder, .rail) { scroll-behavior: auto; --mast: 4.15rem; scroll-padding-top: calc(var(--mast) + 1rem); }
 main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2rem); }
 .finder .panorama { overflow-wrap: anywhere; }
 .finder .banner-copy { margin: 0; max-width: min(43vw, 30rem); }
@@ -22,13 +22,13 @@ main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2r
 .finder pre, .finder .table-wrap { max-width: 100%; overflow: auto; }
 
 /* Keep the index next to the list, in the same order as its targets. */
-.directory { display: grid; grid-template-columns: 26% minmax(0, 1fr); gap: var(--inset); align-items: start; }
+.directory { --inset: clamp(1rem, 2.6vw, 2rem); display: grid; grid-template-columns: 26% minmax(0, 1fr); gap: var(--inset); align-items: start; }
 .rail {
   position: sticky; top: calc(var(--mast) + 1rem); z-index: 3;
   background: var(--card); border: 1px solid var(--rule); box-shadow: var(--shadow);
   max-height: calc(100dvh - var(--mast) - 2rem); overflow: auto;
 }
-.rail .jump-label { padding: 1rem 1rem .8rem; color: var(--accent-text); margin: 0; }
+.rail .jump .jump-label { padding: 1rem 1rem .8rem; color: var(--accent-text); margin: 0; }
 .rail ul { display: block; padding: 0; margin: 0; }
 .rail a {
   display: flex; gap: .65rem; padding: .65rem 1rem; border: 0; border-top: 1px solid var(--rule);
@@ -37,7 +37,7 @@ main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2r
 .rail .return { color: var(--link); font-size: .9rem; }
 .rail a:hover, .sitemap-list a:hover, .catalog-card:hover, .shelf li:hover { background: var(--hover-tint); }
 .rail a[aria-current] { box-shadow: inset 4px 0 var(--accent); background: var(--target-bg); color: var(--brand); font-weight: 600; }
-.finder :is(.rail, .views, .sitemap-list, .album-bar) :focus-visible { outline-offset: -3px; }
+.rail :focus-visible, .finder :is(.views, .sitemap-list, .album-bar) :focus-visible { outline-offset: -3px; }
 
 .sheet h2, .photo-records h3 {
   font: 700 clamp(1.75rem, 2.6vw, 2.1rem)/1.13 var(--font-display); color: var(--brand);
@@ -130,14 +130,14 @@ main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2r
 }
 
 @media (max-width: 880px) {
-  html:has(.finder) { --mast: 7rem; }
+  html:has(.finder, .rail) { --mast: 7rem; }
   .directory, .lost { grid-template-columns: minmax(0,1fr); }
   html:has(.directory) { scroll-padding-top: calc(var(--mast) + 4rem); }
   .rail { top: var(--mast); max-height: none; min-width: 0; }
   .rail .jump ul { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; gap: 0; }
   .rail .jump li { flex: none; }
   .rail .jump a { display: flex; border: none; padding: .55rem .75rem; min-height: 2.8rem; }
-  .rail .jump-label, .rail .return { display: none; }
+  .rail .jump .jump-label, .rail .return { display: none; }
   .rail a[aria-current] { box-shadow: inset 0 -3px var(--accent); }
   .lost .flimsy { justify-self: center; }
 }
@@ -171,7 +171,7 @@ main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2r
   .finder .panorama h1 { font-size: 2rem; }
   .finder .panorama { margin-bottom: 1rem; }
   .finder .panorama, .finder .banner-copy { display: block; max-width: none; }
-  .finder .panorama > :is(picture,img), .finder .panorama::after, .finder .jump, .rail .return, .album .views,
+  .finder .panorama > :is(picture,img), .finder .panorama::after, .finder .jump, .rail .jump, .rail .return, .album .views,
   .album:has(.photo-records) .photo-cat > :not(.photo-records,.photo-title,.photo-intro) { display: none !important; }
   .album .photo-cat[hidden], .album .photo-records[hidden] { display: block !important; content-visibility: visible; }
   .rail, .finder .folio { position: static; border: 0; box-shadow: none; max-height: none; overflow: visible; }

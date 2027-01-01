@@ -3,7 +3,7 @@
   const rail = document.querySelector(".rail");
   const header = document.querySelector(".site-header");
   const root = document.documentElement;
-  const sheet = document.querySelector(".sheet");
+  const sheet = rail.nextElementSibling;
   let pending = false;
 
   function update() {
