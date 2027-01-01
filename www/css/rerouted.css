@@ -28,6 +28,8 @@
 
 .rerouted .workbench { --gap: clamp(1.6rem, 4.4vw, 3.15rem); padding-top: var(--gap); }
 .rerouted .workbench :is(.section-note, .ai-adv) { color: var(--text-soft); line-height: 1.6; text-wrap: pretty; }
+.rerouted .workbench .ai-adv p { margin: 0 0 .9em; }
+.rerouted .workbench .ai-adv p:last-child { margin-bottom: 0; }
 .rerouted .opening strong { color: var(--brand); }
 .rerouted .opening .section-note { font: 1.14rem/1.6 var(--font-story); color: var(--ink-soft); }
 .rerouted .opening .section-note:first-child { font-size: 1.27rem; color: var(--ink); }
