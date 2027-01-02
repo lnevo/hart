@@ -1,14 +1,23 @@
 /* The home page only, over ops.css. */
-/* Seven tenths of the window, so the next heading shows below the photograph. */
+/* The hero is the tallest section and has the largest type on the site. The four layers below share one height. */
 .hero-bleed {
-  min-height: clamp(30rem, 70vh, 60rem);
-  min-height: clamp(30rem, 70svh, 60rem);
+  min-height: clamp(32rem, 88vh, 64rem);
+  min-height: clamp(32rem, 88svh, 64rem);
+}
+
+.hero-bleed h1 {
+  max-width: none;
+  font-size: clamp(4rem, 11vw, 9rem);
+}
+
+.hero-bleed .hero-kicker {
+  font-size: clamp(0.95rem, 1.5vw, 1.35rem);
 }
 
 /* One line at every width, phones included. */
 .hero-bleed .lede {
   max-width: none;
-  font-size: min(1.15rem, 3.5vw);
+  font-size: clamp(0.8rem, 3.5vw, 1.5rem);
 }
 
 /* Shared typography and sky behind the illustrations. */
@@ -18,9 +27,14 @@
   --action: var(--brand-bg);
   --on-action: var(--on-brand);
   --gutter: clamp(7%, (100% - var(--max)) / 2 + 1.25rem, 17%);
-  --space: clamp(3.5rem, 6vw, 7.5rem);
+  --space: clamp(2.5rem, min(6vw, 6vh), 7.5rem);
+  --layer-h: clamp(38.5rem, 84vh, 60rem);
+  --layer-h: clamp(38.5rem, 84svh, 60rem);
+  box-sizing: border-box;
+  min-height: var(--layer-h);
   display: grid;
   grid-template-columns: 100%;
+  align-content: end;
   justify-items: center;
   overflow: hidden;
   scroll-margin-top: var(--header-h);
@@ -28,7 +42,7 @@
   background: linear-gradient(var(--sky) 36%, var(--horizon) 85%);
   color: var(--brand);
   text-align: center;
-  font: 500 clamp(1.125rem, 1.6vw, 1.625rem)/1.4 system-ui, sans-serif;
+  font: 500 clamp(1.125rem, 1.6vw, 1.625rem)/1.4 var(--font-body);
 }
 
 .layer .layer-copy {
@@ -38,15 +52,14 @@
 }
 
 .layer h2 {
-  font: 700 clamp(3.25rem, 6.5vw, 5.75rem)/1 "Helvetica Neue", Arial, sans-serif;
-  letter-spacing: -0.06em;
+  font: 700 clamp(3.5rem, 6.5vw, 6rem)/1 var(--font-display);
+  letter-spacing: 0.02em;
   margin: 0;
 }
 
 .layer p {
   color: var(--text-soft);
   margin: 0.85em auto 1.1em;
-  letter-spacing: -0.02em;
 }
 
 .layer a {
@@ -126,6 +139,7 @@
   --blueprint: #e2ebeb;
   --grid-line: rgb(9 107 106 / 9%);
   grid-template-columns: 54% 46%;
+  align-content: center;
   align-items: center;
   padding: var(--space) 4%;
   background: var(--blueprint);
@@ -178,11 +192,9 @@
   --br-paper: #e7edef;
   --br-sky: #cfdad8;
   position: relative;
-  align-content: start;
-  height: 100vh;
-  height: 100svh;
-  min-height: 640px;
-  max-height: max(820px, 57vw);
+  height: var(--layer-h);
+  /* The words sit in the sky, just over the truss. */
+  padding-bottom: calc(var(--layer-h) * 0.47);
   background: linear-gradient(var(--br-paper) 48%, var(--br-sky) 78%);
 }
 
@@ -384,8 +396,18 @@ main + .site-footer a {
 }
 
 @media (max-width: 850px) {
+  .hero-bleed h1 {
+    font-size: clamp(3rem, 16vw, 5.5rem);
+  }
+
+  .layer {
+    --layer-h: clamp(34rem, 84vh, 37rem);
+    --layer-h: clamp(34rem, 84svh, 37rem);
+    --space: 3.5rem;
+  }
+
   .layer h2 {
-    font-size: clamp(2.5rem, 13.5vw, 4rem);
+    font-size: clamp(2.75rem, 12vw, 3.5rem);
   }
 
   .layer .layer-copy {
@@ -408,11 +430,6 @@ main + .site-footer a {
     left: min(0px, (100% - 42rem) * 0.15);
   }
 
-  .layer.layer-bridge {
-    height: 36rem;
-    min-height: 0;
-  }
-
   .layer-bridge .br-land {
     left: 37%;
     width: 232%;
@@ -421,6 +438,7 @@ main + .site-footer a {
 
   .layer.layer-helix {
     grid-template-columns: 100%;
+    align-content: end;
     padding-inline: 0;
     padding-bottom: 1rem;
     gap: 2rem;
