@@ -35,6 +35,7 @@ SHEETS = (
     "css/article-history.css",
     "css/finder.css",
     "css/achievements.css",
+    "css/photos.css",
 )
 # the files under data/ the pages import as @data/<name>
 DATA = (
@@ -52,6 +53,7 @@ DATA = (
     "prototype-sources.json",
     "publications.json",
     "site.json",
+    "videos.json",
 )
 KEEP = 4  # builds and installs kept, so checkouts on different branches do not rebuild each other's
 _ASSET = re.compile(r'((?:href|src)=")/_astro/')

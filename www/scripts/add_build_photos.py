@@ -95,7 +95,7 @@ def insert_items(gallery: dict, photos: list[Photo], srcs: dict[str, str]) -> No
             uid, n = f"{base}-{n}", n + 1
         taken.add(uid)
         item = {"id": uid, "album": ALBUM, "src": srcs[p.file], "title": p.title, "caption": p.caption}
-        item |= {"date": p.date, "credit": CREDIT}
+        item |= {"date": p.date, "credit": CREDIT, "added": date.today().isoformat()}
         if any(i["src"] == item["src"] for i in items):
             raise ValueError(f"{p.file}: {item['src']} is already in the gallery")
         at = len(items)

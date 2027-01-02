@@ -4,7 +4,7 @@
     cars.py site --apply    Add them
 
 The gallery file in the hart repo is the only place the public Photos page reads
-(www/js/fleet.js). Entries come from the repository, the same data the cards use, so the
+(www/js/photos.js). Entries come from the repository, the same data the cards use, so the
 caption matches the card. An entry whose text contains the private name is never added.
 www/scripts/check_fleet_gallery.py (a check.sh step) holds the file to the car and loco masters.
 Deploy afterwards with www/scripts/deploy_hartrailroad.sh.
@@ -17,6 +17,7 @@ import json
 import re
 import sys
 from collections.abc import Mapping, Sequence
+from datetime import date
 from pathlib import Path
 from typing import NamedTuple, TypedDict
 
@@ -50,6 +51,7 @@ class GalleryItem(TypedDict, total=False):
     road: str
     number: str
     type: str
+    added: str
 
 
 class GalleryAlbum(TypedDict, total=False):
@@ -100,6 +102,7 @@ def entry_for(record: CardRecord, source_image: str, known: Mapping[str, str]) -
         "road": road,
         "number": number,
         "type": kind,
+        "added": date.today().isoformat(),  # marks it New on the Photos page for a month
     }
 
 
