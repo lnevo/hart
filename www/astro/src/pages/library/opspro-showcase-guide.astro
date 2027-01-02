@@ -3,7 +3,7 @@ import Base from "../../layouts/Base.astro";
 import ArticlePage from "../../components/ArticlePage.astro";
 ---
 
-<Base section="behind" page="behind-opspro-guide" title={"Operations Pro walkthrough — HART"} description={"The walkthrough of the Juniper Falls & Northern, an invented railroad built to show what JMRI Operations Pro can do: what you can build, how it works, where to find it, how to see it work, and a change to try."} mount={false}>
+<Base section="behind" page="behind-opspro-guide" title={"Operations Pro walkthrough — HART"} description={"The walkthrough of the Juniper Falls & Northern, an invented railroad built to show what JMRI Operations Pro can do: what you can build, how it works, where to find it, how to see it work, and a change to try."} selfMounted>
   <ArticlePage title="Operations Pro walkthrough" trail={[{ href: "library/operations-pro-article.html", label: "← The Operations Pro Plugin" }]} class="walk" sheets={["backshop", "reference", "walkthrough"]} root="../" reference guideTitle="Goals" guideAttrs={{ class: "walk-toc", id: "goals", hidden: true }} storyClass="manual">
       <Fragment slot="head">
         <p><span id="case-count">Forty-three</span> things you can set up on a model railroad, each one shown working on an invented one, the Juniper Falls &amp; Northern.</p>

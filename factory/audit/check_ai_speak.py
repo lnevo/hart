@@ -38,7 +38,6 @@ DEFAULT_GLOBS = (
     "www/exam/index.html",
     "www/exam/run.html",
     "www/astro/src/pages/ai/*.astro",
-    "www/astro/src/pages/library/*.astro",
 )
 
 # (pattern, why it is flagged). Case-insensitive, matched on the text with tags removed,

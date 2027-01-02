@@ -7,20 +7,21 @@ import { fontsHref } from "../../shared-css.mjs";
 interface Props {
   title: string;
   description: string;
-  // from this page up to the site root: "" for the home page
+  // from this page up to the site root: "" for the home page, "/" for a page shown at any address
   root?: string;
   // the header's four section links, with this one marked; also the page id js/nav.js mounts
   section?: string;
   page?: string;
   verification?: string;
   bodyClass?: string;
-  // false where the page's own script calls HARTOps.mountChrome
-  mount?: boolean;
+  noindex?: boolean;
+  // the page's own script mounts the header, so the search index reads no page id for it
+  selfMounted?: boolean;
 }
-const { title, description, root = "../", section, page, verification, bodyClass, mount = true } = Astro.props;
+const { title, description, root = "../", section, page, verification, bodyClass, noindex, selfMounted } = Astro.props;
 const id = page ?? section ?? "home";
 // Written out, not bundled: the search index and the share cards read the page id from this call.
-const script = `document.addEventListener("DOMContentLoaded", function () {
+const mount = `document.addEventListener("DOMContentLoaded", function () {
   HARTOps.mountChrome(${JSON.stringify(id)}).catch(function (err) {
     console.error(err);
   });
@@ -32,6 +33,7 @@ const script = `document.addEventListener("DOMContentLoaded", function () {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  {noindex && <meta name="robots" content="noindex" />}
   {verification && <meta name="google-site-verification" content={verification} />}
   <title>{title}</title>
   <meta name="description" content={description} />
@@ -47,7 +49,7 @@ const script = `document.addEventListener("DOMContentLoaded", function () {
   <footer class="site-footer" data-ops-footer></footer>
   <script is:inline src={`${root}js/a11y.js`}></script>
   <script is:inline src={`${root}js/nav.js`}></script>
-  {mount && <script is:inline set:html={script} />}
+  {!selfMounted && <script is:inline set:html={mount} />}
   {/* a page's own scripts */}
   <slot name="scripts" />
 </body>

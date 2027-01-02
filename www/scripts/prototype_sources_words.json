@@ -178,7 +178,12 @@
     "gwrr.com": {
       "name": "Genesee & Wyoming",
       "group": "railroads-bridges",
-      "description": "Where the Pittsburgh & Ohio Central meets other railroads and how a proposed split could affect it."
+      "description": "Where the Pittsburgh & Ohio Central meets other railroads and how the company split into three."
+    },
+    "aglrr.com": {
+      "name": "Atlantic & Great Lakes Transportation",
+      "group": "railroads-bridges",
+      "description": "The Pittsburgh & Ohio Central’s owner since 1 January 2027."
     },
     "jonroma.net": {
       "name": "Railroad magazines at JonRoma.net",
@@ -372,6 +377,10 @@
     },
     "doitbest.com": {
       "name": "Do it Best",
+      "group": "companies-plants"
+    },
+    "ineos.com": {
+      "name": "INEOS",
       "group": "companies-plants"
     },
     "encyclopedia.com": {
@@ -1277,7 +1286,7 @@
       "note": "CSX at Pov Junction, Norfolk Southern at Duffs Junction and the Pittsburgh Allegheny & McKees Rocks Railroad at McKees Rocks"
     },
     "https://www.gwrr.com/about/news/Genesee--Wyoming-Announces-Plan-to-Separate-into-Three-Geographically-Focused-Companies": {
-      "title": "Where the Pittsburgh & Ohio Central would fit in the proposed split",
+      "title": "Where the Pittsburgh & Ohio Central went when Genesee & Wyoming split",
       "note": "“Genesee & Wyoming Announces Plan to Separate into Three Geographically Focused Companies”, 11 November 2026"
     },
     "https://jonroma.net/media/signaling/railway-signaling/1951/P%26LE%20Rebuilds%20Interlocking.pdf": {
@@ -1381,6 +1390,17 @@
     "https://files.dep.state.pa.us/water/Wastewater%20Management/eDMRPortalFiles/Permits/PA0091227_FACT_SHEET_20250303_DRAFT_V3.pdf": {
       "title": "Calgon Carbon’s wastewater permit for the plant at 200 Neville Road",
       "note": "A state fact sheet about the Neville Island plant"
+    },
+    "https://files.dep.state.pa.us/water/Wastewater%20Management/eDMRPortalFiles/Permits/PA0003832_FACT_SHEET_20230830_DRAFT_V2.pdf": {
+      "title": "The chemical plant’s wastewater permit, with INEOS Composites as operator",
+      "note": "A state fact sheet from August 2023"
+    },
+    "https://www.ineos.com/news/ineos-completes-the-acquisition-of-the-ashland-composites-business": {
+      "title": "INEOS buys Ashland’s composites business",
+      "note": "Company news from September 2019. It doesn’t name the Neville Island plant."
+    },
+    "https://www.aglrr.com/": {
+      "title": "The company that has owned the Pittsburgh & Ohio Central since January 2027"
     },
     "https://webarchive.library.unt.edu/eot2008/20090511171158/http://rrb.gov/pdf/bcd/bcd96-58.pdf": {
       "title": "The Pittsburgh & Ohio Valley’s last day as a railroad in the board’s eyes",

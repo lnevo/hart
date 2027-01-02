@@ -1,0 +1,29 @@
+---
+// One photo tab's pictures as a captioned list under headings: what the page holds without JavaScript, and what it
+// shows when the tab's script cannot load its data. A noscript anchor takes the fragment the tab script takes.
+const { cat, groups } = Astro.props;
+const url = (path: string) => (/^(https?:|data:)/i.test(path || "") ? path || "" : "../" + (path || ""));
+const shown = groups.filter((g: any) => g.items.length);
+---
+
+<div class="photo-records" id={`${cat}-captions`}>
+  {shown.map((g: any) => (
+    <Fragment>
+      <h3>{g.slug && <noscript><span id={`${cat}/${g.slug}`}></span></noscript>}{g.heading}</h3>
+      <div class="gallery-masonry">
+        {g.items.map(({ item, lines }: any) => {
+          const img = <img src={url(item.thumb || item.src)} alt={item.title} width={item.width && item.height ? item.width : undefined} height={item.width && item.height ? item.height : undefined} loading="lazy" decoding="async" />;
+          const source = /^https?:\/\//i.test(item.source_url || "") ? item.source_url : "";
+          const text = lines.filter(Boolean);
+          return (
+            <figure class="g-item">
+              {item.id && <noscript><span id={`${cat}/${item.id}`}></span></noscript>}
+              <a href={url(item.src)}>{item.thumb && item.thumb_webp ? <picture><source type="image/webp" srcset={url(item.thumb_webp)} />{img}</picture> : img}</a>
+              <figcaption><strong>{item.title}</strong>{text.map((line: string) => <Fragment><br /><span>{line}</span></Fragment>)}{source && <Fragment>{text.length ? " · " : <br />}<a href={source}>Source</a></Fragment>}</figcaption>
+            </figure>
+          );
+        })}
+      </div>
+    </Fragment>
+  ))}
+</div>

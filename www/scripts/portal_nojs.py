@@ -22,7 +22,6 @@ from pathlib import Path
 
 import portal_nojs_library
 import portal_nojs_pages
-import portal_nojs_photos
 from portal_nojs_shared import NAV_SRC, draw, esc
 
 _MAIN = re.compile(r"<main\b([^>]*)>")
@@ -302,8 +301,8 @@ def add_primer_text(dest: Path) -> bool:
 
 def nojs_stage(dest: Path) -> None:
     """Stage 7b: the static header and footer on every page, the primer's text, and the content of
-    Prototype, the Layout Explorer, Photos, the Device viewer and the library pages."""
-    n = add_static_chrome(dest)
+    Prototype, the Layout Explorer and the library pages."""
+    n =add_static_chrome(dest)
     primer = add_primer_text(dest)
     # One node run draws every page whose static copy is what the browser's own scripts write.
     own = (
@@ -318,7 +317,6 @@ def nojs_stage(dest: Path) -> None:
     )
     pages = (
         portal_nojs_pages.add_pages(dest, drawn)
-        + portal_nojs_photos.add_pages(dest)
         + portal_nojs_library.add_pages(dest, drawn)
     )
     print(

@@ -3,7 +3,7 @@ import Base from "../../layouts/Base.astro";
 import "../../styles/gen/hub.css";
 ---
 
-<Base section="build" title={"The Build — HART"} description={"Explore the HART model railroad in 3D, find plans and framing drawings by level, and ride the lower level and helix."} mount={false}>
+<Base section="build" title={"The Build — HART"} description={"Explore the HART model railroad in 3D, find plans and framing drawings by level, and ride the lower level and helix."} selfMounted>
       
   <script is:inline>if (location.hash === "#progress") location.replace("timeline.html");</script>
   <style is:inline>
