@@ -1,0 +1,143 @@
+/* Rosters, the publications catalog, hub groups and the Primer's photos. */
+.catalog-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.catalog-card {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  padding: 1.1rem 1.15rem;
+  box-shadow: var(--shadow);
+  display: grid;
+  gap: 0.45rem;
+  border-radius: var(--radius-md);
+}
+
+.catalog-card .kind {
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  font-weight: 700;
+  margin: 0;
+}
+
+.catalog-card h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  margin: 0;
+  color: var(--brand);
+}
+
+.catalog-card p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--text-base);
+}
+
+.catalog-card .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.35rem;
+}
+
+/* —— Hub groups —— */
+.hub-group {
+  margin: 0 0 2rem;
+  scroll-margin-top: 6rem; /* homepage links jump here; clear the site header */
+}
+
+.hub-group > h2,
+.hub-group > h3 {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  letter-spacing: 0.03em;
+  margin: 0 0 0.25rem;
+  color: var(--brand);
+}
+
+/* Operations hub: "Your first session" and "Regular crews" are the two top-level groups. */
+.hub-group > h2.section-title {
+  font-size: var(--text-section);
+  margin-bottom: 0.35rem;
+}
+
+.hub-group > .section-note {
+  margin-bottom: 0.9rem;
+}
+
+.card .card-kind {
+  margin: 0 0 0.2rem;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.verdict {
+  padding: 0.05rem 0.35rem;
+}
+
+.jump-label {
+  margin: 0 0 0.45rem;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.back-top {
+  margin: 0.75rem 0 0;
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.back-top a {
+  color: var(--muted);
+}
+
+/* —— Primer photo strip —— */
+.arrive-strip {
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arrive-strip figure {
+  margin: 0;
+}
+
+.arrive-strip img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--media-bg);
+  border-radius: var(--radius-md);
+}
+
+.arrive-strip figcaption {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  margin-top: 0.25rem;
+}
+
+.signoff {
+  margin-top: 1rem;
+  font-family: var(--font-story);
+}
+
+.signoff p {
+  margin: 0;
+}
+
+.job-card a.code {
+  text-decoration: none;
+}

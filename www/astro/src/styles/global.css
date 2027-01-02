@@ -1,13 +1,16 @@
-/* Tailwind without its reset: element styles, header, menu, search box and footer are the old sheets' own
-   (gen/shared.css), so these pages and the rest of the site match. */
+/* Tailwind without its reset: element styles, header, menu, search box and footer are the site's own (site/). */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source("../");
 /* The answer keys' questions are data, not class names. */
 @source not "../data/*-answers.json";
-@import "./gen/theme.css";
 @import "./theme.css";
-@import "./gen/shared.css" layer(base);
+@import "./site/tokens.css" layer(base);
+@import "./site/base.css" layer(base);
+@import "./site/header.css" layer(base);
+@import "./site/page.css" layer(base);
+@import "./site/timetable.css" layer(base);
+@import "./site/section-nav.css" layer(base);
 
 @layer base {
   /* Running text inside a hub's work area (not a list page's, layouts/Finder.astro). */

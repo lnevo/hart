@@ -1,5 +1,5 @@
 /* HART theme for Crew Call: the site's own CSS, with Crew Call's colours mapped to the site's tokens. */
-@import url("/css/ops.css");
+@import url("site.css");
 
 .cc {
   --cc-ink: var(--ink);

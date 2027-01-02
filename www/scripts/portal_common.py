@@ -26,6 +26,10 @@ import site_sources  # noqa: E402
 
 REPO_ROOT = hartlib.root.REPO_ROOT
 PORTAL = REPO_ROOT / "www"
+# The site's plain style sheets, which the Astro pages import too, in cascade order, for what is not an Astro page:
+# fonts, tokens, element rules, header and shared parts (/sessions/), then the page rules (the share cards).
+SHARED_SHEETS = tuple(f"astro/src/styles/site/{name}.css" for name in ("fonts", "tokens", "base", "header", "page"))
+SITE_SHEETS = (*SHARED_SHEETS, "astro/src/styles/page-parts.css")
 # Strings that mean a local host, port, or workspace path leaked into the public tree.
 # why: the rules page shows verbatim a withdrawn rule saying the Pi hostname "counts like localhost"; only that phrase is exempt.
 LEAK_PATTERNS = re.compile(

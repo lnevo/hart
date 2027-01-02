@@ -1,0 +1,151 @@
+/* Reduced motion, and 40px tap targets on the page parts. */
+/* —— Reduced motion: no hero drift, smooth scroll, or hover lifts —— */
+@media (prefers-reduced-motion: reduce) {
+
+  .hotspot.active::after,
+  .hotspot:hover::after {
+    transform: none;
+  }
+}
+
+/* —— Tap targets: at least 40px high ——
+   Links with vertical padding and an equal negative vertical margin keep the line height; the hit area grows
+   without a layout change. Links that stand alone on a line are inline-block; links that can sit in running
+   text stay inline so they wrap. The summary, .link-btn, chip, input and checkbox rules below grow those
+   elements on purpose. */
+@media screen {
+
+  label.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.5rem;
+    padding: 0 0.4rem;
+  }
+
+  .toolbar input[type="search"],
+  .toolbar select,
+  .zoom-controls input[type="range"],
+  .zoom-controls .btn {
+    min-height: 2.5rem;
+  }
+
+  .back-top a {
+    display: inline-block;
+    padding: 0.65rem 0.5rem;
+    margin: -0.65rem -0.5rem;
+  }
+}
+
+/* The layout map: on a phone the whole board is 9% of its size and unreadable, so the box is taller than the
+   board's shape and js/layout-explorer.js opens it at a readable zoom (Fit still shows everything). */
+@media (max-width: 600px) {
+  .map-scroll-explorer {
+    aspect-ratio: auto !important;
+    height: 70vh;
+    max-height: none;
+  }
+
+  /* A dot at the map's edge reaches 20px past it; the gap keeps that clear of the zoom buttons above. */
+  .explorer-page .toolbar {
+    margin-bottom: 1.5rem;
+  }
+
+  .map-detail {
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: space-between;
+    gap: 0.1rem 1rem;
+    height: 8.25rem;
+    padding: 0.4rem 0.75rem;
+  }
+
+  .map-detail h2 {
+    font-size: var(--text-xl);
+  }
+
+  .map-detail dl {
+    order: 1;
+    flex-basis: 100%;
+    gap: 0 1rem;
+    font-size: var(--text-sm);
+  }
+
+  /* The control-point menu: a labelled select with a 40px target, and a line saying what the map now shows. */
+  label.cp-pick {
+    display: block;
+    flex-basis: 100%;
+    margin-bottom: -0.25rem;
+    font-weight: 600;
+  }
+
+  select.cp-pick {
+    display: block;
+    flex-basis: 100%;
+    min-height: 2.5rem;
+  }
+
+  /* The Switches and Masts checkboxes: the box itself is 40px, as on the crew sheets. */
+  label.chip input {
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: 0;
+  }
+}
+
+/* A line of links ("Related: A · B · C") on a phone: the links are flex items, each its own 40px-tall rectangle, so a
+   link that wraps does not overlap the ones beside it. A lone link in its own paragraph grows by padding with an equal
+   negative margin. */
+@media screen and (max-width: 640px) {
+
+  /* The answer-key pages (exam/answers.html, play/answers.html): the rule buttons grow to 40px, and the Hide answers
+     checkbox is drawn 40px square with a negative margin that keeps its row. */
+  .xa-ref {
+    min-height: 2.5rem;
+  }
+
+  main .xa-tools {
+    row-gap: 1rem;
+  }
+
+  main .xa-back {
+    margin-top: 1.3rem;
+  }
+
+  .xa-back a {
+    display: inline-block;
+    padding-block: 0.65rem;
+    margin-block: -0.65rem;
+  }
+
+  .xa-tools input[type="checkbox"] {
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: -0.85rem;
+  }
+}
+
+/* Link lists and link lines on a phone: each link is a 40px-tall box, so lines of links, "see also" lines and
+   contents chips no longer sit closer than a finger. Phone only; a desktop page is unchanged. */
+@media screen and (max-width: 640px) {
+  .feature-more a,
+  .explainer-more a,
+  .about-links a,
+  .xa-top a,
+  .xa-toc a,
+  .video-meta a,
+  p.code a,
+  .ap-list .ap-rule {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding-block: 0;
+    margin-block: 0;
+  }
+
+  .shelf .actions .btn {
+    min-height: 2.5rem;
+  }
+}

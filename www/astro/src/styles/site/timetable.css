@@ -1,0 +1,11 @@
+/* Timetable columns: every page has them, and the article parts take them again, over the article sheet. */
+.tt-table td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tt-table td,
+.tt-table thead th:first-child,
+.tt-table thead th:last-child {
+  text-align: center;
+}

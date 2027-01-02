@@ -1,0 +1,102 @@
+/* The publications shelf and what print leaves out. */
+/* —— Publications shelf —— */
+.shelf-group {
+  margin: 0 0 1.75rem;
+}
+
+.shelf-group > h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  letter-spacing: 0.03em;
+  color: var(--brand);
+  margin: 0 0 0.5rem;
+}
+
+.shelf {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.shelf li {
+  display: grid;
+  grid-template-columns: 6.2rem minmax(0, 1fr) auto;
+  gap: 0.4rem 0.9rem;
+  align-items: center;
+  padding: 0.7rem 0.85rem;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+}
+
+.shelf .pub-no {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-lg);
+  letter-spacing: 0.04em;
+  color: var(--accent-text);
+}
+
+.shelf .pub-no small {
+  display: block;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.shelf h3 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.shelf p {
+  margin: 0.1rem 0 0;
+  font-size: var(--text-base);
+  color: var(--ink-soft);
+}
+
+.shelf .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+.shelf .actions .btn {
+  padding: 0.45rem 0.75rem;
+  font-size: var(--text-sm);
+  min-height: 2.4rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .shelf li {
+    grid-template-columns: 4.6rem minmax(0, 1fr);
+  }
+
+  .shelf .actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+/* —— Print —— */
+
+@media print {
+
+  .lightbox {
+    display: none !important;
+  }
+}
+
+.explainer-more {
+  margin-top: 2rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+}

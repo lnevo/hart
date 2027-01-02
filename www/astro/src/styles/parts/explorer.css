@@ -1,0 +1,258 @@
+/* The Layout Explorer's map, toolbar, dots and detail bar. */
+/* —— Existing layout explorer bits —— */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.85rem;
+}
+
+.toolbar input,
+.toolbar select {
+  font: inherit;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--rule);
+  background: var(--card);
+  border-radius: var(--radius-sm);
+}
+
+.map-scroll {
+  overflow: auto;
+  max-height: min(78vh, 720px);
+  border: 1px solid var(--rule);
+  background: var(--media-bg-map);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius-lg);
+}
+
+.explorer-page {
+  max-width: none;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+/* The frame takes the map's own shape (layout-explorer.js sets it from the image; 3780 x 2055 until then), as large as the
+   window allows while the toolbar stays in view. A grid with auto margins centres the map at Fit and
+   falls back to the top-left corner once it is larger than the frame, so nothing is clipped. */
+.map-frame {
+  position: relative;
+}
+
+.map-scroll-explorer {
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 3780 / 2055;
+  max-height: calc(100vh - 16rem);
+  min-height: 16rem;
+  cursor: grab;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.map-scroll-explorer.dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* The stage keeps its full size under the scale transform; clip it so only the scaled map scrolls. */
+.map-scroll-explorer #map-zoom-wrap {
+  margin: auto;
+  overflow: hidden;
+}
+
+.map-overview {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  width: clamp(8rem, 22%, 15rem);
+  border: 1px solid var(--map-edge);
+  background: var(--media-bg-map);
+  box-shadow: 0 2px 10px var(--map-shade);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  border-radius: var(--radius-sm);
+  overflow: clip;
+}
+
+.map-overview[hidden] {
+  display: none;
+}
+
+.map-overview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.map-overview-view {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--marker);
+  background: var(--marker-tint);
+  pointer-events: none;
+}
+
+.map-hint {
+  margin: 0.4rem 0 0;
+  color: var(--ink-soft); /* --muted is 4.45:1 on the page gradient */
+}
+
+.zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.zoom-controls input[type="range"] {
+  width: 7.5rem;
+  vertical-align: middle;
+}
+
+.zoom-controls #zoom-label {
+  min-width: 2.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#map-zoom-wrap {
+  position: relative;
+  /* Center when the scaled map is smaller than the viewport */
+  margin-inline: auto;
+}
+
+#map-stage {
+  position: relative;
+  display: inline-block;
+  transform-origin: 0 0;
+}
+
+#map-stage img {
+  display: block;
+  width: auto;
+  max-width: none;
+  height: auto;
+}
+
+/* What the clicked switch or mast is: a slim bar over the map that stays under the site header while the map scrolls. Its
+   height is fixed, so the map does not move under the pointer from one click to the next. */
+.map-detail {
+  position: sticky;
+  top: var(--mast);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem 1.5rem;
+  height: 4.25rem;
+  overflow: auto;
+  padding: 0.4rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--accent);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.map-detail h2 {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  margin: 0;
+  color: var(--brand);
+}
+
+.map-detail dl {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1.5rem;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+.map-detail dl > div {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.map-detail dt {
+  color: var(--ink-soft);
+}
+
+.map-detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.map-detail > a {
+  flex: none;
+}
+
+.map-detail .empty {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+/* A dot is a transparent 48px button (41px on screen at the smallest a dot is drawn) so a thumb can hit it;
+   the 14px dot itself is drawn by ::after. */
+.hotspot {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  z-index: 2;
+  /* --hotspot-scale (set on #map-stage by layout-explorer.js) undoes the map's zoom-out, so a dot stays
+     a clickable size on screen at Fit. */
+  transform: scale(var(--hotspot-scale, 1));
+}
+
+.hotspot::after {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 17px;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid var(--hotspot-edge);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--hotspot-shade);
+}
+
+.hotspot.turnout::after {
+  background: var(--ok);
+}
+
+.hotspot.signal::after {
+  background: var(--signal);
+  border-radius: 2px;
+}
+
+/* The control-point menu is for a phone only (the 600px block below shows it). */
+.cp-pick {
+  display: none;
+}
+
+.hotspot.dim {
+  opacity: 0.18;
+}
+
+.hotspot.active,
+.hotspot:hover {
+  z-index: 3;
+}
+
+.hotspot.active::after,
+.hotspot:hover::after {
+  transform: scale(1.35);
+  outline: 2px solid var(--marker-hover);
+}

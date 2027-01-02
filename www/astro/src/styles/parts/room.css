@@ -1,0 +1,29 @@
+/* The words on the build page's picture banner. */
+.room {
+  isolation: isolate;
+  position: relative;
+  min-height: var(--banner-h);
+  --media-bg: var(--banner-bg);
+  --media-bg-deep: var(--banner-bg-deep);
+  background: var(--media-bg);
+  color: var(--on-media-strong);
+}
+.room { display: grid; align-items: center; }
+.room .hero-inner { padding-block: 1rem; }
+.room h1 {
+  font: 700 var(--text-title)/1 var(--font-display);
+  margin: 0 0 1rem;
+  color: var(--on-media-strong);
+}
+.room .intro {
+  color: inherit;
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+@media (max-width: 640px) {
+  .room { align-items: end; }
+  .room .hero-inner { padding: 6.75rem 1rem 1.45rem; }
+  .room .intro { font-size: var(--text-base); }
+}

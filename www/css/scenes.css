@@ -1,6 +1,6 @@
 /* Scenic plans (build/scenic-plans.html): a scene is a heading, a line or two, and a row of photos
    (.scene-row). Each photo is a figure with a label, a caption and a credit. The photos share one height, so a wide
-   photo takes more of the row; on a phone they stack. Colours are the tokens in ops.css. */
+   photo takes more of the row; on a phone they stack. Colours are the site tokens. */
 
 .scene {
   margin: 0 0 2.5rem;
