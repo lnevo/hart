@@ -21,17 +21,12 @@ const CLASSES =
 const classesOf = (selector) => [...selector.replace(/\[[^\]]*\]/g, "").matchAll(/\.([\w-]+)/g)].map(([, name]) => name);
 const shared = (selector) => !selector.replace(/\[[^\]]*\]/g, "").includes("#") && classesOf(selector).every((name) => CLASSES.test(name));
 
-// The parts of the finder pages (layouts/Finder.astro): a rule of theirs names one of these, and may name an id.
-const FINDER =
-  /^(finder|workbench|directory|rail|return|jump-label|about-banner|about-figure|about-links|catalog-[\w-]+|kind|actions|shelf|shelf-group|pub-no|panel|prose|folio|reading|narrative|main-hub|card|card-grid|tools|workspace|tool-intro|toolbar|roster|kind-pill|turnout|signal|occupancy|sensor|mono|ap-[\w-]+|explainer-more|load-error[\w-]*)$/;
-const finder = (selector) => {
-  // a phone's 40px link box, which the list rules of these pages have to be able to override as they did
-  if (selector === "main li > a:only-child") return true;
-  const names = classesOf(selector);
-  return names.some((n) => FINDER.test(n)) && names.every((n) => FINDER.test(n) || CLASSES.test(n));
-};
+// The finder pages (layouts/Finder.astro) take every other rule of the two old sheets, except the banners' (SectionHero
+// styles those), and the phone's 40px link box, which their list rules have to be able to override as they did.
+const finder = (selector) =>
+  selector === "main li > a:only-child" || (!shared(selector) && !/\.(panorama|room|article-head)\b/.test(selector));
 
-const PAGE_SHEETS = ["achievements.css"];
+const PAGE_SHEETS = ["achievements.css", "archive.css"];
 
 function rules(name, wanted = shared) {
   const root = postcss.parse(css(name));
