@@ -52,8 +52,9 @@ interface Props {
   // more sheets in www/css, by name
   sheets?: string[];
   class?: string;
+  mainId?: string;
 }
-const { title, titleId = "page-title", note, feature = !!note, contentsLabel = "Contents", root, trail = [], cover, contents = [], guideTitle = "On this page", label, manual, reference, wide, storyClass, readerClass, bare, guideAttrs = {}, guideTitleClass, sectionsAttrs, headClass, headId, headDiv, sheets = [], class: cls } = Astro.props;
+const { title, titleId = "page-title", note, feature = !!note, contentsLabel = "Contents", root, trail = [], cover, contents = [], guideTitle = "On this page", label, manual, reference, wide, storyClass, readerClass, bare, guideAttrs = {}, guideTitleClass, sectionsAttrs, headClass, headId, headDiv, sheets = [], class: cls, mainId = "main" } = Astro.props;
 const Head = headDiv ? "div" : "header";
 const { class: guideClass, ...guideRest } = guideAttrs;
 const entries = contents.map((c) => (Array.isArray(c) ? { href: `#${c[0]}`, label: c[1], short: c[2] } : c));
@@ -62,7 +63,7 @@ const entries = contents.map((c) => (Array.isArray(c) ? { href: `#${c[0]}`, labe
 {/* feature pages also take the operations sheet, as those pages on the old sheets do */}
 {[...(feature ? ["operations-pages"] : []), ...sheets].map((name) => <link rel="stylesheet" href={`${root}css/${name}.css`} />)}
 <slot name="styles" />
-<main id="main" class:list={["full-bleed", cls]} tabindex="-1">
+<main id={mainId} class:list={["full-bleed", cls]} tabindex="-1">
   <Head class:list={["article-head", headClass]} id={headId} tabindex={headId ? "-1" : undefined}>
     <div class:list={["headline", feature && "feature-head"]}>
       <slot name="trail">

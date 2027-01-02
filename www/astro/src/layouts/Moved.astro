@@ -1,12 +1,16 @@
 ---
 // A page that has moved: it sends the visitor on, and says where to without JavaScript or a refresh. It has no
 // header or footer.
+import "../styles/global.css";
+import "../styles/gen/article.css";
+import { fontsHref } from "../../shared-css.mjs";
+
 interface Props {
   // the new address, from this page
   to: string;
   // from this page up to the site root
   root: string;
-  // style sheets beside css/ops.css
+  // sheets in www/css, by name
   styles?: string[];
 }
 const { to, root, styles = [] } = Astro.props;
@@ -21,11 +25,11 @@ const { to, root, styles = [] } = Astro.props;
   <title>Moved — HART</title>
   {/* a script that picks another address runs here, before the refresh above */}
   <slot name="head" />
-  <link rel="stylesheet" href={`${root}css/ops.css`} />
+  <link rel="stylesheet" href={fontsHref()} />
   <script is:inline src={`${root}js/theme.js`}></script>
-  {styles.map((name) => <link rel="stylesheet" href={`${root}css/${name}.css`} />)}
 </head>
 <body>
+  {styles.map((name) => <link rel="stylesheet" href={`${root}css/${name}.css`} />)}
   <slot />
 </body>
 </html>

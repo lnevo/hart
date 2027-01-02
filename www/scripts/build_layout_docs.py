@@ -1,7 +1,8 @@
 #!/usr/bin/env hart-python
-"""Build the layout documentation page, behind/layout-docs.html on the site, from its template and the layout's values.
+"""Build the text of the layout documentation page, behind/layout-docs.html on the site, from its template and the
+layout's values; www/astro lays the page out.
 
-The page is not committed (ADR-036): the site build makes it from the values the site package holds
+The text is not committed (ADR-036): the site build makes it from the values the site package holds
 (jmri/build/site/layout_docs_facts.py), and `make site-data` writes one into www/.
 
 The page began as the Model Railroad Engineer SOQ (docs/ap/electrical) without the NMRA form, the
@@ -24,6 +25,7 @@ from __future__ import annotations
 import argparse
 import csv
 import html
+import json
 import re
 import sys
 from pathlib import Path
@@ -385,8 +387,9 @@ def page_text(values: Values, plans=None, drawings=None, labels: Path = LABELS_C
 
 
 def view(package: Path | None = None) -> str:
-    """The page from the values the site package holds, or worked out now with no package."""
-    return page_text(page_values.get("layout-docs", LayoutDocsError, package))
+    """The page's data, as JSON, from the values the site package holds, or worked out now with no package."""
+    text = page_text(page_values.get("layout-docs", LayoutDocsError, package))
+    return json.dumps({"reader": text}, ensure_ascii=False) + "\n"
 
 
 def main() -> int:

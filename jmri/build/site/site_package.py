@@ -98,7 +98,7 @@ def _node_grid() -> str:
 # site path -> builder of its checked text
 VIEWS = {
     "data/crew.json": _crew_json,
-    "build/track-plan.html": _levels_page,
+    "data/track-plan.json": _levels_page,
     "assets/behind/lcos-node-grid.svg": _node_grid,
     tables_data.OUT_REL.as_posix(): tables_data.view,
     build_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _layout_index_text,

@@ -16,8 +16,6 @@
   "assets/media/dispatcher-panel.png": "ops/hart-ops/publications/assets/dispatcher_panel_neville_island.png",
   "build/files/cork-roadbed-plan-2025-08.pdf": "docs/benchwork/roadbed/cork_roadbed_plan_2025-08.pdf",
   "build/files/main-level-joist-construction.pdf": "docs/benchwork/main_level/main_level_joist_construction.pdf",
-  "build/files/main-level-foam-cut-sheet.html": "docs/benchwork/main_level/foam_cut_sheet.html",
-  "build/files/main-level-lumber-cut-list.html": "docs/benchwork/main_level/lumber_cut_list.html",
   "build/files/main-level-marking-sheets.pdf": "docs/benchwork/main_level/main_level_marking_sheets.pdf",
   "build/files/main-level-w2-foam-spacers.pdf": "docs/benchwork/main_level/HART-W2-Foam-Spacers.pdf",
   "build/files/staging-level-framing.pdf": "docs/benchwork/staging_level/staging_level_framing.pdf",
@@ -86,6 +84,5 @@
   "helix/stl/router_sigerio_test_plate.stl": "docs/benchwork/helix/stl/router_sigerio_test_plate.stl",
   "helix/stl/router_sigerio_test_plate_body.stl": "docs/benchwork/helix/stl/router_sigerio_test_plate_body.stl",
   "helix/stl/router_sigerio_test_plate_screw_rings.stl": "docs/benchwork/helix/stl/router_sigerio_test_plate_screw_rings.stl",
-  "js/speedmatch-runs.js": "jmri/layouts/hart/scripts/speedmatch/dashboard/static/app.js",
-  "build/files/main-level-lumber-cut-list-changes.html": "docs/benchwork/main_level/lumber_cut_list_changes.html"
+  "js/speedmatch-runs.js": "jmri/layouts/hart/scripts/speedmatch/dashboard/static/app.js"
 }

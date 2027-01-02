@@ -1,0 +1,20 @@
+---
+// The sheets used at the bench: plywood cut plan, lumber cut list and its amendment, foam cut sheet. Each body and its
+// own styles come from its document (SHEET_SOURCES in scripts/astro_site.py); this is the frame around it.
+import Base from "../../../layouts/Base.astro";
+import sheets from "@data/bench-sheets.json";
+
+export function getStaticPaths() {
+  return sheets.map((s) => ({ params: { sheet: s.slug }, props: s }));
+}
+const { title, description, fonts, style, body } = Astro.props as any;
+---
+
+<Base title={title} description={description} root="../../" bare>
+  <Fragment slot="head">
+    {fonts.map((href: string) => <link rel="stylesheet" href={href} />)}
+  </Fragment>
+  {/* after the built sheet and in its layer, so the page's rules meet the shared ones by specificity, as under one sheet */}
+  <style is:inline set:html={`@layer base {\n${style}\n}`} />
+  <Fragment set:html={body} />
+</Base>

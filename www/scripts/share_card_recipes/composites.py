@@ -4,6 +4,7 @@ A recipe module of make_share_cards.py, which lists the cards (CARDS) and runs t
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import zipfile
@@ -134,7 +135,7 @@ def build_track_plan() -> Image.Image:
     """build-track-plan: the level drawings of the track plan article side by side, the helix ramps dotted in orange."""
     import site_views
 
-    text = site_views.build("build/track-plan.html")
+    text = json.loads(site_views.build("data/track-plan.json"))["reader"]
     # the classes the page's stylesheet colours the tracks under
     body = f'<div class="track-plan"><div class="sheet">{_plan_figures(text)}</div></div>'
     style = (

@@ -1,10 +1,10 @@
 #!/usr/bin/env hart-python
-"""Build the track plan article (build/track-plan.html on the site): each level of the plan, drawn to scale.
+"""Build what the track plan article (build/track-plan.html on the site) shows: each level of the plan, drawn to scale.
 
-    python3 jmri/build/anyrail/levels_page.py [--levels DIR] [--site HTML] [--artifact HTML [--panel PNG]] [--check]
+    python3 jmri/build/anyrail/levels_page.py [--levels DIR] [--site JSON] [--artifact HTML [--panel PNG]] [--check]
 
 DIR (default `jmri/build/anyrail/levels/`) holds what levels_svg.py wrote from the plan: a drawing per level (lower.svg, main.svg, and upper.svg if the plan has one) and
-levels_meta.json, which names the plan version printed on the page. The site build writes the page (jmri/build/site/site_package.py; it is not committed, ADR-036); --site HTML writes a copy elsewhere, and --check
+levels_meta.json, which names the plan version printed on the page. The site build writes the data (jmri/build/site/site_package.py; it is not committed, ADR-036) and www/astro lays the page out; --site JSON writes a copy elsewhere, and --check
 builds it and writes nothing. It is the Build section article. Every number on the page comes from levels_meta.json, from
 block_lengths.csv and block_lengths_measured.csv (plan and timed block lengths, hartlib.layout.block_lengths) or from the helix tracks (hartlib.layout.railroad.read_helix_tracks:
 plan_overrides.json, and preferences.json's track_labels for the names shown); nothing is typed here. A figure that
@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import base64
 import collections
+import json
 import re
 import sys
 from collections.abc import Iterable, Mapping
@@ -482,32 +483,8 @@ def body(sections: list[tuple[str, str, str]], intro: str) -> str:
     )
 
 
-SITE = """<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Track plan — HART</title>
-  <meta name="description" content="Track plan@S@ of the @LEVELS@ level@S@ drawn to scale from plan @PLAN@, with @HELIX@the plan and timed block lengths.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/build-plans.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="build"></header>
-  <main id="content" class="full-bleed build-plan track-plan" tabindex="-1">
-    <div class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><p class="byline"><a href="index.html">The Build · November 2026</a></p></nav>
-        <h1>Track plan</h1>
-        <p>@CAPITAL_LEVELS@ level drawn to scale from plan @PLAN@, with @HELIX@the plan and timed block lengths.</p>
-      </div>
-      <figure class="cover tinted"><div class="still"><img width="1800" height="800" src="../assets/banners/track-plan.jpg" alt="The plan with scenery at North Yard and Shenango Coke Works." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>
-    </div>
-    <div class="reader">
-      <nav class="guide" id="page-jump" aria-label="On this page">
+# the row beside and under the banner; www/astro/src/pages/build/track-plan.astro lays out the rest
+READER = """      <nav class="guide" id="page-jump" aria-label="On this page">
         <div class="guide-title">On this page</div>
         <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
@@ -520,15 +497,9 @@ SITE = """<!DOCTYPE html>
       <article class="story" aria-label="Track plan">
 @BODY@
       </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script>document.addEventListener("DOMContentLoaded", function () { HARTOps.mountChrome("build-track-plan"); });</script>
-</body>
-</html>
 """
+LEAD = "@CAPITAL_LEVELS@ level drawn to scale from plan @PLAN@, with @HELIX@the plan and timed block lengths."
+DESCRIPTION = "Track plan@S@ of the @LEVELS@ level@S@ drawn to scale from plan @PLAN@, with @HELIX@the plan and timed block lengths."
 
 ART = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Level Plans @PLAN@</title>
@@ -603,11 +574,11 @@ def site_page(t: Sections) -> str:
         "        </section>",
         *(site_section(part, n) for n, part in enumerate(more, len(drawings) + 1)),
     ]
-    return SITE.replace("@LINKS@", jumps).replace("@BODY@", "\n".join(body))
+    return READER.replace("@LINKS@", jumps).replace("@BODY@", "\n".join(body))
 
 
 def render(levels: Path) -> tuple[str, str]:
-    """(site html, artifact html without a panel picture) for the drawings in `levels`."""
+    """(the site page's data as JSON, artifact html without a panel picture) for the drawings in `levels`."""
     meta = read_meta(levels)
     plan = meta["plan"]
     if not isinstance(plan, str) or not PLAN_VERSION.fullmatch(plan):
@@ -626,9 +597,11 @@ def render(levels: Path) -> tuple[str, str]:
         "@S@": plural(meta),
         "@HELIX@": "the helix and " if t.helix else "",
     }
+    data = {"lead": LEAD, "description": DESCRIPTION, "reader": site}
     for token, text in fills.items():
-        site, art = site.replace(token, text), art.replace(token, text)
-    return site, art
+        data = {k: v.replace(token, text) for k, v in data.items()}
+        art = art.replace(token, text)
+    return json.dumps(data, ensure_ascii=False) + "\n", art
 
 
 def panel_section(png: Path) -> str:
@@ -657,7 +630,7 @@ def check_site(levels: Path) -> int | str:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--levels", default=str(HERE / "levels"), help="folder levels_svg.py wrote")
-    ap.add_argument("--site", help="write the Build article here")
+    ap.add_argument("--site", help="write the Build article's data here")
     ap.add_argument("--artifact", help="also write the standalone artifact copy here")
     ap.add_argument("--panel", help="a Layout Editor picture for the artifact copy only")
     ap.add_argument("--check", action="store_true", help="write nothing; fail if the site article does not build")

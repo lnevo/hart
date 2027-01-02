@@ -6,6 +6,7 @@ the siding's car count is in 50 ft cars at the plan's scale; the hand-edited dra
 
 import builtins
 import csv
+import json
 import io
 import re
 import shutil
@@ -302,7 +303,7 @@ class RenameReachesThePage(unittest.TestCase):
             copy.write_text(re.sub(r"(<text\b[^>]*>)(Sw )?5<", r"\g<1>\g<2>105<", svg.read_text()))
             cls.plans.append(copy)
         cls.page = ld.page_text(facts.gather(cls.files), plans=cls.plans)
-        cls.live = ld.view()  # the same build on the real device master
+        cls.live = json.loads(ld.view())["reader"]  # the same build on the real device master
         master = facts.master_rows()
         cls.old = {k: facts.bare(master[k].user_name) for k in cls.RENAMES}
         cls.new = {k: facts.bare(v) for k, v in cls.RENAMES.items()}
@@ -361,7 +362,7 @@ class StationRenameReachesThePage(unittest.TestCase):
             w.writerows(rows)
         cls.copy = copy
         cls.page = ld.page_text(facts.gather(stations=copy))
-        cls.live = ld.view()
+        cls.live = json.loads(ld.view())["reader"]
 
     @classmethod
     def tearDownClass(cls):
