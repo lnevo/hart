@@ -84,7 +84,7 @@ One mast process places every mast on every level (owner, 2026-11-20). The rules
 
 ## Amendment 2026-12-31: the US signal rules (49 CFR Part 236)
 
-The owner agreed the standard in [`plan-to-panel.md`](../projects/plan-to-panel.md#signal-placement). The plugin's rules changed in four places. No HART mast moved, and where HART differs it has a row in `block_overrides.csv`.
+The owner agreed the standard in [`plan-to-panel.md`](../../archive/history/wiki/projects/plan-to-panel.md#signal-placement). The plugin's rules changed in four places. No HART mast moved, and where HART differs it has a row in `block_overrides.csv`.
 
 - **Interlocking limits (236.753).** A track between two switches of one interlocking that holds a train splits it into two. CP 101 splits at Track 101-105 (242.7 cm) and CP 115 at Track 115-121 (252.1 cm), which changes no mast, name or head. `interlockings.csv` keeps one row for each, since the row is also the control point of the desks and the LCOS node area. K-1/K-2 (636.2 cm) splits nothing, because Switches 37 and 39 are also joined through Switch 35: it leaves Princess and comes back. Such a track off the main is no longer running track, so Masts 40LA and 38LB would turn from searchlights to dwarfs. The `running` row of the balloon keeps them. Masts 81 and 82 stay by rule: a pair stands also on a track that comes back to the interlocking it left.
 - **A home signal whose routes reach no other signal is placed** (`reaches_signal` is gone). HART gains none: every home mast reached another signal already.
