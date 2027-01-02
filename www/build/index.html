@@ -81,7 +81,7 @@
       background: var(--brand-bg);
       color: var(--on-brand);
       padding: .75rem 1rem;
-      font: 600 1rem/1.2 var(--font-body);
+      font: 600 var(--text-base)/1.2 var(--font-body);
     }
     .model:is([data-view="helix"], [data-view="lower"]) .launch { left: auto; right: 1rem; }
     .model:hover .launch, .model:focus-visible .launch { background: var(--brand-bg-2); }
@@ -118,7 +118,7 @@
     .plans a span {
       margin-left: auto;
       color: var(--muted);
-      font-size: .75rem;
+      font-size: var(--text-xs);
       letter-spacing: .07em;
       white-space: nowrap;
     }
@@ -145,7 +145,7 @@
       background: var(--media-bg);
       color: var(--on-media-strong);
       text-decoration: none;
-      font: 600 1.55rem/1.15 var(--font-display);
+      font: 600 var(--text-2xl)/1.15 var(--font-display);
     }
     .filmstrip img, .filmstrip a::before {
       position: absolute;
@@ -182,7 +182,7 @@
     @media (max-width: 1000px) {
       .spread { grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr); padding: 1.25rem; }
       .filmstrip { gap: 1rem; }
-      .filmstrip a { font-size: 1.3rem; padding: .9rem; gap: .65rem; }
+      .filmstrip a { font-size: var(--text-xl); padding: .9rem; gap: .65rem; }
       .room .intro { width: min(25rem, 55%); }
       .room::after { background: linear-gradient(90deg, color-mix(in srgb, var(--media-bg) 94%, transparent), color-mix(in srgb, var(--media-bg) 68%, transparent) 46%, transparent 90%); }
     }
@@ -196,9 +196,9 @@
     @media (max-width: 640px) {
       .room img { object-position: 59% 55%; }
       .room::after { background: linear-gradient(0deg, color-mix(in srgb, var(--media-bg) 98%, transparent), color-mix(in srgb, var(--media-bg) 76%, transparent) 41%, transparent 85%); }
-      .room h1 { font-size: 3.25rem; margin-bottom: .55rem; }
+      .room h1 { font-size: var(--text-title); margin-bottom: .55rem; }
       .room .intro { width: 100%; }
-      .room .intro { width: 100%; font-size: 1rem; }
+      .room .intro { width: 100%; font-size: var(--text-base); }
       .views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .views button {
         gap: .35rem;
@@ -211,10 +211,10 @@
       .model .launch { position: static; justify-content: center; padding: .85rem; margin-inline: -.2rem; }
       .model:focus-visible { outline-offset: -3px; }
       .plans { padding: 1.25rem 1rem .55rem; }
-      .plans h2 { font-size: 1.65rem; }
+      .plans h2 { font-size: var(--text-section); }
       .plans a:last-child { border-bottom: 0; }
       .filmstrip { grid-template-columns: 1fr; margin-top: 1.25rem; }
-      .filmstrip a { min-height: 0; aspect-ratio: 2; flex-direction: row; align-items: end; justify-content: start; gap: .75rem; padding: 1rem; font-size: 1.5rem; }
+      .filmstrip a { min-height: 0; aspect-ratio: 2; flex-direction: row; align-items: end; justify-content: start; gap: .75rem; padding: 1rem; font-size: var(--text-2xl); }
       .filmstrip b { align-self: end; }
     }
     @media (max-width: 375px) {

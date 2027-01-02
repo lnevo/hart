@@ -24,8 +24,8 @@
     }
     .ag-job svg { display: block; width: 100%; }
     .ag-job text { font: bold 22px var(--font-mono); fill: var(--ag-yel); text-anchor: middle; }
-    .ag-job b { display: block; font: 700 1.3rem/1.2 var(--font-display); letter-spacing: 0.02em; }
-    .ag-job small { display: block; margin-top: 0.2rem; font: 0.95rem/1.4 var(--font-body); color: var(--ag-label-2); text-wrap: balance; }
+    .ag-job b { display: block; font: 700 var(--text-xl)/1.2 var(--font-display); letter-spacing: 0.02em; }
+    .ag-job small { display: block; margin-top: 0.2rem; font: var(--text-base)/1.4 var(--font-body); color: var(--ag-label-2); text-wrap: balance; }
     .ag-job .ag-go { width: 1.5rem; fill: none; stroke: var(--ag-yel); stroke-width: 2; transition: transform 0.15s; }
     .ag-job:is(:hover, :focus-visible) b { text-decoration: underline; }
     .ag-job:is(:hover, :focus-visible) .ag-go { transform: translateX(4px); }
@@ -34,20 +34,20 @@
 
     .ag-overview { margin-bottom: 2rem; }
     .ag-overview + div { counter-reset: entry; }
-    .ag-sec h3 { font-family: var(--font-display); font-size: 1.25rem; letter-spacing: 0.03em; color: var(--brand); margin: 1.2rem 0 0.4rem; }
+    .ag-sec h3 { font-family: var(--font-display); font-size: var(--text-xl); letter-spacing: 0.03em; color: var(--brand); margin: 1.2rem 0 0.4rem; }
     .ag-sec code { font-size: 0.88em; overflow-wrap: anywhere; }
 
     .ag-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15em), 1fr)); gap: 0.7rem; }
     .ag-card { background: var(--card); border: 1px solid var(--rule); padding: 0.75rem 0.9rem; }
-    .ag-card b { font-family: var(--font-display); font-size: 1.15rem; letter-spacing: 0.02em; }
-    .ag-card p { font-size: 0.95rem; margin: 0.25rem 0 0; color: var(--ink-soft); }
+    .ag-card b { font-family: var(--font-display); font-size: var(--text-lg); letter-spacing: 0.02em; }
+    .ag-card p { font-size: var(--text-base); margin: 0.25rem 0 0; color: var(--ink-soft); }
     .ag-grp { margin: 0 0 1.1rem; }
     .ag-grp h3 { margin-top: 0.4rem; }
-    .ag-tag { display: inline-block; font-size: 0.8rem; font-weight: 600; border-radius: 99px; white-space: nowrap; padding: 0.05rem 0.55rem; margin-left: 0.4rem; vertical-align: 0.1em; }
+    .ag-tag { display: inline-block; font-size: var(--text-sm); font-weight: 600; border-radius: 99px; white-space: nowrap; padding: 0.05rem 0.55rem; margin-left: 0.4rem; vertical-align: 0.1em; }
     .ag-t-edit { background: var(--status-info-bg); color: var(--status-info-text); }
     .ag-t-read { background: var(--status-ok-bg); color: var(--status-ok-text); }
 
-    .ag-sources { font-size: 0.9rem; color: var(--ink-soft); }
+    .ag-sources { font-size: var(--text-sm); color: var(--ink-soft); }
     /* Language switcher: English or Railroadese, the same page in railroad terms (owner, 2026-12-12). */
     /* The switch rides in the site header, left of the light/dark button: a US flag for English, a crossbuck for Railroadese. */
     .lang-switch { --flag-red: #b22234; /* colour-ok: flag red */ --flag-blue: #3c3b6e; /* colour-ok: flag blue */ --flag-white: #ffffff; /* colour-ok: flag white */ --sign-yellow: #f6c700; /* colour-ok: crossing sign yellow */ --sign-black: #111111; /* colour-ok: crossing sign black */ display: inline-flex; margin-right: 0.4rem; vertical-align: top; }
@@ -58,16 +58,16 @@
     .lang-caret { width: 0.6rem; height: 0.4rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
     .lang-current[aria-expanded="true"] .lang-caret { transform: rotate(180deg); }
     .lang-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 12rem; padding: 0.3rem 0; background: var(--card); border: 1px solid var(--rule); box-shadow: var(--shadow); }
-    .lang-menu button { display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 44px; padding: 0.4rem 0.9rem; font: 600 0.95rem/1.2 var(--font-body); color: var(--ink); text-align: left; background: transparent; border: 0; cursor: pointer; }
+    .lang-menu button { display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 44px; padding: 0.4rem 0.9rem; font: 600 var(--text-base)/1.2 var(--font-body); color: var(--ink); text-align: left; background: transparent; border: 0; cursor: pointer; }
     .lang-menu button:hover, .lang-menu button:focus-visible { background: var(--paper-2); }
     .lang-menu button[aria-checked="true"] { box-shadow: inset 3px 0 0 var(--brand); }
     .lang-menu button[aria-checked="true"]::after { content: "✓"; margin-left: auto; color: var(--brand); }
     .lang-flag { width: 1.6rem; height: 1.6rem; border-radius: 50%; box-shadow: 0 0 0 1.3px var(--sign-black); }
     .lang-xbuck, .lang-tldr { width: 1.6rem; height: 1.6rem; }
-    .headline .lang-bar { margin: 0.6rem 0 0.9rem; padding: 0.45rem 0.8rem; font-size: 0.92rem; background: var(--on-media-tint); color: var(--on-media-strong); border-left: 4px solid var(--accent-on-dark); }
+    .headline .lang-bar { margin: 0.6rem 0 0.9rem; padding: 0.45rem 0.8rem; font-size: var(--text-sm); background: var(--on-media-tint); color: var(--on-media-strong); border-left: 4px solid var(--accent-on-dark); }
     .headline .lang-bar button { font: inherit; font-weight: 600; color: var(--accent-on-dark); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
     .rr-term { position: relative; border-bottom: 1.5px dotted currentColor; cursor: help; }
-    .rr-term:hover::after, .rr-term:focus::after { content: "English: " attr(data-orig); position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 3; white-space: nowrap; font: 600 0.8rem/1.2 var(--font-body); padding: 0.3rem 0.5rem; border-radius: 4px; background: var(--text); color: var(--card); }
+    .rr-term:hover::after, .rr-term:focus::after { content: "English: " attr(data-orig); position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 3; white-space: nowrap; font: 600 var(--text-sm)/1.2 var(--font-body); padding: 0.3rem 0.5rem; border-radius: 4px; background: var(--text); color: var(--card); }
   </style>
 </head>
 <body>

@@ -129,20 +129,20 @@ function render(shifts) {
 @media screen and (prefers-color-scheme:dark){:root[data-theme="device"]{--xa-muted:var(--text-muted);--xa-input-line:var(--border-ui);--xa-line:var(--border);--xa-accent:var(--accent);--xa-sheet:var(--surface-raised);--xa-ok:var(--status-ok-text)}}
 .xa-tools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;position:sticky;top:var(--header-h,0px);background:var(--paper);padding:8px 0;z-index:2}
 .xa-sec,.xa-grp,.xa-q{scroll-margin-top:calc(var(--header-h,0px) + 84px)}
-.xa-count{font-size:14px;color:var(--xa-muted)}
+.xa-count{font-size:var(--text-sm);color:var(--xa-muted)}
 .xa-back{margin:0 0 6px;font-weight:600}
-.xa-varies{font-size:14px;color:var(--xa-muted);margin:4px 0}
+.xa-varies{font-size:var(--text-sm);color:var(--xa-muted);margin:4px 0}
 .xa-tools input[type=search]{flex:1 1 240px;font:inherit;padding:8px 10px;border:1px solid var(--xa-input-line);border-radius:4px}
-.xa-toc{font-size:14px;line-height:1.8}
-.xa-top{margin:6px 0 0;text-align:right;font-size:14px}
+.xa-toc{font-size:var(--text-sm);line-height:1.8}
+.xa-top{margin:6px 0 0;text-align:right;font-size:var(--text-sm)}
 .xa-q{border:1px solid var(--xa-line);border-left:3px solid var(--xa-accent);border-radius:6px;padding:10px 14px;margin:10px 0;background:var(--xa-sheet)}
-.xa-q h4{margin:2px 0 6px;font-size:1.05rem}
-.xa-meta{margin:0;font-size:12px;color:var(--xa-muted);font-family:var(--font-mono)}
+.xa-q h4{margin:2px 0 6px;font-size:var(--text-base)}
+.xa-meta{margin:0;font-size:var(--text-xs);color:var(--xa-muted);font-family:var(--font-mono)}
 .xa-opts{margin:6px 0;padding-left:22px}
 .xa-opts li{margin:2px 0}
 .xa-opts li.ok{font-weight:600;color:var(--xa-ok);list-style:"✓  "}
-.xa-wl{margin:2px 0 8px;padding-left:22px;font-family:var(--font-mono);font-size:13px}
-.xa-ow,.xa-why{color:var(--xa-muted);font-size:14px}
+.xa-wl{margin:2px 0 8px;padding-left:22px;font-family:var(--font-mono);font-size:var(--text-sm)}
+.xa-ow,.xa-why{color:var(--xa-muted);font-size:var(--text-sm)}
 .xa-sec h3 small,.xa-grp h2 small{font-weight:400;color:var(--xa-muted)}
 body.xa-hide .xa-opts li.ok{font-weight:inherit;color:inherit;list-style:disc}
 body.xa-hide .xa-why,body.xa-hide .xa-ow{display:none}

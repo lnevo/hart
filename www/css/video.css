@@ -96,7 +96,7 @@
   right: 0.5rem;
   bottom: 0.5rem;
   padding: 0.05rem 0.4rem;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--on-media-strong);
   background: rgba(0, 0, 0, 0.72); /* colour-ok: the length chip over a video, fixed */
@@ -112,7 +112,7 @@
 
 .video-cap .video-title {
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: var(--text-xl);
   letter-spacing: 0.03em;
   line-height: 1.2;
   color: var(--brand);
@@ -120,6 +120,6 @@
 
 .video-cap .video-meta {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   color: var(--muted);
 }

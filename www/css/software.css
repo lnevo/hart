@@ -59,7 +59,7 @@
   align-items: center;
   gap: .55rem;
   min-height: 2.8rem;
-  font: 600 1rem/1.2 var(--font-body);
+  font: 600 var(--text-base)/1.2 var(--font-body);
   text-decoration-thickness: 1px;
   text-underline-offset: .22em;
 }
@@ -69,7 +69,7 @@
 .software .story .link-line { max-width: none; }
 .software .story :is(a, code) { overflow-wrap: anywhere; }
 .software .guide .directory { inset-block-start: 100%; }
-.software .results a { font-size: .96rem; overflow-wrap: anywhere; }
+.software .results a { font-size: var(--text-base); overflow-wrap: anywhere; }
 .software .directory input { flex: none; }
 .software .guide .lookup { flex-shrink: 0; }
 .software .story :focus-visible, .companions :focus-visible {
@@ -84,12 +84,12 @@
   cursor: pointer;
   color: var(--link);
   padding: .65rem 0;
-  font: 600 1rem/1.5 var(--font-body);
+  font: 600 var(--text-base)/1.5 var(--font-body);
 }
 .software .story details { border-block-start: 1px solid var(--rule); }
-.software .story details p { font: 1rem/1.65 var(--font-body); }
+.software .story details p { font: var(--text-base)/1.65 var(--font-body); }
 .software #hartlib details { margin: 1rem 0; border-bottom: 1px solid var(--rule); }
-.software .sources { font: 1rem/1.55 var(--font-body); }
+.software .sources { font: var(--text-base)/1.55 var(--font-body); }
 
 /* Autosize at ordinary widths, keep tables legible in their own scroll regions. */
 .software .table-scroll, .drawing, .tf-code, #tb-wrap {
@@ -100,7 +100,7 @@
 }
 .software .table-scroll { margin-inline: 0; }
 .software .roster {
-  font: 1rem/1.42 var(--font-body);
+  font: var(--text-base)/1.42 var(--font-body);
   font-variant-numeric: tabular-nums;
   border-collapse: separate;
   border-spacing: 0;
@@ -119,12 +119,12 @@
   border-inline-start: 3px solid var(--accent);
   padding: .85rem 1rem;
   margin: .7rem 0 1.3rem;
-  font: 1rem/1.48 var(--font-mono);
+  font: var(--text-base)/1.48 var(--font-mono);
   color: var(--ink);
   background: var(--code-bg);
 }
 .tf-code code { white-space: pre; }
-.software #tb-app { font: 1rem/1.4 var(--font-body); }
+.software #tb-app { font: var(--text-base)/1.4 var(--font-body); }
 .software .story:has(#tb-app[hidden]) .browser-help { display: none; }
 .tb-tabs { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .8rem; }
 .tb-tabs button, .tb-pick, .tb-bar input {
@@ -149,7 +149,7 @@
 .tb-bar input::placeholder { color: var(--muted); }
 #tb-count { font-variant-numeric: tabular-nums; }
 #tb-wrap { max-height: clamp(16rem, 48dvh, 32rem); scroll-padding-top: 3rem; }
-#tb-table td.mono { font: .88rem/1.48 var(--font-mono); }
+#tb-table td.mono { font: var(--text-sm)/1.48 var(--font-mono); }
 #tb-table td.note { min-width: 15rem; }
 #tb-table td.user { min-width: 9rem; }
 #tb-table td.mono { min-width: 10rem; }
@@ -227,12 +227,12 @@
 @media (max-width: 78rem) { .software .lookup .long-label { display: none; } }
 @media (max-width: 43rem) {
   .companions div { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding-inline: 1rem; }
-  .companions a { font-size: .94rem; gap: .35rem; min-height: 3.3rem; }
+  .companions a { font-size: var(--text-base); gap: .35rem; min-height: 3.3rem; }
   .software .story .contrast { grid-template-columns: 1fr; }
   .software [aria-labelledby="scripts"] .roster { table-layout: fixed; min-width: 33rem; }
   .software [aria-labelledby="scripts"] th:first-child { width: 7.5rem; }
   .software [aria-labelledby="scripts"] th:nth-child(2) { width: 10rem; }
-  .software .roster { font-size: .94rem; }
+  .software .roster { font-size: var(--text-base); }
   .software .roster :is(td, th) { padding: .55rem; }
   .software .drawing { margin-inline: -.4rem; }
   .software .table-scroll { max-width: none; margin-inline: -.5rem; }
@@ -253,11 +253,11 @@
   .software .story :is(p, ul, ol, details) { max-width: none; }
   .software :is(.table-scroll, .drawing, .tf-code, #tb-wrap) { overflow: visible; max-height: none; margin-inline: 0; }
   .software .roster, .software .roster :is(th, td), #tb-table td:is(.user,.note,.mono) {
-    min-width: 0; font-size: 8pt; position: static; white-space: normal; color: black; overflow-wrap: anywhere;
+    min-width: 0; font-size: var(--print-sm); position: static; white-space: normal; color: black; overflow-wrap: anywhere;
   }
   .software .roster { table-layout: fixed; }
   .software .roster :is(th,td) { background: white; padding: .18rem; }
-  .software .tf-code code { white-space: pre-wrap; font-size: 8pt; }
+  .software .tf-code code { white-space: pre-wrap; font-size: var(--print-sm); }
   .software .drawing svg { max-height: 4in; min-width: 0; }
   .software details::details-content { display: block; content-visibility: visible; }
   .software details > * { display: block; }
