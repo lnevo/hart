@@ -299,7 +299,7 @@ html:has(.main-hub) { scroll-behavior: auto; }
 /* The dispatcher's board sits high in its tile, clear of the caption, with the whole signal still in view. */
 .operations #desk [data-card-style="tile"] .card-thumb { height: 122%; top: -20%; }
 .operations #desk [data-card-style="tile"]::after { background: linear-gradient(transparent 50%, var(--scrim)); }
-/* The Build: the lit track panel in the fascia shows above the caption. */
+/* The Build: the track panel in the fascia shows above the caption. */
 .backshop #build .feature-tile [data-card-style="tile"]::after { background: linear-gradient(transparent 58%, var(--scrim)); }
 .spread .caption strong { font-size: var(--text-3xl); font-weight: 700; }
 .main-hub #explore [data-card-style="tile"] { min-height: 18rem; }
