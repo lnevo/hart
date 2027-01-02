@@ -17,7 +17,7 @@ const { tile, rows, size = "spread", title, headingId, note } = Astro.props;
 </div>
 
 <style is:global>
-  .spread { display: grid; grid-template-columns: minmax(0, 1.33fr) minmax(0, 1fr); gap: clamp(1.2rem, 2.5vw, 2.25rem); }
+  .spread { display: grid; grid-template-columns: minmax(0, 1.33fr) minmax(0, 1fr); gap: clamp(1.25rem, 2.5vw, 2.25rem); }
   @media (max-width: 1000px) { .spread { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 880px) { .spread { grid-template-columns: minmax(0, 1fr); } }
 </style>

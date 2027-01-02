@@ -3,13 +3,13 @@
 ---
 
 <style is:global>
-  .article-rows { list-style: none; margin: 1.15rem 0; padding: 0; }
+  .article-rows { list-style: none; margin: 1.25rem 0; padding: 0; }
   .article-rows .entry { display: flex; align-items: start; gap: 0.875rem; height: 100%; padding: 0.875rem 0; color: var(--link); text-decoration: none; border-top: 1px solid var(--border); }
-  .article-rows .entry::after { content: ""; flex: none; width: 1.13rem; height: 1.13rem; margin: 0.25rem 0 0 auto; background: currentColor; clip-path: polygon(0 45%, 76% 45%, 47% 16%, 55% 8%, 96% 50%, 55% 92%, 47% 84%, 76% 55%, 0 55%); }
+  .article-rows .entry::after { content: ""; flex: none; width: 1.125rem; height: 1.125rem; margin: 0.25rem 0 0 auto; background: currentColor; clip-path: polygon(0 45%, 76% 45%, 47% 16%, 55% 8%, 96% 50%, 55% 92%, 47% 84%, 76% 55%, 0 55%); }
   .article-rows .entry:hover { color: var(--text); }
   .article-rows .entry:is(:hover, :focus-visible) strong { text-decoration: underline; }
-  .article-rows strong { display: block; font: 600 var(--text-xl) / var(--leading-row) var(--font-display); color: var(--brand); }
-  .article-rows .detail { display: block; margin-top: 0.28rem; color: var(--text-soft); font-size: var(--text-base); line-height: var(--leading-detail); }
+  .article-rows strong { display: block; font: 600 var(--text-xl) / var(--leading-tight) var(--font-display); color: var(--brand); }
+  .article-rows .detail { display: block; margin-top: 0.25rem; color: var(--text-soft); font-size: var(--text-base); line-height: var(--leading-detail); }
   /* Phones: the taller hit area global.css gives a link alone in a list item. */
   @media screen and (max-width: 640px) { .article-rows .entry { min-height: 2.5rem; padding-block: 0.5rem; } }
   .article-rows.paired { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; }

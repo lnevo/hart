@@ -14,10 +14,10 @@ const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280",
 <div class:list={["panorama relative isolate grid items-center bg-media-bg text-on-media-strong", cls]}>
   <img width={image.width} height={image.height} src={image.src} alt={image.alt} {...widths} fetchpriority="high" />
   <div class="hero-inner">
-    <div class="banner-copy max-w-[min(25rem,35vw)] max-phone:max-w-none">
+    <div class="banner-copy max-w-banner max-sm:max-w-none">
       <p class="hero-kicker">{kicker}</p>
-      <h1 class="mt-0 mb-4 font-display text-title leading-none font-bold text-balance max-phone:mb-2.25">{title}</h1>
-      <p class="intro m-0 text-lg leading-lede text-pretty max-phone:text-base">{intro}</p>
+      <h1 class="mt-0 mb-4 font-display text-title leading-none font-bold text-balance max-sm:mb-2">{title}</h1>
+      <p class="intro m-0 text-lg leading-detail text-pretty max-sm:text-base">{intro}</p>
     </div>
   </div>
 </div>
@@ -28,11 +28,11 @@ const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280",
   .panorama::after { content: ""; z-index: -1; background: linear-gradient(90deg, var(--media-bg) var(--banner-edge), color-mix(in srgb, var(--scrim) 72%, transparent) calc(var(--banner-edge) + 5%), transparent 77%); }
   .panorama > img, .panorama > picture > img { left: var(--banner-edge); width: calc(100% - var(--banner-edge)); object-position: var(--banner-focus); }
   .panorama .hero-inner { padding-block: clamp(2.25rem, 3.3vw, 4rem); }
-  .panorama .hero-kicker { display: flex; align-items: center; gap: 0.75rem; line-height: var(--leading-snug); font-weight: 600; margin: 0 0 0.65rem; }
+  .panorama .hero-kicker { display: flex; align-items: center; gap: 0.75rem; line-height: var(--leading-snug); font-weight: 600; margin: 0 0 0.75rem; }
   .panorama .hero-kicker::before { content: ""; width: 2.25rem; height: 3px; background: currentColor; flex: none; }
   @media (max-width: 640px) {
-    .panorama .hero-inner { padding: 6.75rem 1rem 1.45rem; }
-    .panorama .hero-kicker { font-size: var(--text-sm); margin-bottom: 0.4rem; }
+    .panorama .hero-inner { padding: 6.75rem 1rem 1.5rem; }
+    .panorama .hero-kicker { font-size: var(--text-sm); margin-bottom: 0.5rem; }
     .panorama::after { background: linear-gradient(0deg, var(--media-bg) 5%, color-mix(in srgb, var(--scrim) 83%, transparent) 47%, color-mix(in srgb, var(--scrim) 72%, transparent) 72%, transparent 94%); }
     .panorama > img, .panorama > picture > img { inset-inline: 0; width: 100%; }
     /* The bridge and the switcher stand clear above the words. */

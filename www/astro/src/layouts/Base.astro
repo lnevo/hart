@@ -9,13 +9,20 @@ interface Props {
   description: string;
   // from this page up to the site root: "" for the home page
   root?: string;
-  // the header's four section links, with this one marked
+  // the header's four section links, with this one marked; also the page id js/nav.js mounts
   section?: string;
   page?: string;
   verification?: string;
   bodyClass?: string;
 }
 const { title, description, root = "../", section, page, verification, bodyClass } = Astro.props;
+const id = page ?? section ?? "home";
+// Written out, not bundled: the search index and the share cards read the page id from this call.
+const mount = `document.addEventListener("DOMContentLoaded", function () {
+  HARTOps.mountChrome(${JSON.stringify(id)}).catch(function (err) {
+    console.error(err);
+  });
+});`;
 ---
 
 <!doctype html>
@@ -34,6 +41,10 @@ const { title, description, root = "../", section, page, verification, bodyClass
   <header class="site-header" data-ops-header data-section-nav={section}></header>
   <slot />
   <footer class="site-footer" data-ops-footer></footer>
+  <script is:inline src={`${root}js/a11y.js`}></script>
+  <script is:inline src={`${root}js/nav.js`}></script>
+  <script is:inline set:html={mount} />
+  {/* a page's own scripts */}
   <slot name="scripts" />
 </body>
 </html>

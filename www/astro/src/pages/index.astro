@@ -40,15 +40,7 @@ const steam = "<div>" + "<i></i>".repeat(12) + "</div>";
     </SceneLayer>
   </main>
   <Fragment slot="scripts">
-    <script is:inline src="js/nav.js"></script>
     <script is:inline src="js/home.js"></script>
     <script is:inline src="js/home-helix.js"></script>
-    <script is:inline>
-      document.addEventListener("DOMContentLoaded", function () {
-        HARTOps.mountChrome("home").catch(function (err) {
-          console.error(err);
-        });
-      });
-    </script>
   </Fragment>
 </Base>

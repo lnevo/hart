@@ -42,14 +42,9 @@ import data from "../../data/operators.json";
     </Hub>
   </main>
   <Fragment slot="scripts">
-    <script is:inline src="../js/a11y.js"></script>
-    <script is:inline src="../js/nav.js"></script>
     <script is:inline src="../js/video.js"></script>
     <script is:inline>
       document.addEventListener("DOMContentLoaded", function () {
-        HARTOps.mountChrome("operators").catch(function (err) {
-          console.error(err);
-        });
         HARTVideo.mount().catch(function (err) {
           console.error(err);
         });

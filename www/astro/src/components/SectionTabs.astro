@@ -4,24 +4,24 @@ import Deck from "./Deck.astro";
 const { tabs, grid = "" } = Astro.props;
 ---
 
-<div class="views grid grid-flow-col auto-cols-[minmax(0,1fr)] bg-surface max-phone:grid-flow-row max-phone:grid-cols-3" id="page-jump" data-section-tabs role="group" aria-label="On this page">
+<div class="views grid grid-flow-col auto-cols-fr bg-surface max-sm:grid-flow-row max-sm:grid-cols-3" id="page-jump" data-section-tabs role="group" aria-label="On this page">
   {
     tabs.map((tab) => (
       <a
         id={tab.id}
         href={tab.href}
         class:list={[
-          "flex items-center gap-[clamp(.55rem,1.05vw,1rem)] border-b border-border hover:bg-hover-tint px-[clamp(.7rem,1.45vw,1.5rem)] py-[1.15rem] text-brand no-underline [&+a]:border-l",
+          "flex items-center gap-3 border-b border-border hover:bg-hover-tint px-4 py-4.5 text-brand no-underline not-first:border-l",
           "aria-selected:border-b-transparent aria-selected:bg-surface-raised aria-selected:shadow-tab",
-          "max-mid:px-3 max-compact:flex-col max-compact:px-1.25 max-compact:py-3.5 max-compact:text-center",
-          "max-phone:min-h-18 max-phone:gap-1.75 max-phone:px-1.5 max-phone:py-2.75 max-phone:aria-selected:border-b-border max-phone:aria-selected:bg-surface-hover max-phone:aria-selected:shadow-tab-stacked max-tiny:px-0.75",
+          "max-xl:px-3 max-lg:flex-col max-lg:px-1 max-lg:py-3.5 max-lg:text-center",
+          "max-sm:min-h-18 max-sm:gap-2 max-sm:py-3 max-sm:aria-selected:border-b-border max-sm:aria-selected:bg-surface-hover max-sm:aria-selected:shadow-tab-stacked max-sm:px-1",
           grid,
         ]}
       >
         <Deck name={tab.icon} />
         <span>
-          <strong class="block font-display text-2xl leading-heading font-bold max-mid:text-xl max-compact:text-lg">{tab.title}</strong>
-          <small class="mt-1.25 block font-body text-base leading-[1.25] text-text-soft max-mid:text-sm max-phone:mt-0.75">{tab.detail}</small>
+          <strong class="block font-display text-2xl leading-tight font-bold max-xl:text-xl max-lg:text-lg">{tab.title}</strong>
+          <small class="mt-1 block font-body text-base leading-snug text-text-soft max-xl:text-sm max-sm:mt-1">{tab.detail}</small>
         </span>
       </a>
     ))

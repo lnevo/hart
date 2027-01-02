@@ -18,10 +18,10 @@ import data from "../../data/history.json";
         <Heading id="explore-title" space="mb-4">Explore</Heading>
         <CardGrid cards={data.explore} layout="photos" size="explore" />
       </section>
-      <section class="folio reading mt-6.5 border border-border bg-surface-raised p-panel shadow-panel max-phone:mt-5" id="reading" aria-labelledby="reading-title">
+      <section class="folio reading mt-6 border border-border bg-surface-raised p-panel shadow-panel max-sm:mt-5" id="reading" aria-labelledby="reading-title">
         <div class="reading-head flex flex-wrap items-center justify-between gap-x-4">
           <Heading id="reading-title" space="mb-0">Start reading</Heading>
-          <a class="inline-flex min-h-11 items-center gap-1.75 font-semibold" href="../articles/index.html">All articles <Arrow /></a>
+          <a class="inline-flex min-h-11 items-center gap-2 font-semibold" href="../articles/index.html">All articles <Arrow /></a>
         </div>
         <ul class="rules paired article-rows" id="reading-list">
           {data.reading.map((a) => (
@@ -46,12 +46,10 @@ import data from "../../data/history.json";
   </main>
   <ArticleRows />
   <Fragment slot="scripts">
-    <script is:inline src="../js/nav.js"></script>
     <script is:inline>
       var esc = HARTOps.esc;
       document.addEventListener("DOMContentLoaded", async function () {
         try {
-          await HARTOps.mountChrome("history");
           // The static list above is the fallback; articles.json (fetched no-cache) keeps it current.
           var data = await HARTOps.loadJson("data/articles.json");
           var items = (data.items || []).filter(function (a) {
@@ -77,8 +75,8 @@ import data from "../../data/history.json";
 </Base>
 
 <style is:global>
-  #reading-list { margin: 0.7rem 0 0; }
-  .reading-head a { gap: 0.45rem; min-height: 2.65rem; }
+  #reading-list { margin: 0.75rem 0 0; }
+  .reading-head a { gap: 0.5rem; min-height: 2.75rem; }
   /* The Explore photos take the banner photo's sepia; darkened first so white lands on its paper colour. */
   #explore .card-thumb { filter: brightness(0.8) sepia(0.55); }
   @media print {
@@ -92,17 +90,17 @@ import data from "../../data/history.json";
     .quote-strip { display: none; }
   }
   .history-banner { --banner-focus: left; }
-  @media (min-width: 1200px) { .history-banner .banner-copy { max-width: 28rem; } }
+  @media (min-width: 1001px) { .history-banner .banner-copy { max-width: min(28rem, 40vw); } }
   /* mountVoice() in nav.js writes the quote and its credit. */
   .quote-strip { margin-top: 2.5rem; padding: 1.5rem 1.25rem; background: var(--brand-bg); color: var(--on-media-quote); }
-  .quote-strip-inner { max-width: 48ch; margin: 0 auto; font: var(--text-xl) / var(--leading-lede) var(--font-story); }
+  .quote-strip-inner { max-width: 48ch; margin: 0 auto; font: var(--text-xl) / var(--leading-detail) var(--font-story); }
   .quote-strip cite { display: block; margin-top: 0.75rem; font-family: var(--font-body); font-size: var(--text-sm); font-style: normal; letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--accent-on-dark); }
   .quote-strip cite a { color: inherit; }
   @media (max-width: 640px) { .quote-strip { padding-inline: 1rem; } }
-  @media screen and (min-width: 360px) and (max-width: 760px) {
-    #explore .photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  @media screen and (max-width: 760px) {
+    #explore .photos { grid-template-columns: repeat(auto-fit, minmax(max(10rem, 40%), 1fr)); gap: 0.75rem; }
     #explore .card:first-child { grid-column: 1 / -1; }
-    #explore .card:not(:first-child) .caption { position: relative; padding: 3rem 0.75rem 0.9rem; }
-    #explore .card:not(:first-child) .round { position: absolute; bottom: 2.4rem; right: 0.75rem; margin: 0; width: 1.65rem; height: 1.65rem; }
+    #explore .card:not(:first-child) .caption { position: relative; padding: 3rem 0.75rem 1rem; }
+    #explore .card:not(:first-child) .round { position: absolute; bottom: 2.5rem; right: 0.75rem; margin: 0; width: 1.75rem; height: 1.75rem; }
   }
 </style>

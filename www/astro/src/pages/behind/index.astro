@@ -18,7 +18,7 @@ const lists = [
   { id: "nmra", labelledby: "nmra-title", title: "Achievements & clinics", note: "NMRA and OPSIG awards, a clinic, and games.", cards: data.nmra },
 ];
 // Five tabs on a phone: three on the first row, two on the second.
-const tabGrid = "max-phone:col-span-2 max-phone:[&:nth-child(n+4)]:col-span-3 max-phone:[&:nth-child(4)]:border-l-0";
+const tabGrid = "max-sm:col-span-2 max-sm:[&:nth-child(n+4)]:col-span-3 max-sm:[&:nth-child(4)]:border-l-0";
 ---
 
 <Base title="Backshop — HART" section="behind" description="What is behind the layout: the room build, the radio boards under the benchwork, the signals, the dispatcher panels and the JMRI software.">
@@ -53,14 +53,9 @@ const tabGrid = "max-phone:col-span-2 max-phone:[&:nth-child(n+4)]:col-span-3 ma
     </Hub>
   </main>
   <Fragment slot="scripts">
-    <script is:inline src="../js/a11y.js"></script>
-    <script is:inline src="../js/nav.js"></script>
     <script is:inline src="../js/video.js"></script>
     <script is:inline>
       document.addEventListener("DOMContentLoaded", function () {
-        HARTOps.mountChrome("behind").catch(function (err) {
-          console.error(err);
-        });
         HARTVideo.mount().catch(function (err) {
           console.error(err);
         });

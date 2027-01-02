@@ -4,6 +4,6 @@ import Deck from "./Deck.astro";
 const { name } = Astro.props;
 ---
 
-<span class="card-icon grid aspect-[1.3] w-[clamp(5rem,8vw,7rem)] flex-none place-items-center border border-border bg-surface max-phone:aspect-square max-phone:w-17 max-phone:self-start">
+<span class="card-icon grid aspect-13/10 w-thumb flex-none place-items-center border border-border bg-surface max-sm:aspect-square max-sm:w-17 max-sm:self-start">
   <Deck name={name} />
 </span>

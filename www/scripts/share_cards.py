@@ -42,7 +42,8 @@ SECTIONS = ("operators", "behind", "ai")
 FOLDER_SECTION = {"crew": "operators", "layout": "operators", "roster": "behind"}
 # Pages the owner has said keep the site card.
 NO_CARD_PAGES: set[str] = set()
-_PAGE_ID = re.compile(r'data-page="([^"]+)"|mountChrome\("([^"{]+)"\)')
+# the last form is an Astro source, whose layout writes the mountChrome call
+_PAGE_ID = re.compile(r'data-page="([^"]+)"|mountChrome\("([^"{]+)"\)|^<Base [^\n]*?\bsection="([^"]+)"', re.M)
 _TITLE = re.compile(r"<title>(.*?)</title>", re.S)
 
 
@@ -70,7 +71,7 @@ def card_for(rel: Path | str, cards: dict[str, dict] | None = None) -> dict:
 def section_of(rel: Path, text: str, site: dict) -> str | None:
     """The nav section id a page belongs to, from its page id or, failing that, its folder."""
     m = _PAGE_ID.search(text)
-    page_id = (m.group(1) or m.group(2)) if m else None
+    page_id = next(filter(None, m.groups()), None) if m else None
     for item in site.get("nav") or []:
         if page_id in (item.get("pages") or [item["id"]]):
             return item["id"]

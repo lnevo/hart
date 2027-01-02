@@ -1,17 +1,27 @@
 ---
-// "paired" is rows in two columns; "photos" is tiles in three.
+// "paired" is rows in two columns; "photos" is tiles in three; "plates" is drawings over words, four across.
 import Card from "./Card.astro";
 const { cards, layout = "paired", size, class: cls } = Astro.props;
 ---
 
 <div
   class:list={[
-    layout === "paired"
-      ? "rules paired grid grid-cols-2 gap-x-8 max-compact:grid-cols-1"
-      : "photos grid grid-cols-3 gap-4.75 max-mid:gap-3.75 max-tablet:grid-cols-1",
+    layout === "plates"
+      ? "plates"
+      : layout === "paired"
+      ? "rules paired grid grid-cols-2 gap-x-8 max-lg:grid-cols-1"
+      : "photos grid grid-cols-3 gap-5 max-xl:gap-4 max-md:grid-cols-1",
     cls,
   ]}
   data-card-thumbs
 >
-  {cards.map((card) => <Card card={card} size={size} variant={layout === "paired" ? "entry" : "tile"} />)}
+  {cards.map((card) => <Card card={card} size={size} variant={layout === "plates" ? "plate" : layout === "paired" ? "entry" : "tile"} />)}
 </div>
+
+<style is:global>
+  .plates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem 1rem; margin-top: 1.5rem; }
+  @media (max-width: 1000px) { .plates { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* Titles, texts and tags line up across a row (subgrid, in Card.astro). */
+  @media (min-width: 641px) { .plates { row-gap: 0; margin-bottom: -1.25rem; } }
+  @media (max-width: 640px) { .plates { display: block; } }
+</style>
