@@ -2,11 +2,13 @@
 .glossary-group {
   scroll-margin-top: 5rem;
 }
+
 @media (max-width: 640px) {
   .glossary-group {
     scroll-margin-top: 7rem;
   }
 }
+
 .glossary dt {
   font-weight: 700;
   color: var(--ink);
@@ -22,6 +24,4 @@
   margin: 0.15rem 0 0;
   color: var(--ink-soft);
   max-width: 68ch;
-}
-@media screen {
 }

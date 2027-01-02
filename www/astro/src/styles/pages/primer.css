@@ -46,6 +46,7 @@
   color: var(--ink-soft);
   font-size: var(--text-base);
 }
+
 .placard-grid {
   display: grid;
   gap: 0.85rem;
@@ -158,6 +159,7 @@
   color: var(--muted);
   white-space: nowrap;
 }
+
 .arrive-strip {
   display: grid;
   gap: 0.6rem;
@@ -197,6 +199,7 @@
 .job-card a.code {
   text-decoration: none;
 }
+
 .first-night {
   border-left: 6px solid var(--accent);
 }
@@ -204,6 +207,7 @@
 .first-night h2 {
   margin-bottom: 0.4rem;
 }
+
 .box-kicker {
   margin: 0 0 0.2rem;
   font-size: var(--text-xs);
@@ -225,5 +229,16 @@
 .first-night .small {
   margin: 0;
 }
-@media screen {
+
+/* ops.css's 40px box for a job code that links, on a phone */
+@media screen and (max-width: 640px) {
+  p.code a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding-block: 0;
+    margin-block: 0;
+  }
 }
