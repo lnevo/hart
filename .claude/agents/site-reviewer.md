@@ -22,7 +22,7 @@ You review the HART public website through the lens the brief names. Read `www/R
 - Writer lens: check prose against the Writing section of `www/README.md` and run `python3 factory/audit/check_ai_speak.py`. Give a plain rewrite for each finding, and say when a sentence holds a fact that a rewrite must keep.
 - P&CV and P&OV are both correct and deliberate. Do not flag them.
 - Whatever the lens, run the check in `www/README.md`, "Pages that describe the repo".
-- Whatever the lens, run `python3 www/scripts/share_cards.py check` and name any page in Operations, Backshop or The Diverging Route that still shows the site share card, with a suggested picture of that page's subject.
+- Whatever the lens, run `python3 www/scripts/share_cards.py check` and name any page in Operations, Backshop or Rerouted that still shows the site share card, with a suggested picture of that page's subject.
 
 Report at most 15 findings, worst first. For each give severity, file and line or URL, the evidence, and a one-line fix. Say what you did not check. No praise and no summary of the site.
 

@@ -15,7 +15,7 @@ elsewhere, kept in share-card-sources/:
   station-map-full.png     a copy of ops/hart-ops/publications/assets/station_map_full.png
   panel-frame.png          the HART Railroad panel from JMRI's web server
                            (GET http://<jmri host>:12080/frame/HART%20Railroad.png)
-  route-panel.svg          the Diverging Route drawing, a panel with the route lined through a siding
+  route-panel.svg          a panel drawing with the route lined through a siding
   track-scale-weighed.png  the owner's screenshot of the STS Track Scale after a weigh
 Replace those files to refresh the cards that use them. `sts-home` needs STS running locally.
 """

@@ -1,23 +1,4 @@
-/* The Diverging Route article. The diagrams use their own drawing colors. */
-/* As tall as the other three section banners: their padding and the height of their text. */
-.rerouted .panorama {
-  min-height: calc(2 * clamp(2.25rem, 3.3vw, 4rem) + 9.75rem);
-  background: var(--media-bg);
-  --banner-edge: 42%;
-}
-.rerouted .panorama::after {
-  background: linear-gradient(90deg, var(--media-bg) 41%, color-mix(in srgb, var(--media-bg) 86%, transparent) 49%, transparent 68%);
-}
-.rerouted .panorama h1 {
-  display: flex;
-  flex-direction: column;
-  font-size: var(--text-title);
-  margin: 0;
-  text-wrap: initial;
-}
-.rerouted .hero-kicker { order: -1; }
-.rerouted .headline { white-space: nowrap; }
-
+/* The Rerouted page. The diagrams use their own drawing colors. */
 .rerouted .workbench { --gap: clamp(1.6rem, 4.4vw, 3.15rem); padding-top: var(--gap); }
 .rerouted .workbench :is(.section-note, .ai-adv) { color: var(--text-soft); line-height: 1.6; text-wrap: pretty; }
 .rerouted .workbench .ai-adv p { margin: 0 0 .9em; }
@@ -139,12 +120,6 @@
 }
 .rerouted .examples li:first-child::before { top: .6rem; }
 
-@media (min-width: 1500px) {
-  .rerouted .panorama { --banner-edge: 50%; }
-  .rerouted .panorama::after {
-    background: linear-gradient(90deg, var(--media-bg) 50%, color-mix(in srgb, var(--media-bg) 86%, transparent) 54%, transparent 66%);
-  }
-}
 @media (max-width: 1050px) {
   .plates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rerouted .workbench .plates h3 { font-size: var(--text-2xl); }
@@ -153,19 +128,12 @@
   .rerouted .pair :is(h2,h3)::before { display: inline-block; vertical-align: middle; margin: 0 .75rem .2rem 0; }
 }
 @media (max-width: 760px) {
-  .rerouted .panorama { min-height: 14.5rem; align-items: end; }
-  .rerouted .hero-inner { padding: 0 1rem 1.35rem; }
-  .rerouted .panorama::after {
-    background: linear-gradient(0deg, var(--media-bg) 0 30%, transparent 55%);
-  }
-  .rerouted .panorama > img, .rerouted .panorama > picture > img { height: 72%; }
   .rerouted .habits { grid-template-columns: minmax(0, 1fr); }
   .rerouted .habits li:nth-child(2) { border-top: 1px solid var(--rule); }
   .rerouted .opening .section-note { font-size: var(--text-lg); }
   .rerouted .opening .section-note:first-child { font-size: var(--text-lg); }
 }
 @media (max-width: 640px) {
-  .rerouted .panorama h1 { font-size: var(--text-title); }
   .plates { display: block; }
   .plates .card { display: grid; grid-template-columns: 35% minmax(0, 1fr) auto; gap: 0 .8rem; padding: 1rem; }
   .plates .topic-text { display: contents; }
