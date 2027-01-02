@@ -72,10 +72,15 @@ import data from "../../data/history.json";
 <style is:global>
   #reading-list { margin: 0.75rem 0 0; }
   .reading-head a { gap: 0.5rem; min-height: 2.75rem; }
-  /* The Explore photos are greyscale under a lighter teal wash than the banner (owner, 2027-01-01); darkened so white lands on its paper tone. */
-  #explore .card-thumb { filter: brightness(0.85) grayscale(1); }
-  #explore .tile { --scrim: var(--banner-bg-deep); }
-  #explore .tile::after { background-color: color-mix(in srgb, var(--scrim-brand) 56%, transparent); }
+  /* The Explore photos are greyscale under the home hero's light teal, with one long slate fade to near black at the bottom edge (owner, 2027-01-02). */
+  #explore .card-thumb { filter: grayscale(1) brightness(1.1); }
+  #explore .tile::after {
+    /* The thin black edge ends at the second line of words. */
+    background: linear-gradient(0deg, color-mix(in srgb, black 80%, transparent), transparent 2.5rem),
+      linear-gradient(transparent 20%, color-mix(in srgb, var(--media-bg) 18%, transparent) 52%, color-mix(in srgb, var(--media-bg) 54%, transparent) 76%,
+      color-mix(in srgb, var(--banner-bg-deep) 94%, transparent)) var(--scrim-brand);
+  }
+  #explore .tile .caption { background: none; }
   @media print {
     .prototype picture, .prototype .panorama::after, .prototype .card::after, .prototype .round, .prototype .forward, .prototype .article-rows .entry::after { display: none; }
     .prototype .panorama .hero-inner { padding: 0; }
@@ -87,8 +92,8 @@ import data from "../../data/history.json";
     .quote-strip { display: none; }
   }
   .history-banner { --banner-focus: 38% 50%; }
-  /* The photo is dark; lightened so the bridge stands out from the trees. */
-  .panorama.history-banner img { filter: grayscale(1) brightness(1.6); }
+  /* The photo is darker than the tiles; lightened to sit with them, with the bridge still clear of the trees (owner, 2027-01-02). */
+  .panorama.history-banner img { filter: grayscale(1) brightness(1.3); }
   @media (min-width: 641px) {
     /* A wide fade that starts under the end of the words (owner, 2027-01-01). */
     .panorama.history-banner { --banner-edge: 34%; }
