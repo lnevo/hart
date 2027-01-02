@@ -482,8 +482,13 @@
     },
     "build/index.html": {
       "image": "assets/share/link-build-level.jpg",
-      "alt": "Drawing of a yellow spirit level in front of the layout, with a switcher on the finished lower level and bare timber joists for the level above.",
-      "from": "scripts/share-card-sources/build-spirit-level.svg (drawn by Astra for this card, 2027-01-01), rendered at 2400 x 1600, focus 50,46"
+      "alt": "Drawing of the new level being built: a yellow spirit level across bare joists, a tape measure on fresh plywood and a clamp, with a freight train and a dropped pencil on the tracks below.",
+      "from": "scripts/share-card-sources/build-spirit-level.svg (drawn by Astra for this card, 2027-01-01), rendered at 2400 x 1600, focus 50,54"
+    },
+    "operators/dispatching/index.html": {
+      "image": "assets/share/link-dispatching.jpg",
+      "alt": "Drawing of a dispatcher's screen on a wooden desk beside a mug, with a green route, a red block and signal lamps, and the layout and a signal behind.",
+      "from": "scripts/share-card-sources/dispatch-desk.svg (drawn by Astra for this card, 2027-01-01), rendered at 2400 x 1600, focus 50,44"
     },
     "build/timeline.html": {
       "image": "assets/share/link-build-timeline.jpg",
