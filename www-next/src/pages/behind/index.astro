@@ -1,0 +1,75 @@
+---
+import Base from "../../layouts/Base.astro";
+import SectionHero from "../../components/SectionHero.astro";
+import Hub from "../../components/Hub.astro";
+import Folio from "../../components/Folio.astro";
+import SectionTabs from "../../components/SectionTabs.astro";
+import Chapter from "../../components/Chapter.astro";
+import ChapterEnd from "../../components/ChapterEnd.astro";
+import Spread from "../../components/Spread.astro";
+import Heading from "../../components/Heading.astro";
+import CardGrid from "../../components/CardGrid.astro";
+import VideoFeature from "../../components/VideoFeature.astro";
+import data from "../../data/behind.json";
+
+const page = "behind/index.html";
+const lists = [
+  { id: "reference", labelledby: "ref-title", title: "Reference", note: "Live from the railroad’s data.", cards: data.reference },
+  { id: "tools", labelledby: "tools-title", title: "Tools to take home", note: "On GitHub.", cards: data.tools },
+  { id: "nmra", labelledby: "nmra-title", title: "Achievements & clinics", note: "NMRA and OPSIG awards, a clinic, and games.", cards: data.nmra },
+];
+// Five tabs on a phone: three on the first row, two on the second.
+const tabGrid = "max-phone:col-span-2 max-phone:[&:nth-child(n+4)]:col-span-3 max-phone:[&:nth-child(4)]:border-l-0";
+---
+
+<Base title="Backshop — HART" section="behind" description="What is behind the layout: the room build, the radio boards under the benchwork, the signals, the dispatcher panels and the JMRI software.">
+  <main class="full-bleed main-hub backshop" id="main" tabindex="-1">
+    <SectionHero class="behind-banner" kicker="How the layout works" title="Backshop" intro="How the layout was built and what makes it run."
+      image={{ width: 1600, height: 853, src: "../assets/behind/lcos-client-node-grey.jpg", alt: "Wiring diagram of a layout control node, with its input and output boards, block detection and power supply." }} />
+    <Hub>
+      <Folio>
+        <SectionTabs tabs={data.tabs} grid={tabGrid} />
+        <Chapter id="build" labelledby="build-title">
+          <Spread tile={data.build.tile} rows={data.build.rows} page={page} headingId="build-title" title="Layout plans" note="Track, benchwork, and cut sheets." />
+          <CardGrid cards={data.build.photos} page={page} layout="photos" class="build-photos mt-panel" />
+          <ChapterEnd />
+        </Chapter>
+        <Chapter id="today" labelledby="today-title">
+          <Heading id="today-title">How it works today</Heading>
+          <p class="section-note text-text-muted">Radio boards, JMRI, and signals.</p>
+          <CardGrid cards={data.today} page={page} />
+          <VideoFeature video="FBvN-6PZCh4" label="Play Integration between LCOS and JMRI via MQTT, 3:07" length="3:07" image="../assets/share/behind-bridge.jpg"
+            headingId="lcos-video-title" title="Integration between LCOS and JMRI via MQTT" text="Switch and track status travels from the LCOS radio nodes to JMRI through an MQTT broker." date="February 2026 · YouTube" />
+          <ChapterEnd />
+        </Chapter>
+        {lists.map((list) => (
+          <Chapter id={list.id} labelledby={list.labelledby}>
+            <Heading id={list.labelledby}>{list.title}</Heading>
+            <p class="section-note text-text-muted">{list.note}</p>
+            <CardGrid cards={list.cards} page={page} />
+            <ChapterEnd />
+          </Chapter>
+        ))}
+      </Folio>
+    </Hub>
+  </main>
+  <Fragment slot="scripts">
+    <script is:inline src="../js/a11y.js"></script>
+    <script is:inline src="../js/nav.js"></script>
+    <script is:inline src="../js/video.js"></script>
+    <script is:inline>
+      document.addEventListener("DOMContentLoaded", function () {
+        HARTOps.mountChrome("behind").catch(function (err) {
+          console.error(err);
+        });
+        HARTVideo.mount().catch(function (err) {
+          console.error(err);
+        });
+      });
+    </script>
+  </Fragment>
+</Base>
+
+<style is:global>
+  @media (max-width: 640px) { .backshop .views { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+</style>

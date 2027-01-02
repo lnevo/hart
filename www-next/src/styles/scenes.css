@@ -1,0 +1,477 @@
+/* The home page's scroll scenes. */
+/* Shared typography and sky behind the illustrations. */
+.layer {
+  --sky: #e7edef;
+  --horizon: #cbd6d5;
+  --action: var(--brand-bg);
+  --on-action: var(--on-brand);
+  --gutter: clamp(7%, (100% - var(--container-site)) / 2 + 1.25rem, 17%);
+  --space: clamp(2.5rem, min(6vw, 6vh), 7.5rem);
+  --layer-h: clamp(38.5rem, 84vh, 60rem);
+  --layer-h: clamp(38.5rem, 84svh, 60rem);
+  box-sizing: border-box;
+  min-height: var(--layer-h);
+  display: grid;
+  grid-template-columns: 100%;
+  align-content: end;
+  justify-items: center;
+  overflow: hidden;
+  scroll-margin-top: var(--header-h);
+  padding-top: var(--space);
+  background: linear-gradient(var(--sky) 36%, var(--horizon) 85%);
+  color: var(--brand);
+  text-align: center;
+  font: 500 var(--text-layer-body) / 1.4 var(--font-body);
+}
+
+.layer p {
+  color: var(--text-soft);
+}
+
+.layer-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  background: var(--action);
+  color: var(--on-action);
+  padding: 0.75em 1.35em;
+  border-radius: 2em;
+  font-size: var(--text-base);
+  line-height: 1.25;
+  font-weight: 600;
+  text-decoration: none;
+  scroll-margin-top: calc(var(--header-h) + 1.5rem);
+}
+
+.layer-link::after {
+  content: "";
+  width: 0.44em;
+  height: 0.44em;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+
+.layer-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.layer-link:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 5px;
+}
+
+.layer .layer-scene {
+  width: max(100%, 58rem);
+  max-width: none;
+}
+
+/* The drawn sky fades into the layer's own. */
+.layer-island .layer-scene img {
+  mask-image: linear-gradient(transparent, black 30%);
+}
+
+.layer.layer-signal {
+  --focus-ring: var(--on-media);
+  --night: #122431;
+  background: linear-gradient(var(--night) 25%, #253d4b 60%, #4a646e 85%);
+  color: var(--on-media);
+}
+
+.layer-signal .layer-link {
+  --action: var(--accent-on-dark);
+  --on-action: var(--on-accent);
+}
+
+.layer-signal p {
+  color: var(--on-media-quote);
+}
+
+/* Tall enough to leave only a little sky over the signal. */
+.layer-signal .layer-scene {
+  width: max(100%, 48rem, (var(--layer-h) - 5.5rem) * 16 / 7);
+  margin-top: max(-19vw, -18rem);
+}
+
+.layer-signal .layer-copy {
+  width: min(40%, 37ch);
+  margin-left: var(--gutter);
+  justify-self: start;
+  text-align: left;
+}
+
+.layer.layer-helix {
+  --blueprint: #e2ebeb;
+  --grid-line: rgb(9 107 106 / 9%);
+  grid-template-columns: 54% 46%;
+  align-content: center;
+  align-items: center;
+  padding: var(--space) 4%;
+  background: var(--blueprint);
+  position: relative;
+}
+
+.layer-helix::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(var(--grid-line) 1px, transparent 1px);
+  background-size: 2rem 2rem;
+  mask-image: linear-gradient(to right, black 32%, transparent 70%);
+}
+
+.layer-helix .layer-scene {
+  position: relative;
+  width: min(100%, 62rem);
+  grid-area: 1 / 1;
+}
+
+/* js/home-helix.js draws the turning helix over the picture, on a canvas a little larger than it. */
+.layer-helix canvas {
+  display: none;
+  position: absolute;
+  left: calc(-80% / 9);
+  top: calc(-60% / 6.8);
+  width: calc(980% / 9);
+  height: calc(740% / 6.8);
+  pointer-events: none;
+}
+
+.layer-helix .is-live canvas {
+  display: block;
+}
+
+.layer-helix .is-live img {
+  opacity: 0;
+}
+
+.layer-helix .layer-copy {
+  width: min(86%, 36ch);
+  text-align: left;
+}
+
+/* The bridge scene, drawn in index.html and moved by js/home-crossing.js. */
+.layer.layer-bridge {
+  --br-paper: #e7edef;
+  --br-sky: #cfdad8;
+  position: relative;
+  height: var(--layer-h);
+  /* The words sit in the sky, just over the truss. */
+  padding-bottom: calc(var(--layer-h) * 0.47);
+  background: linear-gradient(var(--br-paper) 48%, var(--br-sky) 78%);
+}
+
+.layer-bridge .br-land {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: max(100%, min(145svh, 1305px));
+  height: 51%;
+  transform: translateX(-50%);
+}
+
+.layer-bridge .br-back {
+  background: url("/assets/home/bridge-light-2000.webp") 0 0 / 100% 100% no-repeat;
+}
+
+.layer .layer-scene {
+  position: relative;
+}
+
+.layer-scene img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Steam from the three stacks: one soft puff, drawn twelve times along each plume. */
+.steam > div {
+  position: absolute;
+  top: var(--top);
+  left: var(--left);
+  width: var(--size);
+}
+
+.steam > :nth-child(1) { --left: 57.1%; --top: 16%; --size: 11%; }
+.steam > :nth-child(2) { --left: 62.2%; --top: 25%; --size: 10%; }
+.steam > :nth-child(3) { --left: 74.6%; --top: 37.5%; --size: 5%; }
+
+.steam i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  margin: -50% 0 0 -50%;
+  background: url("/assets/home/steam.webp") center / contain no-repeat;
+  opacity: 0;
+  animation: steam 12s linear calc(var(--n) * -1s) infinite;
+}
+
+.steam > :nth-child(2) i { animation-duration: 13.2s; animation-delay: calc(var(--n) * -1.1s); }
+.steam i:nth-child(1) { --n: 1; --turn: 20deg; }
+.steam i:nth-child(2) { --n: 2; --turn: -60deg; }
+.steam i:nth-child(3) { --n: 3; --turn: 110deg; }
+.steam i:nth-child(4) { --n: 4; --turn: -140deg; }
+.steam i:nth-child(5) { --n: 5; --turn: 70deg; }
+.steam i:nth-child(6) { --n: 6; --turn: -25deg; }
+.steam i:nth-child(7) { --n: 7; --turn: 160deg; }
+.steam i:nth-child(8) { --n: 8; --turn: -100deg; }
+.steam i:nth-child(9) { --n: 9; --turn: 45deg; }
+.steam i:nth-child(10) { --n: 10; --turn: -170deg; }
+.steam i:nth-child(11) { --n: 11; --turn: 90deg; }
+.steam i:nth-child(12) { --n: 12; --turn: -80deg; }
+
+@keyframes steam {
+  0% { opacity: 0; transform: translate(0, 2%) scale(0.13) rotate(var(--turn)); }
+  3% { opacity: 0.9; }
+  9% { opacity: 0.9; transform: translate(5%, -9%) scale(0.2) rotate(calc(var(--turn) + 4deg)); }
+  25% { opacity: 0.75; transform: translate(32%, -30%) scale(0.42) rotate(calc(var(--turn) + 12deg)); }
+  60% { opacity: 0.42; transform: translate(108%, -60%) scale(0.85) rotate(calc(var(--turn) + 30deg)); }
+  100% { opacity: 0; transform: translate(220%, -80%) scale(1.4) rotate(calc(var(--turn) + 50deg)); }
+}
+
+/* The ballast runs on to the foot of the page, and the footer lies on it. */
+body.home {
+  --footer-h: 4.5rem;
+}
+
+body.home main {
+  padding-bottom: 0;
+}
+
+body.home .site-footer {
+  position: relative;
+  box-sizing: border-box;
+  height: var(--footer-h);
+  margin-top: calc(-1 * var(--footer-h));
+  border-top: 0;
+  color: var(--on-media);
+}
+
+body.home .site-footer a {
+  color: inherit;
+}
+
+.layer.layer-signal {
+  padding-bottom: var(--footer-h);
+}
+
+.layer-signal .layer-scene {
+  position: relative;
+  aspect-ratio: 16 / 7;
+  min-height: 0;
+}
+
+/* The signal. As drawn it shows Diverging Clear, red over green. js/home.js starts it at Clear, green over red, and
+   takes it through Stop. */
+.lamps {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.lamp {
+  transition: opacity 0.35s;
+}
+
+.lamps .top-green,
+.lamps .low-red,
+.lamps[data-aspect="clear"] :is(.top-red, .low-green),
+.lamps[data-aspect="stop"] .low-green {
+  opacity: 0;
+}
+
+.lamps[data-aspect="clear"] :is(.top-green, .low-red),
+.lamps[data-aspect="stop"] .low-red {
+  opacity: 1;
+}
+
+/* The switch points, as drawn, lie for the diverging track. They pivot at the heel, x = 1345. js/home.js sets --thrown
+   from the scroll: 0 is lined for the main, 1 for the diverging track. */
+.points {
+  transform-origin: 1345px 600px;
+}
+
+.points.straight {
+  transform: skewY(calc(2deg * var(--thrown, 1)));
+}
+
+.points.curved {
+  transform: skewY(calc(2deg * (var(--thrown, 1) - 1)));
+}
+
+/* The switch stand turns with the points. The red target faces the train when they lie for the diverging track, so
+   from the side it is nearly edge on; the white one is at right angles to it. */
+.vane,
+.lever {
+  transform-origin: 1219px 614px;
+}
+
+.vane.red {
+  transform: scaleX(calc(1 - 0.8 * var(--thrown, 1)));
+}
+
+.vane.white {
+  transform: scaleX(calc(0.2 + 0.8 * var(--thrown, 1)));
+}
+
+.lever {
+  transform: rotate(calc(124deg * var(--thrown, 1) - 62deg));
+}
+
+/* At the foot of the page the last two scenes hold still while the page scrolls on, for the switch and then the signal.
+   js/home.js sets --hold-top on both. */
+main.holds-signal::after {
+  content: "";
+  display: block;
+  height: 140vh;
+  height: 140svh;
+}
+
+.holds-signal :is(.layer-helix, .layer-signal) {
+  position: sticky;
+  top: var(--hold-top);
+}
+
+.layer.is-away .steam i {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .steam i {
+    animation-play-state: paused;
+  }
+
+  .lamp {
+    transition: none;
+  }
+}
+
+/* Two lines of footer on a phone. */
+@media (max-width: 640px) {
+  body.home {
+    --footer-h: 6.5rem;
+  }
+}
+
+@media (max-width: 850px) {
+  .hero-bleed h1 {
+    /* Above the other pages' phone titles, which are 12vw. */
+    font-size: clamp(2.75rem, 13vw, 3.85rem);
+  }
+
+  .layer {
+    --layer-h: clamp(34rem, 84vh, 37rem);
+    --layer-h: clamp(34rem, 84svh, 37rem);
+    --space: 3.5rem;
+  }
+
+  .layer .layer-copy {
+    width: min(89%, 35ch);
+    justify-self: center;
+    text-align: center;
+    margin-left: 0;
+  }
+
+  /* Keep the key features inside the narrower crops. */
+  .layer-island .layer-scene {
+    position: relative;
+    left: max(0px, (58rem - 100%) * 0.1);
+  }
+
+  .layer-signal .layer-scene {
+    margin-top: 0;
+    position: relative;
+    width: max(100%, 42rem);
+    left: min(0px, (100% - 42rem) * 0.15);
+  }
+
+  .layer-bridge .br-land {
+    left: 37%;
+    width: 232%;
+    height: min(51%, 95vw);
+  }
+
+  .layer.layer-helix {
+    grid-template-columns: 100%;
+    align-content: end;
+    padding-inline: 0;
+    padding-bottom: 1rem;
+    gap: 2rem;
+  }
+
+  .layer-helix .layer-scene {
+    grid-area: auto;
+    width: min(100%, 36rem);
+  }
+
+  .layer-helix::before {
+    mask-image: linear-gradient(transparent 30%, black 80%);
+  }
+}
+
+@media screen {
+  html[data-theme="dark"] .layer {
+    --sky: var(--surface);
+    --horizon: #3b515c;
+    --blueprint: #172c32;
+    --grid-line: rgb(159 211 224 / 11%);
+    --night: #091621;
+    --action: var(--brand);
+    --on-action: var(--surface);
+  }
+
+  html[data-theme="dark"] .layer.layer-bridge {
+    --br-paper: var(--surface);
+    --br-sky: #304855;
+            }
+
+  html[data-theme="dark"] .layer-bridge .br-back {
+    background-image: url("/assets/home/bridge-dark-2000.webp");
+  }
+
+  html[data-theme="dark"] .layer .steam {
+    opacity: 0.5;
+  }
+
+  html[data-theme="dark"] .layer.layer-island .layer-scene img,
+  html[data-theme="dark"] .layer.layer-helix .layer-scene :is(img, canvas) {
+    filter: brightness(.8) saturate(.83);
+  }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  html[data-theme="device"] .layer {
+    --sky: var(--surface);
+    --horizon: #3b515c;
+    --blueprint: #172c32;
+    --grid-line: rgb(159 211 224 / 11%);
+    --night: #091621;
+    --action: var(--brand);
+    --on-action: var(--surface);
+  }
+
+  html[data-theme="device"] .layer.layer-bridge {
+    --br-paper: var(--surface);
+    --br-sky: #304855;
+            }
+
+  html[data-theme="device"] .layer-bridge .br-back {
+    background-image: url("/assets/home/bridge-dark-2000.webp");
+  }
+
+  html[data-theme="device"] .layer .steam {
+    opacity: 0.5;
+  }
+
+  html[data-theme="device"] .layer.layer-island .layer-scene img,
+  html[data-theme="device"] .layer.layer-helix .layer-scene :is(img, canvas) {
+    filter: brightness(.8) saturate(.83);
+  }
+}

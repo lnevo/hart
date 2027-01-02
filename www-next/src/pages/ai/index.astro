@@ -1,0 +1,128 @@
+---
+import Base from "../../layouts/Base.astro";
+import SectionHero from "../../components/SectionHero.astro";
+import Hub from "../../components/Hub.astro";
+import Folio from "../../components/Folio.astro";
+import SectionTabs from "../../components/SectionTabs.astro";
+import Chapter from "../../components/Chapter.astro";
+import Heading from "../../components/Heading.astro";
+import Pair from "../../components/Pair.astro";
+import TopicCards from "../../components/TopicCards.astro";
+import ArticleRows from "../../components/ArticleRows.astro";
+import data from "../../data/ai.json";
+import text from "../../data/ai-text.json";
+---
+
+<Base title="The Diverging Route — AI in model railroading — HART" section="behind-ai" page="behind-ai" description="The Diverging Route: how I use AI on the HART Railroad, with tips to get you started and examples in research, building, wiring, signals, operations, locomotives, keeping the work organized and Master Model Railroader.">
+  <main class="full-bleed main-hub rerouted" id="main" tabindex="-1">
+    <SectionHero class="route-banner" kicker="AI in model railroading" title="The Diverging Route" />
+    <Hub as="article">
+      <div class="opening">
+        <Heading size="fluid" space="mb-4.5" class="text-balance">Welcome to our journey with Artificial Intelligence</Heading>
+        <div class="lead grid grid-cols-2 gap-x-gutter max-compact:grid-cols-1 max-compact:gap-y-4">
+          {text.opening.map((p) => <p class="section-note lead-note font-story text-read text-text text-pretty" set:html={p} />)}
+        </div>
+        <p class="onward text-pretty text-large text-text-soft"><strong class="mb-0.75 block font-display text-lede-title leading-snug font-semibold">Sounds like a long haul? Here are some tips that helped me.</strong></p>
+      </div>
+      <Folio class="mt-gutter">
+        <SectionTabs tabs={data.tabs} />
+        <Chapter id="start" tabindex="-1" labelledby="start-title">
+          <Pair>
+            <Heading id="start-title" size="fluid" class="pair-title">Getting started</Heading>
+            <div><p class="section-note text-pretty" set:html={text.start} /></div>
+          </Pair>
+          <ol class="habits" role="list">
+            {data.habits.map((h) => <li><b set:html={h.title} /><Fragment set:html={h.text} /></li>)}
+          </ol>
+          <Pair rule>
+            <Heading level={3} size="group" class="hub-sub pair-title" id="first-things" tabindex="-1">Good first things to try</Heading>
+            <div><ul class="examples">{data.firstThings.map((x) => <li set:html={x} />)}</ul></div>
+          </Pair>
+          <Pair rule>
+            <Heading level={3} size="group" class="hub-sub pair-title" id="going-further" tabindex="-1">Going further</Heading>
+            <div class="ai-adv text-pretty">{text.further.map((p) => <p set:html={p} />)}</div>
+          </Pair>
+        </Chapter>
+        <Chapter id="examples" tabindex="-1" labelledby="examples-title">
+          <Pair>
+            <Heading id="examples-title" size="fluid" class="pair-title">Examples</Heading>
+            <div><p class="section-note text-pretty" set:html={text.examples} /></div>
+          </Pair>
+          <TopicCards cards={data.topics} />
+        </Chapter>
+        <Chapter id="articles" tabindex="-1" labelledby="articles-title">
+          <Pair>
+            <Heading id="articles-title" size="fluid" class="pair-title">Articles</Heading>
+            <ul class="article-rows dated" role="list">
+              {data.articles.map((a) => (
+                <li>
+                  <a class="entry" href={a.href}>
+                    <strong set:html={a.title} />
+                    <span class="detail" set:html={a.detail} />
+                    <time datetime={a.datetime}>{a.date}</time>
+                    {a.credit && <span class="article-credit" set:html={a.credit} />}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </Pair>
+        </Chapter>
+      </Folio>
+    </Hub>
+  </main>
+  <ArticleRows />
+  <Fragment slot="scripts">
+    <script is:inline src="../js/a11y.js" defer></script>
+    <script is:inline src="../js/nav.js" defer></script>
+    <script is:inline src="../js/ai-topic.js" defer></script>
+  </Fragment>
+</Base>
+
+<style is:global>
+  .rerouted .workbench { --gap: clamp(1.6rem, 4.4vw, 3.15rem); padding-top: var(--gap); }
+  .rerouted .workbench :is(.section-note, .ai-adv) { line-height: var(--leading-open); }
+  .rerouted .opening strong { color: var(--brand); }
+  .rerouted .opening .lead-note { margin: 0; }
+  .rerouted .workbench .opening .onward { margin: 1.6rem 0 0; line-height: var(--leading-body); }
+  .ai-adv p { margin: 0 0 0.9em; }
+  .ai-adv p:last-child { margin-bottom: 0; }
+
+  .habits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; list-style: none; counter-reset: habit; margin: 1.25rem 0 0; padding: 0; }
+  .habits li { position: relative; counter-increment: habit; padding: 1.1rem 0 1.1rem 3rem; line-height: var(--leading-list); border-top: 1px solid var(--border); }
+  .habits li:nth-child(-n+2) { border-top: 0; }
+  .habits li::before { content: counter(habit); display: grid; place-items: center; position: absolute; inset: 1rem auto auto 0; width: 2.1rem; height: 2.1rem; border: 2px solid var(--accent); border-radius: 50%; background: var(--brand-bg); color: var(--on-brand); font: 600 var(--text-intro) var(--font-display); }
+  .habits b { display: block; color: var(--brand); margin-bottom: 0.3rem; font: 600 var(--text-row) / var(--leading-snug) var(--font-display); }
+  .examples { list-style: none; margin: 0; padding: 0; }
+  .examples li { position: relative; padding: 0.6rem 0 0.6rem 1.25rem; border-bottom: 1px solid var(--border); }
+  .examples li:first-child { padding-top: 0; }
+  .examples li:last-child { border-bottom: 0; padding-bottom: 0; }
+  .examples li::before { content: ""; position: absolute; background: var(--accent); width: 0.44rem; height: 0.44rem; top: 1.1rem; left: 0; }
+  .examples li:first-child::before { top: 0.6rem; }
+
+  .article-rows.dated { margin: 0; }
+  .article-rows.dated .entry { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.28rem 1rem; align-items: baseline; }
+  .article-rows.dated li:first-child .entry { border-top: 0; padding-top: 0; }
+  .article-rows.dated li:last-child .entry { padding-bottom: 0; }
+  .article-rows.dated strong { text-wrap: balance; }
+  .article-rows.dated .detail { grid-column: 1 / 3; margin: 0; text-wrap: pretty; }
+  .article-rows.dated :is(time, .article-credit) { color: var(--text-muted); font-size: var(--text-note); line-height: var(--leading-lede); }
+  .article-rows.dated time { grid-area: 1 / 2; }
+  .article-rows.dated .article-credit { grid-column: 1 / -1; }
+  .article-rows.dated .entry::after { grid-area: 1 / 3; align-self: center; margin: 0; }
+
+  @media (max-width: 760px) {
+    .habits { grid-template-columns: minmax(0, 1fr); }
+    .habits li:nth-child(2) { border-top: 1px solid var(--border); }
+  }
+  @media (max-width: 640px) {
+    .habits li { padding-left: 2.65rem; }
+    .habits li::before { width: 1.9rem; height: 1.9rem; }
+  }
+  @media (max-width: 36rem) {
+    .article-rows.dated .entry { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 0.8rem; }
+    .article-rows.dated strong { grid-column: 1 / 3; }
+    .article-rows.dated .detail { grid-column: 1 / -1; }
+    .article-rows.dated time { grid-area: 3 / 1; }
+    .article-rows.dated .article-credit { grid-column: 2 / -1; }
+  }
+</style>

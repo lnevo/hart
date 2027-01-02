@@ -160,3 +160,8 @@ docs/ap/operations.log
 
 # logs that retired hooks left in a checkout; nothing writes here now
 /.claude/logs/
+
+# The Astro trial (www-next/README.md)
+/www-next/node_modules/
+/www-next/dist/
+/www-next/.astro/

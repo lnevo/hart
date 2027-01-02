@@ -1,0 +1,17 @@
+---
+// "paired" is rows in two columns; "photos" is tiles in three.
+import Card from "./Card.astro";
+const { cards, page, layout = "paired", size, thumbs, class: cls } = Astro.props;
+---
+
+<div
+  class:list={[
+    layout === "paired"
+      ? "rules paired grid grid-cols-2 gap-x-8 max-compact:grid-cols-1"
+      : "photos grid grid-cols-3 gap-4.75 max-mid:gap-3.75 max-tablet:grid-cols-1",
+    cls,
+  ]}
+  data-card-thumbs
+>
+  {cards.map((card) => <Card card={card} page={page} size={size} thumbs={thumbs} variant={layout === "paired" ? "entry" : "tile"} />)}
+</div>

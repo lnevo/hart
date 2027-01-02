@@ -1,0 +1,71 @@
+---
+// A hub card. variant "tile" is a picture with a caption; "entry" is a row with an icon or a picture.
+import Arrow from "./Arrow.astro";
+import CardIcon from "./CardIcon.astro";
+import { thumbFor, thumbName } from "../lib/www.mjs";
+
+interface Props {
+  card: { href: string; title: string; detail?: string; icon?: string; localOnly?: boolean };
+  variant?: "tile" | "entry";
+  page: string;
+  // tiles
+  size?: "photos" | "spread" | "explore" | "desk";
+  thumbs?: boolean;
+  // entries: "list" is the narrow column beside a large tile
+  list?: boolean;
+}
+const { card, variant = "entry", page, size = "photos", thumbs = true, list = false } = Astro.props;
+const tile = variant === "tile";
+const image = thumbs && !card.icon ? thumbFor(page, card.href) : undefined;
+const up = "../".repeat(page.split("/").length - 1);
+const heights = {
+  photos: "min-h-51 max-tablet:min-h-tile-phone",
+  spread: "min-h-72 max-compact:min-h-tile-stack max-phone:min-h-52",
+  explore: "min-h-72 max-tablet:min-h-tile-phone",
+  desk: "min-h-72 max-compact:min-h-76",
+};
+---
+
+{
+  tile ? (
+    <a class:list={["card tile relative isolate flex items-end bg-media-bg text-on-media-strong no-underline", heights[size]]} href={card.href} data-card-style="tile">
+      {image && <img class="card-thumb absolute inset-0 -z-2 size-full max-w-none object-cover" src={up + thumbName(image)} width="560" height="294" alt="" loading="lazy" />}
+      <span class="caption flex w-full items-center gap-3.5 px-inset pt-12 pb-inset max-mid:gap-2.5 max-mid:px-3.75 max-mid:pb-4">
+        <span class:list={["round grid size-10 flex-none place-items-center rounded-full border-[1.5px] border-current bg-scrim-brand", size === "explore" && "mt-1 self-start"]}>
+          <Arrow />
+        </span>
+        <span>
+          <strong class:list={[
+            "block font-display leading-tight text-pretty",
+            size === "spread" || size === "desk" ? "text-spread font-bold max-phone:text-small-title" : "text-tile font-semibold max-mid:text-tile-mid",
+          ]}>{card.title}</strong>
+          <span class="detail mt-hair block text-detail leading-detail max-phone:text-compact">{card.detail}</span>
+        </span>
+      </span>
+    </a>
+  ) : (
+    <a
+      class:list={["card entry-row flex items-center gap-3.5 border-t border-border text-link no-underline hover:border-brand-2 max-phone:gap-2.5", list ? "py-2.75 last:border-b" : "py-3.5"]}
+      href={card.href}
+      data-card-style="entry"
+      data-card-icon={card.icon ? "" : undefined}
+      data-local-only={card.localOnly ? "" : undefined}
+    >
+      {card.icon && <CardIcon name={card.icon} />}
+      <span class="entry-text">
+        <strong class:list={["block font-semibold", list ? "text-lead leading-snug text-link" : "font-display text-row leading-row text-brand"]}>{card.title}</strong>
+        <span class="detail mt-hair block text-detail leading-detail text-text-soft max-phone:text-compact">{card.detail}</span>
+      </span>
+      <Arrow class="ml-auto" />
+    </a>
+  )
+}
+
+<style is:global>
+  .tile { --scrim: var(--media-bg-deep); }
+  .tile::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(transparent 18%, color-mix(in srgb, var(--scrim) 45%, transparent) 51%, var(--scrim)); }
+  .tile .caption { background: linear-gradient(transparent, color-mix(in srgb, var(--scrim) 80%, transparent) 2.9rem); }
+  .tile:is(:hover, :focus-visible) { color: var(--on-media-strong); }
+  .tile:is(:hover, :focus-visible) .round { color: var(--on-accent); background: var(--accent-on-dark); border-color: transparent; }
+  .tile .card-thumb { filter: none; }
+</style>

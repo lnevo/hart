@@ -1,0 +1,34 @@
+---
+// A click-to-play video beside its words (www/js/video.js).
+import Heading from "./Heading.astro";
+const { id, video, label, length, image, headingId, title, text, date } = Astro.props;
+---
+
+<section class="spread video-feature mt-panel" aria-labelledby={headingId}>
+  <div class="video" data-video={video}>
+    <a class="video-frame" href={`https://www.youtube.com/watch?v=${video}`} aria-label={label}>
+      <img src={image} width="1200" height="630" alt="" loading="lazy" decoding="async" />
+      <span class="video-play" aria-hidden="true"></span>
+      <span class="video-len" aria-hidden="true">{length}</span>
+    </a>
+  </div>
+  <div class="plans min-w-0 self-center">
+    <Heading level={3} id={headingId}>{title}</Heading>
+    <p>{text}</p>
+    <p class="video-meta">{date}</p>
+  </div>
+</section>
+
+<style is:global>
+  /* video.js adds is-ready, and swaps the frame for the player. */
+  .video { min-width: 0; align-self: center; background: var(--surface-raised); border: 1px solid var(--border); box-shadow: var(--shadow); }
+  .video-frame { position: relative; display: block; aspect-ratio: 2 / 1; overflow: hidden; background: #0b1116; }
+  .video-frame img, .video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .video-frame img { object-fit: cover; transition: opacity 0.15s ease; }
+  .video-frame:hover img { opacity: 0.9; }
+  .video-frame:focus-visible { outline: 3px solid var(--brand-2); outline-offset: 2px; }
+  .video-play { position: absolute; left: 50%; top: 50%; width: 4rem; height: 2.8rem; margin: -1.4rem 0 0 -2rem; border-radius: 0.6rem; background: rgba(10, 61, 74, 0.88); transition: background 0.15s ease, transform 0.15s ease; }
+  .video-play::after { content: ""; position: absolute; left: 50%; top: 50%; margin: -0.6rem 0 0 -0.4rem; border-style: solid; border-width: 0.6rem 0 0.6rem 1rem; border-color: transparent transparent transparent var(--on-media-strong); }
+  .video-frame:is(:hover, :focus-visible) .video-play { background: var(--status-danger); transform: scale(1.06); }
+  .video-len { position: absolute; right: 0.5rem; bottom: 0.5rem; padding: 0.05rem 0.4rem; font-size: var(--text-tiny); font-weight: 600; color: var(--on-media-strong); background: rgba(0, 0, 0, 0.72); }
+</style>

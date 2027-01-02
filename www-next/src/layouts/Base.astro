@@ -1,0 +1,38 @@
+---
+// Head, header, footer and theme. The header and footer are drawn by www/js/nav.js, as on the live site.
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  description: string;
+  root?: string;
+  section?: string;
+  page?: string;
+  verification?: string;
+  bodyClass?: string;
+}
+const { title, description, root = "../", section, page, verification, bodyClass } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {verification && <meta name="google-site-verification" content={verification} />}
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap"
+    />
+    <script is:inline src={`${root}js/theme.js`}></script>
+  </head>
+  <body data-page={page} class={bodyClass}>
+    <header class="site-header" data-ops-header data-section-nav={section}></header>
+    <slot />
+    <footer class="site-footer" data-ops-footer></footer>
+    <slot name="scripts" />
+  </body>
+</html>

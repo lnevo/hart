@@ -1,0 +1,6 @@
+---
+// One tab's panel.
+const { id, labelledby, tabindex } = Astro.props;
+---
+
+<section class="chapter p-panel" id={id} aria-labelledby={labelledby} tabindex={tabindex}><slot /></section>

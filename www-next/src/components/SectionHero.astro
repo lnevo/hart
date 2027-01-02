@@ -1,0 +1,67 @@
+---
+// The banner at the top of a section page: a picture on the right, the title on the left.
+interface Props {
+  kicker: string;
+  title: string;
+  intro?: string;
+  image?: { src: string; width: number; height: number; alt: string };
+  class?: string;
+}
+const { kicker, title, intro, image, class: cls } = Astro.props;
+---
+
+<div class:list={["panorama relative isolate grid items-center bg-media-bg text-on-media-strong", cls]}>
+  {
+    image ? (
+      <img width={image.width} height={image.height} src={image.src} alt={image.alt} data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high" />
+    ) : (
+      <div class="land" aria-hidden="true" />
+    )
+  }
+  <div class="hero-inner mx-auto w-full max-w-site">
+    {
+      image ? (
+        <div class="banner-copy max-w-[min(25rem,35vw)] max-phone:max-w-none">
+          <p class="hero-kicker kicker-rule mt-0 mb-2.5 flex items-center gap-3 font-display text-detail font-semibold tracking-kicker text-accent-on-dark uppercase leading-snug max-phone:mb-1.5 max-phone:text-tiny">{kicker}</p>
+          <h1 class="mt-0 mb-4 font-display text-display leading-none font-bold text-balance max-phone:mb-2 max-phone:text-display-phone">{title}</h1>
+          <p class="intro m-0 text-intro leading-lede text-pretty max-phone:text-base">{intro}</p>
+        </div>
+      ) : (
+        <h1 class="m-0 flex flex-col font-display text-route leading-none font-bold max-phone:text-route-phone">
+          <span class="headline whitespace-nowrap">{title}</span><span class="sr-only"> — </span>
+          <span class="hero-kicker kicker-rule -order-1 mt-0 mb-2.5 flex items-center gap-3 font-display text-detail leading-snug font-semibold tracking-kicker text-accent-on-dark uppercase max-phone:mb-1.5 max-phone:text-tiny">{kicker}</span>
+        </h1>
+      )
+    }
+  </div>
+</div>
+
+<style is:global>
+  .panorama { --scrim: var(--media-bg-deep); --banner-edge: max(39%, calc(50% - 6rem)); --banner-focus: center; }
+  .panorama > img, .panorama::after { position: absolute; z-index: -2; top: 0; bottom: 0; right: 0; left: var(--banner-edge); width: calc(100% - var(--banner-edge)); height: 100%; object-fit: cover; object-position: var(--banner-focus); }
+  .panorama::after { content: ""; z-index: -1; left: 0; width: 100%; background: linear-gradient(90deg, var(--media-bg) var(--banner-edge), color-mix(in srgb, var(--scrim) 72%, transparent) calc(var(--banner-edge) + 5%), transparent 77%); }
+  .panorama .hero-inner { position: relative; z-index: 2; padding: clamp(2.25rem, 3.3vw, 4rem) 1.25rem; }
+  .kicker-rule::before { content: ""; width: 2.25rem; height: 3px; background: currentColor; flex: none; }
+  .behind-banner { --banner-focus: 50% 40%; }
+  .behind-banner img { filter: brightness(0.86) sepia(0.45); }
+
+  .route-banner { min-height: calc(2 * clamp(2.25rem, 3.3vw, 4rem) + 9.75rem); }
+  .route-banner::after { background: linear-gradient(90deg, var(--media-bg) 41%, color-mix(in srgb, var(--media-bg) 86%, transparent) 49%, transparent 68%); }
+  .land { position: absolute; inset: 0 0 0 auto; width: 58%; height: 100%; background: url("/assets/home/banner-sepia-2000.webp") center / cover no-repeat; z-index: -2; }
+  @media (min-width: 1500px) {
+    .land { width: 50%; }
+    .route-banner::after { background: linear-gradient(90deg, var(--media-bg) 50%, color-mix(in srgb, var(--media-bg) 86%, transparent) 54%, transparent 66%); }
+  }
+  @media (max-width: 760px) {
+    .route-banner { min-height: 14.5rem; align-items: end; }
+    .route-banner .hero-inner { padding: 0 1rem 1.35rem; }
+    .route-banner::after { background: linear-gradient(0deg, var(--media-bg) 0 30%, transparent 55%); }
+    .land { width: 100%; height: 72%; }
+  }
+  @media (max-width: 640px) {
+    .panorama:not(.route-banner) .hero-inner { padding: 6.75rem 1rem 1.45rem; }
+    .panorama:not(.route-banner)::after { background: linear-gradient(0deg, var(--media-bg) 5%, color-mix(in srgb, var(--scrim) 83%, transparent) 47%, color-mix(in srgb, var(--scrim) 72%, transparent) 72%, transparent 94%); }
+    .panorama > img { left: 0; width: 100%; }
+    .operators-banner { --banner-focus: 26% 50%; }
+  }
+</style>

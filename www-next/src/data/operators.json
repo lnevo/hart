@@ -1,0 +1,113 @@
+{
+  "tabs": [
+    {
+      "id": "view-first-session",
+      "href": "#first-session",
+      "icon": "tab-first-session",
+      "title": "First session",
+      "detail": "New operators"
+    },
+    {
+      "id": "view-paperwork",
+      "href": "#paperwork",
+      "icon": "tab-paperwork",
+      "title": "Paperwork",
+      "detail": "Regular crews"
+    },
+    {
+      "id": "view-desk",
+      "href": "#desk",
+      "icon": "tab-dispatcher",
+      "title": "Dispatcher",
+      "detail": "Guide & lineup"
+    }
+  ],
+  "first": {
+    "tile": {
+      "href": "../briefing/index.html",
+      "title": "New Operator Primer",
+      "detail": "Start here"
+    },
+    "rows": [
+      {
+        "href": "cards/index.html",
+        "title": "Car cards & waybills",
+        "detail": "How to read them",
+        "icon": "car-cards-waybills"
+      },
+      {
+        "href": "../crew/maps/index.html",
+        "title": "Station maps",
+        "detail": "Tracks and switches",
+        "icon": "station-maps"
+      },
+      {
+        "href": "../crew/colors/index.html",
+        "title": "Destinations",
+        "detail": "Customers on and off the island",
+        "icon": "destinations"
+      }
+    ]
+  },
+  "paper": {
+    "tile": {
+      "href": "../crew/index.html#jobs-title",
+      "title": "Crew sheets",
+      "detail": "Your job, step by step"
+    },
+    "rows": [
+      {
+        "href": "../crew/industries/index.html",
+        "title": "Industry spot sheets",
+        "detail": "Where cars go",
+        "icon": "industry-spot-sheets"
+      },
+      {
+        "href": "../crew/scale/index.html",
+        "title": "Scale instructions",
+        "detail": "Weighing coke",
+        "icon": "scale-instructions"
+      },
+      {
+        "href": "glossary/index.html",
+        "title": "Glossary",
+        "detail": "Words and codes",
+        "icon": "glossary"
+      }
+    ]
+  },
+  "desk": {
+    "tile": {
+      "href": "dispatching/index.html",
+      "title": "Dispatching with CATS",
+      "detail": "Guide to the board"
+    },
+    "rows": [
+      {
+        "href": "../crew/dispatcher/index.html",
+        "title": "Dispatcher train list",
+        "detail": "Session lineup",
+        "icon": "dispatcher-train-list"
+      },
+      {
+        "href": "../crew/tt23/index.html",
+        "title": "Route 23 timetable",
+        "detail": "Streetcar schedule",
+        "icon": "route-23-timetable"
+      },
+      {
+        "href": "../layout/index.html",
+        "title": "Layout Explorer",
+        "detail": "Interactive map",
+        "icon": "layout-explorer"
+      },
+      {
+        "href": "../tools/index.html",
+        "title": "Live tools",
+        "detail": "At the layout only",
+        "localOnly": true
+      }
+    ]
+  },
+  "playIcon": "extra-east"
+}

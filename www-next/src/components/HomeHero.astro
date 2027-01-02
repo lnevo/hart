@@ -1,0 +1,25 @@
+---
+const { title, kicker, lede } = Astro.props;
+---
+
+<section class="hero-bleed relative grid min-h-[clamp(32rem,88svh,64rem)] items-end overflow-hidden text-on-hero">
+  <picture>
+    <source srcset="assets/media/birdseye-neville-island-1200.webp 1200w, assets/media/birdseye-neville-island-1844.webp 1844w" sizes="max(100vw, 115vh)" type="image/webp" />
+    <img class="hero-media absolute inset-0 z-0 size-full max-w-none object-cover" src="assets/media/birdseye-neville-island-1200.jpg" width="1200" height="1046" alt="Neville Island from above" />
+  </picture>
+  <div class="relative z-2 mx-auto w-full max-w-site px-5 pt-18 pb-11 max-phone:px-4">
+    <h1 class="mt-0 mb-3 font-display text-home leading-home font-bold tracking-title max-stack:text-home-stack">{title}</h1>
+    <p class="hero-kicker mt-0 mb-4.5 font-display text-detail tracking-kicker text-accent-on-dark uppercase">{kicker}</p>
+    <p class="lede mt-0 mb-5.5 text-home-lede text-on-media-lede">{lede}</p>
+  </div>
+</section>
+
+<style is:global>
+  .hero-bleed::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, var(--scrim-brand) 0%, var(--scrim-mid) 55%, var(--scrim-deep) 100%); pointer-events: none; }
+  .hero-media { transform: scale(1.02); animation: hero-drift 28s ease-in-out infinite alternate; }
+  @keyframes hero-drift {
+    from { transform: scale(1.02) translate3d(0, 0, 0); }
+    to { transform: scale(1.08) translate3d(-1.5%, -1%, 0); }
+  }
+  @media (prefers-reduced-motion: reduce) { .hero-media { animation: none; } }
+</style>

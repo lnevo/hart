@@ -1,0 +1,61 @@
+/* Header, menu, search box and footer. www/js/nav.js writes this markup, so it takes a stylesheet and
+   cannot take utility classes. */
+.skip-link { position: absolute; left: -100vw; top: 0.5rem; z-index: 100; padding: 0.45rem 0.8rem; background: var(--brand-bg); color: var(--on-brand); font-weight: 700; text-decoration: none; }
+.skip-link:focus { left: 0.75rem; color: var(--on-brand); }
+.sr-only, .search-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.site-header { position: sticky; top: 0; z-index: 50; background: var(--header-bg); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+.site-header-inner { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.1rem; max-width: var(--container-site); margin: 0 auto; padding: 0.7rem 1.25rem; }
+.brand { font: 700 var(--text-title) / 1 var(--font-display); letter-spacing: var(--tracking-brand); text-decoration: none; color: var(--brand); }
+.brand span { display: block; margin-top: 0.2rem; font: 600 0.68rem / 1 var(--font-body); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
+.nav { margin-left: auto; }
+.nav-toggle { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; padding: 0; color: var(--text); background: transparent; border: 1px solid var(--border); cursor: pointer; }
+.nav-toggle:hover, .nav-toggle[aria-expanded="true"] { background: var(--surface-2); }
+.nav-icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+.nav-icon-close, .nav-toggle[aria-expanded="true"] .nav-icon-bars { display: none; }
+.nav-toggle[aria-expanded="true"] .nav-icon-close { display: inline; }
+.nav-panel { position: absolute; top: 100%; right: 1.25rem; width: min(18rem, calc(100vw - 2rem)); display: flex; flex-direction: column; padding: 0.35rem; background: var(--surface-raised); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.nav-panel a { text-decoration: none; color: var(--text-soft); font-size: var(--text-base); font-weight: 600; padding: 0.7rem 0.8rem; border-left: 3px solid transparent; }
+.nav-panel a:hover, .nav-panel a:focus-visible { background: var(--surface-2); color: var(--text); }
+.nav-panel a[aria-current] { color: var(--text); border-left-color: var(--accent); }
+.nav-panel a[aria-current="page"] { background: var(--surface); }
+.nav-panel .nav-rule { margin: 0.3rem 0.4rem; border: 0; border-top: 1px solid var(--border); }
+.theme-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.3rem; padding: 0.6rem 0.8rem 0.4rem; border-top: 1px solid var(--border); }
+.theme-choice-label { flex: 1 0 100%; font-size: var(--text-tiny); font-weight: 700; letter-spacing: var(--tracking-brand); text-transform: uppercase; color: var(--text-muted); }
+.theme-choice button { flex: 1; min-height: 2.5rem; padding: 0.3rem 0.6rem; font: inherit; font-size: var(--text-note); font-weight: 600; color: var(--text); background: transparent; border: 1px solid var(--border); cursor: pointer; }
+.theme-choice button[aria-pressed="true"] { background: var(--brand-bg); border-color: var(--brand-bg); color: var(--on-brand); }
+
+/* Section links in the header of the section pages. */
+[data-section-nav] .site-header-inner { flex-wrap: nowrap; }
+[data-section-nav] .nav { display: flex; margin-left: 0; }
+[data-section-nav] .nav-panel { max-height: calc(100dvh - 8rem); overflow: auto; }
+.sections { display: flex; margin-left: auto; align-self: stretch; gap: clamp(0.25rem, 1.4vw, 1.5rem); }
+.sections a { position: relative; display: grid; align-items: center; padding: 0 0.35rem; color: var(--text-soft); font-weight: 600; text-decoration: none; }
+.sections a:is(:hover, [aria-current]) { color: var(--brand); }
+.sections a:is(:hover, [aria-current])::after { content: ""; position: absolute; inset: auto 0.25rem -0.7rem; height: 4px; background: var(--accent); }
+
+.site-footer { border-top: 1px solid var(--border); padding: 1.25rem; text-align: center; color: var(--text-soft); font-size: var(--text-fine); }
+.site-footer a { color: var(--text-soft); }
+.site-footer .follow { white-space: nowrap; }
+
+@media (min-width: 370px) and (max-width: 880px) {
+  .site-header:not([data-section-nav]) .site-header-inner { flex-wrap: nowrap; }
+  .site-header:not([data-section-nav]) .brand { min-width: 0; white-space: nowrap; }
+  .site-header:not([data-section-nav]) .nav { flex-shrink: 0; }
+}
+@media (max-width: 880px) {
+  [data-section-nav] .site-header-inner { flex-wrap: wrap; gap: 0.4rem; padding-bottom: 0; min-height: 6.15rem; align-content: flex-start; }
+  [data-section-nav] .brand:has(+ .sections + .nav) { margin-right: auto; }
+  [data-section-nav] .sections { order: 1; width: 100%; gap: 0; }
+  .sections a { min-height: 2.65rem; flex: 1; justify-content: center; padding: 0; }
+  .sections a:is(:hover, [aria-current])::after { inset: auto 0 0; height: 3px; }
+}
+@media (max-width: 640px) {
+  .site-header-inner { padding: 0.6rem 1rem; }
+  .nav-panel { right: 1rem; }
+  [data-section-nav] .brand { font-size: var(--text-tab); }
+  [data-section-nav] .brand span { font-size: 0.58rem; letter-spacing: var(--tracking-kind); }
+  .sections a { font-size: var(--text-note); }
+}
+@media (max-width: 395px) { .sections a { font-size: var(--text-nav-phone); } }
+@media screen and (max-width: 640px) { .site-footer { line-height: 2.5rem; padding-block: 0.4rem; } }

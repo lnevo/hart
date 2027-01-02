@@ -1,0 +1,14 @@
+---
+// A chapter or section heading. Size and bottom margin are props: two utilities for one property
+// would be settled by Tailwind's own order, not by which was written last.
+const { level = 2, size = level === 2 ? "chapter" : "sub", space = "mb-3", class: cls, ...rest } = Astro.props;
+const Tag = level === 3 ? "h3" : "h2";
+const sizes = {
+  chapter: "text-heading max-phone:text-title",
+  sub: "text-heading",
+  fluid: "text-heading-fluid",
+  group: "text-title",
+};
+---
+
+<Tag class:list={["mt-0 font-display leading-heading font-bold text-brand", sizes[size], space, cls]} {...rest}><slot /></Tag>
