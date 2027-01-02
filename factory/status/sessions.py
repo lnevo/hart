@@ -1,4 +1,4 @@
-"""The Sessions table's rows: wiki/projects/clear-session.md, lane C2."""
+"""The Sessions table's rows: archive/history/wiki/projects/clear-session.md, lane C2."""
 
 from __future__ import annotations
 

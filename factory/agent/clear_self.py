@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""make clear-self, a session clears itself: wiki/projects/clear-session.md."""
+"""make clear-self, a session clears itself: archive/history/wiki/projects/clear-session.md."""
 
 from __future__ import annotations
 
