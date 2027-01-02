@@ -49,9 +49,9 @@ tools/env/hart.env
 /www/data/lcos-sheets.json
 /www/data/industries.json
 /www/data/crew.json
-/www/build/track-plan.html
+/www/data/track-plan.json
 /www/assets/behind/lcos-node-grid.svg
-/www/behind/layout-docs.html
+/www/data/layout-docs.json
 /www/admin/data/rulings.json
 # the build-times feed and the test timings (wiki/projects/timings.md): www/scripts/build_times_feed.py rebuilds them in
 # the main checkout after each landing and keeps a copy of the feed in ~/.cache/hart/build-times/last-feed.json for its

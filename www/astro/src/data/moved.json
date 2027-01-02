@@ -131,8 +131,6 @@
       }
     ],
     "styles": [
-      "theme",
-      "article-history",
       "operations-pages"
     ]
   },

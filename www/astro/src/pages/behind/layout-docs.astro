@@ -1,0 +1,27 @@
+---
+// How the lower level and the helix are wired. The text is scripts/layout_docs_template.html, filled in from the
+// layout's data by scripts/build_layout_docs.py (data/layout-docs.json).
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+import data from "@data/layout-docs.json";
+---
+
+<Base title="Layout documentation — HART" description="Wiring and layout documentation for the lower level and helix: power districts, track sections, detection, turnouts, reversing sections and radio nodes." section="behind" page="behind-docs">
+  <style is:inline slot="head">
+    .swatch { display: inline-block; width: 0.9em; height: 0.9em; padding: 0.45rem 0.7rem; border: 1px solid var(--border-ui); border-radius: var(--radius-md); vertical-align: -0.1em; margin-right: 0.2em; }
+    .swatch.w-red { background: #e01b1b; } /* colour-ok: wire color */
+    .swatch.w-green { background: #1d8a2e; } /* colour-ok: wire color */
+    .swatch.w-black { background: #111111; } /* colour-ok: wire color */
+    .swatch.w-brown { background: #7a5524; } /* colour-ok: wire color */
+    .swatch.w-white { background: #ffffff; } /* colour-ok: wire color */
+    .swatch.w-blue { background: #1f4fd6; } /* colour-ok: wire color */
+    .swatch.w-yellow { background: #f5e400; } /* colour-ok: wire color */
+    .swatch.w-orange { background: #f59a00; } /* colour-ok: wire color */
+  </style>
+  <ArticlePage title="Layout documentation" root="../" trail={[{ href: "behind/index.html", label: "Backshop" }, { href: "behind/index.html#today", label: "Today" }]} sheets={["backshop"]} readerClass="reference plans" bare>
+    <p slot="head">How the lower level and the helix are wired, from the power districts to the link to the computer. The main level is still being built.</p>
+    <figure slot="cover" class="cover"><div class="still"><img fetchpriority="high" src="../assets/gallery/progress/IMG_7868.jpg" width="1600" height="1200" alt="An LCOS node mounted under the benchwork, cabled up." data-webp-widths="320,480,640,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw" /></div></figure>
+    <Fragment set:html={data.reader} />
+  </ArticlePage>
+  <script is:inline slot="scripts" src="../js/article-history.js"></script>
+</Base>
