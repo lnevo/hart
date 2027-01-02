@@ -2,7 +2,9 @@
 """The pages built with Astro and Tailwind (www/astro): which they are, and building them.
 
     astro_site.py          # build them and print the folder
-A page src/pages/x/y.astro is published as x/y.html. Like every other file, only git-tracked sources build.
+A page src/pages/x/y.astro is published as x/y.html, and a route src/pages/x/[id]/y.astro as every x/<id>/y.html it
+makes. Like every other file, only git-tracked sources build. The data files the pages are laid out from (DATA) are
+inputs too: built ones are not tracked (ADR-036), so they come from a site tree that holds them or their builder.
 
 Node and npm are needed (package.json "engines"). The packages are installed from package-lock.json with npm ci the
 first time, and again when the lock file changes; the built pages are kept and reused until an input changes. Both
@@ -26,7 +28,9 @@ from portal_common import PORTAL, PortalBuildError
 
 CACHE = Path.home() / ".cache/hart/astro"
 # the sheets the Astro build takes its shared values and rules from (astro/shared-css.mjs)
-SHEETS = ("css/ops.css", "css/theme.css", "css/video.css")
+SHEETS = ("css/ops.css", "css/theme.css", "css/video.css", "css/article-history.css", "css/operations-pages.css")
+# the files under data/ the pages import as @data/<name>
+DATA = ("crew.json", "site.json")
 KEEP = 4  # builds and installs kept, so checkouts on different branches do not rebuild each other's
 _ASSET = re.compile(r'((?:href|src)=")/_astro/')
 
@@ -41,12 +45,41 @@ def _tracked(src: Path) -> list[Path]:
 
 @functools.cache
 def pages(portal: Path = PORTAL) -> dict[str, Path]:
-    """{published page ("history/index.html"): its source file} for every Astro page."""
-    return {
-        rel.relative_to("src/pages").with_suffix(".html").as_posix(): portal / "astro" / rel
+    """{published page ("history/index.html"): its source file} for every Astro page. Which pages a route with a
+    [name] makes is known only from a build, so a portal with such a route is built here."""
+    sources = [
+        rel.relative_to("src/pages").with_suffix(".html").as_posix()
         for rel in _tracked(portal / "astro")
         if rel.is_relative_to("src/pages") and rel.suffix == ".astro"
-    }
+    ]
+    out = {page: portal / "astro/src/pages" / Path(page).with_suffix(".astro") for page in sources if "[" not in page}
+    if routes := [page for page in sources if "[" in page]:
+        built = build(portal)
+        for page in sorted(p.relative_to(built).as_posix() for p in built.rglob("*.html")):
+            for route in routes:
+                if page not in out and re.fullmatch(re.sub(r"\\\[\w+\\\]", "[^/]+", re.escape(route)), page):
+                    out[page] = portal / "astro/src/pages" / Path(route).with_suffix(".astro")
+    return out
+
+
+def _data(portal: Path, tree: Path | None) -> list[tuple[str, bytes]]:
+    """(name, bytes) of each DATA file: the tree's copy, else built now (ADR-036), else the portal's own."""
+    out = []
+    for name in DATA:
+        rel = f"data/{name}"
+        if tree and (tree / rel).is_file():
+            out.append((name, (tree / rel).read_bytes()))
+            continue
+        import site_package  # why: it loads the builders, which only a page's data needs
+
+        if rel in site_package.VIEWS:
+            try:
+                out.append((name, site_package.build(rel, site_package.VIEWS[rel]).encode()))
+            except site_package.ViewError as err:
+                raise PortalBuildError(f"{rel}, which the Astro pages read, does not build: {err}") from err
+        elif (portal / rel).is_file():
+            out.append((name, (portal / rel).read_bytes()))
+    return out
 
 
 def _node(need: str) -> str:
@@ -101,14 +134,17 @@ def _install(src: Path, node: str) -> Path:
     return deps
 
 
-def build(portal: Path = PORTAL) -> Path:
-    """The folder holding the built pages and their _astro/ files, building when an input changed."""
+def build(portal: Path = PORTAL, tree: Path | None = None) -> Path:
+    """The folder holding the built pages and their _astro/ files, building when an input changed. `tree` is a site
+    tree whose data files are used where it holds them (the site build's, or the preview's package)."""
     src = portal / "astro"
     files = _tracked(src)
     need = json.loads((src / "package.json").read_text(encoding="utf-8"))["engines"]["node"].removeprefix(">=")
     node = _node(need)
     inputs = [(str(rel), (src / rel).read_bytes()) for rel in files]
     inputs += [(name, (portal / name).read_bytes()) for name in SHEETS]
+    data_files = _data(portal, tree)
+    inputs += [(f"data/{name}", text) for name, text in data_files]
     key = _digest([node.encode(), *(part for name, data in inputs for part in (name.encode(), data))])
     out = CACHE / f"site-{key}"
     if out.is_dir():
@@ -122,7 +158,10 @@ def build(portal: Path = PORTAL) -> Path:
         for rel in files:
             (work / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src / rel, work / rel)
-        env = os.environ | {"HART_WWW": str(portal), "ASTRO_TELEMETRY_DISABLED": "1"}
+        (work / "data").mkdir()
+        for name, text in data_files:
+            (work / "data" / name).write_bytes(text)
+        env = os.environ | {"HART_WWW": str(portal), "HART_DATA": str(work / "data"), "ASTRO_TELEMETRY_DISABLED": "1"}
         _run(["node", str(deps / "node_modules/astro/bin/astro.mjs"), "build"], work, "the Astro build", env)
         try:
             os.rename(work / "dist", out)
@@ -141,11 +180,13 @@ def built_page(out: Path, rel: str) -> str:
 
 def place(dest: Path, portal: Path = PORTAL) -> None:
     """Put the Astro pages and their files into the built tree."""
-    if not pages(portal):
+    sources = [r for r in _tracked(portal / "astro") if r.is_relative_to("src/pages") and r.suffix == ".astro"]
+    if not sources:
         return
-    out = build(portal)
+    out = build(portal, dest)
     built = sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file())
-    if missing := sorted(set(pages(portal)) - set(built)):
+    named = {r.relative_to("src/pages").with_suffix(".html").as_posix() for r in sources}
+    if missing := sorted({p for p in named if "[" not in p} - set(built)):
         raise PortalBuildError(f"the Astro build made no {', '.join(missing)}")
     for rel in built:
         target = dest / rel

@@ -164,16 +164,6 @@ class _Ids(HTMLParser):
                 self.ids.add(value)
 
 
-def _drawn_ids(root: Path, page: str) -> set:
-    """Anchors a page's script draws from data (js/crew.js gives each spot sheet id=<id> and scrolls to
-    the hash on load); verified against the built data, not skipped."""
-    if page.rstrip("/") != "crew/industries/index.html":
-        return set()
-    path = root / "data" / "crew.json"
-    sheet = json.loads(path.read_text(encoding="utf-8")).get("spotsheet") or {} if path.is_file() else {}
-    return {e["id"] for k in ("industries", "offline", "desk") for e in sheet.get(k) or [] if e.get("id")}
-
-
 # The Photos tabs whose items js/*.js open from #<tab>/<item id>: the built data file behind each.
 PHOTO_TABS = {"rolling-stock": "fleet-gallery.json", "historical": "archive.json", "layout": "gallery.json"}
 
@@ -236,7 +226,6 @@ class _Anchors:
     def __init__(self, root: Path, tab_data: dict[str, tuple[set, set]]) -> None:
         self.root = root
         self.tab_data = tab_data
-        self.drawn: dict[str, set] = {}  # ids a page's script draws, read once per page
         self.page_ids: dict[Path, set] = {}  # each anchored page is parsed once
 
     def photo_problem(self, where: str, anchor: str) -> list[str]:
@@ -255,9 +244,7 @@ class _Anchors:
             ids = _Ids()
             ids.feed(file.read_text(encoding="utf-8", errors="replace"))
             self.page_ids[file] = ids.ids
-        if page not in self.drawn:
-            self.drawn[page] = _drawn_ids(self.root, page)
-        if unquote(anchor) not in self.page_ids[file] and unquote(anchor) not in self.drawn[page]:
+        if unquote(anchor) not in self.page_ids[file]:
             return [f"{where}: anchor #{anchor} is not in {page}"]
         return []
 

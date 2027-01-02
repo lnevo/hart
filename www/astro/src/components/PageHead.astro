@@ -1,0 +1,25 @@
+---
+// The head of an ordinary inner page: the trail back, the title, a publication line and an intro. Styles are the
+// old sheets' (.page-head, .crumb, .sheet-pub), shared with the pages still on them.
+import Crumb from "./Crumb.astro";
+
+interface Props {
+  // from this page up to the site root
+  root: string;
+  // the section the page is in (an id in data/site.json "nav"); the trail starts at that section
+  section: string;
+  // pages between the section and this one, each { href from the site root, label }
+  trail?: { href: string; label: string }[];
+  title?: string;
+  pub?: string;
+  class?: string;
+}
+const { root, section, trail = [], title, pub, class: cls } = Astro.props;
+---
+
+<div class:list={["page-head", !title && "crumb-only", cls]}>
+  <Crumb root={root} section={section} trail={trail} />
+  {title && <h1>{title}</h1>}
+  {pub && <p class="sheet-pub">{pub}</p>}
+  {title && <p class="muted"><slot /></p>}
+</div>

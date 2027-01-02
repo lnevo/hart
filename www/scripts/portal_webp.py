@@ -202,24 +202,6 @@ def _plain_webp(jpg: Path, made: dict[Path, int]) -> None:
     made[jpg] = gain
 
 
-def _json_img_webp(node: object, dest_root: Path) -> bool:
-    # why: the crew pages draw their pictures from data, so the data names the WebP of each "img" that got one
-    changed = False
-    if isinstance(node, dict):
-        img = node.get("img")
-        if isinstance(img, str) and img.lower().endswith((".png", ".jpg", ".jpeg")) and "://" not in img:
-            webp = Path(img).with_suffix(".webp")
-            if (dest_root / webp).is_file() and "img_webp" not in node:
-                node["img_webp"] = webp.as_posix()
-                changed = True
-        for value in list(node.values()):
-            changed = _json_img_webp(value, dest_root) or changed
-    elif isinstance(node, list):
-        for value in node:
-            changed = _json_img_webp(value, dest_root) or changed
-    return changed
-
-
 def _webp_companions(dest_root: Path) -> int:
     # why: WebP beside each static <img> over 20 KB inside a <picture>, the original as fallback; raises PillowMissing without Pillow
     from portal_photos import _require_pillow
@@ -266,9 +248,4 @@ def _webp_companions(dest_root: Path) -> int:
         new = _VIDEO_TAG.sub(poster, new)
         if new != text:
             page.write_text(new, encoding="utf-8")
-    crew = dest_root / "data" / "crew.json"
-    if crew.is_file():
-        data = json.loads(crew.read_text(encoding="utf-8"))
-        if _json_img_webp(data, dest_root):
-            crew.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return sum(made.values())

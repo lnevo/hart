@@ -1,0 +1,36 @@
+---
+// A yardmaster's sequence or a dispatcher's lineup: numbered rows of a train, what it does and the colors it takes.
+import Chip from "../Chip.astro";
+import { colorById } from "../../lib/crew";
+
+const { rows } = Astro.props;
+---
+
+<ol class="seq">
+  {rows.map((r: any) => (
+    <li>
+      <span class="seq-n">{r.n}</span>
+      <div>
+        <p class="seq-train">{r.train}</p>
+        <p class="seq-action">{r.action}</p>
+        {r.colors && <p class="seq-chips">{r.colors.map((id: string) => <Chip color={colorById(id)} small />)}</p>}
+      </div>
+    </li>
+  ))}
+</ol>
+
+<style is:global>
+  .seq { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+  .seq li { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0.5rem; padding: 0.75rem; background: var(--surface-raised); border: 1px solid var(--border); }
+  .seq-n { font-family: var(--font-display); font-weight: 700; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--accent-text); }
+  .seq p { margin: 0; }
+  .seq-train { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 700; color: var(--brand); letter-spacing: var(--tracking-title); }
+  .seq-action { font-size: var(--text-lg); }
+  .seq .seq-chips { margin-top: 0.25rem; display: flex; flex-wrap: wrap; gap: 0.25rem; }
+  @media print {
+    body.print-card .seq { gap: 0.03in; }
+    body.print-card .seq li { padding: 0.02in 0; grid-template-columns: 0.22in 1fr; border: 0; box-shadow: none; background: #fff; }
+    body.print-card :is(.seq-train, .seq-n, .seq-action) { font-size: var(--print-base); }
+    body.print-card .seq .seq-chips { margin-top: 0.01in; gap: 0.02in; }
+  }
+</style>

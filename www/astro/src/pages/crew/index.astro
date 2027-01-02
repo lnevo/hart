@@ -1,0 +1,84 @@
+---
+// The crew sheets index: jobs, the yard and desk, station maps and reference.
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+import CardGrid from "../../components/CardGrid.astro";
+
+const root = "../";
+const groups = [
+  {
+    id: "jobs-title",
+    title: "Jobs",
+    note: "Codes: NVL is the Neville Island Turn, CK1 the Coke Transfer, YM the yardmaster and DS the dispatcher.",
+    cards: [
+      { href: "d749/index.html", code: "D749", title: "CSX Neville Island Switcher", detail: "CR 1993 · Demmler / McKeesport turn · runs the interchange on the island" },
+      { href: "nvl/index.html", code: "NVL", title: "Neville Island Turn", detail: "POHC 2091 · Scully, South Yard, switches all the local industries" },
+      { href: "ck1/index.html", code: "CK1", title: "Coke Transfer", detail: "Shenango, the scale, the sort" },
+      { href: "tt23/index.html", code: "TT", title: "Route 23 timetable", detail: "TT-23 · the Neville Queen streetcar" },
+    ],
+  },
+  {
+    id: "yard-title",
+    title: "Yard and desk",
+    cards: [
+      { href: "yardmaster/index.html", code: "YM", title: "Yardmaster sequence", detail: "YM-01 · who gets which cut, in order" },
+      { href: "dispatcher/index.html", code: "DS", title: "Dispatcher train list", detail: "DS-01 · lineup, priority, Route 23" },
+    ],
+  },
+  {
+    id: "maps-title",
+    title: "Station maps",
+    cards: [
+      { href: "maps/index.html", code: "SM", title: "All station maps", detail: "System schematic and five area maps" },
+      { href: "maps/west-yard/index.html", code: "02", title: "West Yard", detail: "SM-02 · Brick, W-1, W-2, Plane" },
+      { href: "maps/south-yard/index.html", code: "03", title: "South Yard", detail: "SM-03 · S-R to S-4, the scale" },
+      { href: "maps/barn/index.html", code: "06", title: "Barn", detail: "SM-06 · engine house EH-1 to EH-3" },
+      { href: "maps/east-end/index.html", code: "04", title: "East End", detail: "SM-04 · the island industries" },
+      { href: "maps/shenango/index.html", code: "05", title: "Shenango", detail: "SM-05 · Princess, coke works, interchanges" },
+    ],
+  },
+  {
+    id: "ref-title",
+    title: "Reference",
+    cards: [
+      { href: "colors/index.html", code: "◼", title: "Destinations", detail: "Eight colors, and the customers beyond the interchanges" },
+      { href: "../operators/cards/index.html", code: "WB", title: "Car cards & waybills", detail: "How to read them" },
+      { href: "industries/index.html", code: "IN", title: "Industry spot sheets", detail: "Which car goes on which spot" },
+      { href: "scale/index.html", code: "EQ", title: "Scale instructions", detail: "EQ-01 · calibrate and weigh" },
+    ],
+  },
+];
+---
+
+<Base root={root} section="operators" page="crew" title="Crew sheets — HART" description="Crew sheets, yardmaster and dispatcher sheets, station maps, the Route 23 timetable, destinations, and spot sheets for a Neville Island session.">
+  <ArticlePage
+    class="sheets"
+    root={root}
+    title="Crew sheets"
+    note="Everything on the clipboard, readable on a phone. Pick your job, and the maps, colors and timetable are one tap away."
+    trail={[{ href: "operators/index.html", label: "Operations" }]}
+    cover="assets/share/crew-dispatcher.jpg"
+    contents={groups.map((g) => ({ href: `#${g.id}`, label: g.title }))}
+  >
+    {groups.map((g) => (
+      <section aria-labelledby={g.id}>
+        <h2 id={g.id} tabindex="-1">{g.title}</h2>
+        {g.note && <p class="small muted">{g.note}</p>}
+        <CardGrid cards={g.cards} layout="index" />
+      </section>
+    ))}
+    <div class="notes">
+      <p class="muted">
+        First session? Read the <a href="../briefing/index.html">New Operator Primer</a> first. Want paper?
+        Every sheet has a Print button sized for the 5 × 8 in card; <a href="../docs/index.html">Publications</a>
+        lists them all with revision numbers.
+      </p>
+      <p class="muted small">
+        Revisions: the sheets, the timetable and EQ-01 go up by letter (Revision D, then E). The station
+        maps are drawn from the system schematic and carry its revision number, which goes up by one each
+        time the drawing changes.
+      </p>
+    </div>
+  </ArticlePage>
+  <Fragment slot="scripts"><script is:inline src="../js/article-history.js"></script></Fragment>
+</Base>

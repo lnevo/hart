@@ -1,0 +1,46 @@
+---
+// A crew sheet's head: code, name, publication line and the engine the job runs.
+const { job, root } = Astro.props;
+// A crew sheet's publication number spelled out once in its head: CI- is Crew Instructions.
+const pub = /^CI-/.test(job.pub) ? `Crew Instructions ${job.pub}` : job.pub;
+---
+
+<div class="sheet-head">
+  <div class="flex min-w-0 items-center gap-3">
+    <p class="sheet-code">{job.code}</p>
+    <div><h1>{job.name}</h1><p class="sheet-pub">{pub} · Revision {job.revision} <span class="sheet-eff">· Effective {job.effective}</span></p></div>
+  </div>
+  {job.engine && (
+    <div class="sheet-engine">
+      {job.engine.img ? <img src={root + job.engine.img} alt={job.engine.label} width="160" height="45" /> : <span class="engine-none" aria-hidden="true">?</span>}
+      <span><small>Engine</small>{job.engine.label}</span>
+    </div>
+  )}
+</div>
+
+<style is:global>
+  .sheet-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.25rem; margin: 0 0 1rem; padding: 0.75rem 0; border-bottom: 3px solid var(--brand); }
+  .sheet-code { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--text-5xl); letter-spacing: var(--tracking-title); line-height: var(--leading-none); color: var(--accent-text); }
+  .sheet-head h1 { margin: 0; font-family: var(--font-display); font-size: var(--text-3xl); letter-spacing: var(--tracking-title); line-height: var(--leading-tight); color: var(--brand); }
+  .sheet-head .sheet-pub { margin: 0.25rem 0 0; }
+  .sheet-engine { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: var(--text-base); }
+  .sheet-engine img { width: 160px; height: auto; border: 1px solid var(--border); background: var(--matte); }
+  .sheet-engine small { display: block; font-weight: 600; font-size: var(--text-xs); letter-spacing: var(--tracking-kind); text-transform: uppercase; color: var(--text-muted); }
+  .engine-none { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 2px dashed var(--border); color: var(--text-muted); font-family: var(--font-display); font-size: var(--text-xl); }
+  /* Phones: the sheet header sticks; the site header scrolls away. */
+  @media (max-width: 640px) {
+    .sheet-code { font-size: var(--text-4xl); }
+    .sheet-head h1 { font-size: var(--text-xl); }
+    body.print-card .site-header { position: static; }
+    body.print-card .sheet-head { position: sticky; top: 0; z-index: 40; margin-inline: -1rem; padding: 0.5rem 1rem; background: var(--sheet-head-bg); backdrop-filter: blur(8px); gap: 0.25rem 0.75rem; }
+    body.print-card .sheet-eff { display: none; }
+    .sheet-engine { font-size: var(--text-sm); }
+    .sheet-engine img { width: 96px; }
+  }
+  @media print {
+    body.print-card .sheet-head { position: static; margin: 0 0 0.08in; padding: 0 0 0.06in; border-bottom-width: 2px; gap: 0.05in 0.12in; }
+    body.print-card .sheet-code { font-size: var(--print-title); }
+    body.print-card .sheet-head h1 { font-size: var(--text-lg); }
+    body.print-card .sheet-engine img { width: 1.3in; }
+  }
+</style>

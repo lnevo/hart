@@ -5,7 +5,6 @@ import contextlib
 import io
 import json
 import re
-import shutil
 import sys
 import tempfile
 import unittest
@@ -16,11 +15,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("www/scripts", "ops/hart-ops/publications")
+hartlib.root.use("www/scripts")
 import astro_site  # noqa: E402
-import build_crew_json  # noqa: E402
 import portal_nojs  # noqa: E402
-import portal_nojs_crew  # noqa: E402
 import portal_nojs_pages  # noqa: E402
 import portal_nojs_photos  # noqa: E402
 import portal_nojs_shared  # noqa: E402
@@ -466,22 +463,6 @@ class PhotosAndRoster(unittest.TestCase):
 
 class RealTree(unittest.TestCase):
     """The stage matches markup by pattern; these fail when the pages or nav.js move away from it."""
-
-    def test_every_crew_page_renders_from_the_real_data(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            built = Path(tmp)
-            shutil.copytree(WWW / "crew", built / "crew")
-            shutil.copytree(WWW / "js", built / "js")
-            (built / "data").mkdir()
-            (built / build_crew_json.OUT_REL).write_text(build_crew_json.build(), encoding="utf-8")
-            drawn = portal_nojs_shared.draw(built, portal_nojs_crew.crew_pages(built))
-        pages = {
-            p.relative_to(WWW).as_posix() for p in (WWW / "crew").rglob("*.html") if "HARTCrew" in p.read_text("utf-8")
-        }
-        self.assertEqual(sorted(drawn), sorted(pages))
-        for name, page in drawn.items():
-            self.assertEqual(page["errors"], [], name)
-            self.assertTrue(page["html"].get("crew-root"), name)
 
     def test_docs_shelf_has_its_loading_line(self) -> None:
         self.assertRegex((WWW / portal_nojs_photos.DOCS_REL).read_text(encoding="utf-8"), portal_nojs_photos._PUB_ROOT)

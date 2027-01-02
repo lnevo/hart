@@ -1,0 +1,12 @@
+---
+// A table with a head row, in a box that scrolls sideways; the slot holds the body rows. With a label the box is a
+// named region that takes keyboard focus. The table's look is the old sheets' .data-table.
+const { head, label, class: cls } = Astro.props;
+---
+
+<div class="table-wrap" role={label ? "region" : undefined} aria-label={label} tabindex={label ? "0" : undefined}>
+  <table class:list={["data-table", cls]}>
+    <thead><tr>{head.map((h: string) => <th>{h}</th>)}</tr></thead>
+    <tbody><slot /></tbody>
+  </table>
+</div>

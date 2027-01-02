@@ -1,0 +1,7 @@
+---
+// A company's story, a blank line between paragraphs, and what became of it, with a link if it is in business.
+const { about, today, url } = Astro.props;
+---
+
+{about?.split("\n\n").map((p: string) => <p>{p}</p>)}
+{today && <p><strong>Today:</strong> {url ? <a href={url} target="_blank" rel="noopener">{today}</a> : today}.</p>}

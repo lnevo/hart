@@ -1,16 +1,15 @@
-"""The facts the publications shelf and the station map pages take from elsewhere, filled in when the site is built.
+"""The facts the publications shelf takes from elsewhere, filled in when the site is built.
 
 The station maps are drawn from the system schematic, so the site gives them the schematic's revision and date. The
 title block's `revision` and `date` in the page's preferences (title_block: the main_upper section of
 preferences.json, the last input's; hartlib.layout.layer_files) are the only source. The crew sheets, TT-23 and EQ-01
-take theirs, and their source files, from the crew master. site_files() returns the filled files for
-jmri/build/site/site_package.py; the committed files leave these facts out, and this module writes nothing:
+take theirs, and their source files, from the crew master. site_files() returns the filled file for
+jmri/build/site/site_package.py; the committed file leaves these facts out, and this module writes nothing:
 
 - data/publications.json: the `revision` of SM-01 and of each current station map entry, and the `revision` and
-  `source` of each entry whose `pub` is a job, the timetable or the scale sheet of the crew master;
-- crew/maps/<id>/index.html: the publication line each current map page shows before its script runs.
+  `source` of each entry whose `pub` is a job, the timetable or the scale sheet of the crew master.
 
-The archive pages (www/crew/maps/archive/) and the archive fields of each map in crew.json (`revision`,
+The station map pages take the revision from crew.json (www/astro). The archive fields of each map in it (`revision`,
 `effective`) describe the earlier hand-drawn sheets and come from the crew master unchanged.
 
 crew_master imports only hartops.operations from hartlib (its callers pass the title block's values in), so importing
@@ -22,7 +21,6 @@ from __future__ import annotations
 
 import importlib
 import json
-import re
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -34,12 +32,7 @@ from .title_block import fields
 
 REPO = paths.REPO_ROOT
 WWW = REPO / "www"
-PUB_LINE = re.compile(r'(<p class="sheet-pub" id="page-pub">)([^<]*)(</p>)')
 CREW_PUB = REPO / "ops/hart-ops/publications"  # crew_master.py, which builds the site's crew.json
-
-
-def pub_line(pub: str, rev: str, effective: str) -> str:
-    return f"Publication {pub} · Revision {rev} · Effective {effective}"
 
 
 def _load(path: Path) -> Any:  # JSON as json.loads returns it
@@ -54,7 +47,7 @@ def _crew_master() -> ModuleType:
     return importlib.import_module("crew_master")
 
 
-def _publications(pubs: dict[str, Any], crew: dict[str, Any], pages: dict[str, Any], rev: str) -> str:
+def _publications(pubs: dict[str, Any], crew: dict[str, Any], pages: list[str], rev: str) -> str:
     """publications.json's text with the facts of `crew` (crew.json) and the title block's revision filled in."""
     drawn = {crew["schematic"]["svg"], *pages}
     sheets = {s["pub"]: s for s in (*crew["jobs"], crew["timetable"], crew["scale"])}
@@ -75,15 +68,8 @@ def _publications(pubs: dict[str, Any], crew: dict[str, Any], pages: dict[str, A
 
 def site_files(prefs: layer_files.Section | None = None, www: Path = WWW) -> dict[str, bytes]:
     """{path in the site: bytes} of every file this fills, from the committed ones under `www`. ValueError or OSError
-    when the crew master does not build or a file does not hold the place to fill."""
+    when the crew master does not build or a file does not hold what is filled."""
     rev, effective = fields(prefs)
     crew = json.loads(_crew_master().build((rev, effective)))
-    pages = {f"crew/maps/{m['id']}/index.html": m for m in crew["maps"]}
-    out = {"data/publications.json": _publications(_load(www / "data/publications.json"), crew, pages, rev)}
-    for rel, m in pages.items():
-        text = (www / rel).read_text(encoding="utf-8")
-        if len(PUB_LINE.findall(text)) != 1:
-            raise ValueError(f"{rel}: expected one page-pub line")
-        line = pub_line(m["pub"], rev, effective)
-        out[rel] = PUB_LINE.sub(rf"\g<1>{line}\g<3>", text)
-    return {rel: text.encode("utf-8") for rel, text in out.items()}
+    pages = [f"crew/maps/{m['id']}/index.html" for m in crew["maps"]]
+    return {"data/publications.json": _publications(_load(www / "data/publications.json"), crew, pages, rev).encode()}

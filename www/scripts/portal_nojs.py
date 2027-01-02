@@ -7,9 +7,8 @@ footer gets the line nav.js writes. mountChrome replaces both with innerHTML, so
 the same chrome and no second set of links. A page's <main> with no id gets id="main", the skip link's target.
 
 The primer (briefing/index.html) is drawn from data/briefing.json in the browser; its built copy also carries the
-primer's text as plain HTML, in a layout of its own, in a <noscript> inside #briefing-body. The crew pages, the
-publications shelf, About, Prototype, Articles, the LCOS differences page, the walkthrough and the Device viewer
-table carry what their own scripts write, run once under node (build_static.js). The lineage charts and the Layout
+primer's text as plain HTML, in a layout of its own, in a <noscript> inside #briefing-body. The publications shelf,
+About, Prototype, Articles, the LCOS differences page, the walkthrough and the Device viewer table carry what their own scripts write, run once under node (build_static.js). The lineage charts and the Layout
 Explorer are drawn by portal_nojs_pages.py; the lineage script operates on the chart and table this stage writes.
 
 Reads the built tree only (data/site.json after the scrub stage, so engDesk and the localhost tools are gone).
@@ -21,7 +20,6 @@ import json
 import re
 from pathlib import Path
 
-import portal_nojs_crew
 import portal_nojs_library
 import portal_nojs_pages
 import portal_nojs_photos
@@ -304,7 +302,7 @@ def add_primer_text(dest: Path) -> bool:
 
 
 def nojs_stage(dest: Path) -> None:
-    """Stage 7b: the static header and footer on every page, the primer's text, and the content of the crew pages,
+    """Stage 7b: the static header and footer on every page, the primer's text, and the content of
     the publications shelf, About, Prototype, Articles, the lineage charts, the Layout Explorer, Photos, the Device
     viewer, the library pages and the wiring viewer's zone table."""
     n = add_static_chrome(dest)
@@ -323,11 +321,10 @@ def nojs_stage(dest: Path) -> None:
     )
     drawn = draw(
         dest,
-        portal_nojs_crew.crew_pages(dest) + [p.as_posix() for p in own if (dest / p).is_file()],
+        [p.as_posix() for p in own if (dest / p).is_file()],
         guide,
         roster,
     )
-    crew = portal_nojs_crew.add_crew_pages(dest, drawn)
     shelf = portal_nojs_photos.add_shelf(dest, drawn)
     pages = (
         portal_nojs_pages.add_pages(dest, drawn)
@@ -338,7 +335,6 @@ def nojs_stage(dest: Path) -> None:
     print(
         f"No-JS fallbacks: header and footer on {n} pages"
         + (", primer text" if primer else "")
-        + f", content on {len(crew)} crew pages"
         + (", publications shelf" if shelf else "")
         + (f", content on {', '.join(pages)}" if pages else "")
     )

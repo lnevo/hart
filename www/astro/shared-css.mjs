@@ -3,6 +3,7 @@
 //   src/styles/gen/shared.css  colours, type scale and the other tokens; element rules; header, menu, search, footer
 //   src/styles/gen/theme.css   the same tokens under Tailwind's names (bg-surface, text-xl, font-display)
 //   src/styles/gen/video.css   css/video.css, for the players js/video.js draws
+//   src/styles/gen/article.css css/article-history.css and css/operations-pages.css, for the article layout
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,8 +14,9 @@ export const WWW = process.env.HART_WWW || path.resolve(HERE, "..");
 const css = (name) => fs.readFileSync(path.join(WWW, "css", name), "utf8");
 
 // A selector is shared when every class it names is here; a selector with an id belongs to one page.
+// why: the last group are parts the crew pages share with pages still on the old sheets
 const CLASSES =
-  /^(site-header|site-header-inner|site-footer|follow|brand|nav|nav-[\w-]+|theme-choice[\w-]*|site-search|search-[\w-]+|searching|has-thumb|sections|skip-link|static-site-menu|sr-only|eng-link|hero-inner|hero-kicker|full-bleed|small|muted|section-note|lede)$/;
+  /^(page-head|crumb|crumb-only|sheet-pub|article-head|panel|jump|btn|btn-ghost|table-wrap|scroll-hint|data-table|tt-table|cchip|is-small|is-dim|site-header|site-header-inner|site-footer|follow|brand|nav|nav-[\w-]+|theme-choice[\w-]*|site-search|search-[\w-]+|searching|has-thumb|sections|skip-link|static-site-menu|sr-only|eng-link|hero-inner|hero-kicker|full-bleed|small|muted|section-note|lede)$/;
 const shared = (selector) => {
   const bare = selector.replace(/\[[^\]]*\]/g, "");
   return !bare.includes("#") && [...bare.matchAll(/\.([\w-]+)/g)].every(([, name]) => CLASSES.test(name));
@@ -70,6 +72,7 @@ export function writeShared() {
   write("shared.css", rules("ops.css") + "\n" + rules("theme.css") + "\n");
   write("theme.css", theme());
   write("video.css", css("video.css"));
+  write("article.css", css("article-history.css") + css("operations-pages.css"));
 }
 
 // The fonts ops.css imports, for the <head> of these pages.

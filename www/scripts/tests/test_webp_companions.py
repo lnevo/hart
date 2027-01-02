@@ -74,20 +74,6 @@ class WebpCompanions(unittest.TestCase):
         self.assertTrue((self.root / "w-300.webp").is_file())
         self.assertTrue((self.root / "w-500.webp").is_file())
 
-    def test_crew_data_names_the_webp_of_a_map_picture(self):
-        import json
-
-        (self.root / "data").mkdir()
-        _noisy_jpeg(self.root / "m.jpg")
-        (self.root / "data" / "crew.json").write_text(
-            json.dumps({"maps": [{"img": "m.jpg"}, {"img": "gone.png"}]}), encoding="utf-8"
-        )
-        self.page('<img src="m.jpg" alt="">')
-        pgp._webp_companions(self.root)
-        maps = json.loads((self.root / "data" / "crew.json").read_text())["maps"]
-        self.assertEqual(maps[0]["img_webp"], "m.webp")
-        self.assertNotIn("img_webp", maps[1])
-
     def test_png_gets_a_lossless_webp_that_keeps_its_transparency(self):
         im = Image.new("RGBA", (400, 300), (30, 90, 160, 255))
         for x in range(0, 400, 7):

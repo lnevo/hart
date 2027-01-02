@@ -1,0 +1,22 @@
+---
+// The buttons at the foot of a page: Print, the source file (local preview only), then links.
+interface Props {
+  root: string;
+  print?: string;
+  // the source file's path from the site root; the public build removes it
+  source?: string;
+  sourceLabel?: string;
+  links?: { href: string; label: string }[];
+}
+const { root, print, source, sourceLabel = "Source docx", links = [] } = Astro.props;
+---
+
+<div class="actions-row mt-6 flex flex-wrap gap-2 border-t border-border pt-4 print:hidden!">
+  {print && <button type="button" class="btn btn-ghost" data-print data-needs-js>{print}</button>}
+  {source && <a class="btn btn-ghost" href={encodeURI(root + source)} data-local-only>{sourceLabel}</a>}
+  {links.map((l) => <a class="btn btn-ghost" href={root + l.href}>{l.label}</a>)}
+</div>
+
+<style is:global>
+  .actions-row .btn { min-height: 2.75rem; font: inherit; font-weight: 700; cursor: pointer; }
+</style>

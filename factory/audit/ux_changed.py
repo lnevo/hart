@@ -213,8 +213,11 @@ def astro_source(path: str, read: Callable[[str], str | None]) -> str | None:
     """A page built from www/astro has no .html in git: its source stands in, with the shared parts that hold ids."""
     if not (path.startswith(WWW) and path.endswith(".html")):
         return None
-    source = read(f"{WWW}astro/src/pages/{path[len(WWW) : -len('.html')]}.astro")
-    parts = sorted((ROOT / WWW / "astro/src/components").glob("*.astro")) if source else []
+    route = path[len(WWW) : -len(".html")].split("/")
+    # why: a route file names its variable folder in brackets (crew/[id]/index.astro builds crew/ck1/)
+    names = [route, *([*route[:i], "[id]", *route[i + 1 :]] for i in reversed(range(len(route) - 1)))]
+    source = next(filter(None, (read(f"{WWW}astro/src/pages/{'/'.join(n)}.astro") for n in names)), None)
+    parts = sorted((ROOT / WWW / "astro/src/components").rglob("*.astro")) if source else []
     return "\n".join([source, *(p.read_text(encoding="utf-8") for p in parts)]) if source else None
 
 

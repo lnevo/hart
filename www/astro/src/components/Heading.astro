@@ -1,9 +1,14 @@
 ---
 // A chapter or section heading. The size and bottom margin are props: two utilities for one property would be
 // settled by Tailwind's own order, not by which was written last.
-const { level = 2, size = "section", space = "mb-3", class: cls, ...rest } = Astro.props;
+const { level = 2, size = "section", space = "mt-0 mb-3", class: cls, ...rest } = Astro.props;
 const Tag = level === 3 ? "h3" : "h2";
+// class "loose" gives a heading inside a page's text the running line height
 const sizes = { section: "text-section", group: "text-2xl" };
 ---
 
-<Tag class:list={["mt-0 font-display leading-tight font-bold text-brand", sizes[size], space, cls]} {...rest}><slot /></Tag>
+<Tag class:list={["font-display leading-tight font-bold text-brand", sizes[size], space, cls]} {...rest}><slot /></Tag>
+
+<style is:global>
+  :is(h2, h3).loose { line-height: var(--leading-body); }
+</style>

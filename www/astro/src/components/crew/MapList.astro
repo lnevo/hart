@@ -1,0 +1,11 @@
+---
+// The index of station maps: one drawing of the whole railroad beside the list of area maps (the slot).
+import ZoomFigure from "../ZoomFigure.astro";
+
+const { src, alt, label, width, height } = Astro.props;
+---
+
+<section class="maps-index">
+  <ZoomFigure class="key-map" src={src} alt={alt} label={label} width={width} height={height}><slot name="caption" /></ZoomFigure>
+  <div><slot /></div>
+</section>

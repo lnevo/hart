@@ -1,0 +1,11 @@
+---
+// A current station map, SM-02 to SM-06.
+import MapPage from "../../../../components/crew/MapPage.astro";
+import { data } from "../../../../lib/crew";
+
+export function getStaticPaths() {
+  return data.maps.map((map: any) => ({ params: { id: map.id }, props: { map } }));
+}
+---
+
+<MapPage map={Astro.props.map} />

@@ -36,6 +36,8 @@ const mount = `document.addEventListener("DOMContentLoaded", function () {
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href={fontsHref()} />
   <script is:inline src={`${root}js/theme.js`}></script>
+  {/* A control that does nothing without JavaScript carries data-needs-js and is hidden when there is none. */}
+  <noscript set:html={"<style>[data-needs-js]{display:none!important}</style>"} />
 </head>
 <body data-page={page} class={bodyClass}>
   <header class="site-header" data-ops-header data-section-nav={section}></header>

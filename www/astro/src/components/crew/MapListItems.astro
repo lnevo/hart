@@ -1,0 +1,27 @@
+---
+// A list of maps: a picture, a name, a small line and a description.
+const { items } = Astro.props;
+---
+
+<ul class="map-list">
+  {items.map((m: { href: string; img: string; title: string; small?: string; what: string; width?: number; height?: number }) => (
+    <li><a href={m.href}><img src={m.img} alt="" loading="lazy" decoding="async" width={m.width} height={m.height} /><span><strong>{m.title}</strong>{m.small && <small>{m.small}</small>}<em>{m.what}</em></span></a></li>
+  ))}
+</ul>
+
+<style is:global>
+  .maps-index { display: grid; gap: 1.25rem; align-items: start; }
+  @media (min-width: 881px) { .maps-index { grid-template-columns: minmax(240px, 340px) 1fr; } }
+  .key-map .map-open img { max-height: 70vh; object-fit: contain; }
+  .map-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+  .map-list a { display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr; gap: 0.75rem; align-items: center; padding: 0.5rem; background: var(--surface-raised); border: 1px solid var(--border); text-decoration: none; color: inherit; box-shadow: var(--shadow); }
+  .map-list a:hover { border-color: var(--brand-2); color: inherit; }
+  .map-list img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: contain; background: var(--matte); border: 1px solid var(--border); }
+  .map-list strong { display: block; font-family: var(--font-display); font-size: var(--text-xl); color: var(--brand); line-height: var(--leading-tight); }
+  .map-list small { display: block; color: var(--text-muted); font-size: var(--text-sm); }
+  .map-list em { display: block; font-style: normal; font-size: var(--text-sm); color: var(--text-soft); margin-top: 0.25rem; }
+  @media (max-width: 640px) {
+    .map-list a { display: block; }
+    .map-list em { display: none; }
+  }
+</style>

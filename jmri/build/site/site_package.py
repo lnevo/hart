@@ -116,13 +116,8 @@ def _map_files() -> dict[str, bytes]:
     return map_revision.site_files()
 
 
-def _map_pages() -> dict[str, bytes]:
-    return {rel.removeprefix("crew/maps/"): data for rel, data in _map_files().items() if rel.startswith("crew/maps/")}
-
-
 FILLED: dict[str, Callable[[], str | bytes | dict[str, bytes]]] = {
     "data/publications.json": lambda: _map_files()["data/publications.json"],
-    "crew/maps": _map_pages,
 }
 
 # what a builder raises when its sources are broken or what it built fails a check

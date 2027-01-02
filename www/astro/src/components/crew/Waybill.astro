@@ -1,0 +1,39 @@
+---
+// A waybill as the CC/WB form prints it. Its colors are the printed form's in both themes.
+import { data } from "../../lib/crew";
+
+const { name, company, bill: b, root, hidden } = Astro.props;
+const ships = b.way === "ships";
+const bar = data.colors.find((x: any) => x.id === b.color);
+const rows = ships
+  ? [["ASSIGNMENT", "Empty car to load"], ["CAR TYPE", b.car], ["LOADS", b.load], ["SHIPMENT", `${b.station} to ${b.other}`]]
+  : [["CONTENTS", b.load], ["CAR TYPE", b.car], ["FROM", b.from], ["FROM STA.", b.other]];
+---
+
+<div class="wb" style={`--bar:${bar.hex}`} hidden={hidden || undefined} data-waybill>
+  <div class="wb-top">
+    {company.logo ? <img src={`${root}assets/logos/customers/${company.logo}.png`} alt={`${name} logo`} /> : <b>{name.replace(/ \(.*/, "")}</b>}
+    <strong>{ships ? "EMPTY" : "FREIGHT"}</strong>
+  </div>
+  <p class="wb-to"><b>TO:</b> <span class="wb-code">{b.to}</span><br /><b>STATION:</b> {b.station}<br /><b>TRACK / SPOT:</b> {b.spot}</p>
+  <table><tbody>{rows.map(([k, v]) => <tr><th scope="row">{k}</th><td>{v}</td></tr>)}</tbody></table>
+  <p class="wb-ship">{b.code}</p>
+  <p class="wb-form">Form HART-CCWB-001</p>
+</div>
+
+<style is:global>
+  .wb { position: sticky; top: 2.75rem; display: flex; flex-direction: column; box-sizing: border-box; aspect-ratio: 700 / 992; padding: 1rem 0 0.5rem; border: 4px solid #222; border-radius: 1.25rem; background: #fff; color: #444; font: var(--text-sm)/var(--leading-detail) var(--font-body); }
+  .wb p { margin: 0; }
+  .wb-top { display: grid; grid-template-columns: 1fr 1.9fr; gap: 0.75rem; align-items: center; height: 4rem; padding: 0 1rem 0.25rem; border-bottom: 0.5rem solid var(--bar); }
+  .wb-top img { max-width: 100%; max-height: 3rem; margin: auto; }
+  .wb-top strong { padding: 0.25rem 0; border: solid #bbb; border-width: 2px 0; color: #000; font-size: var(--text-xl); text-align: center; }
+  .wb b, .wb th { color: #000; }
+  .wb .wb-to { margin: 0.25rem 1rem 1.25rem; padding: 0.5rem 0.25rem; border: 2px solid #bbb; text-align: center; }
+  .wb-code { font-size: var(--text-lg); font-weight: 700; }
+  .wb table { margin: 0 1rem; border-collapse: collapse; }
+  .wb :is(th, td) { padding: 0.25rem; border: solid #bbb; border-width: 2px 0; text-align: left; }
+  .wb th { width: 36%; border-left-width: 2px; font-size: var(--text-xs); font-weight: 400; }
+  .wb td { border-right-width: 2px; font-weight: 700; }
+  .wb .wb-ship { margin: auto 0; font-weight: 700; text-align: center; }
+  .wb-form { font-size: var(--text-xs); text-align: center; }
+</style>

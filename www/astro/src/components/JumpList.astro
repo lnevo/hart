@@ -1,0 +1,14 @@
+---
+// A row of links to the page's own sections. The chips' look is the old sheets' .jump.
+import Chip from "./Chip.astro";
+
+const { links, label = "On this page" } = Astro.props;
+---
+
+<nav class="jump print:hidden!" aria-label={label}>
+  <ul class="mt-0 mr-0 mb-4 ml-0 flex list-none flex-wrap gap-1.5 p-0">
+    {links.map((l: { href: string; label: string; color?: any }) => (
+      <li><a href={l.href}>{l.color && <Chip color={l.color} small swatch />}{l.label}</a></li>
+    ))}
+  </ul>
+</nav>

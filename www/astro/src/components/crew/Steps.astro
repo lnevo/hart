@@ -1,0 +1,30 @@
+---
+// The job's numbered steps, each with a box to tick. js/crew.js enables the boxes and keeps the ticks in the
+// browser, per job; without it they stay disabled, so no tick is made that would be lost.
+const { job, steps } = Astro.props;
+---
+
+<ol class="steps" data-ticks={job}>
+  {steps.map((s: string, i: number) => (
+    <li><label><input type="checkbox" class="print:hidden!" data-step={i} disabled /><span>{s}</span></label></li>
+  ))}
+</ol>
+
+<style is:global>
+  .steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 0.5rem; font-size: var(--text-lg); line-height: var(--leading-detail); }
+  .steps li { counter-increment: step; background: var(--surface-raised); border: 1px solid var(--border); }
+  .steps label { display: grid; grid-template-columns: 2rem 1.5rem 1fr; gap: 0.5rem; align-items: start; padding: 0.75rem; cursor: pointer; }
+  .steps label::before { content: counter(step); grid-column: 1; grid-row: 1; font-family: var(--font-display); font-weight: 700; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--accent-text); }
+  .steps input { grid-column: 2; grid-row: 1; width: 1.25rem; height: 1.25rem; margin: 0.25rem 0 0; accent-color: var(--status-ok); }
+  /* A checkbox ignores padding, so the box itself is 40px square, and the negative margin keeps the row's layout. */
+  @media screen { .steps input { width: 2.5rem; height: 2.5rem; margin: -0.25rem -0.5rem -0.5rem; } }
+  .steps span { grid-column: 3; grid-row: 1; }
+  .steps input:checked + span { color: var(--text-muted); text-decoration: line-through; text-decoration-color: var(--chip-border); }
+  @media print {
+    body.print-card .steps { font-size: var(--print-base); gap: 0.02in; }
+    body.print-card .steps li { border: 0; box-shadow: none; background: #fff; }
+    body.print-card .steps label { grid-template-columns: 0.2in 1fr; padding: 0.01in 0; }
+    body.print-card .steps label::before { font-size: var(--print-base); }
+    body.print-card .steps span { grid-column: 2; }
+  }
+</style>
