@@ -26,7 +26,7 @@ import text from "../../data/ai-text.json";
         <Chapter id="start" tabindex="-1" labelledby="start-title">
           <Spread tile={data.tile} headingId="start-title" title="Welcome to our journey with Artificial Intelligence">
             <p class="font-story text-lg text-text-soft text-pretty" set:html={text.opening} />
-            <nav class="jumps mt-4 grid grid-cols-3 gap-3" aria-label="On this tab">
+            <nav class="jumps mt-4 grid grid-cols-3 gap-3 border-t border-border pt-4" aria-label="On this tab">
               {data.jumps.map((j) => (
                 <a class="grid justify-items-center gap-1.5 text-center leading-snug font-semibold text-link no-underline hover:underline focus-visible:underline" href={j.href}>
                   <CardIcon name={j.icon} />
@@ -80,6 +80,8 @@ import text from "../../data/ai-text.json";
   #start .tile::after { display: none; }
   #start .card-thumb { position: static; flex: 1 0 auto; height: auto; aspect-ratio: 1200 / 630; object-position: 44% center; }
   #start .caption { margin-top: -1.125rem; padding-top: 1.625rem; background: linear-gradient(transparent, var(--media-bg-deep) 1.125rem); }
+  /* The heading starts level with the painting and the drawings end level with it. */
+  @media (min-width: 881px) { #start .plans { display: flex; flex-direction: column; justify-content: space-between; align-self: stretch; } }
   .jumps .card-icon { width: 100%; height: 3.75rem; aspect-ratio: auto; }
   .jumps a:hover .card-icon { background: var(--hover-tint); }
   .jumps .card-icon .deck { width: 2.9rem; }
