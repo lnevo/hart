@@ -63,6 +63,8 @@
   --sheet-head-bg: rgba(237, 242, 245, 0.97);
   --surface-hover: #ffffff;
   --shadow: 0 10px 30px rgba(18, 26, 34, 0.08);
+  /* Every banner is this tall (owner, 2027-01-01). Phones: theme.css. */
+  --banner-h: 18rem;
   /* Fixed in every theme: text and scrims over photos, picture mattes, map and signal chrome. */
   --on-media: #f3f6f8;
   --on-media-strong: #fff;
@@ -825,18 +827,6 @@ a:hover {
 
 .crumb a:hover {
   color: var(--ink);
-}
-
-/* The Home icon at the head of every breadcrumb trail (nav.js homeCrumb). */
-.crumb .crumb-home svg {
-  width: 1.25em;
-  height: 1.25em;
-  vertical-align: -0.25em;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .eng-link {
@@ -3914,13 +3904,6 @@ html.zoomer-open body {
     .crumb ol {
       row-gap: 1.3rem;
     }
-  }
-
-  /* Home icon at the head of a breadcrumb: 24px wide drawn, so the hit area grows to the left, into the page
-     margin, and stays clear of the next crumb. */
-  .crumb .crumb-home {
-    padding-left: 1rem;
-    margin-left: -1rem;
   }
 
   .back-top a {

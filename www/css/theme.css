@@ -30,10 +30,12 @@ html:has(.main-hub) { scroll-behavior: auto; }
 .panorama, .room, .article-head {
   isolation: isolate;
   position: relative;
+  min-height: var(--banner-h);
   background: var(--media-bg);
   color: var(--on-media-strong);
 }
-.panorama, .article-head { display: grid; align-items: center; }
+.panorama, .room, .article-head { display: grid; align-items: center; }
+@media print { html:root { --banner-h: 0; } }
 .panorama { --scrim: var(--media-bg-deep); }
 .panorama > picture > img, .panorama > img, .panorama::after {
   position: absolute;
@@ -60,8 +62,11 @@ html:has(.main-hub) { scroll-behavior: auto; }
   width: calc(100% - var(--banner-edge));
   object-position: var(--banner-focus);
 }
+/* Photo banners are greyscale under the home page hero's teal wash, as in astro/src/components/SectionHero.astro. */
+.panorama:not(.in-color) img { filter: grayscale(1); }
+@media screen { .panorama:not(.in-color)::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--scrim-brand); } }
 .about-banner { --banner-focus: 78% 50%; }
-.panorama .hero-inner, .room .hero-inner { padding-block: clamp(2.25rem, 3.3vw, 4rem); }
+.panorama .hero-inner, .room .hero-inner { padding-block: 1rem; }
 .panorama .banner-copy { max-width: min(25rem, 35vw); }
 .panorama .hero-kicker {
   display: flex;
@@ -207,6 +212,8 @@ html:has(.main-hub) { scroll-behavior: auto; }
   .main-hub #more-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
+  :root { --banner-h: 19rem; }
+  .panorama, .room { align-items: end; }
   [data-section-nav] .brand { font-size: 1.45rem; }
   [data-section-nav] .brand span { font-size: .58rem; letter-spacing: .1em; }
   .sections a { font-size: var(--text-sm); }

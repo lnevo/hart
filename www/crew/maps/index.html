@@ -6,18 +6,27 @@
   <title>Station maps — HART</title>
   <meta name="description" content="Station maps SM-02 to SM-06: the system schematic and one map per area, with current switch numbers; tap a map to zoom.">
   <link rel="stylesheet" href="../../css/ops.css">
+  <link rel="stylesheet" href="../../css/theme.css">
+  <link rel="stylesheet" href="../../css/finder.css">
   <script src="../../js/theme.js"></script>
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <div class="page-head">
-      <h1 id="page-title">Station maps</h1>
-      <p class="sheet-pub" id="page-pub">Publications SM-02 to SM-06</p>
-      <p class="muted" id="page-lede">The system schematic, then one map per area. Tap any map to zoom.</p>
-    </div>
+  <header class="site-header" data-ops-header data-section-nav="operators"></header>
+  <main class="full-bleed finder">
+    <header class="panorama">
+      <img width="1200" height="533" src="../../assets/banners/station-maps.jpg" alt="The East End station map." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high">
+      <div class="hero-inner">
+        <div class="banner-copy page-head">
+          <h1 id="page-title">Station maps</h1>
+          <p class="sheet-pub" id="page-pub">Publications SM-02 to SM-06</p>
+          <p class="intro" id="page-lede">The system schematic, then one map per area. Tap any map to zoom.</p>
+        </div>
+      </div>
+    </header>
+    <div class="page-body">
     <noscript><style>#crew-root > p.muted { display: none; }</style><p class="small">This page is drawn in the browser from the crew data and needs JavaScript. Without it: the <a href="../../crew/maps/schematic/system-schematic.pdf">system schematic (SM-01, PDF)</a>.</p></noscript>
     <div id="crew-root"><p class="muted">Loading…</p></div>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../../js/nav.js"></script>

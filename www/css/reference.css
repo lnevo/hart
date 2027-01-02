@@ -1,6 +1,5 @@
 /* Reference pages whose diagrams, controls or document headers need more room. */
-.article-head.reference-head { min-height: 0; }
-.reference-head .headline > * { width: auto; }
+.reference-head:not(:has(.cover)) .headline > * { width: auto; }
 .reference-head .headline p { max-width: 68ch; }
 .headline p + p { margin-top: .8rem; }
 .headline p a { text-decoration: underline; }

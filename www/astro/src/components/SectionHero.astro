@@ -23,14 +23,18 @@ const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280",
 </div>
 
 <style is:global>
-  .panorama { --scrim: var(--media-bg-deep); --banner-edge: max(39%, calc(50% - 6rem)); --banner-focus: center; }
+  /* Every banner is --banner-h tall (css/ops.css; phones, css/theme.css), its picture greyscale under the home page hero's teal wash. */
+  .panorama { min-height: var(--banner-h); --scrim: var(--media-bg-deep); --banner-edge: max(39%, calc(50% - 6rem)); --banner-focus: center; }
   .panorama > img, .panorama > picture > img, .panorama::after { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .panorama::after { content: ""; z-index: -1; background: linear-gradient(90deg, var(--media-bg) var(--banner-edge), color-mix(in srgb, var(--scrim) 72%, transparent) calc(var(--banner-edge) + 5%), transparent 77%); }
   .panorama > img, .panorama > picture > img { left: var(--banner-edge); width: calc(100% - var(--banner-edge)); object-position: var(--banner-focus); }
-  .panorama .hero-inner { padding-block: clamp(2.25rem, 3.3vw, 4rem); }
+  .panorama img { filter: grayscale(1); }
+  @media screen { .panorama::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--scrim-brand); } }
+  .panorama .hero-inner { padding-block: 1rem; }
   .panorama .hero-kicker { display: flex; align-items: center; gap: 0.75rem; line-height: var(--leading-snug); font-weight: 600; margin: 0 0 0.75rem; }
   .panorama .hero-kicker::before { content: ""; width: 2.25rem; height: 3px; background: currentColor; flex: none; }
   @media (max-width: 640px) {
+    .panorama { align-items: end; }
     .panorama .hero-inner { padding: 6.75rem 1rem 1.5rem; }
     .panorama .hero-kicker { font-size: var(--text-sm); margin-bottom: 0.5rem; }
     .panorama::after { background: linear-gradient(0deg, var(--media-bg) 5%, color-mix(in srgb, var(--scrim) 83%, transparent) 47%, color-mix(in srgb, var(--scrim) 72%, transparent) 72%, transparent 94%); }
