@@ -83,9 +83,10 @@
 
 })();
 
-// The signal follows the scroll. It drops from Clear to Stop as the last scene comes in. The page then holds still:
-// scrolling on throws the switch, and a little more clears the signal for the diverging track. Scrolling back up takes
-// it all back. With reduced motion it stays as drawn and the page does not hold.
+// The signal follows the scroll. The last scene comes in at Clear and holds still while the page scrolls on: the
+// signal drops to Stop, the switch is thrown, and at the foot of the page the signal clears for the diverging track.
+// Scrolling back up runs the same steps in reverse. Both ways the steps come early in the hold, so the scene stays still
+// on the green for the rest of it. Each step is shown for a moment, however fast the scroll. With reduced motion it stays as drawn and the page does not hold.
 (function () {
   var main = document.querySelector("main");
   var scene = document.querySelector(".layer-signal");
@@ -99,20 +100,50 @@
     scene.style.setProperty("--hold-top", top + "px");
     above.style.setProperty("--hold-top", top - above.offsetHeight + "px");
   }
+  // Aspect, and whether the points lie for the diverging track.
+  var steps = [["clear", 0], ["stop", 0], ["stop", 1], ["diverging", 1]];
+  var shown = -1;
+  var target = 0;
+  var timer = 0;
+  // How much of the hold is left below, 0 at the foot of the page and 1 where the scene lets go, as each step is due.
+  var goingDown = [0.83, 0.68, 0.53];
+  var goingUp = [0.32, 0.17, 0.035];
+  var down = true;
+  var turn = 0;
+  function show(step) {
+    shown = step;
+    lamps.dataset.aspect = steps[step][0];
+    lamps.style.setProperty("--thrown", steps[step][1]);
+  }
+  function walk() {
+    timer = 0;
+    if (shown === target) return;
+    show(shown + (target > shown ? 1 : -1));
+    timer = setTimeout(walk, 300);
+  }
   function paint() {
     main.classList.toggle("holds-signal", !still.matches);
     if (still.matches) {
+      clearTimeout(timer);
+      timer = 0;
+      shown = -1;
       delete lamps.dataset.aspect;
       lamps.style.removeProperty("--thrown");
       return;
     }
-    // 0 as the scene stops, 1 at the foot of the page.
     var hold = parseFloat(getComputedStyle(main, "::after").height);
     var left = document.documentElement.scrollHeight - innerHeight - scrollY;
-    var held = 1 - left / hold;
-    var arriving = left - hold > innerHeight * 0.12;
-    lamps.dataset.aspect = arriving ? "clear" : held < 0.8 ? "stop" : "diverging";
-    lamps.style.setProperty("--thrown", Math.min(1, Math.max(0, (held - 0.2) / 0.35)).toFixed(3));
+    // The direction changes only after 12 pixels the other way, so a shaky finger does not throw the switch.
+    if (shown < 0 || (down ? left < turn : left > turn)) turn = left;
+    else if (Math.abs(left - turn) > 12) {
+      down = !down;
+      turn = left;
+    }
+    target = (down ? goingDown : goingUp).filter(function (due) {
+      return left / hold < due;
+    }).length;
+    if (shown < 0) show(target);
+    else if (!timer) walk();
   }
   var pending = false;
   function update() {
