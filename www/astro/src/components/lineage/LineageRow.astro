@@ -1,0 +1,48 @@
+---
+// One line of the chart: its name, then each owner in order, then how it ended. js/lineage.js reads the years and the
+// timeline's text from the data attributes and opens the details.
+import { logo, type Row } from "../../lib/lineage";
+
+const { row, root }: { row: Row; root: string } = Astro.props;
+const { end } = row;
+const event = (at: unknown, name: string, e: { change?: string; more?: string; about?: boolean }) =>
+  e.change ? { "data-at": at, "data-name": name, "data-change": e.change, "data-more": e.more, "data-about": e.about ? "" : undefined } : {};
+---
+
+<section class="line" id={row.id} data-line={row.lines} style={`--lane:${row.color}`}>
+  <div class="lane-head">
+    <h2>{row.title}</h2>
+    {row.link && <a href={root + row.link.href}>{row.link.label}</a>}
+    {row.text && <p>{row.text}</p>}
+  </div>
+  <ol class="steps">
+    {row.owners.map((o) => {
+      const mark = o.logo && logo(o.logo);
+      return (
+        <li>
+          <div class="own" data-from={o.from ?? ""} data-to={o.to ?? 9999} data-maybe={o.maybe?.join("-")} {...event(o.from, o.name, o)}>
+            <p class="yrs">{o.years}</p>
+            <h3>{o.name}</h3>
+            {mark && <div class="mark"><img src={root + mark.src} alt={`${o.name} logo`} width={mark.width} height={mark.height} loading="lazy" /></div>}
+            <button type="button" class="open" aria-expanded="false" aria-label={`${o.name}, ${o.years}, details`} data-needs-js></button>
+            <div class="info">
+              {o.handoff && <p>{o.handoff}</p>}
+              {o.pcc && <p>Under PC&amp;C</p>}
+              {o.made && <p>{o.made}{o.link && <Fragment>. <a href={o.link.href}>{o.link.label}</a></Fragment>}</p>}
+              {o.note && <p>{o.note}</p>}
+            </div>
+          </div>
+        </li>
+      );
+    })}
+    {end && (
+      <li class="end">
+        <div class:list={["own", end.state === "open" && "open-end", end.state === "closed" && "closed"]} {...event(end.at, end.label, end)}>
+          <b>{end.label}</b>
+          {end.text && <button type="button" class="open" aria-expanded="false" aria-label={`${end.label}, details`} data-needs-js></button>}
+          {end.text && <div class="info">{end.text}</div>}
+        </div>
+      </li>
+    )}
+  </ol>
+</section>

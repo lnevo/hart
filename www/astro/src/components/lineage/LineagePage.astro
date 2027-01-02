@@ -1,0 +1,128 @@
+---
+// The Plants and Railroads pages: one timeline over a line for each business or railroad, and the same years as a
+// table. Every owner is in the page; js/lineage.js lights the owners of the chosen year.
+import "../../styles/lineage.css";
+import Base from "../../layouts/Base.astro";
+import SectionHero from "../SectionHero.astro";
+import LineageRow from "./LineageRow.astro";
+import type { Row, Years } from "../../lib/lineage";
+
+interface Props {
+  page: "plants" | "railroads";
+  description: string;
+  image: { src: string; width: number; height: number; alt: string };
+  data: any;
+  // the chart's heading
+  heading: string;
+  trunk?: Row;
+  rows: Row[];
+  years: Years;
+  // tick boxes for the lines to show
+  choose?: boolean;
+}
+const { page, description, image, data, heading, trunk, rows, years, choose } = Astro.props;
+const root = "../";
+const pages = [
+  { id: "plants", label: "Plants" },
+  { id: "railroads", label: "Railroads" },
+];
+const [first, last] = data.years;
+const place = (year: number) => (year - first) / (last - first);
+const { split } = data;
+const picks = choose ? rows.filter((r) => r.id) : [];
+const maybe = rows.some((r) => r.owners.some((o) => o.maybe));
+---
+
+<Base title={`${data.title} — HART`} section={page} description={description}>
+  <main class:list={["full-bleed lineage-page", page]} id="main" tabindex="-1">
+    <SectionHero size="headline" title={data.title} intro={data.intro} image={{ ...image, sizes: "100vw" }}>
+      <nav slot="trail" class="hero-kicker prototype-nav" aria-label="Prototype">
+        <a href="../history/index.html">Prototype</a>
+        <svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+        {pages.map((p, i) => (
+          <Fragment>
+            {i > 0 && <span class="divider" aria-hidden="true"></span>}
+            {p.id === page ? <span aria-current="page">{p.label}</span> : <a href={`../${p.id}/index.html`}>{p.label}</a>}
+          </Fragment>
+        ))}
+      </nav>
+    </SectionHero>
+    <div class="lineage-body">
+      <section class="box tl" id="timeline" aria-label="Timeline">
+        <div class="stories" id="stories">
+          <div class="story rest now" id="rest">
+            <p class="when">{data.opening.years}</p>
+            <div>
+              <h2>{data.opening.name}</h2>
+              <p>{data.opening.text}</p>
+            </div>
+          </div>
+        </div>
+        <div class="tl-bar" data-needs-js>
+          <div class="tl-controls">
+            <div class="go-buttons">
+              <button type="button" id="earlier" aria-label="Back one change">‹ Back</button>
+              <button type="button" id="later">Start</button>
+            </div>
+            <button type="button" id="all-years">All years</button>
+          </div>
+          <div class="track">
+            <div id="dots" class="dots" aria-hidden="true"></div>
+            <input type="range" id="year" min={first} max={last} value={first} aria-label="Year" />
+          </div>
+          <div class="miles" id="miles" role="group" aria-label="Key years">
+            {data.milestones.map((m: any, i: number) => (
+              <button type="button" data-year={m.year} aria-pressed="false" class:list={[i === 0 ? "first" : place(m.year) > 0.9 && "last"]} style={`--p:${place(m.year).toFixed(4)}`}>
+                <strong>{m.year}</strong><span>{m.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <p class="sr-only" role="status" id="say"></p>
+      </section>
+
+      <section class="box" id="lines" aria-labelledby="lines-title">
+        <div class="lines-head">
+          <h2 id="lines-title">{heading}</h2>
+          {choose && (
+            <details class="pick" data-needs-js>
+              <summary>Choose lines</summary>
+              <div>
+                {picks.map((r) => <label><input type="checkbox" value={r.lines} checked /> {r.title}</label>)}
+              </div>
+            </details>
+          )}
+          <button type="button" id="details-toggle" data-needs-js>Show all details</button>
+        </div>
+        {trunk && <LineageRow row={trunk} root={root} />}
+        {split && (
+          <p class="broke" data-from={split.from} data-to={split.to} data-at={split.from} data-name={split.name} data-change={split.change} data-more={split.more}>{split.text}</p>
+        )}
+        {rows.map((row) => <LineageRow row={row} root={root} />)}
+        {maybe && <p class="key" id="key" hidden>A dashed mark shows who may have run the line that year.</p>}
+      </section>
+
+      <details class="box years">
+        <summary>See every year in a table</summary>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Year by year">
+          <table class="data-table" id="year-table">
+            <thead>
+              <tr><th scope="col">Years</th>{years.headers.map((h) => <th scope="col">{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {years.rows.map((r, n) => (
+                <tr data-from={r.from} data-to={r.to}>
+                  <th scope="row">{r.years}</th>
+                  {r.cells.map((cell, i) => <td class:list={[n > 0 && years.rows[n - 1].cells[i] === cell && "same"]}>{cell}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">{years.note}</p>
+      </details>
+    </div>
+    <noscript set:html={"<style>.lineage-page .own .info{display:block!important}</style>"} />
+  </main>
+  <script is:inline slot="scripts" src="../js/lineage.js"></script>
+</Base>

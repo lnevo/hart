@@ -432,13 +432,13 @@
     },
     "plants/index.html": {
       "image": "assets/share/plants-index.jpg",
-      "alt": "Lineage chart of the Neville Island plant: American Steel & Wire, Davison Coke & Iron, Pittsburgh Coke & Iron and Pittsburgh Coke & Chemical, then the break-up into coke and iron, cement, activated carbon and chemicals.",
-      "from": "screenshot of www/plants/index.html (top of the lineage chart)"
+      "alt": "The Neville Island plants on a timeline, owner by owner: the companies that shared the site from 1899, then the coke and iron, cement, carbon and chemical plants it was split into.",
+      "from": "screenshot of plants/ on the built site (the timeline and the first lines)"
     },
     "railroads/index.html": {
       "image": "assets/share/railroads-index.jpg",
-      "alt": "Lineage chart of the Chartiers Valley railroads in seven columns, from the South Hills and Panhandle lines to the B&O and Neville Island.",
-      "from": "screenshot of www/railroads/index.html (top of the lineage chart)"
+      "alt": "The Chartiers Valley railroads on a timeline, owner by owner, starting with the South Hills and Panhandle lines.",
+      "from": "screenshot of railroads/ on the built site (the timeline and the first lines)"
     },
     "roster/index.html": {
       "image": "assets/share/roster-index.jpg",
