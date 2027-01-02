@@ -69,6 +69,11 @@ import text from "../../data/ai-text.json";
 </Base>
 
 <style is:global>
+  /* The photo is dark; lightened, with a shorter fade beside the title, so the engine shows. */
+  .panorama.rerouted-banner img { filter: grayscale(1) brightness(1.35); }
+  @media (min-width: 641px) {
+    .rerouted-banner::after { background: linear-gradient(90deg, var(--media-bg) var(--banner-edge), color-mix(in srgb, var(--scrim) 45%, transparent) calc(var(--banner-edge) + 5%), transparent 58%); }
+  }
   /* The whole painting shows, lit route included; the caption sits below it. */
   #start .feature-tile { align-self: center; width: 100%; }
   #start .tile { flex-direction: column; align-items: stretch; min-height: 0; }

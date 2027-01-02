@@ -86,12 +86,14 @@ import data from "../../data/history.json";
     .quote-strip { display: none; }
   }
   .history-banner { --banner-focus: 38% 50%; }
+  /* The photo is dark; lightened so the bridge stands out from the trees. */
+  .panorama.history-banner img { filter: grayscale(1) brightness(1.6); }
   /* The photo stands shorter than the banner, so more of the bridge's length shows; its foot fades into the ground. */
   @media (min-width: 641px) {
     .history-banner > img, .history-banner > picture > img { height: 88%; }
     .history-banner::after {
       background: linear-gradient(0deg, var(--media-bg) 12%, transparent 28%),
-        linear-gradient(90deg, var(--media-bg) var(--banner-edge), color-mix(in srgb, var(--scrim) 72%, transparent) calc(var(--banner-edge) + 5%), transparent 77%);
+        linear-gradient(90deg, var(--media-bg) var(--banner-edge), color-mix(in srgb, var(--scrim) 45%, transparent) calc(var(--banner-edge) + 5%), transparent 58%);
     }
   }
   @media (min-width: 1001px) { .history-banner .banner-copy { max-width: min(28rem, 40vw); } }
