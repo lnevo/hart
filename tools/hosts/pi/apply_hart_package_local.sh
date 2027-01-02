@@ -87,11 +87,6 @@ if [[ -f "$HART/tables.xml" ]]; then
   echo "Pi tables.xml updated"
 fi
 
-if [[ -d "$HART/cats/resources/buttons" ]]; then
-  fanout "$HART/cats/resources/buttons" "resources/buttons"
-  echo "Pi button icons updated"
-fi
-
 if [[ -d "$HART/cats/resources/misc" ]]; then
   fanout "$HART/cats/resources/misc" "resources/misc"
   echo "Pi panel background updated"

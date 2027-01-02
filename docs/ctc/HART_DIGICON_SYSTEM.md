@@ -233,13 +233,12 @@ Profile tables (turnouts, signal heads and masts, SML) load from `preference:tab
 
 ### JMRI package (SSH deploy to hosts)
 
-Same package carries the CATS desks, `tables.xml`, the button icons, and the JMRI **web home** override + Start Up scripts:
+Same package carries the CATS desks, `tables.xml`, and the JMRI **web home** override + Start Up scripts:
 
 | Piece | Repo SoR | Installs to |
 |-------|----------|-------------|
 | CTC / ABS desks | `cats/panels/HART_CTC.xml`, `HART_ABS.xml` | host `JMRI_UserFiles/cats/panels/` |
 | Tables | `jmri/layouts/hart/output/tables.xml` | `preference:tables.xml` / `JMRI_UserFiles/tables.xml` |
-| Triangle lamps of the retired yard-ladder buttons | `jmri/resources/buttons/triangle_*.png` | `JMRI_UserFiles/resources/buttons/` |
 | Web home + STS | `jmri/resources/jmri-web/servlet/home/Home.html` | `JMRI_UserFiles/web/servlet/home/` (STS link in Home.html → `http://<page host>:8980/sts/`; STS runs on the Pi, ADR-020) |
 | JMRI Start Up scripts | `panel_status.py`, `signal_coordinator.py`, `jmri_cmd_watcher.py` (Pi), `sts_car_sync.py` (Pi, Mac), `mimic_relay.py` and `cs105_status.py` (Pi) | `preference:jython/`, which is `JMRI_UserFiles/jython/` on every host (ADR-014). `hide_cats_desk_windows.py` is called by LogixNG from the same folder. |
 

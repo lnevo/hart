@@ -43,7 +43,6 @@ stage_dirs() {
   rm -rf "$stage"
   mkdir -p \
     "$stage/cats/panels" \
-    "$stage/cats/resources/buttons" \
     "$stage/cats/resources/icons/USS/sensor" \
     "$stage/cats/resources/misc" \
     "$stage/cats/resources/roster" \
@@ -54,10 +53,7 @@ stage_dirs() {
 
 # stage_resources STAGE: the panel images, the JMRI web override and the mimic page, under cats/resources.
 stage_resources() {
-  local stage="$1" f
-  for f in "$ROOT/jmri/resources/buttons/"triangle_*.png; do
-    [[ -f "$f" ]] && cp -f "$f" "$stage/cats/resources/buttons/"
-  done
+  local stage="$1"
   if [[ -d "$ROOT/jmri/resources/icons/USS/sensor" ]]; then
     cp -f "$ROOT/jmri/resources/icons/USS/sensor/"yellow-*.gif \
       "$stage/cats/resources/icons/USS/sensor/" 2>/dev/null || true

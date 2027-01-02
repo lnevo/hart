@@ -100,15 +100,6 @@ install_cats_panels_local() {
 }
 
 install_resources_local() {
-  _install_buttons_into() {
-    local dest="$1/resources/buttons"
-    mkdir -p "$dest"
-    local f
-    for f in "$ROOT/jmri/resources/buttons/"triangle_*.png; do
-      [[ -f "$f" ]] && cp -f "$f" "$dest/"
-    done
-    echo "button icons -> $dest"
-  }
   _install_misc_into() {
     local dest="$1/resources/misc"
     mkdir -p "$dest"
@@ -140,7 +131,6 @@ install_resources_local() {
     echo "roster photos -> $dest"
   }
   mkdir -p "${HOME}/JMRI_UserFiles"
-  _install_buttons_into "${HOME}/JMRI_UserFiles"
   _install_misc_into "${HOME}/JMRI_UserFiles"
   _install_uss_sensor_icons_into "${HOME}/JMRI_UserFiles"
   _install_roster_images_into "${HOME}/JMRI_UserFiles"
