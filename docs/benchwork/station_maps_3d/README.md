@@ -1,7 +1,7 @@
 # 3D-printed station maps
 
 Multi-colour fascia plates that hold Touch Toggles. Barn is first; it follows
-`ops/station_maps/scripts/render_barn_station_map.py`.
+the archived Barn sheet, `ops/station_maps/maps/Neville_Island_Station_Map_Barn_0.png`.
 
 ```bash
 ./docs/benchwork/station_maps_3d/build.sh   # writes stl/barn_*.stl and stl/sw13_*.stl

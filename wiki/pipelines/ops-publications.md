@@ -18,7 +18,7 @@ Rebuild official HART crew/dispatcher paperwork from Python content dicts.
 | YM-01 | `Neville_Island_Yardmaster_Sequence.docx` |
 | CI-* | `Neville_Island_Crew_{D749,NVL,CK1}.docx` |
 | SM-01 | `Neville_Island_Station_Map.docx` |
-| SM-02…05 | West Yard / South Yard / East End / Shenango maps |
+| SM-02…06 | West Yard / South Yard / East End / Shenango / Barn maps: an archive, no longer rebuilt |
 | HB-01 | `Neville_Island_New_Operator_Primer.docx` |
 | Industry Spot Sheets | `HART_Operator_Sheet.docx` |
 | TT-23 | `TT-23_Route23_NevilleQueen_RevisionB.pptx` (map swap script) |

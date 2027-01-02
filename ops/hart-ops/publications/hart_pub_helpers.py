@@ -78,18 +78,6 @@ def _picture_path(map_path: str | Path) -> Path:
     return path
 
 
-def set_letter_portrait(doc: Document, *, compact: bool = False) -> None:
-    """US letter portrait; compact narrows the margins (top, bottom, sides)."""
-    section = doc.sections[0]
-    section.page_width = Inches(8.5)
-    section.page_height = Inches(11)
-    top, bottom, side = (0.5, 0.55, 0.6) if compact else (0.7, 0.7, 0.75)
-    section.top_margin = Inches(top)
-    section.bottom_margin = Inches(bottom)
-    section.left_margin = Inches(side)
-    section.right_margin = Inches(side)
-
-
 class PageGeometry(NamedTuple):
     width_in: float
     height_in: float
