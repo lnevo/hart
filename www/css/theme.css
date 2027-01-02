@@ -61,7 +61,7 @@ html:has(.main-hub) { scroll-behavior: auto; }
   object-position: var(--banner-focus);
 }
 .behind-banner { --banner-focus: 50% 40%; }
-/* The wiring diagram on the same sepia paper as the Prototype plan. */
+/* The wiring diagram on the same sepia paper as the Operations plan. */
 .behind-banner img { filter: brightness(.86) sepia(.45); }
 .about-banner { --banner-focus: 78% 50%; }
 .panorama .hero-inner, .room .hero-inner { padding-block: clamp(2.25rem, 3.3vw, 4rem); }
@@ -362,7 +362,7 @@ html:has(.main-hub) { scroll-behavior: auto; }
       color-mix(in srgb, var(--scrim) 72%, transparent) 72%, transparent 94%);
   }
   .panorama > img, .panorama > picture > img { inset-inline: 0; width: 100%; }
-  .operators-banner { --banner-focus: 26% 50%; }
+  .history-banner { --banner-focus: 26% 50%; }
   .workbench { padding: 1.1rem 1rem 0; }
   .main-hub .workbench { --space: 1rem; }
   .main-hub .workbench h2 { font-size: 1.7rem; }
