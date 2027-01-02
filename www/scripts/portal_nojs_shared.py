@@ -13,7 +13,6 @@ from pathlib import Path
 DRAW = Path(__file__).with_name("build_static.js")
 # The same match nav.js base() makes: the ../ (or /) in front of the page's js/nav.js.
 NAV_SRC = re.compile(r"""<script\b[^>]*\bsrc=["']((?:\.\./)*|/)js/nav\.js(?:\?[^"']*)?["']""")
-_EMPTY_JUMP = re.compile(r'(<nav class="jump" id="page-jump" aria-label="On this page") hidden>(</nav>)')
 
 
 def esc(s: object) -> str:
@@ -50,16 +49,3 @@ def read_json(dest: Path, rel: str):
 def page_base(text: str) -> str:
     m = NAV_SRC.search(text)
     return m.group(1) if m else "../"
-
-
-def set_text(text: str, el_id: str, value: str) -> str:
-    """Fill an element's text by id (the page's textContent = …), when the tag holds no markup."""
-    pat = re.compile(r'(<(\w+)\b[^>]*\bid="' + re.escape(el_id) + r'"[^>]*>)[^<]*(</\2>)')
-    return pat.sub(lambda m: m.group(1) + esc(value) + m.group(3), text, count=1)
-
-
-def fill_jump(text: str, jump: str) -> str:
-    """Show the page's jump list, when its script put a link in it."""
-    if "<li>" not in jump:
-        return text
-    return _EMPTY_JUMP.sub(lambda m: m.group(1) + ">" + jump + m.group(2), text, count=1)

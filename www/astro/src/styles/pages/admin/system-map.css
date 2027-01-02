@@ -93,12 +93,6 @@ ul{padding:0;list-style:none}
   display:flex;
   align-items:center;
 }
-.plate-kicker{
-  font:500 var(--text-2xs)/1.5 var(--font-mono);
-  text-transform:uppercase;
-  letter-spacing:.085em;
-  color:#e1bd80;
-}
 .jump-links a,.back-top{
   min-height:40px;
   text-decoration:none;

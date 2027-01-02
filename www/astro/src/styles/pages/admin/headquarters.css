@@ -198,11 +198,6 @@ html.board-pop #duty-board .led-title{font-size:1.2em}
 @keyframes led-wipe-out{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
 @keyframes led-wipe-in{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @keyframes led-beam-sweep{0%{left:-14px;opacity:.95}92%{opacity:.95}100%{left:100%;opacity:0}}
-#duty-board .led-demo{display:flex;align-items:center;gap:.28rem;flex-wrap:wrap}
-#duty-board .led-demo-lbl{font:700 var(--text-3xs)/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--on-brand,var(--hq-fff6de))!important;opacity:.76;margin-right:.1rem}
-#duty-board .led-demo button{font:600 var(--text-2xs)/1.15 var(--font-ui);padding:.24rem .48rem;border-radius:3px;border:1px solid var(--hq-rgba-255-255-255-p3)!important;background:var(--hq-rgba-0-0-0-p24)!important;color:var(--on-brand,var(--hq-fff6de))!important;cursor:pointer}
-#duty-board .led-demo button:hover{background:var(--hq-rgba-255-255-255-p16)!important;color:var(--hq-ffffff)!important}
-#duty-board .led-demo button[aria-pressed="true"]{background:var(--accent,var(--gold,var(--hq-e0b15a)))!important;color:var(--hq-1a1308)!important;border-color:var(--accent,var(--gold,var(--hq-e0b15a)))!important;font-weight:700}
 @media(max-width:640px){
   #duty-board .led-head{padding:.38rem .55rem;gap:.35rem .5rem}
   #duty-board .led-bezel{padding:.3rem .35rem}

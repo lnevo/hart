@@ -16,7 +16,7 @@ GOAL_CHARS = 220
 GOAL_ENOUGH = 60
 UNFINISHED = ("running", "blocked", "review", "queued")
 QUESTION_HEADINGS = re.compile(r"^##+\s+(?:waiting on the owner|questions for the owner|open for the owner)\s*$", re.I)
-NOT_PROSE = re.compile(r"(#|-|\||\*|>|Status:|Claimed:|ETA:|Goal:)")
+NOT_PROSE = re.compile(r"(#|-|\||\*|>|Status:|ETA:|Goal:)")
 BULLET = re.compile(r"^(?:-|\d+\.)\s+")
 Trend = Literal["up", "down", "flat", "first"]
 GITHUB_NOTICE_TEXT = (
@@ -146,15 +146,6 @@ def card_grades(scores: dict[str, Any] | None) -> list[Card]:
     return out
 
 
-def status_text(finished: int, total: int, blocked: int) -> str:
-    # why: total is the started lanes that are not closed plus the page rows nobody started
-    if not total:
-        return ""
-    if finished == total:
-        return "Done - closing out"
-    return f"{finished}/{total}" + (" \u00b7 waiting" if blocked else "")
-
-
 def lane_counts(p: dict[str, Any]) -> tuple[int, int]:
     """A project's finished lanes and all it counts: work.py writes both, so every page shows these."""
     states = [ln["status"] for ln in p["lanes"]]
@@ -177,13 +168,11 @@ def project_line(p: dict[str, Any], merged_at: dict[int, str], today: str) -> di
     for ln in p["lanes"]:
         by_state.setdefault(ln["status"], []).append(ln["id"])
     finished, total = lane_counts(p)
-    blocked = len(by_state.get("blocked", []))
     return {
         "id": p["id"],
         "title": p["title"],
         "finished": finished,
         "total": total,
-        "status_text": status_text(finished, total, blocked),
         "running": len(by_state.get("running", [])),
         "review": len(by_state.get("review", [])),
         "blocked": len(by_state.get("blocked", [])),

@@ -32,8 +32,6 @@ figcaption{display:flex;justify-content:space-between;font-size:.86em;color:var(
 .branch{display:flex;justify-content:center;flex-wrap:wrap;gap:.65em;position:relative}
 .branch+.branch:before{content:'';position:absolute;bottom:100%;height:1em;border-left:2px solid var(--line)}
 .tree .job{border-style:dashed}
-.tree .chief{background:var(--hq-0a3d4a);color:white;border-color:var(--hq-c99212)}
-.tree a.chief[aria-current]{color:var(--brand)}
 .directory{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
 
 /* -- Grades and running rows -- */

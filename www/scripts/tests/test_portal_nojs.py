@@ -29,7 +29,6 @@ SITE = {
         {"id": "about", "href": "about/index.html", "label": "About & <more>"},
     ],
     "channels": {"youtube": "https://example.org/yt", "tiktok": ""},
-    "engDesk": "",
     "public": True,
 }
 

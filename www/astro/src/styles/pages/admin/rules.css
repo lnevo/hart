@@ -1028,7 +1028,6 @@ dialog.sheet-dlg::backdrop { background: var(--backdrop); }
 }
 
 @media (max-width: 760px) {
-  .hq-tools { width: 100%; margin-left: 0; justify-content: flex-end; }
   .book-shell { padding: 0.9rem 0.9rem 2.5rem; }
   .atlas-grid { grid-template-columns: 1fr; }
   .rule-row { padding: 0.95rem 1rem; }

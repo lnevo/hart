@@ -237,8 +237,6 @@ The island’s railroad goes back to American Steel & Wire’s **Pittsburgh & Oh
 
 HART operates in a freelanced December 2000–2016 setting. Freelanced means the railroad is invented. The Pittsburgh Industrial Railroad (PIR, 1996–2000) ran the short line before the layout’s opening period. The layout opens with Ohio Central, which bought PIR in December 2000. Ohio Central merged PIR into the Pittsburgh & Ohio Central (POHC) effective 9 February 2001. Within those years, Aristech can appear only until Sunoco bought it at the start of 2001. LTV Steel’s Cleveland Works can appear as a coke customer into 2001–02, and Shenango coke until January 2016. A dated sheet only has to fit its own date.
 
-Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley_Railroads.md) · [`POHC_Line_Industries_McKees_Rocks_to_Washington.md`](POHC_Line_Industries_McKees_Rocks_to_Washington.md)
-
 ---
 
 ## Sources

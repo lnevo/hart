@@ -100,12 +100,6 @@
         "title": "Layout Explorer",
         "detail": "Interactive map",
         "icon": "layout-explorer"
-      },
-      {
-        "href": "../tools/index.html",
-        "title": "Live tools",
-        "detail": "At the layout only",
-        "localOnly": true
       }
     ]
   },

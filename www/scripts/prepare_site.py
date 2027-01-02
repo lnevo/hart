@@ -134,10 +134,8 @@ from portal_search_index import (  # noqa: E402,F401
 # railroad data are built into the site package (jmri/build/site/site_package.py) and taken from it.
 BUILT_PAGES = site_views.VIEWS
 FILLED_PAGES = list(site_package.FILLED)
-# Build scripts, the owner's review desk, and pages that only work at the layout (localhost tools,
-# workspace pointers) stay off the public site.
 # astro/ holds page sources; their built pages are placed by astro_site.
-SKIP_DIRS = {Path("astro"), Path("scripts"), Path("review"), Path("review-data"), Path("tools"), Path("reference")}
+SKIP_DIRS = {Path("astro"), Path("scripts"), Path("review-data")}
 # Engineering-desk pages that name hosts, ports, or deploy steps stay off the public site,
 # as do author notes and files no page links to.
 SKIP_FILES = {
@@ -145,10 +143,8 @@ SKIP_FILES = {
     Path("AGENTS.md"),
     Path("data/invites.json"),  # invitation drafts; author reference only
     Path("assets/media/hart-logo.png"),  # favicon source; the built icons are in assets/icons/
-    Path("helix/build-status.html"),  # the helix build status is a working file, not published
-    Path("helix/files/HART_Neville_Helix_BUILD_STATUS.md"),
 }
-# Markdown sources for the library articles (the HTML pages are what's published) and invitation drafts.
+# Research notes and invitation drafts.
 SKIP_GLOBS = ("docs/*.md",)
 # Data must not point into the mirrors (MIRROR_PREFIXES) either; scripts (and inline page scripts) test for that
 # prefix when resolving logos and photos, so only data files are checked for it.
@@ -392,12 +388,10 @@ def _unsafe_dest(dest: Path) -> bool:
 
 
 def _scrub_site_json(dest: Path) -> None:
-    """Stage 3: mark data/site.json public, empty the engineering desk link and drop the localhost tool URLs."""
+    """Stage 3: mark data/site.json public."""
     site_path = dest / "data" / "site.json"
     site = json.loads(site_path.read_text(encoding="utf-8"))
-    site["engDesk"] = ""
     site["public"] = True
-    site.pop("tools", None)  # localhost service URLs
     site_path.write_text(json.dumps(site, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 

@@ -33,7 +33,6 @@ class CardsTest(unittest.TestCase):
             got["categories"][0]["current"],
             {"value": 9.645, "date": "2026-12-11", "measured": False, "line": "", "mark": "old"},
         )
-        self.assertIsNone(got["daily"])
 
 
 class GitAdapterTest(unittest.TestCase):

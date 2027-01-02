@@ -9,7 +9,7 @@ the same chrome and no second set of links. A page's <main> with no id gets id="
 Prototype, the LCOS differences page and the walkthrough carry what their own scripts write, run once under node
 (build_static.js).
 
-Reads the built tree only (data/site.json after the scrub stage, so engDesk and the localhost tools are gone).
+Reads the built tree only (data/site.json after the scrub stage).
 """
 
 from __future__ import annotations

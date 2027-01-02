@@ -1,11 +1,10 @@
 ---
-// "paired" is rows in two columns; "index" is rows that stay two across in an article's text; "photos" is tiles in three;
-// "boxes" is plain boxes, without pictures.
+// "paired" is rows in two columns; "index" is rows that stay two across in an article's text; "photos" is tiles in three.
 import Card from "./Card.astro";
 const { cards, layout = "paired", size, class: cls } = Astro.props;
 ---
 
-{layout === "boxes" ? <div class:list={["card-grid", cls]}>{cards.map((card) => <Card card={card} variant="box" />)}</div> : <div
+<div
   class:list={[
     layout === "index"
       ? "index grid grid-cols-2 gap-x-6 max-sm:grid-cols-1"
@@ -17,4 +16,4 @@ const { cards, layout = "paired", size, class: cls } = Astro.props;
   data-card-thumbs
 >
   {cards.map((card) => <Card card={card} size={size} variant={layout === "photos" ? "tile" : "entry"} list={layout === "index"} />)}
-</div>}
+</div>
