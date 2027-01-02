@@ -7,22 +7,23 @@ import { fontsHref } from "../../shared-css.mjs";
 interface Props {
   title: string;
   description?: string;
-  // from this page up to the site root: "" for the home page
+  // from this page up to the site root: "" for the home page, "/" for a page shown at any address
   root?: string;
   // the header's four section links, with this one marked; also the page id js/nav.js mounts
   section?: string;
   page?: string;
   verification?: string;
   bodyClass?: string;
-  // false: the page's own script calls HARTOps.mountChrome
-  mount?: boolean;
+  noindex?: boolean;
+  // the page's own script mounts the header, so the search index reads no page id for it
+  selfMounted?: boolean;
   // no header, footer or site scripts beside js/theme.js (the invite page)
   bare?: boolean;
 }
-const { title, description, root = "../", section, page, verification, bodyClass, mount: mounts = true, bare } = Astro.props;
+const { title, description, root = "../", section, page, verification, bodyClass, noindex, selfMounted, bare } = Astro.props;
 const id = page ?? section ?? "home";
 // Written out, not bundled: the search index and the share cards read the page id from this call.
-const mountCall = `document.addEventListener("DOMContentLoaded", function () {
+const mount = `document.addEventListener("DOMContentLoaded", function () {
   HARTOps.mountChrome(${JSON.stringify(id)}).catch(function (err) {
     console.error(err);
   });
@@ -34,6 +35,7 @@ const mountCall = `document.addEventListener("DOMContentLoaded", function () {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  {noindex && <meta name="robots" content="noindex" />}
   {verification && <meta name="google-site-verification" content={verification} />}
   <title>{title}</title>
   {description && <meta name="description" content={description} />}
@@ -41,8 +43,7 @@ const mountCall = `document.addEventListener("DOMContentLoaded", function () {
   <link rel="stylesheet" href={fontsHref()} />
   <script is:inline src={`${root}js/theme.js`}></script>
   {/* A control that does nothing without JavaScript carries data-needs-js and is hidden when there is none. */}
-  <noscript set:html={"<style>[data-needs-js]{display:none!important}</style>"} />
-  <slot name="head" />
+  <noscript set:html={"<style>[data-needs-js]{display:none!important}</style>"} /><slot name="head" />
 </head>
 <body data-page={page} class={bodyClass}>
   {!bare && <header class="site-header" data-ops-header data-section-nav={section}></header>}
@@ -50,7 +51,7 @@ const mountCall = `document.addEventListener("DOMContentLoaded", function () {
   {!bare && <footer class="site-footer" data-ops-footer></footer>}
   {!bare && <script is:inline src={`${root}js/a11y.js`}></script>}
   {!bare && <script is:inline src={`${root}js/nav.js`}></script>}
-  {!bare && mounts && <script is:inline set:html={mountCall} />}
+  {!bare && !selfMounted && <script is:inline set:html={mount} />}
   {/* a page's own scripts */}
   <slot name="scripts" />
 </body>

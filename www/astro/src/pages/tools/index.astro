@@ -3,7 +3,6 @@
 import Base from "../../layouts/Base.astro";
 import PageHead from "../../components/PageHead.astro";
 import CardGrid from "../../components/CardGrid.astro";
-import Heading from "../../components/Heading.astro";
 import "../../styles/gen/pages.css";
 
 const services = [
@@ -17,12 +16,12 @@ const services = [
   title="Live tools — HART"
   description="Links to the live tools: STS (the Shipper-driven Traffic Simulator) on the Pi, the MQTT mimic field QA board, JMRI web, and the repo package pages."
   page="tools"
-  mount={false}
+  selfMounted
 >
   <main>
     <PageHead root="../" title="Live tools" introId="tools-lede">STS runs on the Pi; the other links are local to the Mac for now. URLs live in <code>data/site.json</code>.</PageHead>
     <section class="hub-group" aria-labelledby="services-title">
-      <Heading id="services-title" size="group">Services</Heading>
+      <h2 id="services-title">Services</h2>
       <CardGrid cards={services} layout="boxes" />
     </section>
     <div class="panel" id="inside-consol" data-local-only>

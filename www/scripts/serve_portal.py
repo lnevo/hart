@@ -40,7 +40,6 @@ import site_sources  # noqa: E402
 import site_views  # noqa: E402
 import build_times_last  # noqa: E402
 import repo_guide_page  # noqa: E402
-import prototype_sources_page  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -433,12 +432,11 @@ def _update_gallery_item(body: dict) -> Reply:
 
 
 def _fill_guide() -> list[str]:
-    """Write the repository guide and the history sources page, filled, into the package folder, which is served
+    """Write the repository guide, filled, into the package folder, which is served
     ahead of the committed pages; the reasons when one cannot be filled."""
     failed = []
     for rel, write in (
         (repo_guide_page.PAGE_REL, lambda: repo_guide_page.write(site_package.FOLDER, site_package.FOLDER)),
-        (prototype_sources_page.PAGE_REL, lambda: prototype_sources_page.write(site_package.FOLDER)),
     ):
         out = site_package.FOLDER / rel
         try:
@@ -447,7 +445,6 @@ def _fill_guide() -> list[str]:
             write()
         except (
             repo_guide_page.PageError,
-            prototype_sources_page.PageError,
             subprocess.CalledProcessError,
             OSError,
             ValueError,

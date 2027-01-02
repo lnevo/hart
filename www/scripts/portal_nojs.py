@@ -21,7 +21,6 @@ from pathlib import Path
 
 import portal_nojs_library
 import portal_nojs_pages
-import portal_nojs_photos
 import portal_nojs_wiring
 from portal_nojs_shared import NAV_SRC, draw, esc
 
@@ -318,7 +317,6 @@ def nojs_stage(dest: Path) -> None:
     )
     pages = (
         portal_nojs_pages.add_pages(dest, drawn)
-        + portal_nojs_photos.add_pages(dest)
         + portal_nojs_library.add_pages(dest, drawn)
         + portal_nojs_wiring.add_pages(dest)
     )

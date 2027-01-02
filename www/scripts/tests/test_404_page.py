@@ -10,7 +10,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-PAGE = hartlib.root.REPO_ROOT / "www" / "404.html"
+PAGE = hartlib.root.REPO_ROOT / "www" / "astro" / "src" / "pages" / "404.astro"
 
 
 class NotFoundPage(unittest.TestCase):
@@ -18,7 +18,8 @@ class NotFoundPage(unittest.TestCase):
         self.html = PAGE.read_text(encoding="utf-8")
 
     def test_every_link_starts_at_the_site_root(self):
-        refs = re.findall(r'\b(?:href|src)="([^"]*)"', self.html)
+        refs = re.findall(r'\b(?:href=|src[=:] ?)"([^"]*)"', self.html)
+        self.assertIn('root="/"', self.html)
         self.assertTrue(refs)
         for ref in refs:
             self.assertTrue(ref.startswith("/") and not ref.startswith("//"), ref)

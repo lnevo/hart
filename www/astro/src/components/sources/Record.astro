@@ -1,0 +1,35 @@
+---
+// One source on History sources: its address or citation, then where the site uses it. A source that is only
+// pictures shows them in place of both.
+import Pictures from "./Pictures.astro";
+
+const { record } = Astro.props;
+const { heading, link, citation, uses, pictures, folded } = record;
+const bare = !heading && !link && !citation;
+---
+
+<div class="record" data-subject={record.subject} data-index={record.index}>
+  <div class="item">
+    {heading && <h3>{heading}</h3>}
+    {link && (
+      <Fragment>
+        <a class="original" href={link.href}>{link.title}<span aria-hidden="true">&nbsp;↗</span><span class="sr-only"> (Other site)</span></a>
+        {link.note && <p class="lookup">{link.note}</p>}
+        {link.owners && <p class="owners">{link.owners}</p>}
+      </Fragment>
+    )}
+    {citation && (
+      <Fragment>
+        {citation.href ? <a href={citation.href}>{citation.name}</a> : <span class="print-title">{citation.name}</span>}
+        {citation.note && <p class="lookup">{citation.note}</p>}
+      </Fragment>
+    )}
+    {bare && <Pictures pictures={pictures} folded={folded} />}
+  </div>
+  {(uses.length > 0 || (!bare && pictures.length > 0)) && (
+    <div class="connections">
+      {uses.map((links: any[]) => <div class="uses">{links.map((l) => <a href={l.href} title={l.title}>{l.name}</a>)}</div>)}
+      {!bare && <Pictures pictures={pictures} folded={folded} />}
+    </div>
+  )}
+</div>
