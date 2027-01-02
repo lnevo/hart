@@ -141,7 +141,7 @@ function copyScene(game,w,opt){
 function copiedWrong(game,w,bad,tries,result){
   game.addTime(WRONG_COPY_MIN);
   game.renderStatus();
-  result.innerHTML=`<div class="verdict no">“That's not what I gave you.” <small style="font-size:14px;font-family:var(--mono)">+${WRONG_COPY_MIN} min</small></div>`+
+  result.innerHTML=`<div class="verdict no">“That's not what I gave you.” <small style="font-size:14px;font-family:var(--font-mono)">+${WRONG_COPY_MIN} min</small></div>`+
     `<p>The dispatcher corrects box${bad.length>1?"es":""} ${bad.join(", ")}. Fix the shaded rows and repeat it again.</p>`+
     (tries>=2?`<p class="src">The dispatcher's words are in the blue panel above. Each box he names is checked, with its blanks in the order he reads them.</p>`:"");
   game.log("Warrant "+w.no+" read back with errors in "+bad.join(", "));

@@ -236,8 +236,8 @@ window.HARTHqFrame.clockFace=function(){
   <circle r="49" fill="url(#clock-brass)" stroke="#51341b"/>
   <circle r="44" fill="#fff4d8" stroke="#142d29" stroke-width="4"/>
   <circle r="40" fill="none" stroke="#28241e" stroke-width="2" pathLength="60" stroke-dasharray=".2 .8" transform="rotate(-.6)"/>
-  <g id="clock-dial" fill="#172722" font-family="Georgia,serif" font-weight="bold" font-size="12" text-anchor="middle"></g>
-  <text y="17" text-anchor="middle" font-family="Georgia,serif" font-size="5" letter-spacing="1" fill="#70441e">HART</text>
+  <g id="clock-dial" fill="#172722" style="font-family:var(--font-title)" font-weight="bold" font-size="12" text-anchor="middle"></g>
+  <text y="17" text-anchor="middle" style="font-family:var(--font-title)" font-size="5" letter-spacing="1" fill="#70441e">HART</text>
   <g fill="#142722">
     <path id="clock-hour" d="M-2 5L-1.5-13 -3-17 0-24 3-17 1.5-13 2 5Z"/>
     <path id="clock-minute" d="M-1.4 6L-1-25 -2-29 0-37 2-29 1-25 1.4 6Z"/>

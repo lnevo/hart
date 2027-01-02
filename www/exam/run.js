@@ -66,7 +66,7 @@ const ENGINE=window.GameEngine.createEngine({
   lockGo:true,
   words:{endVerdict:"Run over.",endText:"The run ended here.",
     marksText:"Five marks on the record. You are pulled from service.",
-    smallTag:"<small style='font-size:14px;font-family:var(--mono)'>"}});
+    smallTag:"<small style='font-size:14px;font-family:var(--font-mono)'>"}});
 const {push,front,next,log,scene,ask,info}=ENGINE;
 function addTime(m){
   state.clock+=m;

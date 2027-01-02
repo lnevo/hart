@@ -304,7 +304,7 @@ div:is(#sections, #guide-links) a[aria-current] {
   scroll-padding-top: 3.25rem;
 }
 .tree {
-  font: .86rem/1.52 ui-monospace, monospace;
+  font: .86rem/1.52 var(--font-mono);
   background: var(--paper);
   padding: 1rem;
   color: var(--text);

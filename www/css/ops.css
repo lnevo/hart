@@ -112,6 +112,7 @@
   --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
   --font-body: "Source Sans 3", "Segoe UI", sans-serif;
   --font-story: "Source Serif 4", Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --max: 1120px;
   --header-h: 4.1rem;
 }
@@ -324,6 +325,15 @@ body {
     radial-gradient(1200px 500px at 10% -10%, var(--glow-brand), transparent 60%),
     radial-gradient(900px 400px at 100% 0%, var(--glow-accent), transparent 55%),
     linear-gradient(180deg, var(--page-top) 0%, var(--paper) 35%, var(--paper-2) 100%);
+}
+
+/* Code takes the one monospace face, and controls take the page's face; any rule with a class or element of its own wins. */
+:where(code, kbd, samp, pre) {
+  font-family: var(--font-mono);
+}
+
+:where(button, input, select, textarea) {
+  font-family: inherit;
 }
 
 img {
@@ -4475,7 +4485,7 @@ html.zoomer-open body {
   border-radius: 1.3rem;
   background: #fff;
   color: #444;
-  font: 0.8rem/1.3 Arial, Helvetica, sans-serif;
+  font: 0.8rem/1.3 var(--font-body);
 }
 
 .wb p {

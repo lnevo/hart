@@ -1,6 +1,16 @@
 /* Headquarters (www/admin/) colour tokens. The one place the seven admin pages hold colour values.
    Each token is named for its value (--hq-<hex>, or --hq-rgba-<r>-<g>-<b>-<alpha>), so the pages look as they did;
    merge near-equal values by role later. "Dark only" tokens are used only under html.night / data-theme=dark. */
+/* Fonts by role. The admin pages keep their own look: softer titles, system menus. */
+:root{
+  --font-title: Georgia, "Times New Roman", serif; /* office titles and big numbers; admin only */
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif; /* labels and condensed headings, as css/ops.css */
+  --font-body: "Source Sans 3", "Avenir Next", system-ui, sans-serif; /* not the css/ops.css list: arrows Source Sans 3 lacks come from the system face here */
+  --font-ui: system-ui, sans-serif; /* menus and buttons; admin only */
+  --font-serif: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Georgia, Cambria, serif; /* Rules and Engineering; longer than the public --font-story because no page loads the web face, so Iowan shows */
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* as css/ops.css */
+  --font-scale: monospace; /* the scale under a tile chart, drawn in the browser's own monospace; admin only */
+}
 :root{
 /* Light and shared */
 --hq-061b21a8:#061b21a8;
