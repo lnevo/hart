@@ -90,7 +90,7 @@ class RoundTripTest(unittest.TestCase):
 
     def test_edit_is_written_and_only_the_edit_changes(self):
         doc = tables.loads(STORE)
-        tables.by_user_name(tables.turnouts(doc.root))["Switch 1"].find("userName").text = "Switch 99"
+        tables.by_any_name(tables.turnouts(doc.root))["Switch 1"].find("userName").text = "Switch 99"
         self.assertTrue(doc.changed())
         self.assertEqual(doc.tobytes(), STORE.replace(b">Switch 1<", b">Switch 99<"))
         with tempfile.TemporaryDirectory() as d:
@@ -154,7 +154,7 @@ class EscapeTest(unittest.TestCase):
 
     def test_new_values_get_jdom_escapes(self):
         doc = tables.loads(STORE)
-        sw = tables.by_user_name(tables.turnouts(doc.root))["Switch 1"]
+        sw = tables.by_any_name(tables.turnouts(doc.root))["Switch 1"]
         sw.set("note", 'x\ny\tz\r"')
         sw.find("comment").text = "a\rb"
         out = doc.tobytes()
@@ -204,8 +204,7 @@ class LookupTest(unittest.TestCase):
     def test_names(self):
         sensors = tables.sensors(self.root)
         self.assertEqual(tables.user_name(sensors[1]), "")
-        self.assertEqual(set(tables.by_user_name(sensors)), {"BS K-1"})
-        self.assertEqual(set(tables.by_system_name(sensors)), {"M2S1", "ISNX:1"})
+        self.assertEqual(set(tables.by_any_name(sensors)), {"M2S1", "BS K-1", "ISNX:1"})
         self.assertEqual(
             set(tables.by_any_name(tables.turnouts(self.root))), {"MTT1", "DCC Switch 1", "M2T1", "Switch 1"}
         )
@@ -221,16 +220,14 @@ class LookupTest(unittest.TestCase):
         self.assertEqual(full[0].get("length"), "254.0")
         self.assertEqual(len(tables.blocks(self.root, full=False)), 1)
 
-    def test_layout_editor_and_continuing(self):
+    def test_layout_editor_and_its_turnouts(self):
         le = tables.layout_editor(self.root)
         self.assertEqual(le.get("name"), "HART Railroad")
         self.assertEqual(tables.layout_editor(self.root, "Dispatcher System").get("name"), "Dispatcher System")
         self.assertIsNone(tables.layout_editor(self.root, "Nope"))
-        senses = [tables.continuing_sense(lt) for lt in tables.layout_turnouts(le)]
-        self.assertEqual(senses, [tables.THROWN, tables.CLOSED])
+        self.assertEqual([lt.get("ident") for lt in tables.layout_turnouts(le)], ["TO1", "TO2"])
 
     def test_mast_logic(self):
-        self.assertEqual(list(tables.mast_logic_sources(self.root)), ["Mast 2R"])
         self.assertEqual([(s, d) for s, d, _ in tables.mast_logic_pairs(self.root)], [("Mast 2R", "Mast 4LA")])
 
     def test_elements_skips_comments(self):
@@ -258,7 +255,7 @@ class RepoTablesTest(unittest.TestCase):
         self.assertEqual(tables.layout_editor(r).get("name"), "HART Railroad")
         self.assertEqual(len(tables.mast_logic_pairs(r)), sum(1 for _ in r.iter("destinationMast")))
         for lt in tables.layout_turnouts(tables.layout_editor(r)):
-            self.assertIn(tables.continuing_sense(lt), (tables.CLOSED, tables.THROWN), lt.get("ident"))
+            self.assertIn(lt.get("continuing", "2"), ("2", "4"), lt.get("ident"))
 
 
 class MastIconTest(unittest.TestCase):

@@ -84,11 +84,6 @@ def sibling_modules(script: Path = SCRIPT) -> tuple[str, ...]:
     return names
 
 
-def panel_status_parts() -> tuple[str, ...]:
-    """panel_status.py's PARTS, in the order they run."""
-    return sibling_modules(PANEL_STATUS)
-
-
 def files(script: Path = SCRIPT) -> list[Path]:
     """The script, then each part's file in load order."""
     return [script] + [script.parent / f"{n}.py" for n in sibling_modules(script)]

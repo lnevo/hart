@@ -7,16 +7,6 @@ import subprocess
 from pathlib import Path
 
 from ..core import paths as core_paths
-from ..root import REPO_ROOT
-
-
-def lcos_bridge() -> Path:
-    """The LCOS bridge source: the external/lcos-bridge submodule, else a sibling clone."""
-    sub = REPO_ROOT / "external" / "lcos-bridge"
-    if (sub / "serial_to_mqtt.py").is_file():
-        return sub
-    sibling = REPO_ROOT.parent / "LCOS_ESP32_MQTT_Client"
-    return sibling if sibling.is_dir() else sub
 
 
 def pulled_stores_dir(root: Path | None = None) -> Path:
