@@ -271,7 +271,8 @@
     },
     "files.dep.state.pa.us": {
       "name": "Pennsylvania Department of Environmental Protection",
-      "group": "government-courts"
+      "group": "government-courts",
+      "description": "State wastewater permits for the carbon and chemical plants on Neville Island."
     },
     "webarchive.library.unt.edu": {
       "name": "Railroad Retirement Board decisions",

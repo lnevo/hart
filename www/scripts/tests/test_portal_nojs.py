@@ -1,4 +1,4 @@
-"""portal_nojs.py (stage 7b of prepare_site.py): the static header, footer and primer text a visitor without
+"""portal_nojs.py (stage 7b of prepare_site.py): the static header and footer a visitor without
 JavaScript sees, on a fixture tree, plus checks that the real pages and nav.js still match what the stage expects."""
 
 import json
@@ -141,72 +141,6 @@ class Chrome(unittest.TestCase):
         self.assertEqual(self.read("index.html"), before)
 
 
-class Primer(unittest.TestCase):
-    def test_primer_text_in_a_noscript(self) -> None:
-        data = {
-            "lede": "Welcome & hello.",
-            "firstNight": {
-                "heading": "Your first night",
-                "bullets": [{"label": "When", "text": "7 p.m."}],
-                "links": [{"label": "Glossary", "href": "operators/glossary/index.html"}],
-            },
-            "sections": [
-                {"id": "industries", "heading": "Who We Switch", "placards": True, "exclude": ["b"]},
-                {
-                    "id": "jobs",
-                    "heading": "Jobs",
-                    "jobs": [
-                        {"code": "D749", "name": "Switcher", "blurb": "<x>", "href": "crew/d749/index.html"},
-                        {"code": "YM", "name": "Yard", "blurb": "y"},
-                    ],
-                },
-                {"id": "map", "heading": "Map", "figure": {"caption": "Schematic.", "pdf": "crew/s.pdf"}},
-            ],
-            "deeper": {"heading": "Deeper", "refs": [{"label": "TT-23", "href": "crew/tt23/index.html"}]},
-            "links": [{"label": "History", "href": "../library/h.html"}],
-        }
-        industries = {
-            "industries": [
-                {"name": "Acme", "spot": "a"},
-                {"name": "Skip", "spot": "b"},
-                {"name": "Interchange", "spot": "c", "category": "interchange"},
-            ]
-        }
-        with tempfile.TemporaryDirectory() as tmp:
-            dest = Path(tmp)
-            (dest / "data").mkdir()
-            (dest / "data" / "briefing.json").write_text(json.dumps(data), encoding="utf-8")
-            (dest / "data" / "industries.json").write_text(json.dumps(industries), encoding="utf-8")
-            (dest / "briefing").mkdir()
-            (dest / "briefing" / "index.html").write_text(
-                page("../js/nav.js", '<div id="briefing-body"><p class="muted">Loading…</p></div>'), encoding="utf-8"
-            )
-            self.assertTrue(portal_nojs.add_primer_text(dest))
-            text = (dest / "briefing" / "index.html").read_text(encoding="utf-8")
-        body = re.search(r'<div id="briefing-body"><p class="muted">Loading…</p><noscript>(.*)</noscript></div>', text)
-        assert body is not None, text
-        ns = body.group(1)
-        self.assertIn("Welcome &amp; hello.", ns)
-        self.assertIn('<li><a href="../crew/industries/index.html#a">Acme</a></li>', ns)
-        self.assertNotIn("Skip", ns)
-        self.assertNotIn("Interchange", ns)
-        self.assertIn("&lt;x&gt;", ns)
-        # A job with a sheet links its code; one without stays plain.
-        self.assertIn('<strong><a href="../crew/d749/index.html">D749</a></strong>', ns)
-        self.assertIn("<strong>YM</strong>", ns)
-        for href in (
-            "../operators/glossary/index.html",
-            "../crew/s.pdf",
-            "../crew/tt23/index.html",
-            "../library/h.html",
-        ):
-            self.assertIn(f'href="{href}"', ns)
-
-    def test_no_primer_page_writes_nothing(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            self.assertFalse(portal_nojs.add_primer_text(Path(tmp)))
-
-
 class Pages(unittest.TestCase):
     """portal_nojs_pages.py: the sitemap."""
 
@@ -262,9 +196,6 @@ class RealTree(unittest.TestCase):
                 self.assertRegex(text, portal_nojs._EMPTY_HEADER, p)
                 self.assertRegex(text, portal_nojs._EMPTY_FOOTER, p)
                 self.assertRegex(text, portal_nojs_shared.NAV_SRC, p)
-
-    def test_primer_page_has_its_loading_line(self) -> None:
-        self.assertRegex((WWW / portal_nojs.PRIMER_REL).read_text(encoding="utf-8"), portal_nojs._PRIMER_BODY)
 
     def test_brand_and_footer_match_nav_js(self) -> None:
         nav = (WWW / "js" / "nav.js").read_text(encoding="utf-8")

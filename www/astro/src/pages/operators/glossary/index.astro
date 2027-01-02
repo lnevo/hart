@@ -1,53 +1,33 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Glossary — HART</title>
-  <meta name="description" content="Plain-language meanings of the railroad words, job codes and paperwork numbers you will hear at a HART session on Neville Island.">
-  <link rel="stylesheet" href="../../css/ops.css">
-  <script src="../../js/theme.js"></script>
-  <link rel="stylesheet" href="../../css/theme.css">
-  <link rel="stylesheet" href="../../css/article-history.css">
-  <link rel="stylesheet" href="../../css/operations-pages.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="operators"></header>
-  <main id="main" class="full-bleed terms" tabindex="-1">
-    <header class="article-head">
-      <div class="headline feature-head">
-        <nav class="crumb" aria-label="Breadcrumb"><ol><li><a href="../../operators/index.html">Operations</a></li></ol></nav>
-        <h1 id="page-title">Glossary</h1>
-        <p class="section-note">
-          The words, job codes and paperwork numbers you will hear at a session, in plain language. You
-          don't need to learn them first; come back here when one turns up.
-        </p>
+---
+// The words, job codes and publication numbers of a session. js/glossary-jump.js searches the <dt>s; the site search
+// indexes each one by its id.
+import "../../../styles/pages/glossary.css";
+import "../../../styles/pages/phone-links.css";
+import Base from "../../../layouts/Base.astro";
+import ArticlePage from "../../../components/ArticlePage.astro";
+
+const trail = [{ href: "operators/index.html", label: "Operations" }];
+const contents = [
+  ["railroad", "The railroad"],
+  ["people", "People and jobs"],
+  ["words", "Railroad words"],
+  ["paperwork", "Paperwork codes"],
+  ["behind", "Behind the scenes"],
+];
+---
+
+<Base section="operators" page="glossary" root="../../" title="Glossary — HART" description="Plain-language meanings of the railroad words, job codes and paperwork numbers you will hear at a HART session on Neville Island.">
+  <ArticlePage root="../../" class="terms" title="Glossary" trail={trail} contents={contents} contentsLabel="Subjects"
+    note="The words, job codes and paperwork numbers you will hear at a session, in plain language. You don't need to learn them first; come back here when one turns up.">
+    <figure class="cover tinted" slot="cover"><div class="still"><img width="1800" height="800" src="../../assets/banners/glossary.jpg" alt="A ladder of turnouts feeding the yard tracks." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>
+    <div class="finder" role="search" aria-label="Glossary" hidden slot="lookup">
+      <input type="search" aria-label="Find a term or code" placeholder="Find a term or code" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-controls="matches">
+      <div class="directory" hidden>
+        <div role="status"></div>
+        <div class="results" id="matches"></div>
       </div>
-      <figure class="cover tinted"><div class="still"><img width="1800" height="800" src="../../assets/banners/glossary.jpg" alt="A ladder of turnouts feeding the yard tracks." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>
-    </header>
-    <div class="reader">
-      <nav class="guide" id="page-jump" aria-label="On this page">
-        <div class="guide-title">On this page</div>
-        <button hidden class="contents" type="button" aria-expanded="false" aria-controls="sections">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg>Subjects
-        </button>
-        <div class="finder" role="search" aria-label="Glossary" hidden>
-          <input type="search" aria-label="Find a term or code" placeholder="Find a term or code" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-controls="matches">
-          <div class="directory" hidden>
-            <div role="status"></div>
-            <div class="results" id="matches"></div>
-          </div>
-        </div>
-        <div id="sections">
-          <a href="#railroad">The railroad</a>
-          <a href="#people">People and jobs</a>
-          <a href="#words">Railroad words</a>
-          <a href="#paperwork">Paperwork codes</a>
-          <a href="#behind">Behind the scenes</a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story" aria-labelledby="page-title">
+    </div>
+
         <section class="glossary-group" id="railroad" tabindex="-1" aria-labelledby="railroad-title">
           <h2 id="railroad-title" tabindex="-1">The railroad and its story</h2>
           <dl class="glossary">
@@ -192,19 +172,9 @@
               switches, read the detectors and light the signals. <a href="../../behind/bridge.html">LCOS and the bridge</a></dd></div>
           </dl>
         </section>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../../js/nav.js"></script>
-  <script src="../../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("glossary").catch(function (err) {
-        console.error(err);
-      });
-    });
-  </script>
-  <script src="../../js/glossary-jump.js"></script>
-</body>
-</html>
+  </ArticlePage>
+  <Fragment slot="scripts">
+    <script is:inline src="../../js/article-history.js"></script>
+    <script is:inline src="../../js/glossary-jump.js"></script>
+  </Fragment>
+</Base>

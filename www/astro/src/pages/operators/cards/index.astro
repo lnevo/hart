@@ -1,49 +1,44 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Car cards and waybills — HART</title>
-  <meta name="description" content="What a HART car card and waybill look like, and how a first-time operator reads them on Neville Island.">
-  <link rel="stylesheet" href="../../css/ops.css">
-  <script src="../../js/theme.js"></script>
-  <link rel="stylesheet" href="../../css/theme.css">
-  <link rel="stylesheet" href="../../css/article-history.css">
-  <link rel="stylesheet" href="../../css/operations-pages.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="operators"></header>
-  <main id="main" class="full-bleed cards-page" tabindex="-1">
-    <header class="article-head">
-      <div class="headline feature-head">
-        <nav class="crumb" aria-label="Breadcrumb"><ol><li><a href="../../operators/index.html">Operations</a></li></ol></nav>
-        <h1 id="page-title">Car cards &amp; waybills</h1>
-        <p class="muted">
-          Every car on the layout has a car card that says what it is, and a waybill that says where it
-          goes next. Here is what they look like on Neville Island and how to read them on your first night.
-        </p>
-      </div>
-      <figure class="cover"><div class="still"><img fetchpriority="high" src="../../assets/cards/car-card-boxes.jpg" width="1400" height="1050" data-webp-widths="320,480,640,800,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw" decoding="async"
-             alt="Five car card boxes on the layout edge, colored purple, pink, red, green and yellow, labeled Calgon Carbon, Kosmos, Ferrellgas, A. Stucki and Aristech, each holding a car card."></div><figcaption>Car card boxes for the island industries, in each customer's color.</figcaption></figure>
-    </header>
-    <div class="reader">
-      <nav class="guide" id="page-jump" aria-label="On this page">
-        <p class="guide-title">On this page</p>
-        <button hidden class="contents" type="button" aria-expanded="false" aria-controls="sections">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg>Contents
-        </button>
-        <div id="sections">
-          <a href="#card-h">The car card</a>
-          <a href="#the-waybill-where-it-goes">The waybill</a>
-          <a href="#pair-h">One shipment, two waybills</a>
-          <a href="#read-h">Reading a waybill</a>
-          <a href="#more-h">Two more you will see</a>
-          <a href="#steps-h">Your first session</a>
-          <a href="#boxes-h">At the layout</a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story" aria-labelledby="page-title">
+---
+// How a HART car card and its waybills read, with pictures of real ones.
+import "../../../styles/pages/cards.css";
+import "../../../styles/pages/phone-links.css";
+import Base from "../../../layouts/Base.astro";
+import ArticlePage from "../../../components/ArticlePage.astro";
+import Chip from "../../../components/Chip.astro";
+import { colorById } from "../../../lib/crew";
+
+const trail = [{ href: "operators/index.html", label: "Operations" }];
+const contents = [
+  ["card-h", "The car card"],
+  ["the-waybill-where-it-goes", "The waybill"],
+  ["pair-h", "One shipment, two waybills"],
+  ["read-h", "Reading a waybill"],
+  ["more-h", "Two more you will see"],
+  ["steps-h", "Your first session"],
+  ["boxes-h", "At the layout"],
+];
+// each destination color, and where its cars go
+const colors = [
+  ["blue", "Demmler / McKeesport · D749"],
+  ["yellow", "Aristech Chemical · NVL"],
+  ["green", "A. Stucki Co. · NVL"],
+  ["purple", "Calgon Carbon · NVL"],
+  ["red", "Ferrellgas · NVL"],
+  ["pink", "Kosmos Cement · NVL"],
+  ["black", "Shenango Coke Works · CK1"],
+  ["orange", "Scully / McKees Rocks · NVL return"],
+];
+---
+
+<Base section="operators" page="cards" root="../../" title="Car cards and waybills — HART" description="What a HART car card and waybill look like, and how a first-time operator reads them on Neville Island.">
+  <ArticlePage feature root="../../" class="cards-page" title="Car cards & waybills" trail={trail} contents={contents}>
+    <p class="muted" slot="head">
+      Every car on the layout has a car card that says what it is, and a waybill that says where it
+      goes next. Here is what they look like on Neville Island and how to read them on your first night.
+    </p>
+    <figure class="cover" slot="cover"><div class="still"><img fetchpriority="high" src="../../assets/cards/car-card-boxes.jpg" width="1400" height="1050" data-webp-widths="320,480,640,800,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw" decoding="async"
+           alt="Five car card boxes on the layout edge, colored purple, pink, red, green and yellow, labeled Calgon Carbon, Kosmos, Ferrellgas, A. Stucki and Aristech, each holding a car card."></div><figcaption>Car card boxes for the island industries, in each customer's color.</figcaption></figure>
+
         <section aria-labelledby="card-h">
           <h2 id="card-h" tabindex="-1">The car card: what the car is</h2>
           <p>There is one card for each car on the roster.</p>
@@ -86,7 +81,7 @@
               <img src="../../assets/cards/waybill-empty-ferrellgas.png" width="700" height="992" data-webp-widths="600" data-sizes="300px" loading="lazy" decoding="async"
                alt="EMPTY waybill with an orange bar: to FERRELLGA-LPG, Ferrellgas Co (Taneytown, MD), track staging in. Assignment empty car to load, car type TA, loads LPG.">
               <figcaption>
-                <span class="cchip is-small" style="--chip:#FFA500;--chip-ink:#000">ORANGE</span>
+                <Chip color={colorById("orange")} small />
                 <strong>Empty.</strong> Off the layout, so the car leaves through the Scully interchange.
               </figcaption>
             </figure>
@@ -94,7 +89,7 @@
               <img src="../../assets/cards/waybill-freight-ferrellgas.png" width="700" height="992" data-webp-widths="600" data-sizes="300px" loading="lazy" decoding="async"
                alt="FREIGHT waybill with a red bar: to FERR-LPG, Ferrel Gas LPG Unload, track inbound spots 1 to 2. Contents LPG, car type TA, from Ferrellgas Co (Taneytown, MD).">
               <figcaption>
-                <span class="cchip is-small" style="--chip:#FF0000;--chip-ink:#000">RED</span>
+                <Chip color={colorById("red")} small />
                 <strong>Freight.</strong> Loaded LPG to Ferrellgas, inbound spots 1–2.
               </figcaption>
             </figure>
@@ -115,14 +110,7 @@
             <li><strong>The shipment code</strong> at the bottom ties the EMPTY and FREIGHT bills of one shipment together.</li>
           </ol>
           <div class="cw-colors" aria-label="Destination colors">
-            <span class="cchip is-small" style="--chip:#0000CD;--chip-ink:#fff">BLUE</span><span>Demmler / McKeesport · D749</span>
-            <span class="cchip is-small" style="--chip:#FFFF00;--chip-ink:#000">YELLOW</span><span>Aristech Chemical · NVL</span>
-            <span class="cchip is-small" style="--chip:#008000;--chip-ink:#fff">GREEN</span><span>A. Stucki Co. · NVL</span>
-            <span class="cchip is-small" style="--chip:#800080;--chip-ink:#fff">PURPLE</span><span>Calgon Carbon · NVL</span>
-            <span class="cchip is-small" style="--chip:#FF0000;--chip-ink:#000">RED</span><span>Ferrellgas · NVL</span>
-            <span class="cchip is-small" style="--chip:#FFC0CB;--chip-ink:#000">PINK</span><span>Kosmos Cement · NVL</span>
-            <span class="cchip is-small" style="--chip:#000000;--chip-ink:#fff">BLACK</span><span>Shenango Coke Works · CK1</span>
-            <span class="cchip is-small" style="--chip:#FFA500;--chip-ink:#000">ORANGE</span><span>Scully / McKees Rocks · NVL return</span>
+            {colors.map(([id, goes]) => <><Chip color={colorById(id)} small /><span>{goes}</span></>)}
           </div>
         </section>
 
@@ -133,7 +121,7 @@
               <img src="../../assets/cards/waybill-empty-simplot.png" width="700" height="992" data-webp-widths="600" data-sizes="300px" loading="lazy" decoding="async"
                alt="EMPTY waybill with a blue bar: to SIMPLOT-FRZN, J.R. Simplot (Caldwell, ID), staging in. Empty car to load, car type RM, loads frozen foods.">
               <figcaption>
-                <span class="cchip is-small" style="--chip:#0000CD;--chip-ink:#fff">BLUE</span>
+                <Chip color={colorById("blue")} small />
                 <strong>Through traffic.</strong> An empty refrigerator car headed off the layout to J.R. Simplot, by way of
                 Demmler and the CSX. Its FREIGHT bill takes the load on to Monteverde's.
               </figcaption>
@@ -142,7 +130,7 @@
               <img src="../../assets/cards/waybill-freight-coke-reload.png" width="700" height="992" data-webp-widths="600" data-sizes="300px" loading="lazy" decoding="async"
                alt="FREIGHT waybill with a black bar: to SHEN-COKE-SHIPPING, Neville Island, outbound. Contents coke, car type HM, from SOUTH-SCALE, South Yard.">
               <figcaption>
-                <span class="cchip is-small" style="--chip:#000000;--chip-ink:#fff">BLACK</span>
+                <Chip color={colorById("black")} small />
                 <strong>Coke reload.</strong> A hopper that came off the South Yard scale too heavy or out of balance
                 goes back to Shenango to be reloaded. See the <a href="../../crew/scale/index.html">scale instructions</a>.
               </figcaption>
@@ -191,18 +179,8 @@
             <a href="../../briefing/index.html#industries">Industries</a> ·
             <a href="../../photos/index.html#rolling-stock">Rolling stock</a></p>
         </section>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../../js/nav.js"></script>
-  <script src="../../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("cards").catch(function (err) {
-        console.error(err);
-      });
-    });
-  </script>
-</body>
-</html>
+  </ArticlePage>
+  <Fragment slot="scripts">
+    <script is:inline src="../../js/article-history.js"></script>
+  </Fragment>
+</Base>

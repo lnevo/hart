@@ -20,6 +20,8 @@ _IMG_SKIP = re.compile(r"""(?<![\w-])(?:srcset|sizes|data-src)=""", re.I)
 _IMG_WIDTHS = re.compile(r'\sdata-webp-widths="([\d, ]+)"')
 _IMG_DATA_SIZES = re.compile(r'\sdata-sizes="([^"]*)"')
 _WEBP_VARIANT_QUALITY = 72
+# a picture whose WebP an earlier stage wrote (a logo, a grid thumbnail): take it as it stands, whatever the sizes
+_IMG_BESIDE = re.compile(r"\sdata-webp-beside\b")
 
 
 def webp_bytes(im, **params) -> bytes:
@@ -229,6 +231,11 @@ def _webp_companions(dest_root: Path) -> int:
                 return tag
             base = dest_root if ref.startswith("/") else page.parent
             jpg = (base / ref.lstrip("/")).resolve()
+            webp = html.escape(Path(ref).with_suffix(".webp").as_posix())
+            picture = f'<picture><source srcset="{webp}" type="image/webp">'
+            if _IMG_BESIDE.search(tag):
+                tag = _IMG_BESIDE.sub("", tag)
+                return picture + tag + "</picture>" if jpg.with_suffix(".webp").is_file() else tag
             if dest_root.resolve() not in jpg.parents or not jpg.is_file() or jpg.stat().st_size < _WEBP_MIN_BYTES:
                 return tag
             widths = _IMG_WIDTHS.search(tag)
@@ -240,7 +247,7 @@ def _webp_companions(dest_root: Path) -> int:
             _plain_webp(jpg, made)
             if not made[jpg]:
                 return tag
-            return f'<picture><source srcset="{html.escape(Path(ref).with_suffix(".webp").as_posix())}" type="image/webp">{tag}</picture>'
+            return picture + tag + "</picture>"
 
         new = _IMG_TAG.sub(wrap, text)
 

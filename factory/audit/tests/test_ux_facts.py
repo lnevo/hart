@@ -139,14 +139,6 @@ class Judge(unittest.TestCase):
         self.assertEqual(ux_facts.norm('It\'s 1996-2000 "here"'), ux_facts.norm("It’s 1996&mdash;2000  “here”"))
 
 
-class Register(unittest.TestCase):
-    def test_a_fact_pinned_to_the_primer_is_on_its_page_outside_the_noscript_copy(self) -> None:
-        # why: the build adds the primer's text only in a <noscript> block (portal_nojs.add_primer_text)
-        seen = ux_facts.read_page((ROOT / "www/briefing/index.html").read_text(encoding="utf-8"), "/briefing/").text
-        pinned = [f for f in ux_facts.load().facts if "/briefing/" in f.pages]
-        self.assertEqual([], [f.id for f in pinned if f.text not in seen])
-
-
 class Fetch(unittest.TestCase):
     def test_a_page_that_does_not_answer_200_is_an_error_after_a_retry(self) -> None:
         with mock.patch.object(ux_facts, "served", side_effect=[None, (404, b""), (200, PAGE_A.encode())]) as got:
