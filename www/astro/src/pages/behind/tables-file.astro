@@ -7,7 +7,7 @@ import "../../styles/page-parts.css";
 <Base section="behind" page="behind-tables" title={"The JMRI tables file — HART"} description={"Every switch, sensor, block, signal and route JMRI knows about is in one file, tables.xml."}>
   <ArticlePage title="The JMRI tables file" trail={[{ href: "behind/index.html", label: "Backshop" }, { href: "behind/index.html#reference", label: "Reference" }]} label="The JMRI tables file" class="software" sheets={["backshop", "reference", "software"]} root="../" headDiv headClass="reference-head" reference guideTitle="Tables and panels">
       <Fragment slot="head">
-        <p>Every switch, sensor, block, signal and route JMRI knows about is in one file, <code>tables.xml</code>. <a href="#contents">How does JMRI match them to the track diagram?</a></p>
+        <p>One file holds every switch, sensor and signal in JMRI.</p>
       </Fragment>
       <figure slot="cover" class="cover tinted in-color"><div class="still"><img width="1800" height="800" src="../assets/banners/tables.jpg" alt="Lines of tables.xml that define switches, with their system names, user names and comments." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>
       <nav slot="below-head" class="companions" aria-label="Related software guides">
@@ -101,7 +101,7 @@ import "../../styles/page-parts.css";
 
         <section aria-labelledby="what">
       <h2 id="what" tabindex="-1">What the file is</h2>
-      <p>When you save in PanelPro, JMRI’s main program, it writes the tables to one XML file. At startup PanelPro reads it back. The <a href="jmri-additions.html#profile">profile</a> holds the connection settings separately.</p>
+      <p>When you save in PanelPro, the main program of JMRI (Java Model Railroad Interface), it writes the tables to one XML file. At startup PanelPro reads it back. The <a href="jmri-additions.html#profile">profile</a> holds the connection settings separately.</p>
       <p>
         Ours is <code>tables.xml</code>: about <!--tf:size-->0.7 MB<!--/tf-->, <!--tf:lines-->8,393<!--/tf--> lines and
         <!--tf:top-->20<!--/tf--> top-level sections, in the standard JMRI format. PanelPro <!--tf:version-->5.16<!--/tf--> loads it, including the <!--tf:panel-count-->four panels<!--/tf-->. The names, comments and internal turnouts on the main level belong to this railroad.</p>

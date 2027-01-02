@@ -195,7 +195,7 @@ const nodes = data.nodes.map((n, i) => ({
   </style>
       </Fragment>
       <Fragment slot="head">
-        <p>The LCOS settings for every signal on the layout, one mast to a sheet. What JMRI shows for the same signal is next to them.</p>
+        <p>Planned LCOS settings for each signal mast.</p>
       </Fragment>
       <figure slot="cover" class="cover">
         <div class="still"><img src="../assets/share/library-lcos-sheets.jpg" width="1200" height="630" alt="Five signal masts showing Clear, Approach, Diverging Clear, Stop and Diverging Approach." data-webp-widths="480,768,1200" data-sizes="(max-width: 43rem) 100vw, 52vw" fetchpriority="high"></div>
@@ -217,7 +217,7 @@ const nodes = data.nodes.map((n, i) => ({
           </Fragment>)}
         </Fragment>)}
       </div></noscript>
-      <p class="lcs-foot">The LCOS side is each head's Signal Manager settings: signal, ports, and the blocks and turnouts checked. <span id="lcs-wired">{wiredText}</span> The JMRI side is its signal mast logic, from the signal twin's stored run <span id="lcs-snap">of {data.snapshot.date}</span>. <a href="lcos-differences.html">Lamps that differ from JMRI</a> lists only the cases where the two disagree, on every mast.</p>
+      <p class="lcs-foot">The LCOS (Layout Control Operating System) side is each head's Signal Manager settings: signal, ports, and the blocks and turnouts checked. <span id="lcs-wired">{wiredText}</span> The JMRI (Java Model Railroad Interface) side is its signal mast logic, from the signal twin's stored run <span id="lcs-snap">of {data.snapshot.date}</span>. <a href="lcos-differences.html">Lamps that differ from JMRI</a> lists only the cases where the two disagree, on every mast.</p>
       <div class="lcs-nodes" id="lcs-nodes" role="group" aria-label="Node"></div>
       <p class="lcs-foot" id="lcs-total"></p>
       <div class="lcs-tabs" id="lcs-tabs" role="group" aria-label="Masts on the node"></div>
