@@ -20,9 +20,6 @@ html.night header:not(.mast){background:var(--hq-121e28);border-bottom-color:var
 .tray output{min-height:3.2em}.desk .tray button{color:var(--hq-fff6dc)}.desk .tray button[aria-pressed=true]{color:var(--hq-241609)}.strip :focus-visible{outline-color:var(--hq-ffe3ab)}
 
 main{min-height:90vh}
-.historyline{border-left:2px solid var(--ok);margin:.8em 0 .4em .5em;padding-left:1em}
-.historyline .row{position:relative}
-.historyline .row:before{position:absolute;left:calc(-1em - 6px);content:'';background:var(--ok);border-radius:50%;width:10px;height:10px;box-shadow:0 0 0 3px var(--sheet)}
 [data-view]{scroll-margin-top:80vh}
 
 .banner h1{margin-top:.1em}

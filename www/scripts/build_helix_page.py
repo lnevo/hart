@@ -1,7 +1,7 @@
 """Publish the Neville Island helix package into the ops portal (helix/).
 
-Reads STLs and documents from docs/benchwork/helix and writes helix/index.html (the STL index) and
-helix/build-status.html (the build status, rendered from Markdown). Needs markdown and trimesh:
+Reads STLs and documents from docs/benchwork/helix and writes the data of helix/index.html (the STL index).
+Needs trimesh:
 
     .venv/bin/python www/scripts/build_helix_page.py
 """
@@ -14,8 +14,6 @@ import re
 import sys
 from pathlib import Path
 from typing import NamedTuple
-
-import markdown
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -30,9 +28,6 @@ SRC = HELIX / "stl"
 DOCS = HELIX
 PLAN = "helix_construction_plan_FINAL_31p75_18p75_2026-09-23.pdf"
 DRAWINGS = "HART-56M-Helix-Construction.pdf"
-STATUS = "HART_Neville_Helix_BUILD_STATUS.md"
-HANDOFF = "HART_Neville_Helix_Agent_Handoff_FINAL_31p75_18p75_2026-09-23.md"
-HEAD = Path(__file__).resolve().parent / "helix_page_head.html"
 
 
 class Fixture(NamedTuple):
@@ -284,26 +279,6 @@ def stl_rows() -> list[str]:
     return rows_html
 
 
-def article_page(
-    head: str,
-    title: str,
-    description: str,
-    page: str,
-    banner: str,
-    jumps: list[tuple[str, str]],
-    content: str,
-) -> str:
-    links = "\n".join(f'          <a href="#{anchor}">{label}</a>' for anchor, label in jumps)
-    return (
-        head.replace("{{DESC}}", description)
-        .replace("{{TITLE}}", title)
-        .replace("{{PAGE}}", page)
-        .replace("{{BANNER}}", banner)
-        .replace("{{JUMPS}}", links)
-        .replace("{{BODY}}", content)
-    )
-
-
 def document_sections(body: str, subsection_labels: dict[str, str] | None = None) -> tuple[str, list[tuple[str, str]]]:
     front, *blocks = re.split(r'(?=<h2 id="[^"]+">)', body)
     sections = [front] if front.strip() else []
@@ -330,31 +305,6 @@ def document_sections(body: str, subsection_labels: dict[str, str] | None = None
     return "\n".join(sections), jumps
 
 
-def status_page(head: str, published: dict[str, str]) -> str:
-    """The build status page, with backticked file names linked to their published copies."""
-    body = markdown.markdown((DOCS / STATUS).read_text(encoding="utf-8"), extensions=["tables", "sane_lists", "toc"])
-    body = re.sub(r"<(/?)h1\b", r"<\1h2", body)
-
-    def link(m: re.Match) -> str:
-        name = m.group(1)
-        return f'<a href="{published[name]}"><code>{name}</code></a>' if name in published else m.group(0)
-
-    content, jumps = document_sections(re.sub(r"<code>([^<]+)</code>", link, body))
-    return article_page(
-        head,
-        "Helix build status",
-        "Build status of the Neville Island helix: as-built facts, decisions that override the plan, fixtures and scripts, and open items.",
-        "helix-status",
-        f"""      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="index.html">Neville Island helix</a></nav>
-        <h1>Helix build status</h1>
-        <p>Rendered from <a href="files/{STATUS}"><code>{STATUS}</code></a></p>
-      </div>""",
-        [(jumps[0][0], "Overview"), *jumps[1:]],
-        content,
-    )
-
-
 def index_data(rows_html: list[str], n_files: int) -> dict:
     """What astro/src/pages/helix/index.astro takes from the files."""
     return {
@@ -375,15 +325,9 @@ def index_data(rows_html: list[str], n_files: int) -> dict:
 
 def main() -> None:
     try:
-        listed = listed_files()
+        listed_files()
     except HelixPageError as exc:
         raise SystemExit(str(exc)) from exc
-    published = {f: "stl/" + f for f in sorted(listed)}
-    for f in [PLAN, DRAWINGS, "lap_screw_template.pdf", STATUS, HANDOFF]:
-        published[f] = "files/" + f
-    # The generators are archived (archive/code/benchwork-tools/helix/); their names stay as plain text.
-    head = HEAD.read_text(encoding="utf-8")
-    (OUT / "build-status.html").write_text(status_page(head, published), encoding="utf-8")
     n_files = sum(len(row.files) for _, rows in PARTS for row in rows)
     DATA.write_text(json.dumps(index_data(stl_rows(), n_files), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     scripts = {row.script for _, rows in PARTS for row in rows if row.script} | set(EXTRA_SCRIPTS)

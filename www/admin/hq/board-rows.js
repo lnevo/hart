@@ -13,13 +13,6 @@ function hartSameDay(iso, built) {
   return da.getFullYear() === db.getFullYear() && da.getMonth() === db.getMonth() && da.getDate() === db.getDate();
 }
 
-function hartSpanLabel(prefix, ms) {
-  const mins = Math.max(1, Math.round(ms / 60000));
-  if (mins < 60) return prefix + " " + mins + " MIN";
-  if (mins < 60 * 48) return prefix + " " + Math.floor(mins / 60) + " H";
-  return prefix + " " + Math.floor(mins / (60 * 24)) + " D";
-}
-
 function hartDueLabel(eta, instant, now) {
   const mins = Math.round((instant - now) / 60000);
   if (mins <= 60) return "IN " + Math.max(1, mins) + " MIN";

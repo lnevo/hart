@@ -4,7 +4,7 @@
 
 The Pittsburgh & Ohio Valley Railway (P&OV) was a real railroad. From 1899 to December 13, 1993, it switched cars at the east end of Neville Island, first for American Steel & Wire and last for Shenango. The company officially ended January 31, 1994. HART Railroad's Pittsburgh & Chartiers Valley Division is its successor, a made-up railroad based on the real one.
 
-Most of this page comes from the [@pittsburghohiovalleyrailroad Tumblr blog](https://www.tumblr.com/pittsburghohiovalleyrailroad) kept by Mark Connolly, a P&OV trainman and engineer from 1977 to 1991. Each "p." reference is a page of the blog's PDF export and links to the post and its photos. The crew's stories are in [Voices of the P&OV](Voices_of_the_POV.md).
+Most of this page comes from the [@pittsburghohiovalleyrailroad Tumblr blog](https://www.tumblr.com/pittsburghohiovalleyrailroad) kept by Mark Connolly, a P&OV trainman and engineer from 1977 to 1991. Each "p." reference is a page of the blog's PDF export and links to the post and its photos.
 
 ---
 

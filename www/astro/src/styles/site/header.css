@@ -188,14 +188,6 @@
   border-top: 1px solid var(--rule);
 }
 
-.nav-panel .eng-link {
-  margin-top: 0.3rem;
-  border: 0;
-  border-top: 1px solid var(--rule);
-  border-radius: 0;
-  font-size: var(--text-sm);
-}
-
 [hidden] {
   display: none !important;
 }
