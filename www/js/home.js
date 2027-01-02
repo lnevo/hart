@@ -81,30 +81,60 @@
     });
   }).observe(document.querySelector(".layer-island"));
 
-  // Clear, then Stop, then the points move, then Diverging Clear. It starts over each time it comes into view.
+})();
+
+// The signal follows the scroll. It drops from Clear to Stop as the last scene comes in. The page then holds still:
+// scrolling on throws the switch, and a little more clears the signal for the diverging track. Scrolling back up takes
+// it all back. With reduced motion it stays as drawn and the page does not hold.
+(function () {
+  var main = document.querySelector("main");
+  var scene = document.querySelector(".layer-signal");
+  var above = document.querySelector(".layer-helix");
   var lamps = document.querySelector(".lamps");
-  var timers = [];
-  function set(key, value, wait) {
-    timers.push(
-      setTimeout(function () {
-        lamps.dataset[key] = value;
-      }, wait),
-    );
+  if (!lamps) return;
+  var still = matchMedia("(prefers-reduced-motion: reduce)");
+  // The two scenes stop where the foot of the last one meets the foot of the window.
+  function fit() {
+    var top = innerHeight - scene.offsetHeight;
+    scene.style.setProperty("--hold-top", top + "px");
+    above.style.setProperty("--hold-top", top - above.offsetHeight + "px");
   }
-  new IntersectionObserver(
-    function (entries) {
-      timers.forEach(clearTimeout);
-      timers = [];
-      if (still.matches) return;
-      if (entries[entries.length - 1].intersectionRatio < 0.5) {
-        set("aspect", "clear", 0);
-        set("points", "normal", 0);
-        return;
-      }
-      set("aspect", "stop", 1500);
-      set("points", "diverging", 2300);
-      set("aspect", "diverging", 3900);
-    },
-    { threshold: 0.5 },
-  ).observe(lamps);
+  function paint() {
+    main.classList.toggle("holds-signal", !still.matches);
+    if (still.matches) {
+      delete lamps.dataset.aspect;
+      lamps.style.removeProperty("--thrown");
+      return;
+    }
+    // 0 as the scene stops, 1 at the foot of the page.
+    var hold = parseFloat(getComputedStyle(main, "::after").height);
+    var left = document.documentElement.scrollHeight - innerHeight - scrollY;
+    var held = 1 - left / hold;
+    var arriving = left - hold > innerHeight * 0.12;
+    lamps.dataset.aspect = arriving ? "clear" : held < 0.8 ? "stop" : "diverging";
+    lamps.style.setProperty("--thrown", Math.min(1, Math.max(0, (held - 0.2) / 0.35)).toFixed(3));
+  }
+  var pending = false;
+  function update() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(function () {
+      pending = false;
+      paint();
+    });
+  }
+  addEventListener("scroll", update, { passive: true });
+  addEventListener("resize", function () {
+    fit();
+    update();
+  });
+  // Late fonts change a scene's height without a change of window.
+  if (window.ResizeObserver) {
+    var sizes = new ResizeObserver(fit);
+    sizes.observe(scene);
+    sizes.observe(above);
+  }
+  still.addEventListener("change", update);
+  fit();
+  paint();
 })();
