@@ -26,10 +26,14 @@ Picked by the lead, for the owner's review:
 | Lane | What | State |
 |---|---|---|
 | L1 | One type scale in `www/css`, and the owner's look at a preview before it lands | done (#3988), live 2027-01-01 |
-| L2 | Node 24 on each machine that builds the site (the Mac has it; 22 loses support in April 2027), and Astro 7, which clears the security advisory in Astro 6 | building, with L3 |
-| L3 | The home page and the four section pages go live from Astro and Tailwind, through the present site build | building; the owner looks at a preview before it lands |
-| L4 | The other pages in groups, each live when ready; the scripts that write pages give data to Astro | after L3 |
-| L5 | Remove the old public style sheets | after L4 |
-| L6 | The admin pages, on the same setup with their own theme; then their old style sheets go | last |
+| L2 | Node 24 on each machine that builds the site (the Mac has it; 22 loses support in April 2027), and Astro 7, which clears the security advisory in Astro 6 | done, with L3 |
+| L3 | The home page and the four section pages go live from Astro and Tailwind, through the present site build | done (#3993), live 2027-01-01 |
+| L4 | The other pages in groups, each live when ready; the scripts that write pages give data to Astro | all but the last few live 2027-01-02: crew (#4004), lists (#4007), articles (#4009), Plants and Railroads (#4016), photos, sources and 404 (#4015), operator guides (#4017), Layout Explorer, game and exam (#4019), Backshop and build (#4008) |
+| L5 | The last public pages (document viewer, layout documents, track plan, cut lists), then remove the old public style sheets | building |
+| L6 | The admin pages, on the same setup with their own theme; then their old style sheets go | after L5 |
 
-L3 starts from the trial (#3983, a draft that is not to be landed as it stands). Its `www-next/README.md` lists what a full move changes, keeps and finds hard.
+A page lands when it matches the live one in words, links, heights and print; a change of look goes to the owner (owner, 2027-01-02).
+
+Open question for the owner: the Publication Standards manual (`docs/html/HART_Railroad_Publication_Standards_v1.0.html`) is not moved, because on the shared parts it prints in the article look, on three pages instead of two. The lead's pick is the article look, fitted to two pages.
+
+`agents/`, `benchwork/`, `option/` and `grades/` have a look of their own and use none of the old style sheets; they stay as they are.
