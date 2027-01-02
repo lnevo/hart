@@ -15,7 +15,7 @@
     {
       "id": "plans",
       "label": "Track plan development",
-      "count": 7
+      "count": 10
     },
     {
       "id": "build",
@@ -238,12 +238,36 @@
       "credit": "HART layout photos"
     },
     {
-      "id": "plans-pov-property-plan-1961",
+      "id": "plans-main-level-december-2026-option-b",
       "album": "plans",
-      "src": "assets/gallery/plans/pov-property-plan-1961.jpg",
-      "title": "P&OV property plan, 1961",
-      "caption": "The loop around the coke works at the east end of Neville Island, from the Pittsburgh & Ohio Valley Railway property plan of May 1961, drawing NF 3737-H.",
-      "credit": "Via Steve Raque"
+      "src": "assets/gallery/plans/main-level-option-b-2026-12.jpg",
+      "title": "Main level, December 2026: Option B",
+      "caption": "The main level drawn with every switch numbered: North Yard and the coke works on the north peninsula, Aristech Chemical on the south one, and a key to the 23 switches. Made with Astra.",
+      "credit": "HART track plan"
+    },
+    {
+      "id": "plans-main-level-december-2026-roads-and-coal-storage",
+      "album": "plans",
+      "src": "assets/gallery/plans/main-level-roads-coal-2026-12.jpg",
+      "title": "Main level, December 2026: roads and coal storage",
+      "caption": "The same plan with road crossings, the coal and coke piles, grades and crew positions added. Made with Astra.",
+      "credit": "HART track plan"
+    },
+    {
+      "id": "plans-main-level-december-2026-roads-and-scenery",
+      "album": "plans",
+      "src": "assets/gallery/plans/main-level-5-5g-2026-12.jpg",
+      "title": "Main level, December 2026: roads and scenery",
+      "caption": "Plan 5.5G with streets, storefronts, trees and industries around the track, and the staging tracks off the island. Made with Astra.",
+      "credit": "HART track plan"
+    },
+    {
+      "id": "plans-main-level-scenery-plan-5-6m",
+      "album": "plans",
+      "src": "assets/gallery/plans/main-level-5-6m-2026-12.jpg",
+      "title": "Main level scenery, plan 5.6M",
+      "caption": "The current plan: track, switch numbers, roads and scenery, with close-ups of the coal unloading and the Shenango Coke Works. Made with Astra.",
+      "credit": "HART track plan"
     },
     {
       "id": "build-coke-oven-kit-typical-arrangement",
