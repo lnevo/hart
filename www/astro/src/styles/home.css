@@ -56,8 +56,9 @@
 
 /* One line at every width, phones included. */
 .hero-bleed .lede {
-  font-size: clamp(0.8rem, 3.5vw, 1.05rem);
+  font-size: clamp(1.0625rem, 0.97rem + 0.38vw, 1.45rem);
   color: var(--on-media-lede);
+  text-wrap: balance;
   margin: 0 0 1.4rem;
 }
 
@@ -94,7 +95,7 @@
 
 .layer .layer-copy {
   z-index: 1;
-  width: min(90%, 46ch);
+  width: min(90%, 60ch);
   text-wrap: balance;
 }
 
@@ -106,6 +107,7 @@
 
 .layer p {
   color: var(--text-soft);
+  font-size: clamp(1.0625rem, 0.95rem + 0.27vw, 1.3rem);
   margin: 0.85em auto 1.1em;
 }
 
@@ -176,7 +178,7 @@
 }
 
 .layer-signal .layer-copy {
-  width: min(40%, 37ch);
+  width: min(40%, 48ch);
   margin-left: var(--gutter);
   justify-self: start;
   text-align: left;
@@ -468,7 +470,7 @@ main.holds-signal::after {
   }
 
   .layer h2 {
-    font-size: var(--text-headline);
+    font-size: clamp(2.2rem, 9.7vw, 3.1rem);
   }
 
   .layer .layer-copy {
