@@ -8,7 +8,10 @@ import Chapter from "../../components/Chapter.astro";
 import Heading from "../../components/Heading.astro";
 import Pair from "../../components/Pair.astro";
 import CardGrid from "../../components/CardGrid.astro";
-import ArticleRows from "../../components/ArticleRows.astro";
+import ChapterEnd from "../../components/ChapterEnd.astro";
+import Spread from "../../components/Spread.astro";
+import CardIcon from "../../components/CardIcon.astro";
+import Deck from "../../components/Deck.astro";
 import data from "../../data/ai.json";
 import text from "../../data/ai-text.json";
 ---
@@ -18,71 +21,72 @@ import text from "../../data/ai-text.json";
     <SectionHero class="rerouted-banner" kicker="AI in model railroading" title="Rerouted" intro="How AI helps build and run this railroad."
       image={{ width: 1600, height: 347, src: "../assets/media/pov-plant-switcher-6.jpg", alt: "Switcher No. 6 working a plant's track ladder, with a cut of hoppers and a tank car ahead and the plant's stacks behind, toned sepia." }} />
     <Hub as="article">
-      <div class="opening">
-        <Heading space="mb-4.5" class="text-balance">Welcome to our journey with Artificial Intelligence</Heading>
-        <p class="section-note lead-note font-story text-lg text-text text-pretty" set:html={text.opening} />
-        <p class="onward text-pretty text-xl text-text-soft"><strong class="mb-0.75 block font-display text-2xl leading-snug font-semibold">Want to try it? Here are some tips to get you rolling.</strong></p>
-      </div>
-      <Folio class="mt-gutter">
+      <Folio>
         <SectionTabs tabs={data.tabs} />
         <Chapter id="start" tabindex="-1" labelledby="start-title">
-          <Pair>
-            <Heading id="start-title" class="pair-title">Getting started</Heading>
-            <div><p class="section-note text-pretty" set:html={text.start} /></div>
-          </Pair>
-          <ol class="habits" role="list">
-            {data.habits.map((h) => <li><b set:html={h.title} /><Fragment set:html={h.text} /></li>)}
-          </ol>
-          <Pair rule>
-            <Heading level={3} size="group" class="hub-sub pair-title" id="first-things" tabindex="-1">Good first things to try</Heading>
+          <Spread tile={data.tile} headingId="start-title" title="Welcome to our journey with Artificial Intelligence">
+            <p class="font-story text-lg text-text-soft text-pretty" set:html={text.opening} />
+            <nav class="jumps mt-4 grid grid-cols-3 gap-3" aria-label="On this tab">
+              {data.jumps.map((j) => (
+                <a class="grid justify-items-center gap-1.5 text-center leading-snug font-semibold text-link no-underline hover:underline focus-visible:underline" href={j.href}>
+                  <CardIcon name={j.icon} />
+                  {j.title}
+                </a>
+              ))}
+            </nav>
+          </Spread>
+          <div class="part">
+            <Heading level={3} size="group" class="part-title" id="habits" tabindex="-1"><Deck name="tips" />Want to try it? Here are some tips to get you rolling.</Heading>
+            <ol class="habits" role="list">
+              {data.habits.map((h) => <li><b set:html={h.title} /><Fragment set:html={h.text} /></li>)}
+            </ol>
+          </div>
+          <Pair class="part">
+            <Heading level={3} size="group" class="part-title" id="first-things" tabindex="-1"><Deck name="first-tries" />Good first things to try</Heading>
             <div><ul class="examples">{data.firstThings.map((x) => <li set:html={x} />)}</ul></div>
           </Pair>
-          <Pair rule>
-            <Heading level={3} size="group" class="hub-sub pair-title" id="going-further" tabindex="-1">Going further</Heading>
-            <div class="ai-adv text-pretty">{text.further.map((p) => <p set:html={p} />)}</div>
+          <Pair class="part">
+            <Heading level={3} size="group" class="part-title" id="going-further" tabindex="-1"><Deck name="going-further" />Going further</Heading>
+            <div class="ai-adv text-pretty text-text-soft">{text.further.map((p) => <p set:html={p} />)}</div>
           </Pair>
+          <ChapterEnd />
         </Chapter>
         <Chapter id="examples" tabindex="-1" labelledby="examples-title">
-          <Pair>
-            <Heading id="examples-title" class="pair-title">Examples</Heading>
-            <div><p class="section-note text-pretty" set:html={text.examples} /></div>
-          </Pair>
-          <CardGrid cards={data.topics} layout="plates" />
+          <Heading id="examples-title">Examples</Heading>
+          <p class="section-note">Jobs I&rsquo;ve done with AI on this railroad.</p>
+          <CardGrid cards={data.topics} />
+          <ChapterEnd />
         </Chapter>
         <Chapter id="articles" tabindex="-1" labelledby="articles-title">
-          <Pair>
-            <Heading id="articles-title" class="pair-title">Articles</Heading>
-            <ul class="article-rows dated" role="list">
-              {data.articles.map((a) => (
-                <li>
-                  <a class="entry" href={a.href}>
-                    <strong set:html={a.title} />
-                    <span class="detail" set:html={a.detail} />
-                    <time datetime={a.datetime}>{a.date}</time>
-                    {a.credit && <span class="article-credit" set:html={a.credit} />}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </Pair>
+          <Heading id="articles-title">Articles</Heading>
+          <p class="section-note">From Post-it flags to speed matching.</p>
+          <CardGrid cards={data.articles} />
+          <ChapterEnd />
         </Chapter>
       </Folio>
     </Hub>
   </main>
-  <ArticleRows />
 </Base>
 
 <style is:global>
+  /* The whole painting shows, lit route included; the caption sits below it. */
+  #start .feature-tile { align-self: center; width: 100%; }
+  #start .tile { flex-direction: column; align-items: stretch; min-height: 0; }
+  #start .tile::after { display: none; }
+  #start .card-thumb { position: static; flex: 1 0 auto; height: auto; aspect-ratio: 1200 / 630; object-position: 44% center; }
+  #start .caption { margin-top: -1.125rem; padding-top: 1.625rem; background: linear-gradient(transparent, var(--media-bg-deep) 1.125rem); }
+  .jumps .card-icon { width: 100%; height: 3.75rem; aspect-ratio: auto; }
+  .jumps a:hover .card-icon { background: var(--hover-tint); }
+  .jumps .card-icon .deck { width: 2.9rem; }
 
-  .rerouted .workbench { --gap: clamp(1.5rem, 4.4vw, 3.25rem); padding-top: var(--gap); }
-  .rerouted .workbench :is(.section-note, .ai-adv) { color: var(--text-soft); line-height: var(--leading-body); }
-  .rerouted .opening strong { color: var(--brand); }
-  .rerouted .workbench .opening .lead-note { max-width: 56rem; margin: 0; color: var(--text); }
-  .rerouted .workbench .opening .onward { margin: 1.5rem 0 0; line-height: var(--leading-body); }
+  /* Each part repeats the drawing that jumps to it. */
+  .part { --gap: 2rem; margin-top: var(--space); padding-top: var(--space); border-top: 1px solid var(--border); }
+  .part-title { display: flex; align-items: center; align-self: start; gap: 0.75rem; text-wrap: balance; }
+  .part-title .deck { width: 2.5rem; }
   .ai-adv p { margin: 0 0 1rem; }
   .ai-adv p:last-child { margin-bottom: 0; }
 
-  .habits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; list-style: none; counter-reset: habit; margin: 1.25rem 0 0; padding: 0; }
+  .habits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; list-style: none; counter-reset: habit; margin: 0; padding: 0; }
   .habits li { position: relative; counter-increment: habit; padding: 1rem 0 1rem 3rem; line-height: var(--leading-body); border-top: 1px solid var(--border); }
   .habits li:nth-child(-n+2) { border-top: 0; }
   .habits li::before { content: counter(habit); display: grid; place-items: center; position: absolute; inset: 1rem auto auto 0; width: 2rem; height: 2rem; border: 2px solid var(--accent); border-radius: 50%; background: var(--brand-bg); color: var(--on-brand); font: 600 var(--text-lg) var(--font-display); }
@@ -94,17 +98,6 @@ import text from "../../data/ai-text.json";
   .examples li::before { content: ""; position: absolute; background: var(--accent); width: 0.5rem; height: 0.5rem; top: 1rem; left: 0; }
   .examples li:first-child::before { top: 0.5rem; }
 
-  .article-rows.dated { margin: 0; }
-  .article-rows.dated .entry { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.25rem 1rem; align-items: baseline; }
-  .article-rows.dated li:first-child .entry { border-top: 0; padding-top: 0; }
-  .article-rows.dated li:last-child .entry { padding-bottom: 0; }
-  .article-rows.dated strong { text-wrap: balance; }
-  .article-rows.dated .detail { grid-column: 1 / 3; margin: 0; text-wrap: pretty; }
-  .article-rows.dated :is(time, .article-credit) { color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-detail); }
-  .article-rows.dated time { grid-area: 1 / 2; }
-  .article-rows.dated .article-credit { grid-column: 1 / -1; }
-  .article-rows.dated .entry::after { grid-area: 1 / 3; align-self: center; margin: 0; }
-
   @media (max-width: 760px) {
     .habits { grid-template-columns: minmax(0, 1fr); }
     .habits li:nth-child(2) { border-top: 1px solid var(--border); }
@@ -113,16 +106,7 @@ import text from "../../data/ai-text.json";
     .habits li { padding-left: 2.75rem; }
     .habits li::before { width: 2rem; height: 2rem; }
   }
-  @media (max-width: 640px) {
-    .article-rows.dated .entry { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 0.75rem; }
-    .article-rows.dated strong { grid-column: 1 / 3; }
-    .article-rows.dated .detail { grid-column: 1 / -1; }
-    .article-rows.dated time { grid-area: 3 / 1; }
-    .article-rows.dated .article-credit { grid-column: 2 / -1; }
-  }
   @media print {
-    .habits li, .article-rows.dated li { break-inside: avoid; }
-    .article-rows.dated .entry { grid-template-columns: minmax(0, 1fr) auto; padding-block: 0.5rem; }
-    .article-rows.dated .entry::after { display: none; }
+    .habits li { break-inside: avoid; }
   }
 </style>
