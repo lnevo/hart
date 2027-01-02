@@ -16,7 +16,7 @@ const css = (name) => fs.readFileSync(path.join(WWW, "css", name), "utf8");
 // A selector is shared when every class it names is here; a selector with an id belongs to one page.
 // why: the last group are parts the crew pages share with pages still on the old sheets
 const CLASSES =
-  /^(page-head|crumb|crumb-only|crumb-home|sheet-pub|article-head|panel|jump|btn|btn-ghost|table-wrap|scroll-hint|data-table|tt-table|cchip|is-small|is-dim|site-header|site-header-inner|site-footer|follow|brand|nav|nav-[\w-]+|theme-choice[\w-]*|site-search|search-[\w-]+|searching|has-thumb|sections|skip-link|static-site-menu|sr-only|eng-link|hero-inner|hero-kicker|full-bleed|small|muted|section-note|lede)$/;
+  /^(page-head|crumb|crumb-only|sheet-pub|article-head|panel|jump|btn|btn-ghost|table-wrap|scroll-hint|data-table|tt-table|cchip|is-small|is-dim|site-header|site-header-inner|site-footer|follow|brand|nav|nav-[\w-]+|theme-choice[\w-]*|site-search|search-[\w-]+|searching|has-thumb|sections|skip-link|static-site-menu|sr-only|eng-link|hero-inner|hero-kicker|full-bleed|small|muted|section-note|lede)$/;
 const shared = (selector) => {
   const bare = selector.replace(/\[[^\]]*\]/g, "");
   return !bare.includes("#") && [...bare.matchAll(/\.([\w-]+)/g)].every(([, name]) => CLASSES.test(name));

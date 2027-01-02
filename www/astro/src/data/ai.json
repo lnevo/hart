@@ -5,7 +5,7 @@
       "href": "#start",
       "icon": "tab-getting-started",
       "title": "Getting started",
-      "detail": "Habits & first tries"
+      "detail": "Tips & first tries"
     },
     {
       "id": "view-examples",
@@ -19,7 +19,30 @@
       "href": "#articles",
       "icon": "tab-articles",
       "title": "Articles",
-      "detail": "Longer reads"
+      "detail": "Stories & how-tos"
+    }
+  ],
+  "tile": {
+    "href": "../library/how-it-was-built-article.html",
+    "title": "Bringing the railroad together",
+    "detail": "How it started",
+    "image": "../assets/share/ai-hub.jpg"
+  },
+  "jumps": [
+    {
+      "href": "#habits",
+      "title": "Tips",
+      "icon": "tips"
+    },
+    {
+      "href": "#first-things",
+      "title": "First tries",
+      "icon": "first-tries"
+    },
+    {
+      "href": "#going-further",
+      "title": "Going further",
+      "icon": "going-further"
     }
   ],
   "habits": [
@@ -68,157 +91,100 @@
     {
       "href": "research.html",
       "title": "Prototype research",
-      "icon": "prototype-research",
-      "text": "Getting the real island right, with a source for every fact and picture.",
-      "tags": [
-        "Place & era",
-        "Histories",
-        "Archive",
-        "Stories & paperwork"
-      ]
+      "detail": "Facts with sources",
+      "icon": "prototype-research"
     },
     {
       "href": "construction.html",
       "title": "Construction",
-      "icon": "construction",
-      "text": "From drawings to benchwork (the wooden frame under the layout), with everything planned, cut or printed before track went down.",
-      "tags": [
-        "Helix plan",
-        "Helix fixtures",
-        "Framing plans",
-        "Station maps"
-      ]
+      "detail": "Plans, cuts and prints",
+      "icon": "construction"
     },
     {
       "href": "electronics.html",
       "title": "Electronics",
-      "icon": "electronics",
-      "text": "Letting the computer know what happens at the track, and keeping a record of every wire.",
-      "tags": [
-        "First client",
-        "LCOS (Layout Control Operating System) bridge",
-        "Wiring inventory"
-      ]
+      "detail": "Boards and wiring",
+      "icon": "electronics"
     },
     {
       "href": "control.html",
       "title": "Control & signals",
-      "icon": "how-the-signals-work",
-      "text": "How the computer knows where the trains are, and how the dispatcher lines routes and clears signals.",
-      "tags": [
-        "Panels",
-        "Dispatcher desks",
-        "Signals",
-        "Tables file"
-      ]
+      "detail": "Panels and dispatcher desks",
+      "icon": "how-the-signals-work"
     },
     {
       "href": "operations.html",
       "title": "Operations",
-      "icon": "scale-instructions",
-      "text": "Giving every car a reason to move, and keeping the paperwork and the software in step.",
-      "tags": [
-        "Car cards",
-        "Traffic simulator",
-        "Ops Pro plugin",
-        "Ops Pro setup",
-        "STS–JMRI (Java Model Railroad Interface) sync",
-        "Stock intake"
-      ]
+      "detail": "Car cards and traffic",
+      "icon": "scale-instructions"
     },
     {
       "href": "locomotives.html",
       "title": "Locomotives",
-      "icon": "locomotives",
-      "text": "Getting each locomotive ready for a session, alone or as a pair.",
-      "tags": [
-        "Throttle roster",
-        "Roster photos",
-        "Speed matching"
-      ]
+      "detail": "Roster and speed matching",
+      "icon": "locomotives"
     },
     {
       "href": "workshop.html",
       "title": "The workshop",
-      "icon": "the-workshop",
-      "text": "Keeping the work organized, correct and easy to find, and sharing what other modelers can use.",
-      "tags": [
-        "One repository",
-        "One source",
-        "Agents & skills",
-        "Website",
-        "Shared tools"
-      ]
+      "detail": "Files, agents and tools",
+      "icon": "the-workshop"
     },
     {
       "href": "mmr.html",
       "title": "Master Model Railroader",
-      "icon": "nmra-achievement-program",
-      "text": "Working toward the top award of the National Model Railroad Association (NMRA). AI keeps score and gets the paperwork ready.",
-      "tags": [
-        "Keeping score",
-        "Operations log",
-        "Electrical SOQ",
-        "Applications"
-      ]
+      "detail": "Scores and applications",
+      "icon": "nmra-achievement-program"
     }
   ],
   "articles": [
     {
       "href": "../library/how-it-was-built-article.html",
       "title": "Bringing the railroad together",
-      "detail": "How AI helped me pick an era, write code and build a helix.",
-      "datetime": "2026-10",
-      "date": "October 2026",
-      "credit": null
+      "detail": "An era, code and a helix",
+      "icon": "tab-articles"
+    },
+    {
+      "href": "clinic.html",
+      "title": "AI in Model Railroading clinic",
+      "detail": "Slides and speaker notes",
+      "icon": "ai-in-model-railroading-clinic"
     },
     {
       "href": "../library/sts-operations-article.html",
-      "title": "Setting up car movement on the HART Railroad",
-      "detail": "From Post-it flags to hundreds of simulated sessions in STS.",
-      "datetime": "2026-07",
-      "date": "July 2026",
-      "credit": "<cite>The Cannon Ball</cite>, Summer 2026"
+      "title": "Setting up car movement",
+      "detail": "<cite>The Cannon Ball</cite>, Summer 2026",
+      "icon": "scale-instructions"
     },
     {
       "href": "speed-runs.html",
-      "title": "Speed matching CSX 2121 and 2738",
-      "detail": "AI timed both locomotives and adjusted one decoder so they run as a pair.",
-      "datetime": "2026-11",
-      "date": "November 2026",
-      "credit": null
+      "title": "Speed matching",
+      "detail": "CSX 2121 and 2738",
+      "icon": "locomotives"
     },
     {
       "href": "../library/operations-pro-article.html",
       "title": "The Operations Pro plugin",
-      "detail": "How Claude Code checks a JMRI railroad and explains why a car won&rsquo;t move.",
-      "datetime": "2026-11",
-      "date": "November 2026",
-      "credit": null
+      "detail": "Why a car won’t move",
+      "icon": "operations-pro"
     },
     {
       "href": "../library/car-cards-article.html",
       "title": "The car-cards plugin",
-      "detail": "Phone photos of cars and locomotives become printed cards, nine to a sheet.",
-      "datetime": "2026-11",
-      "date": "November 2026",
-      "credit": null
+      "detail": "Cards from phone photos",
+      "icon": "car-cards"
     },
     {
       "href": "../library/schematic-maps-article.html",
       "title": "The schematic-maps plugin",
-      "detail": "One track plan becomes a schematic, a JMRI panel and a CATS dispatcher desk.",
-      "datetime": "2026-11",
-      "date": "November 2026",
-      "credit": null
+      "detail": "Track plan to dispatcher desk",
+      "icon": "schematic-maps"
     },
     {
       "href": "../library/stl-studio-article.html",
-      "title": "STL Studio: Tower&nbsp;LCC+Q logic with blocks",
-      "detail": "Snap blocks together and the editor writes the text the node needs.",
-      "datetime": "2026-10",
-      "date": "October 2026",
-      "credit": null
+      "title": "STL Studio",
+      "detail": "Tower LCC+Q logic with blocks",
+      "icon": "stl-studio"
     }
   ]
 }

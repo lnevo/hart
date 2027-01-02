@@ -1,5 +1,3 @@
-.article-head { min-height: clamp(14rem, 20vw, 18rem) }
-:is(.terms, .moved) .article-head { min-height: 0 }
 :is(.terms, .moved) .headline > * { width: 100%; max-width: 44rem }
 .cards-page .cover img { object-position: center 53% }
 .sheets .cover img { object-position: center 70% }

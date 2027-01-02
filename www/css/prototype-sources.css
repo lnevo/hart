@@ -7,7 +7,6 @@
 }
 .source-entry::after { content: "→" / ""; margin-left: .5rem; }
 .source-page .site-footer a[href^="http"]::after { content: " ↗" / " (external)"; }
-.source-page .panorama .hero-inner { padding-block: clamp(1.6rem, 2.6vw, 2.25rem); }
 .source-page .panorama { --banner-edge: max(43%, calc(50% - 6rem)); }
 .source-layout {
   display: grid;
@@ -159,7 +158,6 @@
     min-width: 44px;
   }
   .source-page .crumb a { display: inline-flex; align-items: center; }
-  .source-page .crumb .crumb-home { padding-left: .7rem; margin-left: -.7rem; }
   .source-page .crumb a::after { margin-left: .35em; }
   .source-tools form { padding: .8rem .85rem 0; }
   .source-tools .key { padding-block: .5rem; }

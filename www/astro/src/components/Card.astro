@@ -1,15 +1,13 @@
 ---
-// A hub card. variant "tile" is a picture with a caption; "entry" is a row with an icon or a picture; "plate" is a
-// drawing over its words (CardGrid layout "plates").
+// A hub card. variant "tile" is a picture with a caption; "entry" is a row with an icon or a picture.
 // The site build puts each linked page's share picture in a card of a data-card-thumbs grid (share_cards.py),
-// so the tag starts <a class="card and then href.
+// so the tag starts <a class="card and then href. A tile with an image of its own goes outside such a grid (Spread).
 import Arrow from "./Arrow.astro";
 import CardIcon from "./CardIcon.astro";
-import Deck from "./Deck.astro";
 
 interface Props {
-  card: { href: string; title: string; detail?: string; icon?: string; code?: string; localOnly?: boolean; text?: string; tags?: string[] };
-  variant?: "tile" | "entry" | "plate";
+  card: { href: string; title: string; detail?: string; icon?: string; code?: string; localOnly?: boolean; image?: string };
+  variant?: "tile" | "entry";
   // tiles
   size?: "photos" | "spread" | "explore" | "desk";
   // entries: "list" is the narrow column beside a large tile
@@ -26,18 +24,9 @@ const heights = {
 ---
 
 {
-  variant === "plate" ? (
-    <a class="card plate relative border border-border bg-surface text-inherit no-underline hover:border-brand-2" href={card.href} data-card-icon>
-      <span class="card-icon grid place-items-center bg-surface-2"><Deck name={card.icon} /></span>
-      <div class="topic-text px-4 pt-4 pb-4">
-        <h3 class="mt-0 mr-8 mb-2 ml-0 font-display text-xl leading-tight font-bold text-brand max-xl:text-2xl max-sm:col-start-2 max-sm:text-xl max-sm:m-0 max-sm:self-center">{card.title}</h3>
-        <p>{card.text}</p>
-        <p class="ai-count text-sm text-text-muted">{card.tags?.map((t, i) => <><span>{t}</span>{i < card.tags!.length - 1 && " · "}</>)}</p>
-      </div>
-      <Arrow class="text-link" />
-    </a>
-  ) : tile ? (
+  tile ? (
     <a class={`card tile relative isolate flex items-end overflow-hidden bg-media-bg text-on-media-strong no-underline ${heights[size]}`} href={card.href} data-card-style="tile">
+      {card.image && <img class="card-thumb" src={card.image} width="1200" height="630" alt="" />}
       <span class="caption flex w-full items-center gap-3.5 px-5 pt-12 pb-5 max-xl:gap-2.5 max-xl:px-4 max-xl:pb-4">
         <span class:list={["round grid size-10 flex-none place-items-center rounded-full border-2 border-current bg-scrim-brand", size === "explore" && "mt-1 self-start"]}>
           <Arrow />
@@ -64,7 +53,7 @@ const heights = {
       {card.code && <span class="w-14 flex-none font-display text-2xl leading-none font-bold text-brand">{card.code}</span>}
       <span class="entry-text">
         <strong class:list={["block font-semibold", list ? "text-lg leading-snug text-link" : "font-display text-xl leading-tight text-brand"]}>{card.title}</strong>
-        <span class="detail mt-1 block text-base leading-detail text-text-soft">{card.detail}</span>
+        <span class="detail mt-1 block text-base leading-detail text-text-soft" set:html={card.detail} />
       </span>
       <Arrow class="ml-auto" />
     </a>
@@ -82,24 +71,4 @@ const heights = {
   .entry-row .card-thumb { flex: none; width: var(--spacing-thumb); aspect-ratio: 13 / 10; object-fit: cover; border: 1px solid var(--border); }
   .entry-row:is(:hover, :focus-visible) strong { text-decoration: underline; }
   @media (max-width: 640px) { .entry-row .card-thumb { width: 4.25rem; aspect-ratio: 1; align-self: start; } }
-  .plate .card-icon { width: 100%; aspect-ratio: 560 / 294; border-bottom: 1px solid var(--border); }
-  .plate .card-icon .deck { width: 6.5rem; }
-  .plate .topic-text p { margin: 0; font-size: var(--text-base); line-height: var(--leading-detail); }
-  .plate .topic-text .ai-count { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border); font-size: var(--text-sm); }
-  .plate .ai-count span { display: inline-block; max-width: 100%; vertical-align: top; }
-  .plate .forward { position: absolute; right: 1rem; top: 0; margin-top: calc(52.5% + 0.75rem); }
-  .plate:is(:hover, :focus-visible) h3 { text-decoration: underline; }
-  @media (min-width: 641px) {
-    .plate { display: grid; grid-row: span 4; grid-template-rows: subgrid; margin-bottom: 1.25rem; }
-    .plate .topic-text { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
-  }
-  @media (max-width: 640px) {
-    .plate { display: grid; grid-template-columns: 35% minmax(0, 1fr) auto; gap: 0 0.75rem; padding: 1rem; }
-    .plate + .plate { margin-top: 0.75rem; }
-    .plate .topic-text { display: contents; }
-    .plate .card-icon { grid-row: 1; align-self: center; border: 1px solid var(--border); }
-    .plate .card-icon .deck { width: 3rem; }
-    .plate .forward { position: static; grid-area: 1 / 3; margin: 0; align-self: center; }
-    .plate .topic-text p { grid-column: 1 / -1; margin-top: 0.75rem; }
-  }
 </style>

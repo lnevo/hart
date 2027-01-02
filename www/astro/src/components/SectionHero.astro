@@ -1,43 +1,68 @@
 ---
-// The banner at the top of a section page: a picture on the right, the title on the left.
+// The banner at the top of a page: a picture on the right, the title on the left. A section page gives a kicker; a
+// page under a section puts its trail back (Crumb) in the slot "trail".
 interface Props {
-  kicker: string;
+  kicker?: string;
   title: string;
   intro: string;
+  // a publication line under the title
+  pub?: string;
+  // "headline" is the smaller title of a page under a section
+  size?: "title" | "headline";
   image: { src: string; width: number; height: number; alt: string; webp?: boolean };
   class?: string;
 }
-const { kicker, title, intro, image, class: cls } = Astro.props;
+const { kicker, title, intro, pub, size = "title", image, class: cls } = Astro.props;
 const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280", "data-sizes": "(max-width: 640px) 100vw, 61vw" };
 ---
 
-<div class:list={["panorama relative isolate grid items-center bg-media-bg text-on-media-strong", cls]}>
+<div class:list={["panorama relative isolate grid items-center bg-media-bg text-on-media-strong", size === "headline" && "under-section", cls]}>
   <img width={image.width} height={image.height} src={image.src} alt={image.alt} {...widths} fetchpriority="high" />
   <div class="hero-inner">
     <div class="banner-copy max-w-banner max-sm:max-w-none">
-      <p class="hero-kicker">{kicker}</p>
-      <h1 class="mt-0 mb-4 font-display text-title leading-none font-bold text-balance max-sm:mb-2">{title}</h1>
+      <slot name="trail"><p class="hero-kicker">{kicker}</p></slot>
+      <h1 class:list={["mt-0 mb-4 font-display leading-none font-bold text-balance max-sm:mb-2", size === "title" ? "text-title" : "text-headline"]}>{title}</h1>
+      {pub && <p class="sheet-pub mt-0 mb-2">{pub}</p>}
       <p class="intro m-0 text-lg leading-detail text-pretty max-sm:text-base">{intro}</p>
     </div>
   </div>
 </div>
 
 <style is:global>
-  .panorama { --scrim: var(--media-bg-deep); --banner-edge: max(39%, calc(50% - 6rem)); --banner-focus: center; }
+  /* Every banner is --banner-h tall (css/ops.css; phones, css/theme.css), its picture greyscale under the home page hero's teal wash. */
+  .panorama { min-height: var(--banner-h); --scrim: var(--media-bg-deep); --banner-edge: max(39%, calc(50% - 6rem)); --banner-focus: center; }
   .panorama > img, .panorama > picture > img, .panorama::after { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .panorama::after { content: ""; z-index: -1; background: linear-gradient(90deg, var(--media-bg) var(--banner-edge), color-mix(in srgb, var(--scrim) 72%, transparent) calc(var(--banner-edge) + 5%), transparent 77%); }
   .panorama > img, .panorama > picture > img { left: var(--banner-edge); width: calc(100% - var(--banner-edge)); object-position: var(--banner-focus); }
-  .panorama .hero-inner { padding-block: clamp(2.25rem, 3.3vw, 4rem); }
+  .panorama img { filter: grayscale(1); }
+  @media screen { .panorama::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--scrim-brand); } }
+  .panorama .hero-inner { padding-block: 1rem; }
   .panorama .hero-kicker { display: flex; align-items: center; gap: 0.75rem; line-height: var(--leading-snug); font-weight: 600; margin: 0 0 0.75rem; }
   .panorama .hero-kicker::before { content: ""; width: 2.25rem; height: 3px; background: currentColor; flex: none; }
+  .panorama .crumb { margin-bottom: 0.75rem; }
+  .panorama .crumb ol { align-items: center; }
+  .panorama .crumb ol::before { content: ""; width: 2.25rem; height: 3px; margin-right: 0.5rem; background: var(--accent-on-dark); }
+  .panorama .crumb a { color: var(--accent-on-dark); }
+  .panorama .crumb li:last-child a::after { content: none; }
+  .panorama .sheet-pub { color: var(--on-media-hint); }
   @media (max-width: 640px) {
+    .panorama { align-items: end; }
     .panorama .hero-inner { padding: 6.75rem 1rem 1.5rem; }
     .panorama .hero-kicker { font-size: var(--text-sm); margin-bottom: 0.5rem; }
     .panorama::after { background: linear-gradient(0deg, var(--media-bg) 5%, color-mix(in srgb, var(--scrim) 83%, transparent) 47%, color-mix(in srgb, var(--scrim) 72%, transparent) 72%, transparent 94%); }
     .panorama > img, .panorama > picture > img { inset-inline: 0; width: 100%; }
+    .under-section > img, .under-section > picture > img { height: 12rem; }
     /* The bridge and the switcher stand clear above the words. */
     :is(.history-banner, .rerouted-banner) > img, :is(.history-banner, .rerouted-banner) > picture > img { height: 62%; }
     :is(.history-banner, .rerouted-banner)::after { background: linear-gradient(0deg, var(--media-bg) 0 40%, transparent 66%); }
+  }
+  /* A page under a section prints its words only, black. */
+  @media print {
+    .panorama.under-section { display: block; min-height: 0; margin-bottom: 1rem; background: none; color: #000; }
+    .under-section > img, .under-section > picture, .under-section::after { display: none; }
+    .under-section .hero-inner { max-width: none; padding: 0; }
+    .under-section .banner-copy { max-width: none; }
+    .under-section h1 { font-size: var(--text-3xl); }
   }
   @media print { .prototype .panorama h1 { font-size: var(--print-title); } }
 </style>

@@ -24,7 +24,6 @@ html:has(.lineage-page) {
 .lineage-page .panorama::after {
   background: linear-gradient(90deg, var(--media-bg-deep), #061920c9 40%, #06192091 62%, #06192009 86%);
 }
-.lineage-page .panorama .hero-inner { padding-block: 1.05rem; }
 .lineage-page .panorama .hero-kicker { margin-bottom: .32rem; font-size: var(--text-base); }
 .lineage-page .panorama h1 { margin-bottom: .45rem; font-size: var(--text-headline); }
 .lineage-page .panorama .intro { width: min(42rem, 64%); line-height: 1.25; font-size: var(--text-lg); }

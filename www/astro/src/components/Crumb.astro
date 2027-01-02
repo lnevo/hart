@@ -1,0 +1,23 @@
+---
+// The trail back: the section, then any pages between it and this one. Styles are the old sheets' (.crumb);
+// on a banner, SectionHero's.
+import site from "@data/site.json";
+
+interface Props {
+  // from this page up to the site root
+  root: string;
+  // the section the page is in (an id in data/site.json "nav")
+  section: string;
+  // pages between the section and this one, each { href from the site root, label }
+  trail?: { href: string; label: string }[];
+}
+const { root, section, trail = [] } = Astro.props;
+const nav = (site.nav as any[]).find((n) => n.id === section);
+const crumbs = [{ href: nav.href, label: nav.crumb || nav.label }, ...trail];
+---
+
+<nav class="crumb" aria-label="Breadcrumb">
+  <ol>
+    {crumbs.map((c) => <li><a href={root + c.href}>{c.label}</a></li>)}
+  </ol>
+</nav>

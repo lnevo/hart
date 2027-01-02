@@ -1,14 +1,12 @@
 ---
-// "paired" is rows in two columns; "index" is rows that stay two across in an article's text; "photos" is tiles in three; "plates" is drawings over words, four across.
+// "paired" is rows in two columns; "index" is rows that stay two across in an article's text; "photos" is tiles in three.
 import Card from "./Card.astro";
 const { cards, layout = "paired", size, class: cls } = Astro.props;
 ---
 
 <div
   class:list={[
-    layout === "plates"
-      ? "plates"
-      : layout === "index"
+    layout === "index"
       ? "index grid grid-cols-2 gap-x-6 max-sm:grid-cols-1"
       : layout === "paired"
       ? "rules paired grid grid-cols-2 gap-x-8 max-lg:grid-cols-1"
@@ -17,13 +15,5 @@ const { cards, layout = "paired", size, class: cls } = Astro.props;
   ]}
   data-card-thumbs
 >
-  {cards.map((card) => <Card card={card} size={size} variant={layout === "plates" ? "plate" : layout === "photos" ? "tile" : "entry"} list={layout === "index"} />)}
+  {cards.map((card) => <Card card={card} size={size} variant={layout === "photos" ? "tile" : "entry"} list={layout === "index"} />)}
 </div>
-
-<style is:global>
-  .plates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem 1rem; margin-top: 1.5rem; }
-  @media (max-width: 1000px) { .plates { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  /* Titles, texts and tags line up across a row (subgrid, in Card.astro). */
-  @media (min-width: 641px) { .plates { row-gap: 0; margin-bottom: -1.25rem; } }
-  @media (max-width: 640px) { .plates { display: block; } }
-</style>

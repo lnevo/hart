@@ -327,21 +327,10 @@
 
   // Small "Section ›" trail above a child page's title so visitors can get back to the hub.
   // site.json "parents" adds a hub inside the section, e.g. guide → "Operations › Guides".
-  // Every trail, drawn here or written in the page, starts with a Home icon.
-  function homeCrumb(ol) {
-    if (ol.querySelector(".crumb-home")) return;
-    ol.insertAdjacentHTML(
-      "afterbegin",
-      '<li><a class="crumb-home" href="' + (base() || "./") + '" aria-label="Home">' +
-        '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">' +
-        '<path d="M4 11.5 12 4l8 7.5M6.5 9.5V20h11V9.5"/></svg></a></li>'
-    );
-  }
   function mountCrumb(site, pageId) {
     var head = document.querySelector("main .page-head, main .feature-head");
     if (!head) return;
-    var own = head.querySelector(".crumb ol");
-    if (own) return homeCrumb(own);
+    if (head.querySelector(".crumb ol")) return;
     var section = sectionFor(site, pageId);
     if (!section || section.id === pageId || section.id === "home") return;
     // A section may name a shorter crumb than its menu label (site.json "crumb").
@@ -358,7 +347,6 @@
         })
         .join("") +
       "</ol>";
-    homeCrumb(nav.querySelector("ol"));
     head.insertBefore(nav, head.firstChild);
   }
 

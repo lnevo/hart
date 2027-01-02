@@ -1,12 +1,12 @@
 ---
 // The head of an ordinary inner page: the trail back, the title, a publication line and an intro. Styles are the
 // old sheets' (.page-head, .crumb, .sheet-pub), shared with the pages still on them.
-import site from "@data/site.json";
+import Crumb from "./Crumb.astro";
 
 interface Props {
   // from this page up to the site root
   root: string;
-  // the section the page is in (an id in data/site.json "nav"); the trail starts at Home and that section
+  // the section the page is in (an id in data/site.json "nav"); the trail starts at that section
   section: string;
   // pages between the section and this one, each { href from the site root, label }
   trail?: { href: string; label: string }[];
@@ -15,18 +15,10 @@ interface Props {
   class?: string;
 }
 const { root, section, trail = [], title, pub, class: cls } = Astro.props;
-const nav = (site.nav as any[]).find((n) => n.id === section);
-const crumbs = [{ href: nav.href, label: nav.crumb || nav.label }, ...trail];
 ---
 
 <div class:list={["page-head", !title && "crumb-only", cls]}>
-  <nav class="crumb" aria-label="Breadcrumb">
-    <ol>
-      {/* js/nav.js homeCrumb draws the same link on the other pages */}
-      <li><a class="crumb-home" href={root || "./"} aria-label="Home"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4 11.5 12 4l8 7.5M6.5 9.5V20h11V9.5" /></svg></a></li>
-      {crumbs.map((c) => <li><a href={root + c.href}>{c.label}</a></li>)}
-    </ol>
-  </nav>
+  <Crumb root={root} section={section} trail={trail} />
   {title && <h1>{title}</h1>}
   {pub && <p class="sheet-pub">{pub}</p>}
   {title && <p class="muted"><slot /></p>}
