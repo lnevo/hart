@@ -7,13 +7,9 @@ description: Use when the owner asks to see a page or mockup, or is on the phone
 
 The owner looks at the real page in a browser, not at PNGs. Screenshots are for your own checks. Panels, desks and published looks also follow the panel-approval skill.
 
-## At the Mac
+## The link
 
-Open the page in the owner's browser: a built site page from the worktree's output served on 127.0.0.1, a status portal page as the dashboard skill says. Give the URL in one line.
-
-## On the phone, at home or away
-
-The owner's phone reaches the house network over the VPN, so the Mac's default LAN address works at home and away; always use it. Serve the worktree read-only on the Mac's LAN address and send that link:
+Every preview link uses the Mac's LAN address, also when the owner is at the Mac: it opens there, and on the owner's phone at home or away over the VPN. Never send a `127.0.0.1` or `localhost` link. A status portal page is shown as the dashboard skill says. Serve the page read-only and send the link in one line:
 
 1. `ipconfig getifaddr "$(route -n get default | awk '/interface:/{print $2}')"` for the address (the default route's interface; on this Mac it is not always en0).
 2. From the folder to show, holding nothing private (a worktree's `www/`, or a scratchpad folder with only the sheet; never a worktree or repo root, or `private/`): `python3 -m http.server <port> --bind <address>` in the background; any free port from 8790.
