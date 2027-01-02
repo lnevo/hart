@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Run a command and add its row to the local step-timings log (make static): wiki/projects/test-cleanup.md, lane G."""
+"""Run a command and add its row to the local step-timings log (make static): archive/history/wiki/projects/test-cleanup.md, lane G."""
 
 from __future__ import annotations
 

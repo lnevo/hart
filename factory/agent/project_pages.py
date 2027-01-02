@@ -1,4 +1,4 @@
-"""The project pages in wiki/projects/: which there are, and their lanes (wiki/projects/rerail.md, W3b)."""
+"""The project pages in wiki/projects/: which there are, and their lanes (archive/history/wiki/projects/rerail.md, W3b)."""
 
 from __future__ import annotations
 

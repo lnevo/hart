@@ -1,4 +1,4 @@
-"""Page measurements kept by what each page serves and loads, for ux_measure.py: wiki/projects/ux-eight.md."""
+"""Page measurements kept by what each page serves and loads, for ux_measure.py: archive/history/wiki/projects/ux-eight.md."""
 
 from __future__ import annotations
 

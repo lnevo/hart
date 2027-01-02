@@ -1,4 +1,4 @@
-"""Slice names off the sitemap: parked if git history has the page, a typo if not, wiki/projects/loose-ends.md (LE-12b)."""
+"""Slice names off the sitemap: parked if git history has the page, a typo if not, archive/history/wiki/projects/loose-ends.md (LE-12b)."""
 
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""The Operations.xml mainMenu and closeOnSave check: wiki/projects/repo-trim.md, lane R3."""
+"""The Operations.xml mainMenu and closeOnSave check: archive/history/wiki/projects/repo-trim.md, lane R3."""
 
 from __future__ import annotations
 

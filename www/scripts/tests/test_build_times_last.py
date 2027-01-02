@@ -1,4 +1,4 @@
-"""The last build-times feed kept outside git (build_times_last.py): wiki/projects/timings.md."""
+"""The last build-times feed kept outside git (build_times_last.py): archive/history/wiki/projects/timings.md."""
 
 import json
 import os

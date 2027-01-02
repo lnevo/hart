@@ -1,4 +1,4 @@
-"""A lead keeps its match after /clear through the derived-from chain: lane F40 of wiki/projects/process-followups.md."""
+"""A lead keeps its match after /clear through the derived-from chain: lane F40 of archive/history/wiki/projects/process-followups.md."""
 
 from __future__ import annotations
 

@@ -155,7 +155,7 @@ Owner request on 11 December, made directly while approving F30. Unowned and Dep
 
 The brief, as the desk approved it (launch it with the lane workflow as written):
 
-Lane F47 of wiki/projects/process-followups.md (PR body must start with that line). This is an owner ruling relayed by the Dispatch desk on 2026-12-12; the project was reopened for F46 and F47.
+Lane F47 of archive/history/wiki/projects/process-followups.md (PR body must start with that line). This is an owner ruling relayed by the Dispatch desk on 2026-12-12; the project was reopened for F46 and F47.
 
 The owner's new R62, word for word:
 "Only the scheduled daily run records or shows a card's drop. A run during work that scores lower is shown to the lead but is neither recorded nor shown as a drop while it can still be fixed; a run that scores higher is recorded."

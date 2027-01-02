@@ -1,6 +1,6 @@
 # ADR-025 — An operating flag guards the Pi and Windows while the layout is in use
 
-- **Status:** Superseded (2026-12-15) by R74, the Yardmaster, in [`wiki/rulings.toml`](../rulings.toml) (owner); [the operating-flag skill](../../.claude/skills/operating-flag/SKILL.md) holds its six points.
+- **Status:** Superseded (2026-12-15) by R74, the Yardmaster, in [`wiki/rulings.toml`](../../../../wiki/rulings.toml) (owner); [the operating-flag skill](../../../../.claude/skills/operating-flag/SKILL.md) holds its six points.
 - **Date:** 2026-11-18 (recorded 2026-11-19)
 - **Deciders:** lnevo
 - **Amended:** 2026-11-23: the layout deploy scripts check the flag themselves (below). 2026-11-28: speed-matching runs and the on-duty dispatcher may command turnouts through JMRI (below).
@@ -35,7 +35,7 @@ One flag file on the Mac, `~/.hart_operating`, says the layout is in use. `tools
 - Windows is guarded as well as the Pi because it receives the layout deploys and runs LCOS MASTER (COM7). The LCOS bridge moved to the Pi on 2026-11-26, so it is no longer a reason.
 - A deploy needed during a session waits until the flag is cleared.
 - Tests: `tools/hosts/tests/test_operating.py` and `tools/audit/tests/test_guards.py`. `HART_OPERATING_FLAG` and `HART_GUARD_OPERATING` exist for them.
-- The day-to-day commands are in the [`operating-flag` skill](../../.claude/skills/operating-flag/SKILL.md).
+- The day-to-day commands are in the [`operating-flag` skill](../../../../.claude/skills/operating-flag/SKILL.md).
 
 ## Amendment 2026-11-23: the layout deploys check the flag themselves
 
@@ -52,7 +52,7 @@ An architecture review found the flag stopped only agent commands, so a deploy r
 The owner (2026-11-28) allows two jobs to command turnouts, an exception to the rule in `AGENTS.md` that field turnouts are the owner's:
 
 - **Speed-matching runs:** a running speed-matching job may line the switches its route needs, so the owner no longer lines them by hand.
-- **The AI dispatcher, stage 4** ([future directions](../../archive/history/wiki/projects/future-directions.md), plan F): it may line routes once stages 1 to 3 have proven out.
+- **The AI dispatcher, stage 4** ([future directions](../projects/future-directions.md), plan F): it may line routes once stages 1 to 3 have proven out.
 
 Scope and conditions, each time a turnout is commanded:
 

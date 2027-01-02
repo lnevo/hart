@@ -55,4 +55,4 @@ Mac-only work stays open: tables pull, Mac install, the Mac's PanelPro, `make pa
 ## Sources
 
 - `tools/hosts/operating.sh`, `.claude/hooks/main_guard.py`, `.claude/hooks/subagent_guard.py`, `tools/mqtt-mimic/mimic_bus.py`
-- [ADR-025](../../../wiki/decisions/ADR-025-operating-flag.md) (superseded by R74), `docs/jmri/speedmatching/RUNBOOK.md` (`drop_job.sh`)
+- [ADR-025](../../../archive/history/wiki/decisions/ADR-025-operating-flag.md) (superseded by R74), `docs/jmri/speedmatching/RUNBOOK.md` (`drop_job.sh`)

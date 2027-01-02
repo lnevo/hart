@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-# why: lane session-spend of wiki/projects/headquarters.md; one row per Claude session, billed to the API key or the plan
+# why: lane session-spend of archive/history/wiki/projects/headquarters.md; one row per Claude session, billed to the API key or the plan
 from __future__ import annotations
 
 import fcntl

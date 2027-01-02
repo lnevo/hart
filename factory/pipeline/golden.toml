@@ -1,4 +1,4 @@
-# The golden check (Lane G0 of wiki/projects/repo-trim.md): it rebuilds the site, site data, publications,
+# The golden check (Lane G0 of archive/history/wiki/projects/repo-trim.md): it rebuilds the site, site data, publications,
 # wiring deck and LCOS plan, and compares them, and the parked/ctc files, with main's. It does not build
 # the panels: make panels CHECK=1 compares every panels output with its committed copy, and these builds read those
 # committed files. make ready runs it when a changed file matches an input of one of these builds or parked/ctc;

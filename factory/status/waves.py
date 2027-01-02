@@ -1,4 +1,4 @@
-"""Lane F31 of wiki/projects/process-followups.md: Dependabot work as waves."""
+"""Lane F31 of archive/history/wiki/projects/process-followups.md: Dependabot work as waves."""
 
 from __future__ import annotations
 

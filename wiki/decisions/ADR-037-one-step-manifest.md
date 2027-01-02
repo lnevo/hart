@@ -35,11 +35,11 @@ Owner's ruling (2026-11-29): the pipeline map stops being kept by hand. Nobody h
 
 ## Amendment (2026-12-04): the coverage check removed
 
-`pipeline_map_coverage.py` and its `pipeline-map-coverage` step are deleted (lane P-L4 of [process-reset](../projects/process-reset.md)). Since the amendment above it only warned, and it had one catch in the 60 days before, on 2026-11-26 (669359a2c), while it still failed. A file in no box still makes `changed_kind.py` choose the full checks, and `test_agent_docs_map.py` still holds every agent doc to a box.
+`pipeline_map_coverage.py` and its `pipeline-map-coverage` step are deleted (lane P-L4 of [process-reset](../../archive/history/wiki/projects/process-reset.md)). Since the amendment above it only warned, and it had one catch in the 60 days before, on 2026-11-26 (669359a2c), while it still failed. A file in no box still makes `changed_kind.py` choose the full checks, and `test_agent_docs_map.py` still holds every agent doc to a box.
 
 ## Amendment (2026-12-04): no check-skipping stamps
 
-Point 3 and the consequence "lets an unchanged check skip after a commit and in CI" are withdrawn (lane P-L4b of [process-reset](../projects/process-reset.md)). Every queued `check.sh` job runs every time, in CI and locally. `tools/ci/changed_kind.py` (docs, light or full) is the only thing that picks the job set, from the changed paths, and no state passes between runs. The manifest (points 1, 2, 4 and 5) stays.
+Point 3 and the consequence "lets an unchanged check skip after a commit and in CI" are withdrawn (lane P-L4b of [process-reset](../../archive/history/wiki/projects/process-reset.md)). Every queued `check.sh` job runs every time, in CI and locally. `tools/ci/changed_kind.py` (docs, light or full) is the only thing that picks the job set, from the changed paths, and no state passes between runs. The manifest (points 1, 2, 4 and 5) stays.
 
 Measured before the change (2026-12-04):
 

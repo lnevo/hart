@@ -1,4 +1,4 @@
-"""Chrome start of ux_cdp.py (lane CM-4): wiki/projects/ux-eight.md."""
+"""Chrome start of ux_cdp.py (lane CM-4): archive/history/wiki/projects/ux-eight.md."""
 
 from __future__ import annotations
 

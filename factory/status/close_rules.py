@@ -1,4 +1,4 @@
-"""Lane U-L13 of wiki/projects/ux-eight.md: the portal states that close by rule; the map desc says which."""
+"""Lane U-L13 of archive/history/wiki/projects/ux-eight.md: the portal states that close by rule; the map desc says which."""
 
 from __future__ import annotations
 

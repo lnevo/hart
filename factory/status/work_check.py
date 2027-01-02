@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Lanes U-L12 and U-L13 of wiki/projects/ux-eight.md: the data each lane and project in work.json must carry, as counts."""
+"""Lanes U-L12 and U-L13 of archive/history/wiki/projects/ux-eight.md: the data each lane and project in work.json must carry, as counts."""
 
 from __future__ import annotations
 

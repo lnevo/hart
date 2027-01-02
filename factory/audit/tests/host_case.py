@@ -1,4 +1,4 @@
-"""Keeps a test off the host's own state (ps, lsof, git worktree list, sockets), no tests (wiki/projects/code-sweep.md)."""
+"""Keeps a test off the host's own state (ps, lsof, git worktree list, sockets), no tests (archive/history/wiki/projects/code-sweep.md)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Seconds per phase of a ux_measure.py run (--timing): wiki/projects/ux-eight.md."""
+"""Seconds per phase of a ux_measure.py run (--timing): archive/history/wiki/projects/ux-eight.md."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Decision cards (lane T11a of wiki/projects/headquarters.md): card fields, ask-context, info."""
+"""Decision cards (lane T11a of archive/history/wiki/projects/headquarters.md): card fields, ask-context, info."""
 
 from __future__ import annotations
 

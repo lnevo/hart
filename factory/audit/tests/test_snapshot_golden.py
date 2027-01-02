@@ -1,4 +1,4 @@
-"""The golden contract: comparator kinds, the cache and the gate, Lane G0 of wiki/projects/repo-trim.md."""
+"""The golden contract: comparator kinds, the cache and the gate, Lane G0 of archive/history/wiki/projects/repo-trim.md."""
 
 from __future__ import annotations
 
@@ -393,7 +393,7 @@ class IsolatedTest(GoldenCase):
 
 
 class StepRowsTest(unittest.TestCase):
-    # why: lane T6a of wiki/projects/timings.md; a golden row per project step built, none for a reused or skipped one
+    # why: lane T6a of archive/history/wiki/projects/timings.md; a golden row per project step built, none for a reused or skipped one
     def test_a_row_per_step_built_with_its_seconds_result_and_host(self) -> None:
         shot = S.Snapshot(
             "c" * 40,

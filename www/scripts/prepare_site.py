@@ -597,7 +597,8 @@ def _prepare_stages(args: argparse.Namespace, dest: Path, package: Path) -> int:
     part = site_timing.part
     with part("copy"):
         _copy_published(dest, package)
-        print(build_times_last.place(dest, PORTAL))  # why: the feed is gitignored (wiki/projects/timings.md)
+        # why: the feed is gitignored (archive/history/wiki/projects/timings.md)
+        print(build_times_last.place(dest, PORTAL))
     with part("build-pages", always=True) as stage:
         if not stage.ok(_build_pages(dest, package)):
             return 1

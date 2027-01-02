@@ -1,4 +1,4 @@
-"""One record per job: factory/repo/job_record.py, and its writers (wiki/projects/rerail.md, W3a)."""
+"""One record per job: factory/repo/job_record.py, and its writers (archive/history/wiki/projects/rerail.md, W3a)."""
 
 from __future__ import annotations
 

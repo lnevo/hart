@@ -1,4 +1,4 @@
-"""factory/ci/guards.sh and the guards factory/check.sh runs before its jobs (wiki/projects/process-reset.md, lane P-L2c)."""
+"""factory/ci/guards.sh and the guards factory/check.sh runs before its jobs (archive/history/wiki/projects/process-reset.md, lane P-L2c)."""
 
 from __future__ import annotations
 

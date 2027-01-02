@@ -1,4 +1,4 @@
-"""UX slices follow the built sitemap, wiki/projects/loose-ends.md (lane LE-12)."""
+"""UX slices follow the built sitemap, archive/history/wiki/projects/loose-ends.md (lane LE-12)."""
 
 from __future__ import annotations
 

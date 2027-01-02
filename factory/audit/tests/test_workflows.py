@@ -1,4 +1,4 @@
-"""Saved workflows, run under node with stub agents (wiki/projects/process-reset.md, P-L31)."""
+"""Saved workflows, run under node with stub agents (archive/history/wiki/projects/process-reset.md, P-L31)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""factory/agent/timed_run.py and make static's timing row: wiki/projects/test-cleanup.md, lane G."""
+"""factory/agent/timed_run.py and make static's timing row: archive/history/wiki/projects/test-cleanup.md, lane G."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""PostToolUse on Agent: the job record of a launched agent's worktree, from its brief's Lane line (wiki/projects/rerail.md)."""
+"""PostToolUse on Agent: the job record of a launched agent's worktree, from its brief's Lane line (archive/history/wiki/projects/rerail.md)."""
 
 from __future__ import annotations
 

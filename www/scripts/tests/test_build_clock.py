@@ -1,4 +1,4 @@
-"""Two builds of one tree write the same bytes: Lane G0 of wiki/projects/repo-trim.md."""
+"""Two builds of one tree write the same bytes: Lane G0 of archive/history/wiki/projects/repo-trim.md."""
 
 from __future__ import annotations
 

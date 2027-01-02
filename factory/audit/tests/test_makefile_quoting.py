@@ -1,4 +1,4 @@
-"""Caller values reach the Makefile's recipes as plain words: lane RP-L1b of wiki/projects/repo-python.md."""
+"""Caller values reach the Makefile's recipes as plain words: lane RP-L1b of archive/history/wiki/projects/repo-python.md."""
 
 from __future__ import annotations
 

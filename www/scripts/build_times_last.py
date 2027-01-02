@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""The last build-times feed, kept outside git: wiki/projects/timings.md.
+"""The last build-times feed, kept outside git: archive/history/wiki/projects/timings.md.
 
 The feed (www/admin/data/build-times.json) is gitignored and rebuilt in the main checkout every hour. Its
 older points come from the feed before it, so each build also keeps a copy here (LAST). A checkout without the feed

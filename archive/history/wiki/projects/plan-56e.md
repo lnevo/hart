@@ -3,7 +3,7 @@
 Status: done (2026-12-29)
 Goal: Make AnyRail plan 5.6I the source of the schematic, the Layout Editor panels and the CATS desks in place of plan 5.3c. Build the lower level like any other level and keep its installed wiring unchanged.
 
-The decision is [ADR-046](../decisions/ADR-046-anyrail-5-6e-master-plan.md), accepted by the owner on 2026-12-29. It supersedes [ADR-026](../../archive/history/wiki/decisions/ADR-026-anyrail-5-3c-master-plan.md). The owner called the project done on 2026-12-29.
+The decision is [ADR-046](../../../../wiki/decisions/ADR-046-anyrail-5-6e-master-plan.md), accepted by the owner on 2026-12-29. It supersedes [ADR-026](../decisions/ADR-026-anyrail-5-3c-master-plan.md). The owner called the project done on 2026-12-29.
 
 ## What was built
 
@@ -31,9 +31,9 @@ None of this is in the "Done when" list.
 
 | Fact | Place |
 |------|-------|
-| Plan file, its checksum and the 5.6E comparison | [ADR-046](../decisions/ADR-046-anyrail-5-6e-master-plan.md) |
-| Turnout numbers, main level and desk look, the recipe for a new plan | [schematic and panels](../pipelines/schematic-panels.md) |
+| Plan file, its checksum and the 5.6E comparison | [ADR-046](../../../../wiki/decisions/ADR-046-anyrail-5-6e-master-plan.md) |
+| Turnout numbers, main level and desk look, the recipe for a new plan | [schematic and panels](../../../../wiki/pipelines/schematic-panels.md) |
 | Stations, desk codes, car counts | `jmri/layouts/hart/data/schematic/stations.csv` |
-| Mileposts | [ADR-024](../decisions/ADR-024-signals-by-rule.md), amendment 2026-12-28 |
+| Mileposts | [ADR-024](../../../../wiki/decisions/ADR-024-signals-by-rule.md), amendment 2026-12-28 |
 
 The lane-by-lane history and the owner's decisions by id are in this page's git history and the PRs.

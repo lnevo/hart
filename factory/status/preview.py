@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""make status-preview: the status portal from branches merged onto main (wiki/projects/process-reset.md, P-L31)."""
+"""make status-preview: the status portal from branches merged onto main (archive/history/wiki/projects/process-reset.md, P-L31)."""
 
 from __future__ import annotations
 

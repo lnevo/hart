@@ -1,4 +1,4 @@
-"""Per-part timings of the site build, for the step-timings log: wiki/projects/timings.md, lane T4a.
+"""Per-part timings of the site build, for the step-timings log: archive/history/wiki/projects/timings.md, lane T4a.
 
 One row per part of prepare_site.py (runner `site-check`, step the part's name), written through
 factory/pipeline/timing_rows.py. A row made under make ready carries `run=<id>` in its detail (timing_rows.marks), so

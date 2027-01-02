@@ -1,4 +1,4 @@
-"""Lane ETA text: whether it parses and the time it names (wiki/projects/process-followups.md, F19b; moved from lanes.py)."""
+"""Lane ETA text: whether it parses and the time it names (archive/history/wiki/projects/process-followups.md, F19b; moved from lanes.py)."""
 
 from __future__ import annotations
 

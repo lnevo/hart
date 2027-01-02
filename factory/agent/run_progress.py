@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Progress lines for long runs, ETAs from the step-timings log: wiki/projects/repo-trim.md, lane P1."""
+"""Progress lines for long runs, ETAs from the step-timings log: archive/history/wiki/projects/repo-trim.md, lane P1."""
 
 from __future__ import annotations
 

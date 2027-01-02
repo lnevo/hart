@@ -1,4 +1,4 @@
-"""Tests for the Crew Call build stage (wiki/projects/session-host.md)."""
+"""Tests for the Crew Call build stage (archive/history/wiki/projects/session-host.md)."""
 
 import sys
 import tempfile

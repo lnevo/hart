@@ -546,11 +546,11 @@ Added on 2026-12-26, a wish of the owner: the Windows Engineer's context is miss
 - Code grader: read `factory/agent/report_cards_code.py` and `report_cards_rubric.toml` back from `91d292562^`. Other old measure code: `report_cards_v2_measures.py` and `report_cards_v2.toml` at `933d2a565^`.
 - Results outside git (for example one JSON line a night under `~/.cache/hart`) with a second copy. No tracked file, no PR.
 - The owner decided on 2026-12-26 that Shipping and merging, Subagents and Reusable seams do not come back; their source is gone.
-- The nightly run on the Mac is described in [report-cards](../report-cards.md).
+- The nightly run on the Mac is described in [report-cards](../../../../wiki/report-cards.md).
 - W8b: the report card tile, strip and views read the nightly results; `factory/status/cards_frozen.py` is replaced by that reader (used by `factory/status/build.py` and `summary.py`).
 - UX has a label of its own in the nightly run (`v2-nightly`), since its older points were scored with other rules.
 - `usable_card` in `factory/status/cards_read.py` refuses a line that has a score but no areas, with a test (#3395).
-- W8c: rewrite [report-cards](../report-cards.md) short. ax-card-rebuild is replaced by this; archive ax-friction, report-card-ratchet and kpi-v2 (all done).
+- W8c: rewrite [report-cards](../../../../wiki/report-cards.md) short. ax-card-rebuild is replaced by this; archive ax-friction, report-card-ratchet and kpi-v2 (all done).
 
 ### W9a and W9b
 

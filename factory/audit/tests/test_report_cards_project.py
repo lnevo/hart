@@ -1,4 +1,4 @@
-"""The project card and the lean counts: wiki/projects/rerail.md"""
+"""The project card and the lean counts: archive/history/wiki/projects/rerail.md"""
 
 from __future__ import annotations
 

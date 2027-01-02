@@ -1,4 +1,4 @@
-"""Tests for factory/agent/lanes.py; the design is in wiki/projects/process-reset.md (P-L28)."""
+"""Tests for factory/agent/lanes.py; the design is in archive/history/wiki/projects/process-reset.md (P-L28)."""
 
 from __future__ import annotations
 

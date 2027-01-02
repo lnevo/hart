@@ -5,7 +5,7 @@
 - **Deciders:** lnevo
 - **Supersedes:** [ADR-026](../../archive/history/wiki/decisions/ADR-026-anyrail-5-3c-master-plan.md) (AnyRail plan 5.3c is the master plan)
 - **Builds on:** [ADR-030](ADR-030-level-is-a-column.md) (the level is a column), [ADR-033](ADR-033-generated-then-owner.md) (generated values, then the owner's, then frozen wiring)
-- **Project:** [plan 5.6I](../projects/plan-56e.md)
+- **Project:** [plan 5.6I](../../archive/history/wiki/projects/plan-56e.md)
 
 ## Plan file
 

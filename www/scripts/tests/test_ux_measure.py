@@ -1,4 +1,4 @@
-"""Scripted UX scoring on fixture pages, wiki/projects/ux-eight.md (lane U-L0)."""
+"""Scripted UX scoring on fixture pages, archive/history/wiki/projects/ux-eight.md (lane U-L0)."""
 
 from __future__ import annotations
 

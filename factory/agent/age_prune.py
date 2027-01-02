@@ -1,4 +1,4 @@
-"""What housekeeping moves to the archive and deletes once it is KEEP_DAYS old: lane W4d of wiki/projects/rerail.md."""
+"""What housekeeping moves to the archive and deletes once it is KEEP_DAYS old: lane W4d of archive/history/wiki/projects/rerail.md."""
 
 from __future__ import annotations
 

@@ -28,7 +28,7 @@ def worktrees_live(git: Callable[..., tuple[int, str]] = capacity.git_out) -> in
 
 
 def worktrees_line(live: int | None) -> str:
-    # why: decision 2 of wiki/projects/housekeeping-rest.md: the count is shown here, not scored on the card
+    # why: decision 2 of archive/history/wiki/projects/housekeeping-rest.md: the count is shown here, not scored on the card
     return "worktrees: not read" if live is None else f"worktrees: {live} live besides the main checkout (unscored)"
 
 
