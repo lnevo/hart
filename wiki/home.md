@@ -14,7 +14,7 @@ Chat is a scratchpad. Decisions that count live here.
 | Pipelines | [`pipelines/README.md`](pipelines/README.md) |
 | Report cards (project, code, data, website UX, Agent experience) and the Lean factory counts, scored by script; the status portal shows them | [`report-cards.md`](report-cards.md) |
 
-**Active projects:** none
+**Active projects:** [one foundation for the site](projects/site-foundation.md)
 **Open work** (one line each; history is in `git log` and the PRs; the owner's items first):
 - New site look (owner): look over the 49 pages that went live unseen on 2026-12-31. The Backshop banner stays the wiring diagram (owner, 2027-01-01) ([project](../archive/history/wiki/projects/benchwork-site.md), done).
 - Waybills under the new customer names (owner): print each when it has a shipment ready; the inventory lists them as not printed ([project](../archive/history/wiki/projects/benchwork-site.md)).

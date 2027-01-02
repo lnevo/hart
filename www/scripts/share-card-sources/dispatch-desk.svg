@@ -1,0 +1,378 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
+<defs>
+  <radialGradient id="csSky" cx=".24" cy=".23" r=".82">
+    <stop stop-color="#f7ebd0"/>
+    <stop offset=".52" stop-color="#e6e1cd"/>
+    <stop offset="1" stop-color="#b4c7c2"/>
+  </radialGradient>
+  <linearGradient id="csRidge" x2=".1" y2="1">
+    <stop stop-color="#8ca29d"/>
+    <stop offset="1" stop-color="#c4ccba"/>
+  </linearGradient>
+  <linearGradient id="csGround" x2="0" y2="1">
+    <stop stop-color="#ded1b1"/>
+    <stop offset=".48" stop-color="#a9afa1"/>
+    <stop offset="1" stop-color="#c7b99c"/>
+  </linearGradient>
+  <linearGradient id="csFascia" x2=".87" y2=".58">
+    <stop stop-color="#3c6c77"/>
+    <stop offset=".46" stop-color="#285663"/>
+    <stop offset="1" stop-color="#173e49"/>
+  </linearGradient>
+  <linearGradient id="csOxide" x2=".23" y2="1">
+    <stop stop-color="#c18a68"/>
+    <stop offset=".52" stop-color="#a5634b"/>
+    <stop offset="1" stop-color="#794438"/>
+  </linearGradient>
+  <linearGradient id="csTank" x2="0" y2="1">
+    <stop stop-color="#405b5c"/>
+    <stop offset=".2" stop-color="#718781"/>
+    <stop offset=".44" stop-color="#415c5d"/>
+    <stop offset=".87" stop-color="#263d40"/>
+    <stop offset="1" stop-color="#1e3438"/>
+  </linearGradient>
+  <linearGradient id="csNickel">
+    <stop stop-color="#657e7d"/>
+    <stop offset=".24" stop-color="#d7d9bf"/>
+    <stop offset=".42" stop-color="#a9bcb2"/>
+    <stop offset=".75" stop-color="#6d8586"/>
+    <stop offset="1" stop-color="#3e585e"/>
+  </linearGradient>
+  <linearGradient id="csBrass" x2=".85" y2=".6">
+    <stop stop-color="#f4d99b"/>
+    <stop offset=".36" stop-color="#ddb15e"/>
+    <stop offset=".73" stop-color="#bb873e"/>
+    <stop offset="1" stop-color="#8f612d"/>
+  </linearGradient>
+  <linearGradient id="csDesk" x2=".84" y2=".45">
+    <stop stop-color="#e3bc83"/>
+    <stop offset=".38" stop-color="#c9955d"/>
+    <stop offset=".76" stop-color="#ae7448"/>
+    <stop offset="1" stop-color="#93603d"/>
+  </linearGradient>
+  <linearGradient id="csEdge" x2="0" y2="1">
+    <stop stop-color="#b47b49"/>
+    <stop offset=".18" stop-color="#a36a40"/>
+    <stop offset=".8" stop-color="#785034"/>
+    <stop offset="1" stop-color="#563a2e"/>
+  </linearGradient>
+  <linearGradient id="csCabinet" x2=".78" y2=".6">
+    <stop stop-color="#315966"/>
+    <stop offset=".55" stop-color="#1d414c"/>
+    <stop offset="1" stop-color="#142f39"/>
+  </linearGradient>
+  <linearGradient id="csShell" x1=".05" y1="0" x2=".86" y2="1">
+    <stop stop-color="#638087"/>
+    <stop offset=".18" stop-color="#405f69"/>
+    <stop offset=".52" stop-color="#294752"/>
+    <stop offset="1" stop-color="#162d37"/>
+  </linearGradient>
+  <linearGradient id="csBezel" x2=".86" y2=".74">
+    <stop stop-color="#334c54"/>
+    <stop offset=".36" stop-color="#20353f"/>
+    <stop offset="1" stop-color="#11242c"/>
+  </linearGradient>
+  <linearGradient id="csGlass" x1="0" y1="0" x2=".82" y2=".8">
+    <stop stop-color="#14262b"/>
+    <stop offset=".38" stop-color="#0a151a"/>
+    <stop offset="1" stop-color="#060d12"/>
+  </linearGradient>
+  <linearGradient id="csReflection" x2=".8" y2=".85">
+    <stop stop-color="#b5d3ca" stop-opacity=".13"/>
+    <stop offset="1" stop-color="#8ea9a9" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="csStand">
+    <stop stop-color="#638088"/>
+    <stop offset=".12" stop-color="#465f68"/>
+    <stop offset=".5" stop-color="#2a454f"/>
+    <stop offset="1" stop-color="#142a34"/>
+  </linearGradient>
+  <linearGradient id="csFoot" x2="0" y2="1">
+    <stop stop-color="#5c777e"/>
+    <stop offset=".22" stop-color="#405c65"/>
+    <stop offset="1" stop-color="#253d48"/>
+  </linearGradient>
+  <linearGradient id="csEnamel">
+    <stop stop-color="#d6d6bc"/>
+    <stop offset=".14" stop-color="#fff1d1"/>
+    <stop offset=".4" stop-color="#eee5cb"/>
+    <stop offset=".77" stop-color="#c2cbb9"/>
+    <stop offset="1" stop-color="#8fa8a4"/>
+  </linearGradient>
+  <linearGradient id="csMugBand">
+    <stop stop-color="#47747a"/>
+    <stop offset=".24" stop-color="#61898a"/>
+    <stop offset=".72" stop-color="#315c66"/>
+    <stop offset="1" stop-color="#21434e"/>
+  </linearGradient>
+  <radialGradient id="csGreen" cx=".35" cy=".3" r=".72">
+    <stop stop-color="#d4ffba"/>
+    <stop offset=".35" stop-color="#83e891"/>
+    <stop offset="1" stop-color="#27a969"/>
+  </radialGradient>
+  <radialGradient id="csRed" cx=".3" cy=".25" r=".75">
+    <stop stop-color="#ffb293"/>
+    <stop offset=".45" stop-color="#ff6958"/>
+    <stop offset="1" stop-color="#d63d36"/>
+  </radialGradient>
+  <radialGradient id="csAmber" cx=".3" cy=".25" r=".75">
+    <stop stop-color="#fff2ac"/>
+    <stop offset=".48" stop-color="#ffcf57"/>
+    <stop offset="1" stop-color="#d99431"/>
+  </radialGradient>
+  <radialGradient id="csSignalHalo">
+    <stop stop-color="#85ed9c" stop-opacity=".48"/>
+    <stop offset="1" stop-color="#64dd94" stop-opacity="0"/>
+  </radialGradient>
+  <filter id="csMist" x="-10%" y="-30%" width="120%" height="160%">
+    <feGaussianBlur stdDeviation="2.8"/>
+  </filter>
+  <filter id="csFocus" x="-10%" y="-15%" width="120%" height="130%">
+    <feGaussianBlur stdDeviation="1.15"/>
+  </filter>
+  <filter id="csShade" x="-30%" y="-60%" width="160%" height="220%">
+    <feGaussianBlur stdDeviation="6"/>
+  </filter>
+  <filter id="csGlow" x="-30%" y="-70%" width="160%" height="240%">
+    <feGaussianBlur stdDeviation="4"/>
+  </filter>
+  <pattern id="csTies" width="16" height="30" patternUnits="userSpaceOnUse">
+    <path fill="#736f5e" d="M5 0H11V30H5Z"/>
+    <path fill="#aca287" d="M5 0H7V30H5Z"/>
+  </pattern>
+  <g id="csTruck">
+    <circle r="10" fill="#263639"/>
+    <circle cx="39" r="10" fill="#263639"/>
+    <path fill="#39494a" d="M-10-12H49V-5L43 2H-4L-10-5Z"/>
+    <path fill="#677269" d="M-7-11H46V-8H-7ZM8-4H31V-1H8Z"/>
+    <circle r="4" fill="#7d8273"/>
+    <circle cx="39" r="4" fill="#7d8273"/>
+  </g>
+  <g id="csFrame">
+    <ellipse cx="131" cy="254" rx="136" ry="4" fill="#293e3d" opacity=".46"/>
+    <path fill="#24383a" d="M-10 231H272V236H-10ZM0 222H262V233H230L166 241H96L32 233H0Z"/>
+    <path fill="#596359" d="M2 224H260V227H2ZM85 233H178V236H85Z"/>
+    <use href="#csTruck" x="25" y="244"/>
+    <use href="#csTruck" x="198" y="244"/>
+  </g>
+  <g id="csRib">
+    <path fill="#744535" d="M0 147H6V222H0Z"/>
+    <path fill="#d29a75" d="M0 147H2V219H0Z"/>
+  </g>
+  <g id="csBolt">
+    <circle cy="1.5" r="7.5" fill="#14343e"/>
+    <circle r="6" fill="url(#csNickel)"/>
+    <path stroke="#354d51" stroke-width="2" d="M-4 2L4-2"/>
+  </g>
+  <g id="csGreenLamp">
+    <circle r="14" fill="#53ed93" opacity=".25" filter="url(#csGlow)"/>
+    <circle r="7.5" fill="url(#csGreen)"/>
+    <circle cx="-2" cy="-2" r="2" fill="#e1ffce"/>
+  </g>
+  <g id="csRedLamp">
+    <circle r="14" fill="#ff564c" opacity=".23" filter="url(#csGlow)"/>
+    <circle r="7.5" fill="url(#csRed)"/>
+    <circle cx="-2" cy="-2" r="2" fill="#ffd0ad"/>
+  </g>
+  <g id="csAmberLamp">
+    <circle r="13" fill="#faca52" opacity=".22" filter="url(#csGlow)"/>
+    <circle r="7.5" fill="url(#csAmber)"/>
+    <circle cx="-2" cy="-2" r="2" fill="#fff5bf"/>
+  </g>
+</defs>
+
+<!-- Mist above the industrial valley -->
+<path fill="url(#csSky)" d="M0 0H1200V350H0Z"/>
+<path fill="#fff0d4" opacity=".38" d="M0 80L140 66L306 74L446 70L354 85L144 86L0 99ZM658 48L838 36L1092 50L945 54Z"/>
+<g filter="url(#csMist)">
+  <path fill="#b6c3b8" d="M-10 166L45 149L100 138L136 139L195 117L233 111L257 100L293 105L326 115L351 112L393 128L452 134L495 148L532 141L581 123L622 121L652 128L696 119L740 103L788 95L824 101L858 111L891 115L933 132L1002 108L1039 105L1088 114L1135 120L1210 89V311H-10Z"/>
+  <path fill="url(#csRidge)" d="M-10 186L30 166L62 159L90 160L128 145L152 152L176 149L210 163L248 155L298 161L338 149L380 147L422 156L482 178L511 182L558 164L591 161L625 168L681 185L711 184L757 164L815 153L847 161L901 181L930 179L972 167L1048 150L1091 159L1110 165L1151 149L1210 143V316H-10Z"/>
+</g>
+<path fill="#f3e8cc" opacity=".27" d="M0 166Q208 137 410 168T801 171Q1020 139 1200 169V264H0Z"/>
+
+<!-- Mill, pole line and wooded bank -->
+<g filter="url(#csFocus)">
+  <path fill="#81988c" d="M0 213L30 201L64 206L99 192L122 202L167 207L195 194L219 199L241 184L289 190L352 177L388 193L447 177L471 190L518 196L559 185L600 205L671 180L700 190L725 179L760 183L786 168L824 175L865 160L902 167L949 183L982 171L1038 179L1078 156L1110 161L1145 142L1165 147L1188 132L1210 140V271H0Z"/>
+  <path fill="#66847c" d="M0 218L34 212L63 218L89 207L107 212L131 203L163 209L195 202L225 216L259 209L297 216L342 194L406 211L463 192L517 203L577 195L653 217L737 191L816 202L883 180L916 189L951 177L990 191L1026 180L1052 182L1080 166L1100 174L1124 154L1156 162L1176 148L1210 154V272H0Z"/>
+  <path fill="#677f78" d="M713 207V157H747L781 140V157L815 140V157L849 140V157H863V110H875V157H890V130H897V157H921V207Z"/>
+  <path fill="#90a096" d="M861 108H877V113H861ZM865 115H868V155H865ZM718 161H919V165H718Z"/>
+  <path fill="#536e69" d="M938 205V177H979L1007 163V177L1035 163V177H1060V205ZM70 224V131H76V224ZM48 143H98V147H48ZM53 155H93V159H53ZM1118 217V120H1124V217ZM1096 132H1146V136H1096ZM1101 144H1141V148H1101Z"/>
+  <path fill="none" stroke="#617b73" stroke-width="2" opacity=".8" d="M0 135Q32 148 73 144Q147 169 225 152M0 146Q37 159 73 156Q151 179 225 163M977 139Q1047 162 1121 133Q1164 139 1200 124M977 151Q1042 172 1121 145Q1167 150 1200 136"/>
+  <path fill="#e2d4b4" d="M0 235H1200V315H0Z"/>
+  <path fill="url(#csGround)" d="M0 243H1200V311H0Z"/>
+  <path fill="url(#csTies)" d="M0 250H1200V280H0Z"/>
+  <path fill="#4c5c5a" d="M0 253H1200V258H0ZM0 273H1200V278H0Z"/>
+  <path fill="#e3ddbf" d="M0 252H1200V254H0ZM0 272H1200V274H0Z"/>
+  <path fill="url(#csTies)" d="M0 284H1200V307H0Z"/>
+  <path fill="#536360" d="M0 285H1200V289H0ZM0 300H1200V304H0Z"/>
+  <path fill="#e2dabe" d="M0 284H1200V286H0ZM0 299H1200V301H0Z"/>
+
+  <!-- Oxide boxcar -->
+  <g transform="translate(-4 0)">
+    <use href="#csFrame"/>
+    <rect x="4" y="140" width="254" height="83" rx="4" fill="url(#csOxide)"/>
+    <path fill="#784638" d="M3 144H260V150H3ZM5 216H257V223H5Z"/>
+    <path fill="#d09a75" d="M1 143L7 136H254L262 143Z"/>
+    <path fill="#e2b08a" d="M7 136H254V139H5Z"/>
+    <use href="#csRib" x="12"/>
+    <use href="#csRib" x="34"/>
+    <use href="#csRib" x="56"/>
+    <use href="#csRib" x="78"/>
+    <use href="#csRib" x="181"/>
+    <use href="#csRib" x="203"/>
+    <use href="#csRib" x="225"/>
+    <use href="#csRib" x="246"/>
+    <path fill="#704031" d="M86 150H177V217H86Z"/>
+    <path fill="#ae7051" d="M91 153H172V214H91Z"/>
+    <path stroke="#87513c" stroke-width="4" d="M96 161H167M96 171H167M96 181H167M96 191H167M96 201H167M96 211H167"/>
+    <path stroke="#c68b66" stroke-width="2" d="M96 157H167M96 167H167M96 177H167M96 187H167M96 197H167M96 207H167"/>
+    <path fill="#694331" d="M155 175H160V195H155ZM153 181H177V186H153Z"/>
+    <path fill="#e0b56d" d="M158 182H176V184H158ZM14 215H31V219H14ZM192 215H209V219H192Z"/>
+    <path fill="none" stroke="#673f34" stroke-width="2.8" d="M227 145V225M241 145V225M227 155H241M227 166H241M227 177H241M227 188H241M227 199H241M227 210H241"/>
+  </g>
+
+  <!-- Tank car on the far side of the panel -->
+  <g transform="translate(896 0)">
+    <use href="#csFrame"/>
+    <path fill="#263c3d" d="M25 202H70V225H25ZM192 202H237V225H192ZM-1 217H264V224H-1Z"/>
+    <rect x="8" y="143" width="246" height="75" rx="34" fill="url(#csTank)"/>
+    <path fill="#a6b8a5" opacity=".5" d="M16 160Q23 144 46 144H218Q238 144 244 160Q230 149 216 150H42Q27 150 16 160Z"/>
+    <path fill="#263e41" d="M37 144H43V218H37ZM217 144H223V218H217ZM111 143V131H151V143Z"/>
+    <path fill="#859b90" d="M37 145H39V196H37ZM217 145H219V196H217ZM114 133H128V142H114Z"/>
+    <path fill="none" stroke="#293f41" stroke-width="3" d="M8 218V193H19M90 145V122H172V145M102 145V122M160 122V145M120 143V222M139 143V222M120 150H139M120 161H139M120 172H139M120 183H139M120 194H139M120 205H139"/>
+    <path fill="#364c4e" d="M85 142H176V147H85ZM106 128H155V132H106Z"/>
+    <path fill="#c29b58" d="M5 217H25V220H5ZM52 217H72V220H52ZM94 217H114V220H94ZM147 217H167V220H147Z"/>
+  </g>
+
+  <!-- Layout fascia -->
+  <path fill="#142e37" d="M0 316H1200V575H0Z"/>
+  <path fill="url(#csFascia)" d="M0 314H1200V553H0Z"/>
+  <path fill="#112f39" opacity=".63" d="M0 319H1200V335H0Z"/>
+  <path fill="#907e62" d="M0 306H1200V325H0Z"/>
+  <path fill="#d7c8a7" d="M0 305H1200V319H0Z"/>
+  <path fill="#f0e3c0" d="M0 305H1200V310H0Z"/>
+  <use href="#csBolt" x="100" y="363"/>
+  <use href="#csBolt" x="1094" y="363"/>
+</g>
+
+<!-- Three-aspect wayside signal -->
+<g transform="translate(139 105) scale(.68)">
+  <ellipse cx="221" cy="291" rx="35" ry="4" fill="#374b45" opacity=".35"/>
+  <path fill="#334b4d" d="M205 276H231L237 287H199Z"/>
+  <path fill="url(#csNickel)" d="M207 275H229V281H207ZM213 175H223V276H213Z"/>
+  <path fill="#334b4d" d="M215 209H225V218H215ZM208 267H228V276H208Z"/>
+  <path fill="#8ea499" d="M209 268H225V271H209Z"/>
+  <rect x="196" y="113" width="47" height="105" rx="22" fill="#192f35"/>
+  <rect x="194" y="111" width="46" height="104" rx="22" fill="url(#csShell)"/>
+  <rect x="199" y="115" width="37" height="96" rx="18" fill="#203537"/>
+  <path fill="#718a82" d="M197 145V132Q197 113 216 113Q228 113 234 124Q226 117 216 117Q200 117 200 134Z"/>
+  <circle cx="217.5" cy="134" r="13" fill="#102327"/>
+  <circle cx="217.5" cy="163" r="13" fill="#102327"/>
+  <circle cx="217.5" cy="192" r="13" fill="#102327"/>
+  <circle cx="217.5" cy="134" r="26" fill="url(#csSignalHalo)"/>
+  <circle cx="217.5" cy="134" r="9.5" fill="url(#csGreen)"/>
+  <circle cx="214" cy="131" r="2.8" fill="#dcffc1"/>
+  <circle cx="217.5" cy="163" r="9" fill="#5f5840"/>
+  <circle cx="217.5" cy="192" r="9" fill="#573e36"/>
+  <path fill="#a3a28a" opacity=".38" d="M210 164Q211 153 222 156Q214 157 210 164ZM210 193Q211 182 222 185Q214 186 210 193Z"/>
+</g>
+
+<!-- Timber dispatcher's desk -->
+<path fill="url(#csCabinet)" d="M0 492H1200V800H0Z"/>
+<path fill="#0c252e" opacity=".6" d="M0 534H1200V568H0Z"/>
+<path fill="#416976" opacity=".42" d="M79 565H95V800H79ZM1108 565H1124V800H1108Z"/>
+<path fill="url(#csDesk)" d="M0 453H1200V523H0Z"/>
+<path fill="#f1d29b" d="M0 453H1200V458H0Z"/>
+<path fill="#ac7447" opacity=".55" d="M0 464H1200V467H0Z"/>
+<path fill="#f3cf8f" opacity=".34" d="M0 474Q155 468 319 475T692 475Q947 466 1200 474V476Q966 471 694 479T318 478Q142 472 0 477ZM0 503Q124 496 305 504T653 504Q900 496 1200 502V505Q947 500 656 507T303 507Q123 501 0 506Z"/>
+<path fill="#795035" opacity=".25" d="M0 487Q114 481 239 487T480 488L453 490Q340 493 235 490T0 490ZM721 514Q794 507 938 510T1200 509V512Q1080 516 944 513T721 516Z"/>
+<path fill="url(#csEdge)" d="M0 519H1200V553H0Z"/>
+<path fill="#edc186" d="M0 518H1200V523H0Z"/>
+<path fill="#d59a5e" d="M0 523H1200V527H0Z"/>
+<path fill="#50392e" d="M0 548H1200V556H0Z"/>
+<path fill="#355964" opacity=".55" d="M0 570H1200V574H0Z"/>
+
+<g transform="translate(108 109) scale(.78)">
+<!-- Stand and its contact shadow -->
+<ellipse cx="628" cy="495" rx="222" ry="13" fill="#402f24" opacity=".34" filter="url(#csShade)"/>
+<ellipse cx="607" cy="494" rx="155" ry="6" fill="#3f3025" opacity=".65"/>
+<path fill="#142b34" d="M551 405H663V465Q663 474 678 480H535Q551 472 551 462Z"/>
+<path fill="url(#csStand)" d="M545 406H657V462Q657 474 673 479H528Q545 471 545 461Z"/>
+<path fill="#7f9898" opacity=".62" d="M545 422H550V463Q550 473 540 477H531Q545 470 545 461Z"/>
+<path fill="#0c2029" opacity=".6" d="M545 410H657V450H545Z"/>
+<path fill="#142b34" d="M481 476H721Q742 476 750 484L754 491Q754 497 745 497H457Q449 497 449 491L454 484Q462 476 481 476Z"/>
+<path fill="url(#csFoot)" d="M481 474H721Q738 474 745 482L749 488H453L458 482Q465 474 481 474Z"/>
+<path fill="#9cb0a8" opacity=".65" d="M463 480Q469 474 484 474H719Q733 474 740 480Q730 477 717 477H485Q472 477 463 480Z"/>
+<path fill="#36525b" d="M453 488H749V491H453Z"/>
+
+<!-- Wide, square-on dispatcher's monitor -->
+<rect x="300" y="179" width="619" height="264" rx="23" fill="#0d262e" opacity=".42" filter="url(#csShade)"/>
+<rect x="292" y="170" width="622" height="268" rx="22" fill="#10232c"/>
+<rect x="286" y="163" width="624" height="269" rx="22" fill="url(#csShell)"/>
+<path fill="#a1b7b2" opacity=".76" d="M286 252V185Q286 163 308 163H888Q902 163 908 177Q900 167 886 167H310Q290 167 290 187Z"/>
+<rect x="293" y="170" width="610" height="255" rx="17" fill="url(#csBezel)"/>
+<rect x="304" y="180" width="588" height="224" rx="11" fill="#0b1b22"/>
+<rect x="308" y="184" width="580" height="216" rx="8" fill="url(#csGlass)"/>
+<path fill="url(#csReflection)" d="M316 184H567L366 400H316Q308 400 308 392V192Q308 184 316 184Z"/>
+<path fill="#526b70" opacity=".63" d="M309 395Q311 400 319 400H877Q885 400 887 395Q887 402 878 402H318Q309 402 309 395Z"/>
+<path fill="#49626a" opacity=".65" d="M303 421H892Q898 421 901 416Q899 425 889 425H307Q298 425 296 416Q299 421 303 421Z"/>
+<rect x="836" y="411" width="20" height="5" rx="2.5" fill="#0c2028"/>
+<circle cx="873" cy="413.5" r="4" fill="#92ddad"/>
+<circle cx="872" cy="412.5" r="1.5" fill="#e1f5c8"/>
+
+<!-- CATS track diagram. All turnout legs share exact main-line coordinates. -->
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="#e0e9e4" stroke-width="6" d="M334 262H862M334 330H862M367 262L410 219H486L529 262M553 330L621 262M659 330L702 373H790L833 330"/>
+  <path stroke="#42ed96" stroke-width="13" opacity=".27" filter="url(#csGlow)" d="M334 330H553L621 262H862"/>
+  <path stroke="#ff594b" stroke-width="13" opacity=".28" filter="url(#csGlow)" d="M659 330H833"/>
+  <path stroke="#57e69b" stroke-width="7.5" d="M334 330H553L621 262H862"/>
+  <path stroke="#ff6356" stroke-width="7.5" d="M659 330H833"/>
+</g>
+
+<!-- Signal heads and their short direction markers -->
+<g fill="#65d99c">
+  <path d="M388 307L400 300V314Z"/>
+  <path d="M677 239L689 232V246Z"/>
+</g>
+<g fill="#ed6558">
+  <path d="M512 285L500 278V292Z"/>
+  <path d="M814 307L826 300V314Z"/>
+</g>
+<path fill="#e9bd59" d="M761 285L749 278V292Z"/>
+<use href="#csGreenLamp" x="379" y="307"/>
+<use href="#csGreenLamp" x="668" y="239"/>
+<use href="#csRedLamp" x="521" y="285"/>
+<use href="#csRedLamp" x="805" y="307"/>
+<use href="#csAmberLamp" x="770" y="285"/>
+
+<!-- Unlettered territory and track labels -->
+<g fill="#8babae" opacity=".75">
+  <rect x="335" y="202" width="34" height="5" rx="2.5"/>
+  <rect x="551" y="202" width="43" height="5" rx="2.5"/>
+  <rect x="789" y="202" width="50" height="5" rx="2.5"/>
+  <rect x="431" y="232" width="34" height="4" rx="2"/>
+  <rect x="431" y="276" width="36" height="4" rx="2"/>
+  <rect x="459" y="345" width="43" height="4" rx="2"/>
+  <rect x="728" y="383" width="36" height="4" rx="2"/>
+</g>
+
+</g>
+<g transform="translate(136 112) scale(.75)">
+<!-- Cream enamel mug beside the console -->
+<ellipse cx="1002" cy="491" rx="79" ry="10" fill="#563d2c" opacity=".36" filter="url(#csShade)"/>
+<ellipse cx="987" cy="489" rx="45" ry="5" fill="#493627" opacity=".62"/>
+<path fill="#6d8986" fill-rule="evenodd" d="M1011 397H1037Q1072 397 1072 430Q1072 466 1036 466H1011ZM1022 411V451H1036Q1057 451 1057 430Q1057 411 1036 411Z"/>
+<path fill="url(#csEnamel)" fill-rule="evenodd" d="M1009 393H1036Q1069 393 1069 427Q1069 462 1034 462H1009ZM1022 407V448H1035Q1055 448 1055 427Q1055 407 1035 407Z"/>
+<path fill="#fff1d1" opacity=".7" d="M1027 394H1036Q1066 394 1068 421Q1060 398 1035 398H1027Z"/>
+<path fill="#668481" d="M939 386H1031L1026 474Q1025 489 1010 490H959Q945 489 944 474Z"/>
+<path fill="url(#csEnamel)" d="M937 383H1029L1024 472Q1023 486 1009 487H957Q943 486 942 472Z"/>
+<path fill="#fff3d6" opacity=".62" d="M943 391H952L955 467Q955 478 963 483Q948 481 947 469Z"/>
+<path fill="#839c98" opacity=".48" d="M1014 391H1029L1024 471Q1023 485 1009 487H997Q1012 483 1012 467Z"/>
+<path fill="url(#csMugBand)" d="M939 398H1028L1027 412H940Z"/>
+<path fill="url(#csBrass)" d="M940 415H1027V419H940Z"/>
+<rect x="934" y="378" width="98" height="12" rx="6" fill="#234750"/>
+<rect x="934" y="377" width="98" height="9" rx="4.5" fill="url(#csMugBand)"/>
+<path fill="#a9c0ac" d="M938 378H1019Q1026 378 1029 381H937Z"/>
+<path fill="#58716c" opacity=".5" d="M949 479Q954 485 963 485H1007Q1016 485 1021 478Q1019 487 1009 488H957Q951 486 949 479Z"/>
+</g>
+</svg>

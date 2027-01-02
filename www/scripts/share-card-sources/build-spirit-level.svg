@@ -1,358 +1,602 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 800">
+<defs>
+  <linearGradient id="sky" x2=".85" y2="1">
+    <stop stop-color="#f5ead0"/>
+    <stop offset=".48" stop-color="#e9e5d2"/>
+    <stop offset="1" stop-color="#b5c9c4"/>
+  </linearGradient>
+  <linearGradient id="haze" x2="0" y2="1">
+    <stop stop-color="#d0d8ca"/>
+    <stop offset="1" stop-color="#a2b8af"/>
+  </linearGradient>
+  <linearGradient id="wood" x2=".9" y2=".3">
+    <stop stop-color="#f4dfb3"/>
+    <stop offset=".55" stop-color="#e8c995"/>
+    <stop offset="1" stop-color="#cda576"/>
+  </linearGradient>
+  <linearGradient id="beam" x2="0" y2="1">
+    <stop stop-color="#f3dbae"/>
+    <stop offset=".65" stop-color="#e7c594"/>
+    <stop offset="1" stop-color="#cfa675"/>
+  </linearGradient>
+  <linearGradient id="grain" x2=".85" y2="1">
+    <stop stop-color="#f2d9aa"/>
+    <stop offset=".6" stop-color="#dfb982"/>
+    <stop offset="1" stop-color="#c69966"/>
+  </linearGradient>
+  <linearGradient id="shade" x2="0" y2="1">
+    <stop stop-color="#65472e" stop-opacity=".52"/>
+    <stop offset="1" stop-color="#8d6948" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="deck" x2="0" y2="1">
+    <stop stop-color="#ebdcbc"/>
+    <stop offset=".55" stop-color="#d2c2a1"/>
+    <stop offset="1" stop-color="#ad9877"/>
+  </linearGradient>
+  <linearGradient id="fascia" x2=".82" y2=".85">
+    <stop stop-color="#356575"/>
+    <stop offset=".6" stop-color="#204c59"/>
+    <stop offset="1" stop-color="#163b47"/>
+  </linearGradient>
+  <linearGradient id="engine" x2="0" y2="1">
+    <stop stop-color="#47777a"/>
+    <stop offset=".48" stop-color="#326267"/>
+    <stop offset="1" stop-color="#23494f"/>
+  </linearGradient>
+  <linearGradient id="window" x2=".6" y2="1">
+    <stop stop-color="#e8e6cd"/>
+    <stop offset=".6" stop-color="#a6bfba"/>
+    <stop offset="1" stop-color="#759796"/>
+  </linearGradient>
+  <linearGradient id="rust" x2=".18" y2="1">
+    <stop stop-color="#bb8060"/>
+    <stop offset=".55" stop-color="#9f5f48"/>
+    <stop offset="1" stop-color="#7a4639"/>
+  </linearGradient>
+  <linearGradient id="tank" x2="0" y2="1">
+    <stop stop-color="#3e595b"/>
+    <stop offset=".19" stop-color="#657c76"/>
+    <stop offset=".42" stop-color="#3b5556"/>
+    <stop offset=".85" stop-color="#263d40"/>
+    <stop offset="1" stop-color="#1e3237"/>
+  </linearGradient>
+  <linearGradient id="steel" x2=".2" y2="1">
+    <stop stop-color="#a0aeaa"/>
+    <stop offset=".24" stop-color="#738986"/>
+    <stop offset=".7" stop-color="#435b5d"/>
+    <stop offset="1" stop-color="#263e42"/>
+  </linearGradient>
+  <linearGradient id="brass" x2=".08" y2="1">
+    <stop stop-color="#f9d783"/>
+    <stop offset=".23" stop-color="#edb64f"/>
+    <stop offset=".7" stop-color="#d89835"/>
+    <stop offset="1" stop-color="#b77628"/>
+  </linearGradient>
+  <linearGradient id="face" x2=".85" y2=".45">
+    <stop stop-color="#f5ca6a"/>
+    <stop offset=".5" stop-color="#e9ad43"/>
+    <stop offset="1" stop-color="#ce8a2d"/>
+  </linearGradient>
+  <linearGradient id="rim" x2="0" y2="1">
+    <stop stop-color="#ffe8a5"/>
+    <stop offset=".32" stop-color="#edbc60"/>
+    <stop offset=".75" stop-color="#bb7b28"/>
+    <stop offset="1" stop-color="#865023"/>
+  </linearGradient>
+  <linearGradient id="rubber" x2=".25" y2="1">
+    <stop stop-color="#52666a"/>
+    <stop offset=".35" stop-color="#2c434b"/>
+    <stop offset=".85" stop-color="#1a3039"/>
+    <stop offset="1" stop-color="#12252e"/>
+  </linearGradient>
+  <linearGradient id="recess" x2=".2" y2="1">
+    <stop stop-color="#12272c"/>
+    <stop offset=".6" stop-color="#263e40"/>
+    <stop offset="1" stop-color="#526462"/>
+  </linearGradient>
+  <linearGradient id="glass" x2="0" y2="1">
+    <stop stop-color="#607f69"/>
+    <stop offset=".16" stop-color="#d2e5a4"/>
+    <stop offset=".42" stop-color="#e1eb9e"/>
+    <stop offset=".73" stop-color="#b3cf6d"/>
+    <stop offset="1" stop-color="#698d55"/>
+  </linearGradient>
+  <linearGradient id="bubble" x2=".15" y2="1">
+    <stop stop-color="#fffde0"/>
+    <stop offset=".48" stop-color="#edf3cd"/>
+    <stop offset="1" stop-color="#b0cb94"/>
+  </linearGradient>
+  <radialGradient id="port" cx=".38" cy=".33" r=".72">
+    <stop stop-color="#7e9991"/>
+    <stop offset=".72" stop-color="#405e5e"/>
+    <stop offset="1" stop-color="#1c343a"/>
+  </radialGradient>
+  <linearGradient id="iron" x2="1" y2=".12">
+    <stop stop-color="#536b70"/>
+    <stop offset=".35" stop-color="#344e56"/>
+    <stop offset=".75" stop-color="#243e48"/>
+    <stop offset="1" stop-color="#152d37"/>
+  </linearGradient>
+  <linearGradient id="shaft" x2="1" y2="0">
+    <stop stop-color="#344b4d"/>
+    <stop offset=".28" stop-color="#a1afa5"/>
+    <stop offset=".52" stop-color="#718684"/>
+    <stop offset="1" stop-color="#263f44"/>
+  </linearGradient>
+  <linearGradient id="oxide" x2="0" y2="1">
+    <stop stop-color="#cd8260"/>
+    <stop offset=".28" stop-color="#b75d43"/>
+    <stop offset=".72" stop-color="#913f31"/>
+    <stop offset="1" stop-color="#67342c"/>
+  </linearGradient>
+  <filter id="mist" x="-5%" y="-15%" width="110%" height="130%">
+    <feGaussianBlur stdDeviation="2.5"/>
+  </filter>
+  <filter id="soft" x="-15%" y="-80%" width="130%" height="260%">
+    <feGaussianBlur stdDeviation="1.4"/>
+  </filter>
+  <pattern id="ties" width="13" height="30" patternUnits="userSpaceOnUse">
+    <rect x="2" width="6" height="30" fill="#786f5c"/>
+    <rect x="2" width="2" height="30" fill="#9e9278"/>
+  </pattern>
+  <pattern id="thread" width="10" height="4" patternUnits="userSpaceOnUse">
+    <path d="M0 2L10 0V1.5L0 3.5Z" fill="#243d42" opacity=".75"/>
+  </pattern>
+
+  <g id="joist">
+    <rect x="-9" width="18" height="54" rx="1" fill="#ae8256"/>
+    <rect x="-9" width="15" height="54" rx="1" fill="url(#grain)"/>
+    <path d="M-9 0H6V3H-9ZM-9 3H-7V53H-9Z" fill="#f6dfae"/>
+    <path d="M-6 10Q3 13 5 23V27Q2 16-6 13Z
+      M-6 20Q2 23 4 35V39Q0 27-6 23Z
+      M-6 32Q0 35 1 46H-1Q-2 38-6 35Z" fill="#ad7d4c" opacity=".4"/>
+    <path d="M-4 4Q3 7 5 14V17Q1 8-4 6Z" fill="#ffe6b3" opacity=".7"/>
+    <rect x="-9" y="51" width="18" height="3" fill="#a9794e" opacity=".4"/>
+    <path d="M-9 54H13L16 57H-9Z" fill="#8c633f" opacity=".32"/>
+  </g>
+  <g id="bearing">
+    <use xlink:href="#joist"/>
+    <rect x="-9" width="18" height="13" fill="url(#shade)"/>
+    <rect x="-9" width="18" height="2.5" fill="#65452b" opacity=".7"/>
+  </g>
+  <g id="post">
+    <rect x="-13" width="26" height="134" fill="#b68f64"/>
+    <rect x="-13" width="22" height="134" fill="url(#wood)"/>
+    <rect x="-13" width="3" height="134" fill="#f6dfb2"/>
+    <path d="M-6 5Q-8 38-5 72T-6 132H-4Q-2 99-4 69T-4 5Z
+      M4 13Q1 54 4 90L3 131H5Q7 103 5 87T6 13Z" fill="#b28758" opacity=".3"/>
+    <path d="M-2 74Q-9 82-2 91Q5 82-2 74Z" fill="#c59765"/>
+    <ellipse cx="-2" cy="82" rx="1.6" ry="4" fill="#a97950"/>
+    <rect x="-13" width="26" height="19" fill="url(#shade)"/>
+    <rect x="-13" y="131" width="26" height="3" fill="#a6825b"/>
+  </g>
+  <g id="wheel">
+    <circle r="11" fill="#172d32"/>
+    <circle r="8" fill="#46595a"/>
+    <circle cy="-.5" r="5.6" fill="#263b3e"/>
+    <circle cx="-1" cy="-1.5" r="3" fill="#89938a"/>
+  </g>
+  <g id="truck">
+    <use xlink:href="#wheel" x="-16"/>
+    <use xlink:href="#wheel" x="16"/>
+    <rect x="-26" y="-11" width="52" height="9" rx="3" fill="#30484b"/>
+    <rect x="-22" y="-10" width="44" height="2" rx="1" fill="#536664"/>
+    <rect x="-8" y="-6" width="16" height="7" rx="2" fill="#263c40"/>
+  </g>
+  <g id="chassis">
+    <rect x="12" y="-29" width="226" height="10" rx="2" fill="#263c40"/>
+    <rect x="14" y="-29" width="222" height="3" fill="#50605b"/>
+    <use xlink:href="#truck" x="48" y="-11"/>
+    <use xlink:href="#truck" x="202" y="-11"/>
+    <path d="M0-24H17V-19H0ZM233-24H250V-19H233Z" fill="#263c40"/>
+    <path d="M0-26H5V-18H0ZM245-26H250V-18H245Z" fill="#34494b"/>
+  </g>
+  <g id="screw">
+    <circle cx="1" cy="1.5" r="5" fill="#142d34" opacity=".55"/>
+    <circle r="4.6" fill="url(#steel)"/>
+    <path d="M-3 1L2-2.5L3-1L-2 2.5Z" fill="#273f43"/>
+    <path d="M-3-1Q-1-5 2-3Q-1-3-3-1Z" fill="#e3e4d3"/>
+  </g>
+  <g id="porthole">
+    <circle cy="1" r="25" fill="#efc16a"/>
+    <circle r="25" fill="url(#rim)"/>
+    <circle r="22.5" fill="#885625"/>
+    <circle r="21" fill="url(#rubber)"/>
+    <circle r="17.5" fill="url(#port)"/>
+    <path d="M-16-5A17 17 0 0 1 9-14Q-5-16-16-5Z" fill="#c3d6c8" opacity=".55"/>
+  </g>
+  <g id="smallvial">
+    <rect x="-19" y="-6" width="38" height="13" rx="5" fill="#192f34"/>
+    <rect x="-18" y="-6" width="36" height="11" rx="4" fill="url(#glass)"/>
+    <rect x="-16" y="-4.5" width="31" height="2" rx="1" fill="#f4f6d4" opacity=".8"/>
+    <path d="M-6-5H-4V5H-6ZM4-5H6V5H4Z" fill="#47634c"/>
+    <rect x="7" y="-4" width="8" height="7" rx="3.5" fill="url(#bubble)"/>
+    <rect x="-20" y="-6.5" width="4" height="13" rx="1.5" fill="url(#steel)"/>
+    <rect x="16" y="-6.5" width="4" height="13" rx="1.5" fill="url(#steel)"/>
+  </g>
+  <g id="cap">
+    <rect width="27" height="68" rx="5" fill="#102831"/>
+    <rect width="25" height="65" rx="5" fill="url(#rubber)"/>
+    <path d="M0 6Q0 0 6 0H23V3H6Q3 3 3 7V58L0 61Z" fill="#6b7d7c"/>
+    <rect x="6" y="10" width="14" height="47" rx="4" fill="#1b323b"/>
+    <path d="M8 14H18V17H8ZM8 21H18V24H8ZM8 28H18V31H8Z
+      M8 35H18V38H8ZM8 42H18V45H8ZM8 49H18V52H8Z" fill="#40565a"/>
+  </g>
+
+  <g id="boxcar">
+    <use xlink:href="#chassis"/>
+    <rect x="14" y="-103" width="222" height="75" rx="3" fill="#714235"/>
+    <rect x="14" y="-103" width="217" height="72" rx="2" fill="url(#rust)"/>
+    <rect x="11" y="-106" width="228" height="6" rx="3" fill="#91563f"/>
+    <rect x="13" y="-106" width="219" height="3" rx="1.5" fill="#cd9170"/>
+    <rect x="17" y="-100" width="211" height="3" fill="#6c4034" opacity=".6"/>
+    <path d="M22-97H28V-35H22ZM42-97H48V-35H42ZM62-97H68V-35H62Z
+      M181-97H187V-35H181ZM201-97H207V-35H201ZM221-97H227V-35H221Z" fill="#794534"/>
+    <path d="M22-97H25V-35H22ZM42-97H45V-35H42ZM62-97H65V-35H62Z
+      M181-97H184V-35H181ZM201-97H204V-35H201ZM221-97H224V-35H221Z" fill="#c58360"/>
+    <rect x="78" y="-96" width="97" height="62" rx="2" fill="#714033"/>
+    <rect x="81" y="-94" width="90" height="57" fill="#a56147"/>
+    <rect x="87" y="-91" width="74" height="51" fill="#8b4e3c"/>
+    <path d="M90-88H158V-83H90ZM90-80H158V-75H90ZM90-72H158V-67H90Z
+      M90-64H158V-59H90ZM90-56H158V-51H90ZM90-48H158V-43H90Z" fill="#b67554"/>
+    <rect x="75" y="-98" width="105" height="4" fill="#c58a65"/>
+    <rect x="153" y="-74" width="4" height="21" rx="1" fill="#5d3b31"/>
+    <rect x="151" y="-67" width="17" height="4" rx="1" fill="#d0a05f"/>
+    <rect x="17" y="-35" width="211" height="4" fill="#c1835a"/>
+    <path d="M207-98H210V-27H207ZM220-98H223V-27H220Z
+      M209-90H221V-88H209ZM209-80H221V-78H209ZM209-70H221V-68H209Z
+      M209-60H221V-58H209ZM209-50H221V-48H209ZM209-40H221V-38H209Z" fill="#694335"/>
+  </g>
+</defs>
+
+<!-- Distant painted scenery -->
+<rect width="1200" height="800" fill="url(#sky)"/>
+<g filter="url(#mist)">
+  <path d="M-10 186L52 166L101 161L162 141L213 146L273 121L324 113L366 128
+    L416 122L477 143L531 153L598 132L650 123L708 130L764 106L808 103
+    L859 121L899 123L950 139L1003 122L1055 115L1106 127L1161 114L1210 112V450H-10Z"
+    fill="#bdcbc1"/>
+  <path d="M-10 225L62 201L115 194L174 204L229 187L275 179L337 193L401 180
+    L466 197L532 210L586 206L645 189L709 194L763 178L820 172L875 190
+    L936 199L986 184L1057 192L1119 176L1210 168V450H-10Z" fill="url(#haze)"/>
+  <path d="M-10 262Q82 227 164 242T313 251T470 241T637 257T820 250T1009 235T1210 240V450H-10Z"
+    fill="#c6d0c2"/>
+  <path d="M-10 362L18 349L36 353L58 336L78 339L92 327L114 334L132 329L156 341
+    L178 342L205 356L238 351L258 360L280 352L306 364L333 355L369 366
+    L399 356L435 359L482 344L520 348L581 331L638 341L700 322L752 334
+    L804 327L868 348L940 331L998 345L1056 327L1120 337L1171 318L1210 326V460H-10Z"
+    fill="#86a199"/>
+  <g fill="#78958e">
+    <path d="M1002 395V368H1020V357L1048 344V357L1076 344V357L1104 344V395Z"/>
+    <rect x="1085" y="318" width="8" height="52"/>
+    <rect x="1083" y="315" width="12" height="5"/>
+    <path d="M44 394V367H74V355H108V364H139V394Z"/>
+    <rect x="85" y="333" width="6" height="32"/>
+  </g>
+  <path d="M-10 401L12 385L31 388L46 377L63 384L79 372L99 380L115 373L141 389
+    L158 387L175 397L208 395L240 410L280 400L319 408L356 397L399 403
+    L438 392L472 399L508 387L545 394L589 379L641 394L700 380L751 400
+    L820 387L897 396L941 377L990 389L1031 371L1082 378L1131 367
+    L1163 375L1210 357V460H-10Z" fill="#587c77"/>
+</g>
+
+<!-- Lower deck and continuous track -->
+<rect y="426" width="1200" height="54" fill="url(#deck)"/>
+<rect y="426" width="1200" height="6" fill="#eddfc2"/>
+<rect y="428" width="1200" height="22" fill="url(#ties)"/>
+<rect y="426" width="1200" height="6" fill="#465353"/>
+<rect y="426" width="1200" height="2" fill="#d1cfb5"/>
+<rect y="443" width="1200" height="5" fill="#4e5956"/>
+<rect y="443" width="1200" height="2" fill="#d2ceb3"/>
+<rect y="452" width="1200" height="3" fill="#a08e71"/>
+<rect y="455" width="1200" height="17" fill="#e1d0ae"/>
+<rect y="472" width="1200" height="5" fill="#8d785b"/>
+<rect y="477" width="1200" height="323" fill="#132d38"/>
+<rect y="477" width="1200" height="213" fill="url(#fascia)"/>
+<rect y="477" width="1200" height="8" fill="#153945"/>
+<rect y="486" width="1200" height="3" fill="#47737a" opacity=".6"/>
+<rect y="684" width="1200" height="6" fill="#315966"/>
+<rect x="82" y="690" width="34" height="110" fill="#1c3b46"/>
+<rect x="1084" y="690" width="34" height="110" fill="#1c3b46"/>
+<use xlink:href="#screw" x="100" y="515"/>
+<use xlink:href="#screw" x="1100" y="515"/>
+
+<!-- Four coupled vehicles, common scale and rail datum -->
+<g fill="#203b3c" opacity=".32" filter="url(#soft)">
+  <ellipse cx="82" cy="426" rx="87" ry="2.5"/>
+  <ellipse cx="269" cy="426" rx="87" ry="2.5"/>
+  <ellipse cx="457" cy="426" rx="87" ry="2.5"/>
+  <ellipse cx="644" cy="426" rx="87" ry="2.5"/>
+</g>
+<g transform="translate(-12 426) scale(.75)">
+  <use xlink:href="#boxcar"/>
+
+  <!-- Tank car -->
+  <g transform="translate(250 0)">
+    <use xlink:href="#chassis"/>
+    <rect x="22" y="-35" width="206" height="8" rx="2" fill="#253e42"/>
+    <path d="M33-35V-45H53V-35ZM197-35V-45H217V-35Z" fill="#1e363b"/>
+    <rect x="16" y="-88" width="218" height="56" rx="27" fill="url(#tank)"/>
+    <path d="M23-73Q29-86 46-86H197Q216-86 224-74Q210-82 196-82H46Q32-82 23-73Z"
+      fill="#92a39a" opacity=".55"/>
+    <path d="M43-86H47V-34H43ZM202-86H206V-34H202Z" fill="#253f42"/>
+    <path d="M43-85H45V-40H43ZM202-85H204V-40H202Z" fill="#71857d"/>
+    <rect x="107" y="-97" width="36" height="10" rx="2" fill="#354e50"/>
+    <rect x="104" y="-100" width="42" height="4" rx="1" fill="#253e42"/>
+    <path d="M90-88V-107H160V-88H157V-104H93V-88ZM113-104H116V-88H113ZM138-104H141V-88H138Z"
+      fill="#2d4749"/>
+    <path d="M134-88H137V-32H134ZM149-88H152V-32H149Z
+      M136-82H150V-80H136ZM136-73H150V-71H136ZM136-64H150V-62H136Z
+      M136-55H150V-53H136ZM136-46H150V-44H136ZM136-37H150V-35H136Z" fill="#20393e"/>
+    <path d="M27-32H43V-29H27ZM72-32H88V-29H72ZM162-32H178V-29H162ZM207-32H223V-29H207Z"
+      fill="#c39b55"/>
+  </g>
+
+  <use xlink:href="#boxcar" x="500"/>
+
+  <!-- Switcher -->
+  <g transform="translate(750 0)">
+    <use xlink:href="#chassis"/>
+    <rect x="94" y="-24" width="64" height="19" rx="3" fill="#304549"/>
+    <rect x="98" y="-21" width="56" height="12" rx="2" fill="#405653"/>
+    <rect x="17" y="-35" width="216" height="10" rx="2" fill="#1d383e"/>
+    <rect x="10" y="-41" width="230" height="9" rx="2" fill="#c79945"/>
+    <rect x="10" y="-41" width="230" height="3" fill="#f0cb75"/>
+    <rect x="27" y="-91" width="66" height="51" fill="url(#engine)"/>
+    <rect x="22" y="-95" width="76" height="8" rx="3" fill="#26474b"/>
+    <rect x="24" y="-95" width="71" height="3" rx="1.5" fill="#628583"/>
+    <rect x="34" y="-84" width="22" height="20" rx="2" fill="url(#window)"/>
+    <rect x="62" y="-84" width="22" height="20" rx="2" fill="url(#window)"/>
+    <path d="M35-83H52L35-68ZM63-83H80L63-68Z" fill="#f3eed0" opacity=".65"/>
+    <rect x="34" y="-60" width="22" height="18" rx="1" fill="#2a5055"/>
+    <rect x="88" y="-70" width="134" height="30" rx="4" fill="url(#engine)"/>
+    <rect x="91" y="-72" width="127" height="4" rx="2" fill="#568184"/>
+    <rect x="108" y="-86" width="9" height="15" fill="#2e484b"/>
+    <rect x="105" y="-88" width="15" height="4" rx="2" fill="#263f42"/>
+    <rect x="151" y="-83" width="8" height="12" fill="#324c4d"/>
+    <rect x="148" y="-86" width="14" height="4" rx="2" fill="#263f42"/>
+    <path d="M100-65H104V-47H100ZM112-65H116V-47H112ZM124-65H128V-47H124Z
+      M136-65H140V-47H136ZM148-65H152V-47H148ZM160-65H164V-47H160Z" fill="#24484e"/>
+    <rect x="182" y="-66" width="29" height="20" rx="2" fill="#25464a"/>
+    <path d="M185-63H208V-61H185ZM185-59H208V-57H185ZM185-55H208V-53H185ZM185-51H208V-49H185Z"
+      fill="#618181"/>
+    <rect x="27" y="-46" width="195" height="4" fill="#d7ab55"/>
+    <rect x="220" y="-65" width="4" height="8" rx="2" fill="#f5dc90"/>
+    <path d="M14-41V-61H28V-58H17V-41ZM225-41V-60H236V-41H233V-57H228V-41Z"
+      fill="#d7ba74"/>
+  </g>
+</g>
+
+<!-- Foreground posts bear on the lower deck, in front of the train -->
+<g fill="#534d39" opacity=".38" filter="url(#soft)">
+  <ellipse cx="116" cy="454" rx="22" ry="3"/>
+  <ellipse cx="1000" cy="454" rx="22" ry="3"/>
+</g>
+<use xlink:href="#post" transform="translate(112 308) scale(1 1.08955)"/>
+<use xlink:href="#post" transform="translate(996 308) scale(1 1.08955)"/>
+
+<!-- Carrying beam, top at 276 and underside at 308 -->
+<rect y="276" width="1200" height="32" fill="#ac8459"/>
+<rect y="276" width="1200" height="28" fill="url(#beam)"/>
+<rect y="276" width="1200" height="4" fill="#f8e4ba"/>
+<path d="M0 285Q107 282 205 286T408 286T613 285T814 286T1011 284T1200 285V287
+  Q1114 284 1005 287T815 288T609 287T406 288T204 288T0 287Z
+  M0 296Q102 299 186 295T365 295T555 296T758 294T948 296T1200 294V296
+  Q1080 300 950 298T758 296T555 298T365 297T185 297T0 298Z"
+  fill="#b78855" opacity=".25"/>
+<path d="M335 291Q350 284 367 291Q350 299 335 291Z" fill="#c39764" opacity=".6"/>
+<ellipse cx="351" cy="291" rx="6" ry="2.5" fill="#ae7e50"/>
+<rect y="302" width="1200" height="3" fill="#c49b6b"/>
+<g fill="#926f4c">
+  <circle cx="112" cy="291" r="3"/>
+  <circle cx="996" cy="291" r="3"/>
+</g>
+<g fill="#f9e3b7">
+  <circle cx="111" cy="290" r="1.2"/>
+  <circle cx="995" cy="290" r="1.2"/>
+</g>
+
+<!-- Joists bear on the beam, with a common top at 222 -->
+<g transform="translate(0 222)">
+  <use xlink:href="#bearing" x="26"/>
+  <use xlink:href="#bearing" x="109"/>
+  <use xlink:href="#bearing" x="192"/>
+  <use xlink:href="#bearing" x="275"/>
+  <use xlink:href="#bearing" x="358"/>
+  <use xlink:href="#bearing" x="441"/>
+  <use xlink:href="#bearing" x="524"/>
+  <use xlink:href="#bearing" x="607"/>
+  <use xlink:href="#bearing" x="690"/>
+  <use xlink:href="#bearing" x="773"/>
+  <use xlink:href="#bearing" x="856"/>
+  <use xlink:href="#joist" x="939"/>
+  <use xlink:href="#joist" x="1022"/>
+  <use xlink:href="#joist" x="1105"/>
+  <use xlink:href="#joist" x="1188"/>
+</g>
+
+<!-- Plywood terminates over the centre of the fifth joist -->
+<rect y="205" width="358" height="17" fill="#af8052"/>
+<rect y="205" width="358" height="14" fill="url(#beam)"/>
+<rect y="205" width="358" height="3" fill="#fae9c3"/>
+<path d="M0 210H358V212H0ZM0 216H358V218H0Z" fill="#b98958" opacity=".7"/>
+<path d="M0 212H358V214H0ZM0 218H358V220H0Z" fill="#f2d5a2"/>
+<path d="M355 205H358V222H355Z" fill="#b48250"/>
+<path d="M354 205H357V208H354ZM354 212H357V214H354ZM354 218H357V220H354Z"
+  fill="#f8dfac"/>
+<path d="M358 222H367V227L358 225Z" fill="#c69565" opacity=".8"/>
+
+
+<!-- Brass level, 462 by 33, lower bearing face at 222 -->
+<g transform="translate(605 205.5)">
+  <rect x="-225" y="-16.5" width="450" height="33" rx="2" fill="#835024"/>
+  <rect x="-225" y="-16.5" width="450" height="31.5" rx="2" fill="url(#brass)"/>
+  <rect x="-220" y="-12" width="440" height="24" fill="url(#face)"/>
+  <rect x="-220" y="-16" width="440" height="2.5" fill="#ffe39a"/>
+  <rect x="-220" y="-13.5" width="440" height="1.5" fill="#bc7e2b"/>
+  <rect x="-220" y="-12" width="440" height="1" fill="#f7d17a"/>
+  <rect x="-220" y="11.5" width="440" height="1.5" fill="#a86a26"/>
+  <rect x="-220" y="13" width="440" height="2" fill="#edb751"/>
+  <path d="M-208-11H-179L-191 11H-220ZM-125-11H-104L-116 11H-137Z
+    M83-11H105L93 11H71ZM190-11H209L197 11H178Z" fill="#fff1b8" opacity=".14"/>
+
+  <g transform="translate(-162 0) scale(.49)">
+    <use xlink:href="#porthole"/>
+    <use xlink:href="#smallvial" transform="rotate(-90)"/>
+  </g>
+  <g transform="translate(162 0) scale(.49)">
+    <use xlink:href="#porthole"/>
+    <use xlink:href="#smallvial" transform="rotate(-45)"/>
+  </g>
+
+  <!-- Centred horizontal vial -->
+  <rect x="-58" y="-11.5" width="116" height="24.5" rx="7" fill="#efc46e"/>
+  <rect x="-58" y="-12.5" width="116" height="24.5" rx="7" fill="url(#rim)"/>
+  <rect x="-56" y="-11" width="112" height="22" rx="6" fill="#865727"/>
+  <rect x="-54.5" y="-10" width="109" height="20" rx="5" fill="url(#rubber)"/>
+  <rect x="-51" y="-8" width="102" height="16" rx="4" fill="url(#recess)"/>
+  <rect x="-46" y="-6" width="92" height="13.5" rx="4" fill="#132d30"/>
+  <rect x="-45" y="-6.5" width="90" height="13" rx="4" fill="url(#glass)"/>
+  <path d="M-41-4Q-40-5.5-36-5.5H36Q40-5.5 41-4Q0-5-41-3Z" fill="#f3f7d7" opacity=".9"/>
+  <rect x="-42" y="4" width="84" height="1.5" rx=".75" fill="#91b663" opacity=".6"/>
+  <path d="M-12-6.5H-10V6.5H-12ZM10-6.5H12V6.5H10Z" fill="#355845"/>
+  <path d="M-15-6H-14V6H-15ZM14-6H15V6H14Z" fill="#577851"/>
+  <rect x="-8.5" y="-5" width="17" height="10" rx="5" fill="#86a668"/>
+  <rect x="-8" y="-5" width="16" height="9" rx="4.5" fill="url(#bubble)"/>
+  <ellipse cx="-1.5" cy="-2.8" rx="4" ry="1.5" fill="#fffde5"/>
+  <rect x="-49" y="-7.5" width="7" height="15" rx="2" fill="url(#steel)"/>
+  <rect x="42" y="-7.5" width="7" height="15" rx="2" fill="url(#steel)"/>
+  <path d="M-48-6H-46.5V5H-48ZM43-6H44.5V5H43Z" fill="#a2b0a5"/>
+  <use xlink:href="#screw" transform="translate(-67 -7) scale(.53)"/>
+  <use xlink:href="#screw" transform="translate(-67 7) scale(.53)"/>
+  <use xlink:href="#screw" transform="translate(67 -7) scale(.53)"/>
+  <use xlink:href="#screw" transform="translate(67 7) scale(.53)"/>
+  <use xlink:href="#cap" transform="translate(-231 -16.5) scale(.55 .485294)"/>
+  <use xlink:href="#cap" transform="translate(231 -16.5) scale(-.55 .485294)"/>
+</g>
+
+<!-- C-clamp gripping the joist and beam as one assembly -->
+<g>
+  <!-- Cast shadow on the timber face -->
+  <path d="M893 276H916V308H893Z" fill="#694c37" opacity=".27" filter="url(#soft)"/>
+  <path d="M847 222H865V230H847Z" fill="url(#shade)"/>
+
+  <!-- Forged steel frame in front of the carrying beam -->
+  <path d="M846 201H878Q912 201 912 234V323Q912 354 882 354H856V334H880
+    Q891 334 891 322V234Q891 220 877 220H846Z" fill="#162d36"/>
+  <path d="M846 201H877Q908 201 908 233V321Q908 349 881 349H856V334H880
+    Q891 334 891 322V234Q891 220 877 220H846Z" fill="url(#iron)"/>
+  <path d="M846 201H877Q907 201 908 231H904Q902 206 877 206H846Z" fill="#71888a"/>
+  <path d="M877 209Q900 209 900 234V320Q900 342 879 342H867V338H879
+    Q896 338 896 320V234Q896 213 877 213H863V209Z" fill="#1c353e"/>
+  <path d="M903 232H906V320Q906 346 881 347H869V344H881Q903 344 903 320Z"
+    fill="#526b70" opacity=".75"/>
+
+  <!-- Fixed jaw bears directly on the joist top -->
+  <rect x="844" y="208" width="25" height="12" rx="2" fill="url(#iron)"/>
+  <rect x="844" y="208" width="23" height="3" rx="1" fill="#718789"/>
+  <rect x="846" y="218" width="20" height="4" rx="1" fill="#152c34"/>
+  <rect x="847" y="221" width="18" height="1" fill="#17282a"/>
+
+  <!-- Swivelling pressure shoe touches the underside at 308 -->
+  <rect x="842" y="308" width="28" height="5" rx="1.5" fill="#223c43"/>
+  <rect x="844" y="308" width="24" height="2" fill="#536565"/>
+  <path d="M844 313H868L862 320H850Z" fill="url(#steel)"/>
+  <rect x="851" y="318" width="10" height="60" fill="url(#shaft)"/>
+  <rect x="851" y="320" width="10" height="55" fill="url(#thread)"/>
+
+  <!-- Threaded boss and screw handle -->
+  <rect x="843" y="330" width="26" height="28" rx="5" fill="#142b34"/>
+  <rect x="843" y="330" width="23" height="25" rx="4" fill="url(#iron)"/>
+  <rect x="845" y="330" width="19" height="3" rx="1.5" fill="#6b8181"/>
+  <path d="M846 335H849V351H846Z" fill="#536d71"/>
+  <rect x="848" y="372" width="16" height="22" rx="4" fill="url(#shaft)"/>
+  <rect x="823" y="379" width="66" height="8" rx="4" fill="url(#oxide)"/>
+  <rect x="824" y="380" width="64" height="2" rx="1" fill="#d58d69" opacity=".8"/>
+  <rect x="821" y="377" width="8" height="12" rx="3" fill="url(#oxide)"/>
+  <rect x="885" y="377" width="8" height="12" rx="3" fill="url(#oxide)"/>
+  <rect x="850" y="378" width="12" height="10" rx="2" fill="url(#steel)"/>
+  <rect x="852" y="379" width="2" height="7" rx="1" fill="#a5b1a7"/>
+</g>
+<!-- Tape measure on the plywood -->
+<g>
   <defs>
-    <linearGradient id="sky" x2="0.85" y2="1">
-      <stop stop-color="#f5ead0"/>
-      <stop offset=".48" stop-color="#e9e5d2"/>
-      <stop offset="1" stop-color="#b5c9c4"/>
+    <linearGradient id="tmRubber" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#536866"/>
+      <stop offset=".4" stop-color="#30494b"/>
+      <stop offset="1" stop-color="#182f35"/>
     </linearGradient>
-    <linearGradient id="haze" x2="0" y2="1">
-      <stop stop-color="#ced6c7"/>
-      <stop offset="1" stop-color="#8fa9a3"/>
+    <linearGradient id="tmShell" x1=".15" y1="0" x2=".8" y2="1">
+      <stop stop-color="#638986"/>
+      <stop offset=".42" stop-color="#40716f"/>
+      <stop offset="1" stop-color="#235057"/>
     </linearGradient>
-    <linearGradient id="wood" x2=".85" y2=".3">
-      <stop stop-color="#f0d6a5"/>
-      <stop offset=".48" stop-color="#e0bc84"/>
-      <stop offset="1" stop-color="#cda16b"/>
+    <linearGradient id="tmSteel" x1=".2" y1="0" x2=".75" y2="1">
+      <stop stop-color="#e0dfc8"/>
+      <stop offset=".32" stop-color="#b9c4b4"/>
+      <stop offset=".7" stop-color="#829895"/>
+      <stop offset="1" stop-color="#536e70"/>
     </linearGradient>
-    <linearGradient id="beam" x2="0" y2="1">
-      <stop stop-color="#f1d5a0"/>
-      <stop offset=".65" stop-color="#dfbc85"/>
-      <stop offset="1" stop-color="#c69b66"/>
+    <linearGradient id="tmBlade" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff0bd"/>
+      <stop offset=".65" stop-color="#eed59b"/>
+      <stop offset="1" stop-color="#c5a56b"/>
     </linearGradient>
-    <linearGradient id="endgrain" x2=".85" y2="1">
-      <stop stop-color="#f0d5a3"/>
-      <stop offset=".6" stop-color="#d8ad76"/>
-      <stop offset="1" stop-color="#bd8c57"/>
+    <linearGradient id="tmShadow">
+      <stop stop-color="#63462e" stop-opacity="0"/>
+      <stop offset=".18" stop-color="#63462e" stop-opacity=".32"/>
+      <stop offset=".8" stop-color="#63462e" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#63462e" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="post" x2="1" y2="0">
-      <stop stop-color="#e8c992"/>
-      <stop offset=".7" stop-color="#d4ac74"/>
-      <stop offset="1" stop-color="#b78c5d"/>
-    </linearGradient>
-    <linearGradient id="underwood" x2="0" y2="1">
-      <stop stop-color="#71533c" stop-opacity=".55"/>
-      <stop offset="1" stop-color="#9d7953" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="deck" x2="0" y2="1">
-      <stop stop-color="#e8d6b5"/>
-      <stop offset=".47" stop-color="#cdbd9c"/>
-      <stop offset="1" stop-color="#aa9676"/>
-    </linearGradient>
-    <linearGradient id="fascia" x2=".82" y2=".85">
-      <stop stop-color="#356575"/>
-      <stop offset=".6" stop-color="#204c59"/>
-      <stop offset="1" stop-color="#163b47"/>
-    </linearGradient>
-    <linearGradient id="engine" x2="0" y2="1">
-      <stop stop-color="#47777a"/>
-      <stop offset=".48" stop-color="#326267"/>
-      <stop offset="1" stop-color="#23494f"/>
-    </linearGradient>
-    <linearGradient id="window" x2=".6" y2="1">
-      <stop stop-color="#e8e6cd"/>
-      <stop offset=".6" stop-color="#a6bfba"/>
-      <stop offset="1" stop-color="#759796"/>
-    </linearGradient>
-    <linearGradient id="steel" x2=".2" y2="1">
-      <stop stop-color="#a0aeaa"/>
-      <stop offset=".24" stop-color="#738986"/>
-      <stop offset=".7" stop-color="#435b5d"/>
-      <stop offset="1" stop-color="#263e42"/>
-    </linearGradient>
-    <linearGradient id="brass" x2=".1" y2="1">
-      <stop stop-color="#f9d783"/>
-      <stop offset=".23" stop-color="#edb64f"/>
-      <stop offset=".7" stop-color="#d89835"/>
-      <stop offset="1" stop-color="#b77628"/>
-    </linearGradient>
-    <linearGradient id="goldface" x2=".85" y2=".45">
-      <stop stop-color="#f3c668"/>
-      <stop offset=".5" stop-color="#e9ad43"/>
-      <stop offset="1" stop-color="#ce8a2d"/>
-    </linearGradient>
-    <linearGradient id="goldrim" x2="0" y2="1">
-      <stop stop-color="#ffe8a5"/>
-      <stop offset=".3" stop-color="#edbc60"/>
-      <stop offset=".72" stop-color="#bb7b28"/>
-      <stop offset="1" stop-color="#865023"/>
-    </linearGradient>
-    <linearGradient id="rubber" x2=".25" y2="1">
-      <stop stop-color="#52666a"/>
-      <stop offset=".35" stop-color="#2c434b"/>
-      <stop offset=".85" stop-color="#1a3039"/>
-      <stop offset="1" stop-color="#12252e"/>
-    </linearGradient>
-    <linearGradient id="recess" x2=".2" y2="1">
-      <stop stop-color="#12272c"/>
-      <stop offset=".6" stop-color="#263e40"/>
-      <stop offset="1" stop-color="#526462"/>
-    </linearGradient>
-    <linearGradient id="glass" x2="0" y2="1">
-      <stop stop-color="#607f69"/>
-      <stop offset=".16" stop-color="#d2e5a4"/>
-      <stop offset=".42" stop-color="#e1eb9e"/>
-      <stop offset=".73" stop-color="#b3cf6d"/>
-      <stop offset="1" stop-color="#698d55"/>
-    </linearGradient>
-    <linearGradient id="bubble" x2=".15" y2="1">
-      <stop stop-color="#fffde0"/>
-      <stop offset=".48" stop-color="#e8f0c4"/>
-      <stop offset="1" stop-color="#a7c591"/>
-    </linearGradient>
-    <radialGradient id="port" cx=".38" cy=".33" r=".72">
-      <stop stop-color="#7e9991"/>
-      <stop offset=".72" stop-color="#405e5e"/>
-      <stop offset="1" stop-color="#1c343a"/>
-    </radialGradient>
-    <filter id="mist" x="-5%" y="-12%" width="110%" height="124%">
-      <feGaussianBlur stdDeviation="2.8"/>
-    </filter>
-    <filter id="soft" x="-15%" y="-30%" width="130%" height="170%">
-      <feGaussianBlur stdDeviation="7"/>
-    </filter>
-    <filter id="near" x="-10%" y="-15%" width="120%" height="135%">
-      <feGaussianBlur stdDeviation="1.15"/>
-    </filter>
-    <pattern id="ties" width="19" height="36" patternUnits="userSpaceOnUse">
-      <rect x="3" width="9" height="36" rx="1.5" fill="#776e59"/>
-      <rect x="3" width="3" height="36" fill="#998d72"/>
-    </pattern>
-    <g id="joist">
-      <rect x="3" y="4" width="55" height="65" rx="2" fill="#9d7650"/>
-      <rect width="53" height="66" rx="2" fill="url(#endgrain)"/>
-      <path d="M0 2Q0 0 3 0H51L53 4H0Z" fill="#f8e2b7"/>
-      <path d="M0 4H4V65H0Z" fill="#edcd95"/>
-      <path d="M6 18C24 14 42 22 49 37V43C38 24 24 19 6 21Z
-               M6 28C24 25 36 34 42 50L43 57C34 38 22 30 6 31Z
-               M7 39C20 37 29 47 31 60H28C24 47 17 42 7 42Z"
-            fill="#ae7f4e" opacity=".35"/>
-      <path d="M32 5C39 8 46 14 50 21V24C45 17 39 12 29 6Z" fill="#ffdfa4" opacity=".65"/>
-      <rect y="61" width="53" height="5" fill="#ae7e4f" opacity=".36"/>
-    </g>
-    <g id="support">
-      <rect x="6" y="0" width="56" height="183" fill="#9e7952"/>
-      <rect width="52" height="183" fill="url(#post)"/>
-      <rect width="5" height="183" fill="#f0d7a6"/>
-      <path d="M15 11C12 50 18 85 14 121L15 180H18C19 143 16 105 20 74L18 11Z
-               M37 26C42 71 34 102 38 145L41 175H43C39 126 44 84 40 26Z"
-            fill="#af8052" opacity=".28"/>
-      <path d="M24 103C16 109 19 126 27 129C34 124 33 109 24 103Z" fill="#bd8a59" opacity=".55"/>
-      <ellipse cx="25" cy="115" rx="3" ry="7" fill="#996c46" opacity=".6"/>
-      <rect width="62" height="31" fill="url(#underwood)"/>
-      <rect y="178" width="62" height="5" fill="#95704e" opacity=".6"/>
-    </g>
-    <g id="wheel">
-      <circle r="15" fill="#172d32"/>
-      <circle r="11" fill="#435355"/>
-      <circle cy="-1" r="7.5" fill="#263b3e"/>
-      <circle cx="-1.5" cy="-2" r="4" fill="#89938a"/>
-    </g>
-    <g id="screw">
-      <circle cx="1.5" cy="2" r="6.5" fill="#142d34" opacity=".6"/>
-      <circle r="6" fill="url(#steel)"/>
-      <path d="M-4 1L3-3L4-1L-3 3Z" fill="#273f43"/>
-      <path d="M-4-2Q-1-6 3-4Q-1-4-4-1Z" fill="#e3e4d3"/>
-    </g>
-    <g id="vial">
-      <rect x="-42" y="-13" width="84" height="29" rx="11" fill="#192f34"/>
-      <rect x="-40" y="-13" width="80" height="25" rx="10" fill="url(#glass)"/>
-      <rect x="-37" y="-10" width="70" height="4" rx="2" fill="#f4f6d4" opacity=".76"/>
-      <rect x="-12" y="-12" width="3" height="23" rx="1" fill="#47634c"/>
-      <rect x="9" y="-12" width="3" height="23" rx="1" fill="#47634c"/>
-      <rect x="14" y="-9" width="21" height="16" rx="8" fill="url(#bubble)"/>
-      <ellipse cx="23" cy="-6" rx="6" ry="2" fill="#fffde6"/>
-      <rect x="-44" y="-14" width="9" height="28" rx="3" fill="url(#steel)"/>
-      <rect x="35" y="-14" width="9" height="28" rx="3" fill="url(#steel)"/>
-    </g>
-    <g id="porthole">
-      <circle cy="3" r="54" fill="#f1c46e"/>
-      <circle r="54" fill="url(#goldrim)"/>
-      <circle r="49" fill="#885625"/>
-      <circle cy="1" r="46" fill="url(#rubber)"/>
-      <circle cy="1" r="39" fill="url(#port)"/>
-      <path d="M-36-12A38 38 0 0 1 19-32Q-10-35-36-12Z" fill="#c3d6c8" opacity=".48"/>
-    </g>
-    <g id="cap">
-      <rect x="-24" y="-77" width="48" height="160" rx="11" fill="#112831"/>
-      <rect x="-24" y="-81" width="46" height="157" rx="10" fill="url(#rubber)"/>
-      <path d="M-24-68Q-24-81-12-81H18L21-75H-11Q-19-75-19-66V60L-24 65Z" fill="#6b7d7c"/>
-      <rect x="-15" y="-57" width="26" height="113" rx="7" fill="#1b323b"/>
-      <rect x="-12" y="-53" width="20" height="104" rx="6" fill="#293f46"/>
-      <path d="M-11-44H7V-39H-11ZM-11-29H7V-24H-11ZM-11-14H7V-9H-11ZM-11 1H7V6H-11ZM-11 16H7V21H-11ZM-11 31H7V36H-11Z" fill="#40565a"/>
-    </g>
   </defs>
-
-  <!-- Painted scenery behind the open timberwork -->
-  <rect width="1200" height="800" fill="url(#sky)"/>
-  <g filter="url(#mist)">
-    <path d="M-10 140Q48 117 102 115L162 97L213 102L273 77L324 69L366 84L416 78L477 99L531 109L598 88L650 79L708 86L764 62L808 59L859 77L899 79L950 95L1003 78L1055 71L1106 83L1161 70L1210 68V390H-10Z" fill="#bdcbc1"/>
-    <path d="M-10 174L62 150L115 143L174 153L229 136L275 128L337 142L401 129L466 146L532 159L586 155L645 138L709 143L763 127L820 121L875 139L936 148L986 133L1057 141L1119 125L1210 117V400H-10Z" fill="url(#haze)"/>
-    <path d="M-10 233Q82 198 164 213T313 222T470 212T637 228T820 221T1009 206T1210 211V402H-10Z" fill="#c4cec0"/>
-    <path d="M-10 336L18 323L36 327L58 310L78 313L92 301L114 308L132 303L156 315L178 316L205 330L238 325L258 334L280 326L306 338L333 329L369 340L399 330L435 333L482 318L520 322L581 305L638 315L700 296L752 308L804 301L868 322L940 305L998 319L1056 301L1120 311L1171 292L1210 300V454H-10Z" fill="#819e95"/>
-    <path d="M-10 373L12 357L31 360L46 349L63 356L79 344L99 352L115 345L141 361L158 359L175 369L208 367L240 382L280 372L319 380L356 369L399 375L438 364L472 371L508 359L545 366L589 351L641 366L700 352L751 372L820 359L897 368L941 349L990 361L1031 343L1082 350L1131 339L1163 347L1210 329V460H-10Z" fill="#587c77"/>
-    <g fill="#708e87">
-      <path d="M897 356V324H923V313L956 295V313L989 295V313L1022 295V356Z"/>
-      <rect x="1004" y="262" width="10" height="73"/>
-      <rect x="1001" y="259" width="16" height="6"/>
-      <rect x="1111" y="286" width="8" height="68"/>
-      <rect x="1136" y="302" width="6" height="48"/>
-    </g>
-  </g>
-
-  <!-- Finished lower deck and fascia -->
-  <rect y="447" width="1200" height="78" fill="url(#deck)"/>
-  <rect y="447" width="1200" height="7" fill="#ebdcbc"/>
-  <rect y="457" width="1200" height="35" fill="url(#ties)"/>
-  <rect y="457" width="1200" height="7" fill="#465353"/>
-  <rect y="457" width="1200" height="2.5" fill="#c9c8ae"/>
-  <rect y="482" width="1200" height="7" fill="#4e5956"/>
-  <rect y="482" width="1200" height="3" fill="#d2ceb3"/>
-  <rect y="495" width="1200" height="4" fill="#9c8c71"/>
-  <rect y="500" width="1200" height="14" fill="#e1d0ae"/>
-  <rect y="513" width="1200" height="6" fill="#8d785b"/>
-  <rect y="519" width="1200" height="281" fill="#132d38"/>
-  <rect y="519" width="1200" height="187" fill="url(#fascia)"/>
-  <rect y="519" width="1200" height="9" fill="#153945"/>
-  <rect y="529" width="1200" height="3" fill="#47737a" opacity=".6"/>
-  <rect y="699" width="1200" height="7" fill="#315966"/>
-  <rect x="80" y="706" width="42" height="94" fill="#1c3b46"/>
-  <rect x="1082" y="706" width="42" height="94" fill="#1c3b46"/>
-  <use xlink:href="#screw" x="96" y="559"/>
-  <use xlink:href="#screw" x="1104" y="559"/>
-
-  <!-- Posts bear directly on the lower deck -->
-  <g fill="#6e5b43" opacity=".32" filter="url(#near)">
-    <rect x="77" y="445" width="82" height="8" rx="4"/>
-    <rect x="508" y="445" width="82" height="8" rx="4"/>
-    <rect x="1045" y="445" width="82" height="8" rx="4"/>
-  </g>
-  <use xlink:href="#support" x="83" y="265"/>
-  <use xlink:href="#support" x="514" y="265"/>
-  <use xlink:href="#support" x="1051" y="265"/>
-
-  <!-- A single horizontal carrying beam with exposed joist ends above -->
-  <rect y="219" width="1200" height="56" fill="#a47c50"/>
-  <rect y="217" width="1200" height="51" fill="url(#beam)"/>
-  <rect y="217" width="1200" height="6" fill="#f7dfb1"/>
-  <path d="M0 234Q107 229 205 235T408 235T613 234T814 235T1011 233T1200 234V237Q1114 233 1005 237T815 238T609 237T406 238T204 238T0 237Z
-           M0 254Q102 258 186 252T365 252T555 254T758 250T948 253T1200 251V254Q1080 260 950 256T758 254T555 257T365 255T185 255T0 257Z"
-        fill="#b78855" opacity=".25"/>
-  <path d="M275 245Q299 235 323 245Q302 258 275 245Z" fill="#c39764" opacity=".65"/>
-  <ellipse cx="300" cy="245" rx="9" ry="3.5" fill="#ae7e50"/>
-  <rect y="265" width="1200" height="4" fill="#c29865"/>
-  <rect y="275" width="1200" height="5" fill="#71583e" opacity=".21"/>
   <g>
-    <use xlink:href="#joist" x="-16" y="151"/>
-    <use xlink:href="#joist" x="105" y="151"/>
-    <use xlink:href="#joist" x="226" y="151"/>
-    <use xlink:href="#joist" x="347" y="151"/>
-    <use xlink:href="#joist" x="468" y="151"/>
-    <use xlink:href="#joist" x="589" y="151"/>
-    <use xlink:href="#joist" x="710" y="151"/>
-    <use xlink:href="#joist" x="831" y="151"/>
-    <use xlink:href="#joist" x="952" y="151"/>
-    <use xlink:href="#joist" x="1073" y="151"/>
-    <use xlink:href="#joist" x="1194" y="151"/>
+    <path fill="url(#tmShadow)" d="M265 205H341L334 208H274Z"/>
+    <path fill="#765439" opacity=".24" d="M276 205H357V206H281Z"/>
+    <path fill="#a98e5c" d="M316 201H357V205H316Z"/>
+    <path fill="url(#tmBlade)" d="M316 200.5H356.8V204.3H316Z"/>
+    <path fill="#fff2c9" d="M321 200.5H356V201.2H321Z"/>
+    <path fill="#776d50" opacity=".82" d="M328 200.7h1v2.4h-1zM332 200.7h.7v1.4h-.7zM336 200.7h.7v1.4h-.7zM340 200.7h1v2.4h-1zM344 200.7h.7v1.4h-.7zM348 200.7h.7v1.4h-.7zM352 200.7h1v2.4h-1z"/>
+    <path fill="#475e60" d="M354 200.2H358Q359.5 200.2 359.5 201.8V211Q359.5 212 358.5 212H356.8V204H354Z"/>
+    <path fill="url(#tmSteel)" d="M353.5 200H357.5Q358.7 200 358.7 201.5V210.5H357V203.7H353.5Z"/>
+    <path fill="#e3e2c9" d="M354 200H357.6Q358.7 200 358.7 201.2H354Z"/>
+    <circle cx="355.5" cy="202.3" r=".7" fill="#61777a"/>
+    <path fill="#172e33" d="M276 205Q270 205 270 199V180Q270 163 287 159Q296 156 305 159Q317 162 321 175L325 190V202Q325 205 322 205Z"/>
+    <path fill="url(#tmRubber)" d="M275 204Q269 204 269 198V180Q269 163 286 158Q296 155 305 158Q317 162 320 174L324 190V201Q324 204 321 204Z"/>
+    <path fill="#718984" opacity=".7" d="M270 188V179Q271 163 286 159Q299 155 310 162Q299 157 287 161Q273 165 272 179V187Z"/>
+    <path fill="#1e3d41" d="M279 201Q273 201 273 195V180Q273 165 288 162Q303 158 312 169Q316 174 317 182L321 193V201Z"/>
+    <path fill="url(#tmShell)" d="M279 199Q273 199 273 193V179Q274 166 287 162Q301 158 310 168Q315 173 316 181L319 192V199Z"/>
+    <path fill="#88a39a" opacity=".6" d="M274 184V179Q275 166 288 163Q300 160 308 167Q297 162 287 166Q277 170 276 180V184Z"/>
+    <path fill="#21494f" opacity=".55" d="M276 192Q289 198 303 192Q312 188 315 178L319 192V199H279Q276 199 276 192Z"/>
+    <path fill="#192f34" d="M308 163L314 166Q319 170 321 178L316 180Q314 172 307 168Z"/>
+    <path fill="#425d5e" d="M309 163Q311 162 313 164Q318 168 320 175L316 177Q314 170 307 166Z"/>
+    <path fill="#80928a" d="M309 163Q311 162 313 164L316 167L314 168L308 165Z"/>
+    <path fill="#233e42" d="M311 168l4-2 1 1-4 2zM313 171l4-2 .8 1.3-4 2zM315 174l4-2 .6 1.3-4 2z"/>
+    <circle cx="294" cy="181.5" r="11" fill="#26494c"/>
+    <circle cx="293.5" cy="180.5" r="10.3" fill="#78928a"/>
+    <circle cx="294" cy="181" r="9.1" fill="#314e50"/>
+    <circle cx="293.5" cy="180.5" r="8.1" fill="url(#tmSteel)"/>
+    <path fill="#f5ebce" opacity=".65" d="M286 181A7.5 7.5 0 0 1 299 175Q289 173 286 181Z"/>
+    <circle cx="293.5" cy="180.5" r="3.1" fill="#617c7a"/>
+    <circle cx="293" cy="180" r="2.4" fill="url(#tmSteel)"/>
+    <path fill="#182f34" d="M315 195H323Q325 195 325 197V201H315Z"/>
+    <path fill="#526b69" d="M315 195H323L324 196.5H315Z"/>
+    <path fill="#1a3338" d="M272 199H282L285 201H309L312 199H319V205H276Q272 205 272 199Z"/>
+    <path fill="#425b5a" d="M273 199H282L284 200.5H274Z"/>
+    <path fill="#314c4e" d="M286 201H307V202H286Z"/>
   </g>
-  <g fill="#8f704e">
-    <circle cx="108" cy="242" r="4"/>
-    <circle cx="539" cy="242" r="4"/>
-    <circle cx="1076" cy="242" r="4"/>
-  </g>
-  <g fill="#f0d4a3">
-    <circle cx="107" cy="241" r="1.5"/>
-    <circle cx="538" cy="241" r="1.5"/>
-    <circle cx="1075" cy="241" r="1.5"/>
-  </g>
-
-  <!-- Working switcher, square to the viewer -->
-  <g filter="url(#near)">
-    <ellipse cx="315" cy="455" rx="153" ry="6" fill="#253b3b" opacity=".35"/>
-    <rect x="163" y="424" width="307" height="9" rx="2" fill="#263c40"/>
-    <rect x="281" y="428" width="77" height="23" rx="4" fill="#304549"/>
-    <rect x="285" y="432" width="69" height="14" rx="3" fill="#405653"/>
-    <use xlink:href="#wheel" x="205" y="442"/>
-    <use xlink:href="#wheel" x="254" y="442"/>
-    <use xlink:href="#wheel" x="372" y="442"/>
-    <use xlink:href="#wheel" x="421" y="442"/>
-    <rect x="188" y="427" width="83" height="12" rx="4" fill="#30484b"/>
-    <rect x="355" y="427" width="83" height="12" rx="4" fill="#30484b"/>
-    <rect x="181" y="415" width="267" height="13" rx="2" fill="#1d383e"/>
-    <rect x="172" y="408" width="284" height="11" rx="2" fill="#c79945"/>
-    <rect x="172" y="408" width="284" height="3" fill="#f0cb75"/>
-    <rect x="193" y="349" width="80" height="60" fill="url(#engine)"/>
-    <rect x="187" y="344" width="91" height="9" rx="4" fill="#26474b"/>
-    <rect x="190" y="344" width="84" height="3" rx="1.5" fill="#628583"/>
-    <rect x="202" y="357" width="26" height="23" rx="2" fill="url(#window)"/>
-    <rect x="235" y="357" width="26" height="23" rx="2" fill="url(#window)"/>
-    <path d="M203 358H222L203 374ZM236 358H255L236 374Z" fill="#f3eed0" opacity=".6"/>
-    <rect x="201" y="385" width="27" height="22" rx="1" fill="#2a5055"/>
-    <rect x="267" y="374" width="168" height="35" rx="5" fill="url(#engine)"/>
-    <rect x="270" y="372" width="160" height="5" rx="2" fill="#568184"/>
-    <rect x="290" y="355" width="11" height="18" fill="#2e484b"/>
-    <rect x="287" y="353" width="17" height="5" rx="2" fill="#263f42"/>
-    <rect x="344" y="358" width="10" height="15" fill="#324c4d"/>
-    <rect x="341" y="355" width="16" height="5" rx="2" fill="#263f42"/>
-    <path d="M282 381H286V403H282ZM296 381H300V403H296ZM310 381H314V403H310ZM324 381H328V403H324ZM338 381H342V403H338ZM352 381H356V403H352Z" fill="#24484e"/>
-    <rect x="386" y="379" width="35" height="24" rx="2" fill="#25464a"/>
-    <path d="M389 382H418V384H389ZM389 387H418V389H389ZM389 392H418V394H389ZM389 397H418V399H389Z" fill="#618181"/>
-    <rect x="193" y="402" width="243" height="5" fill="#d7ab55"/>
-    <rect x="433" y="380" width="5" height="9" rx="2" fill="#f5dc90"/>
-    <path d="M177 409V385H194V389H181V409ZM439 409V386H451V409H448V390H442V409Z" fill="#d7ba74"/>
-    <rect x="164" y="420" width="13" height="6" rx="1" fill="#34494b"/>
-    <rect x="451" y="420" width="14" height="6" rx="1" fill="#34494b"/>
-  </g>
-
-  <!-- Foreground carpenter's level -->
-  <g transform="translate(728 330) rotate(-18) scale(.9)">
-    <rect x="-307" y="-65" width="630" height="166" rx="17" fill="#102a30" opacity=".42" filter="url(#soft)"/>
-    <rect x="-307" y="-73" width="614" height="160" rx="12" fill="#734724"/>
-    <rect x="-305" y="-78" width="610" height="158" rx="10" fill="url(#brass)"/>
-    <rect x="-290" y="-61" width="580" height="122" rx="7" fill="url(#goldface)"/>
-    <rect x="-290" y="-77" width="580" height="9" rx="3" fill="#ffe39a"/>
-    <rect x="-291" y="-67" width="582" height="5" rx="2" fill="#be812f"/>
-    <rect x="-290" y="-61" width="580" height="3" rx="1.5" fill="#f6ce77"/>
-    <rect x="-291" y="60" width="582" height="6" rx="2" fill="#a86a26"/>
-    <rect x="-290" y="66" width="580" height="7" rx="2" fill="#edb751"/>
-    <rect x="-290" y="74" width="580" height="5" rx="2" fill="#a56829"/>
-    <path d="M-282-56H-225L-279 54H-287ZM-144-56H-110L-165 54H-199ZM168-56H201L147 54H114Z" fill="#fff1b8" opacity=".1"/>
-
-    <use xlink:href="#porthole" x="-206"/>
-    <g transform="translate(-206 0) rotate(-90)">
-      <use xlink:href="#vial"/>
-    </g>
-    <use xlink:href="#porthole" x="206"/>
-    <g transform="translate(206 0) rotate(-45)">
-      <use xlink:href="#vial"/>
-    </g>
-
-    <!-- Recessed central glass vial -->
-    <rect x="-129" y="-42" width="258" height="92" rx="24" fill="#f4c66b"/>
-    <rect x="-129" y="-47" width="258" height="93" rx="24" fill="url(#goldrim)"/>
-    <rect x="-123" y="-41" width="246" height="82" rx="20" fill="#865727"/>
-    <rect x="-119" y="-38" width="238" height="77" rx="18" fill="url(#rubber)"/>
-    <rect x="-110" y="-30" width="220" height="60" rx="13" fill="url(#recess)"/>
-    <rect x="-95" y="-19" width="190" height="43" rx="16" fill="#132d30"/>
-    <rect x="-93" y="-21" width="186" height="41" rx="15" fill="url(#glass)"/>
-    <path d="M-85-14Q-85-18-76-18H75Q83-18 85-13Q16-16-85-10Z" fill="#f3f7d7" opacity=".87"/>
-    <rect x="-92" y="12" width="184" height="5" rx="2.5" fill="#91b663" opacity=".62"/>
-    <rect x="-27" y="-20" width="5" height="39" rx="2" fill="#3d6250"/>
-    <rect x="22" y="-20" width="5" height="39" rx="2" fill="#3d6250"/>
-    <rect x="-34" y="-20" width="2" height="39" rx="1" fill="#5a7955"/>
-    <rect x="32" y="-20" width="2" height="39" rx="1" fill="#5a7955"/>
-    <rect x="39" y="-16" width="47" height="30" rx="15" fill="#8eaf77"/>
-    <rect x="40" y="-17" width="45" height="28" rx="14" fill="url(#bubble)"/>
-    <ellipse cx="57" cy="-11" rx="11" ry="3.5" fill="#fffde5"/>
-    <rect x="-104" y="-24" width="19" height="48" rx="5" fill="url(#steel)"/>
-    <rect x="85" y="-24" width="19" height="48" rx="5" fill="url(#steel)"/>
-    <rect x="-101" y="-20" width="4" height="34" rx="2" fill="#a2b0a5" opacity=".65"/>
-    <rect x="88" y="-20" width="4" height="34" rx="2" fill="#a2b0a5" opacity=".65"/>
-
-    <use xlink:href="#screw" x="-142" y="-36"/>
-    <use xlink:href="#screw" x="-142" y="36"/>
-    <use xlink:href="#screw" x="142" y="-36"/>
-    <use xlink:href="#screw" x="142" y="36"/>
-    <use xlink:href="#cap" x="-291"/>
-    <use xlink:href="#cap" transform="translate(291 0) scale(-1 1)"/>
-  </g>
+</g>
+<!-- Pencil dropped across the rails -->
+<g transform="translate(3 6)" opacity=".5" filter="url(#soft)"><path transform="translate(850 452) rotate(-15) scale(1.14) translate(-259.5 -199)" d="M173 195H322L345 200L322 205H173Z" fill="#2c3a36"/></g>
+<g transform="translate(850 452) rotate(-15) scale(1.14) translate(-259.5 -199)">
+<rect x="186" y="193" width="135" height="12" rx="2" fill="#a96929"/>
+<path d="M188 193H320V197H188Z" fill="#edbb61"/>
+<path d="M188 197H320V202H188Z" fill="#d39337"/>
+<path d="M188 202H320V205H188Z" fill="#a96a2b"/>
+<path d="M320 193L345 199L320 205L316 202L321 198L317 196Z" fill="#e9ca91"/>
+<path d="M320 199L345 199L320 205L316 202Z" fill="#c89c68"/>
+<path d="M337 197L346 199L337 201Z" fill="#34474a"/>
+<rect x="173" y="193" width="15" height="12" rx="3" fill="url(#oxide)"/>
+<rect x="185" y="193" width="10" height="12" fill="url(#steel)"/>
+<path d="M187 194H189V204H187ZM192 194H193V204H192Z" fill="#b6bca9"/>
+</g>
 </svg>

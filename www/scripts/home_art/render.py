@@ -1,8 +1,7 @@
 #!/usr/bin/env hart-python
 """Draw the home page's still pictures: scripts/home_art/*.svg to assets/home/*.webp, and the steam puff.
 
-The banner on ai/index.html is the home page's bridge scene held still, in sepia, with the bridge and train taken
-from index.html.
+It also tones the banner of history/index.html, a 2001 photograph of the PC&Y bridge, in the sepia of the other banners.
 
 The drawings hold thousands of shapes, slow for a browser to redraw while the page scrolls, so the page gets images.
 Run it after editing a drawing: hart-python www/scripts/home_art/render.py (needs Google Chrome).
@@ -10,8 +9,6 @@ Run it after editing a drawing: hart-python www/scripts/home_art/render.py (need
 
 from __future__ import annotations
 
-import math
-import re
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -32,7 +29,6 @@ PICTURES = {
     "bridge-light": ((1600, 520), (2000,)),
     "bridge-dark": ((1600, 520), (2000,)),
 }
-SKY = ("#e7edef", "#cfdad8")  # the banner's sky, top and foot: the layer's own in css/home.css
 # the sepia of the photograph on operators/index.html, by brightness
 SEPIA = (
     (0, 30, 74, 108, 143, 175, 212, 255),
@@ -47,44 +43,14 @@ SEPIA = (
         (241, 228, 202),
     ),
 )
-BANNER_HEAD = 735  # where the engine's nose stands on the bridge, left end 0, right end 842
-
-
-def banner_train(svg: str) -> str:
-    """Move the train to BANNER_HEAD, by the same perspective as positionTrain() in js/home.js."""
-    grade = 7 / 842
-    vanishing = 398 - (132 + grade * 398 - 64) / (grade + 32 / 338)
-    unit = (625 - vanishing) / 0.55
-    spots: list[str] = []
-    offset, front = 0, float(BANNER_HEAD)
-    for length in (307, 226, 226, 226, 226):
-        offset += length
-        rear = vanishing + (BANNER_HEAD - vanishing) * math.exp(-offset / unit)
-        at, scale = (front if length == 307 else rear), (front - rear) / length
-        spots.insert(0, f"matrix({scale:.5f} {grade * scale:.5f} 0 {scale:.5f} {at:.2f} {132 + grade * at:.2f})")
-        front = rear
-    start = svg.index('<g id="br-train">')
-    places = iter(spots)
-    # The cars and the engine are the five parts at the start of a line with a matrix of their own.
-    moved, count = re.subn(
-        r"(?m)^(<(?:use|g) [^>]*?)matrix\([^)]*\)", lambda m: m[1] + next(places), svg[start:], count=5
-    )
-    if count != 5:
-        raise SystemExit("index.html: the bridge train no longer has five cars")
-    return svg[:start] + moved
+PHOTO = SITE.parent / "media/hart-research/prototype/PCYneville1794pan.jpg"  # archive: pcy-back-channel-bridge-2001
 
 
 def banner() -> None:
-    page = (SITE / "index.html").read_text(encoding="utf-8")
-    start = page.index('<svg class="br-land"')
-    bridge = banner_train(page[start : page.index("</svg>", start) + 6])
-    back = (HERE / "bridge-light.svg").read_text(encoding="utf-8")
-    # In one color the train would sink into the bridge, so it is lightened.
-    css = f"body{{height:520px;background:linear-gradient({SKY[0]},{SKY[1]} 58%)}}svg{{position:absolute;inset:0}}#br-train{{filter:brightness(1.3)}}"
-    gray = ImageOps.autocontrast(shoot(f"<style>{css}</style>{back}{bridge}", 1600, 520, 2000).convert("L"), cutoff=0.5)
+    gray = ImageOps.autocontrast(Image.open(PHOTO).convert("L"), cutoff=0.5)
     levels, tones = SEPIA
     toned = np.dstack([np.interp(np.asarray(gray), levels, band) for band in zip(*tones, strict=True)])
-    Image.fromarray(toned.round().astype("uint8"), "RGB").save(OUT / "banner-sepia-2000.webp", quality=80, method=6)
+    Image.fromarray(toned.round().astype("uint8"), "RGB").save(OUT / "bridge-photo-sepia.webp", quality=88, method=6)
 
 
 def draw(name: str) -> None:
