@@ -1,0 +1,11 @@
+---
+// The work area of a section page, as wide as the site.
+const { as: Tag = "div", class: cls } = Astro.props;
+---
+
+<Tag class:list={["workbench mx-auto max-w-site px-5 pt-7 wrap-anywhere text-text-soft max-phone:px-4 max-phone:pt-4.5", cls]}><slot /></Tag>
+
+<style is:global>
+  .workbench { --space: clamp(1.15rem, 2vw, 1.7rem); }
+  @media (max-width: 640px) { .workbench { --space: 1rem; } }
+</style>

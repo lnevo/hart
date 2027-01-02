@@ -1,0 +1,26 @@
+---
+// A click-to-play video beside its words (www/js/video.js draws the player; its styles are css/video.css).
+import Heading from "./Heading.astro";
+import "../styles/gen/video.css";
+const { id, video, label, length, image, headingId, title, text, date } = Astro.props;
+---
+
+<section class="spread video-feature mt-panel" aria-labelledby={headingId}>
+  <div class="video" data-video={video}>
+    <a class="video-frame" href={`https://www.youtube.com/watch?v=${video}`} aria-label={label}>
+      <img src={image} width="1200" height="630" alt="" loading="lazy" decoding="async" />
+      <span class="video-play" aria-hidden="true"></span>
+      <span class="video-len" aria-hidden="true">{length}</span>
+    </a>
+  </div>
+  <div class="plans min-w-0 self-center">
+    <Heading level={3} id={headingId}>{title}</Heading>
+    <p>{text}</p>
+    <p class="video-meta">{date}</p>
+  </div>
+</section>
+
+<style is:global>
+  .video-feature .video-frame { aspect-ratio: 2 / 1; }
+  .video-feature .video:not(.is-ready) { padding: 0; }
+</style>

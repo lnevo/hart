@@ -1,0 +1,9 @@
+---
+// The boxed drawing at the side of an entry card and of the game band.
+import Deck from "./Deck.astro";
+const { name } = Astro.props;
+---
+
+<span class="card-icon grid aspect-[1.3] w-[clamp(5rem,8vw,7rem)] flex-none place-items-center border border-border bg-surface max-phone:aspect-square max-phone:w-17 max-phone:self-start">
+  <Deck name={name} />
+</span>

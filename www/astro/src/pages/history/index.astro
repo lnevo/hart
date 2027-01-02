@@ -1,0 +1,111 @@
+---
+import Base from "../../layouts/Base.astro";
+import SectionHero from "../../components/SectionHero.astro";
+import Hub from "../../components/Hub.astro";
+import Heading from "../../components/Heading.astro";
+import CardGrid from "../../components/CardGrid.astro";
+import Arrow from "../../components/Arrow.astro";
+import ArticleRows from "../../components/ArticleRows.astro";
+import data from "../../data/history.json";
+---
+
+<Base title="Prototype — HART" section="history" description="Prototype history of Neville Island: the coke works and its owners, the railroads that served it, and old photographs of the plants.">
+  <main class="full-bleed main-hub prototype" id="main" tabindex="-1">
+    <SectionHero class="history-banner" kicker="Neville Island" title="Prototype" intro="The real island, its plants, and its railroads."
+      image={{ width: 1161, height: 300, webp: false, src: "../assets/home/bridge-photo-sepia.webp", alt: "The PC&Y bridge over the back channel to Neville Island in 2001, toned sepia: two steel trusses on stone piers, with a wooded hill behind." }} />
+    <Hub>
+      <section id="explore" aria-labelledby="explore-title">
+        <Heading id="explore-title" space="mb-4">Explore</Heading>
+        <CardGrid cards={data.explore} layout="photos" size="explore" />
+      </section>
+      <section class="folio reading mt-6.5 border border-border bg-surface-raised p-panel shadow-panel max-phone:mt-5" id="reading" aria-labelledby="reading-title">
+        <div class="reading-head flex flex-wrap items-center justify-between gap-x-4">
+          <Heading id="reading-title" space="mb-0">Start reading</Heading>
+          <a class="inline-flex min-h-11 items-center gap-1.75 font-semibold" href="../articles/index.html">All articles <Arrow /></a>
+        </div>
+        <ul class="rules paired article-rows" id="reading-list">
+          {data.reading.map((a) => (
+            <li><a class="entry" href={a.href}><span><strong>{a.title}</strong><span class="detail">{a.detail}</span></span></a></li>
+          ))}
+        </ul>
+      </section>
+      <p class="small muted">
+        Railroads on these pages: P&amp;OV, the Pittsburgh &amp; Ohio Valley Railway; PC&amp;Y, the Pittsburgh,
+        Chartiers &amp; Youghiogheny; P&amp;LE, the Pittsburgh &amp; Lake Erie; P&amp;WV, the Pittsburgh &amp; West
+        Virginia; POHC, the Pittsburgh &amp; Ohio Central. More in the <a href="../operators/glossary/index.html">Glossary</a>.
+      </p>
+      <p class="small muted">Banner photo: the PC&amp;Y bridge, © 2001 Bruce S. Cridlebaugh, <a href="https://pghbridges.org/pittsburghW/0577-4482/pcyrrneville.htm">Bridges and Tunnels of Allegheny County, PA</a></p>
+    </Hub>
+
+    <aside class="quote-strip">
+      <div class="quote-strip-inner" data-voice>
+        “You no sooner cut away and backed off the scale and bam the buzzer was off.”
+        <cite>Mark Connolly, P&amp;OV trainman and engineer, on the scale house weighers</cite>
+      </div>
+    </aside>
+  </main>
+  <ArticleRows />
+  <Fragment slot="scripts">
+    <script is:inline src="../js/nav.js"></script>
+    <script is:inline>
+      var esc = HARTOps.esc;
+      document.addEventListener("DOMContentLoaded", async function () {
+        try {
+          await HARTOps.mountChrome("history");
+          // The static list above is the fallback; articles.json (fetched no-cache) keeps it current.
+          var data = await HARTOps.loadJson("data/articles.json");
+          var items = (data.items || []).filter(function (a) {
+            return a.href && a.href.indexOf("library/") === 0;
+          });
+          if (!items.length) return;
+          document.getElementById("reading-list").innerHTML = items
+            .map(function (a) {
+              return (
+                '<li><a class="entry" href="' + esc(HARTOps.base() + a.href) + '"><span>' +
+                "<strong>" + esc(a.title) + "</strong>" +
+                (a.short ? '<span class="detail">' + esc(a.short) + "</span>" : "") +
+                "</span></a></li>"
+              );
+            })
+            .join("");
+        } catch (err) {
+          console.error(err);
+        }
+      });
+    </script>
+  </Fragment>
+</Base>
+
+<style is:global>
+  #reading-list { margin: 0.7rem 0 0; }
+  .reading-head a { gap: 0.45rem; min-height: 2.65rem; }
+  /* The Explore photos take the banner photo's sepia; darkened first so white lands on its paper colour. */
+  #explore .card-thumb { filter: brightness(0.8) sepia(0.55); }
+  @media print {
+    .prototype picture, .prototype .panorama::after, .prototype .card::after, .prototype .round, .prototype .forward, .prototype .article-rows .entry::after { display: none; }
+    .prototype .panorama .hero-inner { padding: 0; }
+    .prototype .banner-copy { max-width: none; }
+    .prototype, .prototype * { background: none !important; color: black !important; box-shadow: none; }
+    .prototype #explore .card { min-height: 0; align-items: start; }
+    .prototype .caption { padding: 0; }
+    .prototype #reading-list li { break-inside: avoid; }
+  }
+  .history-banner { --banner-focus: left; }
+  /* The bridge stands clear above the words on a phone. */
+  @media (max-width: 640px) {
+    .history-banner > img, .history-banner > picture > img { height: 62%; }
+    .history-banner::after { background: linear-gradient(0deg, var(--media-bg) 0 40%, transparent 66%); }
+  }
+  /* mountVoice() in nav.js writes the quote and its credit. */
+  .quote-strip { margin-top: 2.5rem; padding: 1.5rem 1.25rem; background: var(--brand-bg); color: var(--on-media-quote); }
+  .quote-strip-inner { max-width: 48ch; margin: 0 auto; font: var(--text-xl) / var(--leading-lede) var(--font-story); }
+  .quote-strip cite { display: block; margin-top: 0.75rem; font-family: var(--font-body); font-size: var(--text-sm); font-style: normal; letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--accent-on-dark); }
+  .quote-strip cite a { color: inherit; }
+  @media (max-width: 640px) { .quote-strip { padding-inline: 1rem; } }
+  @media screen and (min-width: 360px) and (max-width: 760px) {
+    #explore .photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+    #explore .card:first-child { grid-column: 1 / -1; }
+    #explore .card:not(:first-child) .caption { position: relative; padding: 3rem 0.75rem 0.9rem; }
+    #explore .card:not(:first-child) .round { position: absolute; bottom: 2.4rem; right: 0.75rem; margin: 0; width: 1.65rem; height: 1.65rem; }
+  }
+</style>

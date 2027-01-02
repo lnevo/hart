@@ -34,23 +34,6 @@
 .prototype-nav .forward { margin-inline: -.25rem; }
 .prototype-nav .divider { height: 1em; border-left: 1px solid var(--on-media-line); }
 
-.prototype .reading-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  column-gap: 1rem;
-}
-.prototype .reading-head a {
-  display: inline-flex;
-  align-items: center;
-  gap: .45rem;
-  min-height: 2.65rem;
-  font-weight: 600;
-}
-.prototype #reading-title, .prototype #reading-list { margin: 0; }
-.prototype #reading-list { margin-top: .7rem; }
-
 @media screen and (max-width: 760px) {
   .lineage-page .panorama .hero-inner { padding-top: .65rem; }
   /* Keep the links legible over the light sky and the paper plan. */
@@ -59,40 +42,6 @@
   }
 }
 
-/* The wider album card first, with the two charts together below. */
-@media screen and (min-width: 360px) and (max-width: 760px) {
-  .prototype #explore .photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-  .prototype #explore .card:first-child { grid-column: 1 / -1; }
-  .prototype #explore .card:not(:first-child) .caption {
-    position: relative;
-    padding: 3rem .75rem .9rem;
-  }
-  .prototype #explore .card:not(:first-child) .round {
-    position: absolute;
-    bottom: 2.4rem;
-    right: .75rem;
-    margin: 0;
-    width: 1.65rem;
-    height: 1.65rem;
-  }
-}
-
 @media print {
-  .lineage-page .panorama .prototype-nav, .prototype picture, .prototype .panorama::after,
-  .prototype .card::after, .prototype .round, .prototype .forward,
-  .prototype .article-rows .entry::after { display: none; }
-  .prototype .panorama .hero-inner { padding: 0; }
-  .prototype .banner-copy { max-width: none; }
-  .prototype .panorama h1 { font-size: var(--print-title); }
-  .prototype, .prototype * {
-    background: none !important;
-    color: black !important;
-    box-shadow: none;
-  }
-  .prototype #explore [data-card-style="tile"] { min-height: 0; align-items: start; }
-  .prototype .caption { padding: 0; }
-  .prototype #reading-list li { break-inside: avoid; }
+  .lineage-page .panorama .prototype-nav { display: none; }
 }
-
-/* The Explore photos take the banner photo's sepia; darkened first so white lands on its paper colour. */
-.prototype #explore .card-thumb { filter: brightness(.8) sepia(.55); }

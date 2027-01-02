@@ -1,0 +1,59 @@
+/* Names these pages add to Tailwind's theme. Colours, fonts, type sizes and the page width come from www/css/ops.css
+   (gen/theme.css). */
+@theme {
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --leading-*: initial;
+  --leading-none: 1;
+  --leading-tight: 1.1;
+  --leading-heading: 1.12;
+  --leading-row: 1.13;
+  --leading-snug: 1.2;
+  --leading-detail: 1.37;
+  --leading-lede: 1.45;
+  --leading-copy: 1.48;
+  --leading-list: 1.52;
+  --leading-body: 1.55;
+  --leading-open: 1.6;
+
+  --tracking-*: initial;
+  --tracking-title: 0.02em;
+  --tracking-brand: 0.06em;
+  --tracking-label: 0.08em;
+  --tracking-kind: 0.1em;
+  --tracking-kicker: 0.18em;
+
+  /* Spacing: multiples of 0.25rem (p-3.5 = 0.875rem), and the fluid ones by name. */
+  --spacing: 0.25rem;
+  --spacing-hair: 0.28rem;
+  --spacing-inset: 1.2rem;
+  --spacing-tile-phone: clamp(11rem, 48vw, 15rem);
+  --spacing-tile-stack: clamp(14rem, 44vw, 21rem);
+
+  /* Breakpoints as the pages use them. max-phone: is "640px and under". */
+  --breakpoint-*: initial;
+  --breakpoint-tiny: 396px;
+  --breakpoint-phone: 641px;
+  --breakpoint-tablet: 761px;
+  --breakpoint-stack: 851px;
+  --breakpoint-compact: 881px;
+  --breakpoint-wide: 961px;
+  --breakpoint-mid: 1001px;
+  --breakpoint-grid: 1051px;
+  --breakpoint-desk: 1500px;
+}
+
+@theme inline {
+  /* Set by the section pages on .workbench; inline, so they resolve where used. */
+  --spacing-panel: var(--space);
+  --spacing-gutter: var(--gap);
+
+  --shadow-*: initial;
+  --shadow-panel: var(--shadow);
+  --shadow-tab: inset 0 4px var(--accent);
+  --shadow-tab-stacked: inset 3px 0 var(--accent);
+}

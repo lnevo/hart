@@ -1,0 +1,13 @@
+---
+// One scroll scene on the home page: its words, then the art passed in (src/styles/home.css).
+const { scene, id, title, text, href } = Astro.props;
+---
+
+<section class:list={["layer", `layer-${scene}`]} id={id}>
+  <div class="layer-copy">
+    <h2>{title}</h2>
+    <p>{text}</p>
+    <a href={href} aria-label={`Learn more about ${title}`}>Learn more</a>
+  </div>
+  <slot />
+</section>

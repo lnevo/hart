@@ -1,0 +1,54 @@
+---
+import Base from "../layouts/Base.astro";
+import HomeHero from "../components/HomeHero.astro";
+import SceneLayer from "../components/SceneLayer.astro";
+// The bridge over the back channel and the signal's lamps are drawings in the page itself.
+import bridge from "../scenes/bridge.svg?raw";
+import lamps from "../scenes/lamps.svg?raw";
+import "../styles/home.css";
+
+const steam = "<div>" + "<i></i>".repeat(12) + "</div>";
+---
+
+<Base title="HART Railroad — Neville Island" root="" bodyClass="home" verification="DncY6KgZlZbKnJClGIo5SwM2GqkZIJI3O2g_b7PAqVI" description="A proto-freelanced HO model railroad set on the real Neville Island, Pennsylvania: the island's history with sources, the layout's operating sessions, and how it was built.">
+  <main class="full-bleed">
+    <HomeHero title="HART Railroad" kicker="Pittsburgh & Chartiers Valley Division" lede="HART Railroad is an HO scale layout inspired by Neville Island." />
+
+    <SceneLayer scene="bridge" id="prototype" title="Prototype" text="The real Neville Island and the railroads that worked it." href="history/index.html">
+      <div class="br-land br-back"></div>
+      <Fragment set:html={bridge} />
+    </SceneLayer>
+
+    <SceneLayer scene="island" id="operations" title="Operations" text="What to expect when you come to run trains." href="operators/index.html">
+      <div class="layer-scene">
+        <img src="assets/home/island-1200.webp" srcset="assets/home/island-1200.webp 1200w, assets/home/island-2400.webp 2400w" sizes="max(100vw, 58rem)" width="1600" height="500" loading="lazy" decoding="async" alt="Illustration of the island’s gas holder, smokestacks and freight cars across the Ohio River." />
+        <div class="steam" aria-hidden="true" set:html={steam.repeat(3)} />
+      </div>
+    </SceneLayer>
+
+    <SceneLayer scene="helix" id="backshop" title="Backshop" text="How the layout was built and what makes it run." href="behind/index.html">
+      <div class="layer-scene">
+        <img src="assets/home/helix-800.webp" srcset="assets/home/helix-800.webp 800w, assets/home/helix-1600.webp 1600w" sizes="(max-width: 850px) min(100vw, 36rem), 50vw" width="900" height="680" loading="lazy" decoding="async" alt="Drawing of two tracks winding around the helix’s wooden frame." />
+      </div>
+    </SceneLayer>
+
+    <SceneLayer scene="signal" id="rerouted" title="Rerouted" text="How AI helps build and run this railroad." href="ai/index.html">
+      <div class="layer-scene">
+        <img src="assets/home/signal-1200.webp" srcset="assets/home/signal-1200.webp 1200w, assets/home/signal-2400.webp 2400w" sizes="max(100vw, 48rem)" width="1600" height="960" loading="lazy" decoding="async" alt="An orange locomotive and loaded hoppers approach a diverging signal, red over green, at dusk." />
+        <Fragment set:html={lamps} />
+      </div>
+    </SceneLayer>
+  </main>
+  <Fragment slot="scripts">
+    <script is:inline src="js/nav.js"></script>
+    <script is:inline src="js/home.js"></script>
+    <script is:inline src="js/home-helix.js"></script>
+    <script is:inline>
+      document.addEventListener("DOMContentLoaded", function () {
+        HARTOps.mountChrome("home").catch(function (err) {
+          console.error(err);
+        });
+      });
+    </script>
+  </Fragment>
+</Base>

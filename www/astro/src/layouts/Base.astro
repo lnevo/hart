@@ -1,0 +1,39 @@
+---
+// Every page's head, header, footer and theme. js/nav.js draws the header and footer; the site build
+// (www/scripts/prepare_site.py) adds the share tags, search box and page data to the built page.
+import "../styles/global.css";
+import { fontsHref } from "../../shared-css.mjs";
+
+interface Props {
+  title: string;
+  description: string;
+  // from this page up to the site root: "" for the home page
+  root?: string;
+  // the header's four section links, with this one marked
+  section?: string;
+  page?: string;
+  verification?: string;
+  bodyClass?: string;
+}
+const { title, description, root = "../", section, page, verification, bodyClass } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  {verification && <meta name="google-site-verification" content={verification} />}
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href={fontsHref()} />
+  <script is:inline src={`${root}js/theme.js`}></script>
+</head>
+<body data-page={page} class={bodyClass}>
+  <header class="site-header" data-ops-header data-section-nav={section}></header>
+  <slot />
+  <footer class="site-footer" data-ops-footer></footer>
+  <slot name="scripts" />
+</body>
+</html>

@@ -1,0 +1,160 @@
+#!/usr/bin/env hart-python
+"""The pages built with Astro and Tailwind (www/astro): which they are, and building them.
+
+    astro_site.py          # build them and print the folder
+A page src/pages/x/y.astro is published as x/y.html. Like every other file, only git-tracked sources build.
+
+Node and npm are needed (package.json "engines"). The packages are installed from package-lock.json with npm ci the
+first time, and again when the lock file changes; the built pages are kept and reused until an input changes. Both
+live under ~/.cache/hart/astro, which every checkout and worktree shares.
+"""
+
+from __future__ import annotations
+
+import functools
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from portal_common import PORTAL, PortalBuildError
+
+SRC = PORTAL / "astro"
+CACHE = Path.home() / ".cache/hart/astro"
+# the sheets the Astro build takes its shared values and rules from (astro/shared-css.mjs)
+SHEETS = ("css/ops.css", "css/theme.css", "css/video.css")
+KEEP = 4  # builds and installs kept, so checkouts on different branches do not rebuild each other's
+_ASSET = re.compile(r'((?:href|src)=")/_astro/')
+
+
+def _tracked() -> list[Path]:
+    """The git-tracked files of www/astro, relative to it; none where there is no such folder."""
+    if not SRC.is_dir():
+        return []
+    out = subprocess.run(["git", "-C", str(SRC), "ls-files", "-z"], check=True, capture_output=True).stdout.decode()
+    return [Path(n) for n in out.split("\0") if n and (SRC / n).is_file()]
+
+
+@functools.cache
+def pages() -> dict[str, Path]:
+    """{published page ("history/index.html"): its source file} for every Astro page."""
+    return {
+        rel.relative_to("src/pages").with_suffix(".html").as_posix(): SRC / rel
+        for rel in _tracked()
+        if rel.is_relative_to("src/pages") and rel.suffix == ".astro"
+    }
+
+
+def _node(need: str) -> str:
+    """The Node version in use ("24.1.0"); PortalBuildError when Node or npm is missing or too old."""
+    if not shutil.which("node") or not shutil.which("npm"):
+        raise PortalBuildError(f"Node {need} or later (with npm) is needed to build the site; none is on PATH")
+    found = subprocess.run(["node", "--version"], check=True, capture_output=True, text=True).stdout.strip().lstrip("v")
+    if [int(n) for n in found.split("-")[0].split(".")] < [int(n) for n in need.split(".")]:
+        raise PortalBuildError(f"Node {need} or later is needed to build the site; {shutil.which('node')} is {found}")
+    return found
+
+
+def _digest(parts: list[bytes]) -> str:
+    h = hashlib.sha256()
+    for part in parts:
+        h.update(len(part).to_bytes(8, "big") + part)
+    return h.hexdigest()[:16]
+
+
+def _run(argv: list[str], cwd: Path, what: str, env: dict[str, str] | None = None) -> None:
+    done = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True)
+    if done.returncode:
+        raise PortalBuildError(f"{what} failed:\n{done.stdout}{done.stderr}".rstrip())
+
+
+def _prune(pattern: str, keep: Path) -> None:
+    old = sorted(CACHE.glob(pattern), key=lambda p: p.stat().st_mtime, reverse=True)
+    for folder in [p for p in old if p != keep][KEEP - 1 :]:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _install(node: str) -> Path:
+    """The folder whose node_modules is package-lock.json's, installed with npm ci when there is none."""
+    lock = (SRC / "package-lock.json").read_bytes()
+    deps = CACHE / f"deps-{_digest([lock, node.split('.')[0].encode(), f'{sys.platform} {os.uname().machine}'.encode()])}"
+    if not (deps / "node_modules").is_dir():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        print("www/astro: installing packages (npm ci)", flush=True)
+        with tempfile.TemporaryDirectory(dir=CACHE, prefix="install-") as tmp:
+            for name in ("package.json", "package-lock.json"):
+                shutil.copy2(SRC / name, tmp)
+            _run(["npm", "ci", "--no-audit", "--no-fund"], Path(tmp), "npm ci in www/astro")
+            deps.mkdir(exist_ok=True)
+            try:
+                os.rename(Path(tmp) / "node_modules", deps / "node_modules")
+            except OSError:
+                if not (deps / "node_modules").is_dir():  # another build installing at once is not a failure
+                    raise
+        _prune("deps-*", deps)
+    return deps
+
+
+def build() -> Path:
+    """The folder holding the built pages and their _astro/ files, building when an input changed."""
+    files = _tracked()
+    need = json.loads((SRC / "package.json").read_text(encoding="utf-8"))["engines"]["node"].removeprefix(">=")
+    node = _node(need)
+    inputs = [(str(rel), (SRC / rel).read_bytes()) for rel in files]
+    inputs += [(name, (PORTAL / name).read_bytes()) for name in SHEETS]
+    key = _digest([node.encode(), *(part for name, data in inputs for part in (name.encode(), data))])
+    out = CACHE / f"site-{key}"
+    if out.is_dir():
+        os.utime(out)
+        return out
+    deps = _install(node)
+    os.utime(deps)
+    # why: under the install, so Node finds node_modules, and a folder of this run's own, so builds can run at once
+    with tempfile.TemporaryDirectory(dir=deps, prefix="build-") as tmp:
+        work = Path(tmp)
+        for rel in files:
+            (work / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(SRC / rel, work / rel)
+        env = os.environ | {"HART_WWW": str(PORTAL), "ASTRO_TELEMETRY_DISABLED": "1"}
+        _run(["node", str(deps / "node_modules/astro/bin/astro.mjs"), "build"], work, "the Astro build", env)
+        try:
+            os.rename(work / "dist", out)
+        except OSError:
+            if not out.is_dir():
+                raise
+    _prune("site-*", out)
+    return out
+
+
+def built_page(out: Path, rel: str) -> str:
+    """A built page with its style sheets linked from where it is, so it opens under any folder."""
+    up = "../" * rel.count("/")
+    return _ASSET.sub(lambda m: f"{m.group(1)}{up}_astro/", (out / rel).read_text(encoding="utf-8"))
+
+
+def place(dest: Path) -> None:
+    """Put the Astro pages and their files into the built tree."""
+    if not pages():
+        return
+    out = build()
+    built = sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file())
+    if missing := sorted(set(pages()) - set(built)):
+        raise PortalBuildError(f"the Astro build made no {', '.join(missing)}")
+    for rel in built:
+        target = dest / rel
+        if target.exists():
+            raise PortalBuildError(f"{rel} is built from www/astro, but www/ also holds it; remove one of the two")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if rel.endswith(".html"):
+            target.write_text(built_page(out, rel), encoding="utf-8")
+        else:
+            shutil.copyfile(out / rel, target)
+
+
+if __name__ == "__main__":
+    print(build())

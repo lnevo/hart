@@ -94,8 +94,10 @@ def expected_pages(pages: list[Path], portal: Path = PORTAL) -> list[Path]:
             or rel.as_posix() in NO_CARD_PAGES
         ):
             continue
-        text = (portal / rel).read_text(encoding="utf-8", errors="replace")
-        if not _is_stub(text) and section_of(rel, text, site) in SECTIONS:
+        # an Astro page (www/astro) is read from its source, which holds its page id and no <title> to test
+        source = _astro_pages(portal).get(rel.as_posix())
+        text = (source or portal / rel).read_text(encoding="utf-8", errors="replace")
+        if (source or not _is_stub(text)) and section_of(rel, text, site) in SECTIONS:
             out.append(rel)
     return out
 
@@ -104,7 +106,7 @@ THUMB_DIR = "assets/share/thumbs"
 THUMB_PX = 560  # long side; the card shows it at about 260 px wide, so this covers 2x screens
 _GRID = re.compile(r"<div\b[^>]*\bdata-card-thumbs\b[^>]*>")
 _DIV = re.compile(r"<(/?)div\b[^>]*>")
-_CARD = re.compile(r'<a class="card"( href="([^"]*)"[^>]*)>')
+_CARD = re.compile(r'<a class="card((?: [^"]*)?)"( href="([^"]*)"[^>]*)>')
 
 
 def card_target(page: Path | str, href: str) -> str | None:
@@ -165,19 +167,20 @@ def add_card_thumbs(
                 break
 
         body = text[grid.end() : end]
-        images = {m.start(): _picture(page, m.group(2), cards, links) for m in _CARD.finditer(body)}
+        images = {m.start(): _picture(page, m.group(3), cards, links) for m in _CARD.finditer(body)}
         repeated = {i for i in images.values() if i and list(images.values()).count(i) > 1}
 
         def add(m: re.Match) -> str:
-            if "data-card-icon" in m.group(1):  # the card draws its own icon
+            more, rest = m.group(1), m.group(2)
+            if "data-card-icon" in rest:  # the card draws its own icon
                 return m.group(0)
             image = images.get(m.start())
             if not image or image in repeated:
-                return f'<a class="card no-thumb"{m.group(1)}>'
+                return f'<a class="card no-thumb{more}"{rest}>'
             thumb = f"{THUMB_DIR}/{Path(image).stem}.jpg"
             thumbs[thumb] = image
             up = "../" * (len(Path(page).parts) - 1)
-            return f'<a class="card has-thumb"{m.group(1)}><img class="card-thumb" src="{up}{thumb}" alt="" loading="lazy">'
+            return f'<a class="card has-thumb{more}"{rest}><img class="card-thumb" src="{up}{thumb}" alt="" loading="lazy">'
 
         out.append(text[pos : grid.end()])
         out.append(_CARD.sub(add, body))

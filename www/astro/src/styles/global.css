@@ -1,0 +1,25 @@
+/* Tailwind without its reset: element styles, header, menu, search box and footer are the old sheets' own
+   (gen/shared.css), so these pages and the rest of the site match. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source("../");
+@import "./gen/theme.css";
+@import "./theme.css";
+@import "./gen/shared.css" layer(base);
+
+@layer base {
+  /* Running text inside a hub's work area. */
+  .workbench p { margin: 0 0 1rem; line-height: var(--leading-copy); }
+  .workbench p:last-child { margin-bottom: 0; }
+  .workbench > p:last-child { margin-top: 1.25rem; }
+  .workbench :where(section, div, a, span) { min-width: 0; }
+  /* Section pages jump without the smooth scroll. */
+  html:has(.main-hub) { scroll-behavior: auto; }
+}
+@media (forced-colors: active) {
+  .views [aria-selected="true"] strong { text-decoration: underline; }
+}
+@media print {
+  .chapter[hidden] { display: block !important; }
+  .main-hub .card { break-inside: avoid; }
+}

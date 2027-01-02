@@ -1,0 +1,71 @@
+{
+  "explore": [
+    {
+      "href": "../photos/index.html#historical",
+      "title": "Photos",
+      "detail": "Old photos and maps"
+    },
+    {
+      "href": "../plants/index.html",
+      "title": "Plants",
+      "detail": "Company by company"
+    },
+    {
+      "href": "../railroads/index.html",
+      "title": "Railroads",
+      "detail": "Owner by owner"
+    }
+  ],
+  "reading": [
+    {
+      "href": "../library/pittsburgh-ohio-valley-railway.html",
+      "title": "Pittsburgh & Ohio Valley Railway",
+      "detail": "The island's railroad, 1899–1994"
+    },
+    {
+      "href": "../library/voices-of-the-pov.html",
+      "title": "Voices of the P&OV",
+      "detail": "Crew stories"
+    },
+    {
+      "href": "../library/neville-island-coke-cement-chemical-history.html",
+      "title": "Neville Island coke, cement, and chemical history",
+      "detail": "The island's plants"
+    },
+    {
+      "href": "../library/pohc-line-industries.html",
+      "title": "POHC line industries, McKees Rocks to Washington",
+      "detail": "Plants along Chartiers Creek"
+    },
+    {
+      "href": "../library/chartiers-valley-railroads.html",
+      "title": "Railroads of the Chartiers Valley",
+      "detail": "Chartiers Branch and PC&Y"
+    },
+    {
+      "href": "../library/kirwan-heights-industrial-district.html",
+      "title": "The Kirwan Heights Industrial District",
+      "detail": "Mayer's industrial park"
+    },
+    {
+      "href": "../library/prototype-sources.html",
+      "title": "History sources",
+      "detail": "Credits and links"
+    },
+    {
+      "href": "../library/coke-making-in-beehive-ovens.html",
+      "title": "Coke Making in Beehive Ovens",
+      "detail": "1973 film"
+    },
+    {
+      "href": "../library/pcc-pig-iron-1951.html",
+      "title": "Pittsburgh Coke & Chemical doubles pig iron (1951)",
+      "detail": "Newspaper clipping"
+    },
+    {
+      "href": "../library/coraopolis-record-opinion.html",
+      "title": "Coraopolis Record: “Appreciate The Moment” and “Bring Back The Trolleys”",
+      "detail": "2016–17 editorials"
+    }
+  ]
+}

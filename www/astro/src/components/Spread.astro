@@ -1,0 +1,23 @@
+---
+// A large tile beside a short list.
+import Card from "./Card.astro";
+import Heading from "./Heading.astro";
+const { tile, rows, size = "spread", title, headingId, note } = Astro.props;
+---
+
+<div class="spread">
+  <div class="feature flex flex-col">
+    <div class="feature-tile grid flex-1" data-card-thumbs><Card card={tile} variant="tile" size={size} /></div>
+  </div>
+  <div class="plans min-w-0 self-center">
+    <Heading id={headingId}>{title}</Heading>
+    <p>{note}</p>
+    <div class="rules" data-card-thumbs>{rows.map((card) => <Card card={card} list />)}</div>
+  </div>
+</div>
+
+<style is:global>
+  .spread { display: grid; grid-template-columns: minmax(0, 1.33fr) minmax(0, 1fr); gap: clamp(1.2rem, 2.5vw, 2.25rem); }
+  @media (max-width: 1000px) { .spread { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 880px) { .spread { grid-template-columns: minmax(0, 1fr); } }
+</style>
