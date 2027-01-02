@@ -1,0 +1,76 @@
+---
+// About: the sections of data/about.json, then further reading.
+import Finder from "../../layouts/Finder.astro";
+import data from "@data/about.json";
+
+const root = "../";
+// Each h2 takes an id of its words (about-<slug>); the list beside the text links to them.
+const slug = (t: string) => "about-" + String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const more: any[] = data.more || [];
+// A page is linked once: further reading takes it first, then the first section that names it.
+const seen = new Set(more.map((m) => m.href));
+const sections = (data.sections as any[]).map((s) => ({
+  ...s,
+  links: (s.links || []).filter((l: any) => (seen.has(l.href) ? false : seen.add(l.href))),
+}));
+const jump = sections.map((s) => ({ href: `#${slug(s.heading)}`, label: s.heading }));
+if (data.more_title) jump.push({ href: "#more-title", label: data.more_title });
+---
+
+<Finder
+  title="About — HART"
+  description="About HART Railroad, an HO scale model railroad in one room, set on Neville Island in the Ohio River below Pittsburgh: the island, the railroad and its crews."
+  section="about"
+  class="full-bleed main-hub about"
+  jump={jump}
+  banner={{
+    class: "about-banner",
+    tag: "div",
+    size: "title",
+    kicker: "Neville Island",
+    title: data.title,
+    titleId: "about-title",
+    intro: data.lede,
+    introId: "about-lede",
+    image: { width: 1916, height: 332, src: "../assets/panels/digicon-abs.png", alt: "A dispatcher panel diagram of the layout, showing the main line, yards and sidings with signal marks." },
+  }}
+>
+  <div>
+    <div class="folio narrative">
+      <div id="about-sections">
+        {sections.map((s) => (
+          <section class="panel">
+            <h2 id={slug(s.heading)}>{s.heading}</h2>
+            <div class="prose">
+              {(s.paragraphs || []).map((p: string) => <p>{p}</p>)}
+              {s.image && (
+                <figure class="about-figure">
+                  <img src={root + s.image.src} alt={s.image.alt || ""} loading="lazy" />
+                  {s.image.caption && <figcaption>{s.image.caption}</figcaption>}
+                </figure>
+              )}
+              {s.bullets?.length > 0 && <ul>{s.bullets.map((b: string) => <li>{b}</li>)}</ul>}
+              {s.links.length > 0 && (
+                <p class="about-links muted">See also: {s.links.map((l: any, i: number) => (
+                  <Fragment>{i > 0 && " · "}<a href={root + l.href}>{l.label}</a></Fragment>
+                ))}</p>
+              )}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+    <section class="folio reading" aria-labelledby="more-title">
+      <h2 id="more-title">{data.more_title}</h2>
+      <div class="card-grid" id="more-grid">
+        {more.map((m) => <a class="card" href={root + m.href}><h3>{m.label}</h3><p>{m.blurb}</p></a>)}
+      </div>
+    </section>
+  </div>
+</Finder>
+
+<style is:global>
+  .panorama.about-banner { --banner-focus: 78% 50%; }
+  /* A light drawing on black: its black becomes the teal behind it. */
+  @media screen { .about-banner > :is(picture, img), .about-banner > picture > img { mix-blend-mode: screen; } }
+</style>

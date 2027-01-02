@@ -1,0 +1,151 @@
+[
+  {
+    "page": "docs/html/HART_Operator_Sheet",
+    "to": "../../crew/industries/index.html",
+    "heading": "Moved",
+    "text": "This publication now has its own page: <a href=\"../../crew/industries/index.html\">Industry spot sheets</a>."
+  },
+  {
+    "page": "docs/html/HART_Railroad_Scale_Operating_Instructions",
+    "to": "../../crew/scale/index.html",
+    "heading": "Moved",
+    "text": "This publication now has its own page: <a href=\"../../crew/scale/index.html\">Scale Operating Instructions (EQ-01)</a>."
+  },
+  {
+    "page": "docs/html/Neville_Island_Crew_CK1",
+    "to": "../../crew/ck1/index.html",
+    "heading": "Moved",
+    "text": "This publication now has its own page: <a href=\"../../crew/ck1/index.html\">CK1 crew sheet</a>."
+  },
+  {
+    "page": "docs/html/Neville_Island_Crew_D749",
+    "to": "../../crew/d749/index.html",
+    "heading": "Moved",
+    "text": "This publication now has its own page: <a href=\"../../crew/d749/index.html\">D749 crew sheet</a>."
+  },
+  {
+    "page": "docs/html/Neville_Island_Crew_NVL",
+    "to": "../../crew/nvl/index.html",
+    "heading": "Moved",
+    "text": "This publication now has its own page: <a href=\"../../crew/nvl/index.html\">NVL crew sheet</a>."
+  },
+  {
+    "page": "docs/html/Neville_Island_Dispatcher_Train_List",
+    "to": "../../crew/dispatcher/index.html",
+    "heading": "Moved",
+    "text": "This publication now has its own page: <a href=\"../../crew/dispatcher/index.html\">Dispatcher Train List (DS-01)</a>."
+  },
+  {
+    "page": "docs/html/Neville_Island_New_Operator_Primer",
+    "to": "../../briefing/index.html",
+    "heading": "Moved",
+    "text": "This publication now has its own page: <a href=\"../../briefing/index.html\">New Operator Primer (HB-01)</a>."
+  },
+  {
+    "page": "docs/html/Neville_Island_Station_Map",
+    "to": "../../crew/maps/index.html",
+    "heading": "Moved",
+    "text": "This publication now has its own page: <a href=\"../../crew/maps/index.html\">Station maps</a>."
+  },
+  {
+    "page": "docs/html/Neville_Island_Station_Map_Barn",
+    "to": "../../crew/maps/barn/index.html",
+    "heading": "Moved",
+    "text": "This publication now has its own page: <a href=\"../../crew/maps/barn/index.html\">Barn station map</a>."
+  },
+  {
+    "page": "docs/html/Neville_Island_Station_Map_East_End",
+    "to": "../../crew/maps/east-end/index.html",
+    "heading": "Moved",
+    "text": "This publication now has its own page: <a href=\"../../crew/maps/east-end/index.html\">East End station map</a>."
+  },
+  {
+    "page": "docs/html/Neville_Island_Station_Map_Shenango",
+    "to": "../../crew/maps/shenango/index.html",
+    "heading": "Moved",
+    "text": "This publication now has its own page: <a href=\"../../crew/maps/shenango/index.html\">Shenango station map</a>."
+  },
+  {
+    "page": "docs/html/Neville_Island_Station_Map_South_Yard",
+    "to": "../../crew/maps/south-yard/index.html",
+    "heading": "Moved",
+    "text": "This publication now has its own page: <a href=\"../../crew/maps/south-yard/index.html\">South Yard station map</a>."
+  },
+  {
+    "page": "docs/html/Neville_Island_Station_Map_West_Yard",
+    "to": "../../crew/maps/west-yard/index.html",
+    "heading": "Moved",
+    "text": "This publication now has its own page: <a href=\"../../crew/maps/west-yard/index.html\">West Yard station map</a>."
+  },
+  {
+    "page": "docs/html/Neville_Island_Yardmaster_Sequence",
+    "to": "../../crew/yardmaster/index.html",
+    "heading": "Moved",
+    "text": "This publication now has its own page: <a href=\"../../crew/yardmaster/index.html\">Yardmaster Sequence (YM-01)</a>."
+  },
+  {
+    "page": "fleet/index",
+    "to": "../photos/index.html#rolling-stock",
+    "heading": "Rolling stock photos moved",
+    "text": "Rolling stock photos are now on the <a href=\"../photos/index.html#rolling-stock\">Photos</a> page, under Rolling stock."
+  },
+  {
+    "page": "gallery/index",
+    "to": "../photos/index.html#historical",
+    "heading": "Gallery moved",
+    "text": "Station maps and photographs are now on the <a href=\"../photos/index.html#historical\">Photos</a> page, under Historical."
+  },
+  {
+    "page": "industries/index",
+    "to": "../briefing/index.html#industries",
+    "heading": "Industries moved",
+    "text": "The island's customers are now in the <a href=\"../briefing/index.html#industries\">New Operator Primer</a>, under Who We Switch. Each company's history is on its <a href=\"../crew/industries/index.html\">spot sheet</a>.",
+    "crumb": {
+      "href": "../operators/index.html",
+      "label": "Operations"
+    },
+    "links": [
+      {
+        "href": "../crew/industries/index.html#aristech",
+        "label": "Aristech Chemical"
+      },
+      {
+        "href": "../crew/industries/index.html#stucki",
+        "label": "A. Stucki Company"
+      },
+      {
+        "href": "../crew/industries/index.html#calgon",
+        "label": "Calgon Carbon"
+      },
+      {
+        "href": "../crew/industries/index.html#ferrellgas",
+        "label": "Ferrellgas"
+      },
+      {
+        "href": "../crew/industries/index.html#kosmos",
+        "label": "Kosmos Cement"
+      },
+      {
+        "href": "../crew/industries/index.html#shenango",
+        "label": "Shenango Coke Works"
+      }
+    ],
+    "styles": [
+      "theme",
+      "article-history",
+      "operations-pages"
+    ]
+  },
+  {
+    "page": "library/index",
+    "to": "../articles/index.html",
+    "heading": "Articles moved",
+    "text": "The articles are listed on the <a href=\"../articles/index.html\">Articles</a> page."
+  },
+  {
+    "page": "operators/room/index",
+    "to": "../../photos/index.html#layout/session-night",
+    "heading": "Layout room photos moved",
+    "text": "Layout room photos are now on the <a href=\"../../photos/index.html#layout/session-night\">Photos</a> page, under Layout."
+  }
+]

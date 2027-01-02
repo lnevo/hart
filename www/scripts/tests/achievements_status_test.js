@@ -33,7 +33,7 @@ assert.strictEqual(A.bestStatus(["todo", "ready"]), "ready");
 assert.strictEqual(A.bestStatus(["", ""]), "");
 
 // The "path to seven" marks readers without JavaScript see must agree with the checklists the script fills them from.
-const html = fs.readFileSync(path.join(__dirname, "..", "..", "ap/index.html"), "utf8");
+const html = fs.readFileSync(path.join(__dirname, "..", "..", "astro/src/pages/ap/index.astro"), "utf8");
 const certStatus = (id) => {
   const cert = html.match(new RegExp(`<details class="ap-cert" id="${id}"[^>]*>(.*?)</details>`, "s"));
   assert.ok(cert, `no checklist ${id}`);

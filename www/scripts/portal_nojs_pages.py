@@ -1,6 +1,6 @@
-"""Stage 7b, About, Prototype, Articles, lineage charts, the Layout Explorer and the Sitemap as plain HTML.
+"""Stage 7b, Prototype, lineage charts, the Layout Explorer and the Sitemap as plain HTML.
 
-about/, history/ and articles/ carry what their own page scripts write (the node run in portal_nojs_shared.draw).
+history/ carries what its own page script writes (the node run in portal_nojs_shared.draw).
 plants/ and railroads/ get their charts from data/plants-lineage.json and data/chartiers-lineage.json, and layout/
 its map from data/layout-index-cats.json (js/layout-explorer.js). The lineage script filters the built chart in
 place. Other page scripts can redraw their content. A failed JSON load keeps the static copy instead of the error box.
@@ -16,11 +16,9 @@ import json
 import re
 from pathlib import Path
 
-from portal_nojs_shared import esc, fill_jump, page_base, read_json, set_text
+from portal_nojs_shared import esc, page_base, read_json, set_text
 
-ABOUT_REL = Path("about/index.html")
 HISTORY_REL = Path("history/index.html")
-ARTICLES_REL = Path("articles/index.html")
 LAYOUT_REL = Path("layout/index.html")
 SITEMAP_REL = Path("sitemap/index.html")
 # Lineage pages and the data for their chart and table.
@@ -29,10 +27,7 @@ LINEAGE = {
     Path("railroads/index.html"): "data/chartiers-lineage.json",
 }
 
-_ABOUT_ROOT = re.compile(r'<div id="about-sections"><p class="muted">Loading…</p></div>')
 _READING = re.compile(r'(<ul\b[^>]*\bid="reading-list"[^>]*>).*?(</ul>)', re.S)
-_ART_ROOT = re.compile(r'<div class="catalog-grid" id="art-grid"><p class="muted">Loading…</p></div>')
-_ART_NOTE = re.compile(r"\s*<noscript><style>#art-grid > p\.muted \{ display: none; \}</style>.*?</noscript>", re.S)
 _SITEMAP_ROOT = re.compile(
     r'<div class="folio sheet" id="sitemap-sections"><p class="muted">Loading…</p></div>\s*<noscript>.*?</noscript>',
     re.S,
@@ -71,7 +66,7 @@ def layout_summary(items: list, base: str) -> str:
     )
 
 
-# —— About, Prototype and Articles: what each page's own script writes ——
+# —— Prototype: what the page's own script writes ——
 
 
 def _written(drawn: dict) -> tuple[dict, dict]:
@@ -81,42 +76,12 @@ def _written(drawn: dict) -> tuple[dict, dict]:
     return drawn["html"], drawn["text"]
 
 
-def render_about(text: str, drawn: dict) -> str | None:
-    if not _ABOUT_ROOT.search(text):
-        return None
-    html, words = _written(drawn)
-    body = html.get("about-sections", "")
-    new = _ABOUT_ROOT.sub(lambda _m: f'<div id="about-sections" data-static>{body}</div>', text, count=1)
-    for ident in ("about-title", "about-lede", "more-title"):
-        new = set_text(new, ident, words.get(ident, ""))
-    new = new.replace(
-        '<div class="card-grid" id="more-grid"></div>',
-        f'<div class="card-grid" id="more-grid">{html.get("more-grid", "")}</div>',
-        1,
-    )
-    return fill_jump(new, html.get("page-jump", ""))
-
-
 def render_history(text: str, drawn: dict) -> str | None:
     """The page keeps its committed reading list when articles.json names no library page."""
     if not _READING.search(text):
         return None
     rows = _written(drawn)[0].get("reading-list")
     return _READING.sub(lambda m: m.group(1) + rows + m.group(2), text, count=1) if rows else text
-
-
-def render_articles(text: str, drawn: dict) -> str | None:
-    if not _ART_ROOT.search(text):
-        return None
-    html, words = _written(drawn)
-    new = _ART_ROOT.sub(
-        lambda _m: f'<div class="catalog-grid" id="art-grid" data-static>{html.get("art-grid", "")}</div>',
-        text,
-        count=1,
-    )
-    new = set_text(new, "art-title", words["art-title"])
-    new = set_text(new, "art-lede", words.get("art-lede", ""))
-    return _ART_NOTE.sub("", fill_jump(new, html["page-jump"]), count=1)
 
 
 # —— Lineage charts (js/lineage.js) ——
@@ -415,9 +380,7 @@ def add_pages(dest: Path, drawn: dict[str, dict]) -> list[str]:
     """Fill each built page whose data file is there; the pages filled. A page whose markup has moved away from
     what this stage looks for gets a WARNING naming it."""
     jobs = [
-        (ABOUT_REL, "data/about.json", lambda text, *_: render_about(text, drawn[ABOUT_REL.as_posix()])),
         (HISTORY_REL, "data/articles.json", lambda text, *_: render_history(text, drawn[HISTORY_REL.as_posix()])),
-        (ARTICLES_REL, "data/articles.json", lambda text, *_: render_articles(text, drawn[ARTICLES_REL.as_posix()])),
         (LAYOUT_REL, "data/layout-index-cats.json", render_layout),
     ]
     jobs += [(rel, data, render_lineage) for rel, data in LINEAGE.items()]

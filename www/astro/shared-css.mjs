@@ -4,6 +4,7 @@
 //   src/styles/gen/theme.css   the same tokens under Tailwind's names (bg-surface, text-xl, font-display)
 //   src/styles/gen/video.css   css/video.css, for the players js/video.js draws
 //   src/styles/gen/article.css css/article-history.css and ops.css's article parts, for the article layout
+//   src/styles/gen/finder.css  css/finder.css, with the rules of ops.css and theme.css for the parts on those pages
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,16 +18,21 @@ const css = (name) => fs.readFileSync(path.join(WWW, "css", name), "utf8");
 // why: the last group are parts the crew pages share with pages still on the old sheets
 const CLASSES =
   /^(page-head|crumb|crumb-only|sheet-pub|article-head|panel|jump|btn|btn-ghost|table-wrap|scroll-hint|data-table|tt-table|cchip|is-small|is-dim|site-header|site-header-inner|site-footer|follow|brand|nav|nav-[\w-]+|theme-choice[\w-]*|site-search|search-[\w-]+|searching|has-thumb|sections|skip-link|static-site-menu|sr-only|eng-link|hero-inner|hero-kicker|full-bleed|small|muted|section-note|lede)$/;
-const shared = (selector) => {
-  const bare = selector.replace(/\[[^\]]*\]/g, "");
-  return !bare.includes("#") && [...bare.matchAll(/\.([\w-]+)/g)].every(([, name]) => CLASSES.test(name));
-};
+const classesOf = (selector) => [...selector.replace(/\[[^\]]*\]/g, "").matchAll(/\.([\w-]+)/g)].map(([, name]) => name);
+const shared = (selector) => !selector.replace(/\[[^\]]*\]/g, "").includes("#") && classesOf(selector).every((name) => CLASSES.test(name));
+
+// The finder pages (layouts/Finder.astro) take every other rule of the two old sheets, except the banners' (SectionHero
+// styles those), and the phone's 40px link box, which their list rules have to be able to override as they did.
+const finder = (selector) =>
+  selector === "main li > a:only-child" || (!shared(selector) && !/\.(panorama|room|article-head)\b/.test(selector));
+
+const PAGE_SHEETS = ["achievements.css", "archive.css"];
 
 // ops.css's own rules for parts of article pages: a selector naming one of these, with no class beyond these and the
 // shared ones. They go with the article sheets, so no other page takes them.
 const ARTICLE = /^(btn-ink|link-line|lone-link|wrap-anywhere|roster|refs|ai-see|ai-pager|person|saying|story|prose|tt-table)$/;
 const article = (selector) => {
-  const names = [...selector.replace(/\[[^\]]*\]/g, "").matchAll(/\.([\w-]+)/g)].map(([, name]) => name);
+  const names = classesOf(selector);
   return !selector.includes("#") && names.some((n) => ARTICLE.test(n)) && names.every((n) => ARTICLE.test(n) || CLASSES.test(n));
 };
 
@@ -84,6 +90,9 @@ export function writeShared() {
   write("shared.css", rules("ops.css") + "\n" + rules("theme.css") + "\n");
   write("theme.css", theme());
   write("video.css", css("video.css"));
+  write("finder.css", [rules("ops.css", finder), rules("theme.css", finder), css("finder.css")].join("\n"));
+  // sheets one or two pages share with pages still on the old sheets
+  for (const name of PAGE_SHEETS) write(name, css(name));
   // why: in the layer of the shared rules, under the sheets a page links
   write("card.css", `@layer base {\n${rules("ops.css", plainCard)}\n}\n`);
   write("article.css", rules("ops.css", article) + "\n" + css("article-history.css"));

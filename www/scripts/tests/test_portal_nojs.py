@@ -1,8 +1,6 @@
 """portal_nojs.py (stage 7b of prepare_site.py): the static header, footer and primer text a visitor without
 JavaScript sees, on a fixture tree, plus checks that the real pages and nav.js still match what the stage expects."""
 
-import contextlib
-import io
 import json
 import re
 import sys
@@ -62,21 +60,6 @@ def built(rel: Path, data_rel: str, data: dict, render) -> str:
             (Path(tmp) / name).write_text(text, encoding="utf-8")
         drawn = portal_nojs_shared.draw(Path(tmp), [rel.as_posix()])[rel.as_posix()]
         return render(page_text(rel), drawn) or ""
-
-
-def articles(data: dict) -> str:
-    return built(portal_nojs_pages.ARTICLES_REL, "data/articles.json", data, portal_nojs_pages.render_articles)
-
-
-def roster(data: dict) -> str:
-    """The built device viewer for these devices, its rows and count as js/roster.js writes them."""
-    rel = portal_nojs_photos.ROSTER_DATA.as_posix()
-    with tempfile.TemporaryDirectory() as tmp:
-        (Path(tmp) / "data").mkdir()
-        (Path(tmp) / rel).write_text(json.dumps(data), encoding="utf-8")
-        drawn = portal_nojs_shared.draw(Path(tmp), [], roster=rel)[rel]
-    text = (WWW / portal_nojs_photos.ROSTER_REL).read_text(encoding="utf-8")
-    return portal_nojs_photos.render_roster(text, drawn) or ""
 
 
 class Chrome(unittest.TestCase):
@@ -226,40 +209,10 @@ class Primer(unittest.TestCase):
 
 
 class Pages(unittest.TestCase):
-    """portal_nojs_pages.py: About, Articles, the lineage charts and the Layout Explorer."""
+    """portal_nojs_pages.py: the sitemap, the lineage charts and the Layout Explorer."""
 
     def real(self, rel: Path) -> str:
         return (WWW / rel).read_text(encoding="utf-8")
-
-    def test_about(self) -> None:
-        data = {
-            "title": "About <X>",
-            "lede": "L",
-            "more_title": "More",
-            "sections": [
-                {
-                    "heading": "H",
-                    "paragraphs": ["P"],
-                    "bullets": ["B"],
-                    "image": {"src": "a.jpg", "alt": "A", "caption": "C"},
-                    "links": [{"href": "x.html", "label": "X"}, {"href": "y.html", "label": "Y"}],
-                }
-            ],
-            "more": [{"href": "m.html", "label": "M", "blurb": "MB"}],
-        }
-        out = built(portal_nojs_pages.ABOUT_REL, "data/about.json", data, portal_nojs_pages.render_about)
-        self.assertIn('<h1 id="about-title">About &lt;X&gt;</h1>', out)
-        self.assertIn(
-            '<div id="about-sections" data-static><section class="panel"><h2 id="about-h">H</h2><div class="prose"><p>P</p>'
-            '<figure class="about-figure"><img src="../a.jpg" alt="A" loading="lazy"><figcaption>C</figcaption>'
-            '</figure><ul><li>B</li></ul><p class="about-links muted">See also: <a href="../x.html">X</a> · '
-            '<a href="../y.html">Y</a></p></div></section></div>',
-            out,
-        )
-        self.assertIn('<a class="card" href="../m.html"><h3>M</h3><p>MB</p></a>', out)
-        self.assertNotIn("Loading…", out)
-        self.assertIn('<li><a href="#about-h">H</a></li>', out)
-        self.assertIn('<li><a href="#more-title">More</a></li>', out)
 
     def test_sitemap_lists_each_section_without_script(self) -> None:
         site = {"nav": [{"id": "ops", "label": "Operations", "href": "ops/index.html", "pages": ["ops", "cards"]}]}
@@ -274,7 +227,11 @@ class Pages(unittest.TestCase):
                 rec("ops/x.html", "Skip", None, "photo"),
             ]
         }
-        out = portal_nojs_pages.render_sitemap(self.real(portal_nojs_pages.SITEMAP_REL), site, index) or ""
+        page = (
+            '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav><script src="../js/nav.js"></script>'
+            '<div class="folio sheet" id="sitemap-sections"><p class="muted">Loading…</p></div>\n<noscript>needs JavaScript</noscript>'
+        )
+        out = portal_nojs_pages.render_sitemap(page, site, index) or ""
         self.assertIn(
             '<h2 id="sitemap-0">Operations</h2><ul class="sitemap-list"><li class="is-hub"><a href="../ops/index.html">Zed',
             out,
@@ -288,33 +245,6 @@ class Pages(unittest.TestCase):
         self.assertNotIn("Sitemap</a>", out)
         self.assertNotIn("needs JavaScript", out)
 
-    def test_missing_data_warns_and_leaves_the_page(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            dest = Path(tmp)
-            (dest / "about").mkdir()
-            (dest / "about" / "index.html").write_text(self.real(portal_nojs_pages.ABOUT_REL), encoding="utf-8")
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                self.assertEqual(portal_nojs_pages.add_pages(dest, {}), [])
-            self.assertIn("WARNING: no static content for about/index.html: data/about.json is missing", buf.getvalue())
-
-    def test_broken_data_warns_and_the_other_pages_still_fill(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            dest = Path(tmp)
-            for rel in (portal_nojs_pages.ABOUT_REL, portal_nojs_pages.ARTICLES_REL):
-                (dest / rel).parent.mkdir(parents=True, exist_ok=True)
-                (dest / rel).write_text(self.real(rel), encoding="utf-8")
-            (dest / "data").mkdir()
-            (dest / "data" / "about.json").write_text('{"a":1,}', encoding="utf-8")
-            (dest / "data" / "articles.json").write_text('{"items": []}', encoding="utf-8")
-            drawn = portal_nojs_shared.draw(dest, ["articles/index.html"])
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                self.assertEqual(portal_nojs_pages.add_pages(dest, drawn), ["articles/index.html"])
-            self.assertIn(
-                "WARNING: no static content for about/index.html: data/about.json cannot be read", buf.getvalue()
-            )
-
     def test_real_pages_render_from_the_real_data(self) -> None:
         for rel, data_rel in portal_nojs_pages.LINEAGE.items():
             text = self.real(rel)
@@ -325,22 +255,14 @@ class Pages(unittest.TestCase):
             self.assertIsNotNone(out, rel)
             self.assertNotIn("Loading…", out or "", rel)
         data = json.loads((WWW / "data" / "articles.json").read_text(encoding="utf-8"))
-        real = articles(data)
-        self.assertIn('class="catalog-card"', real)
-        self.assertNotIn("Loading…", real)
-        about = json.loads((WWW / "data" / "about.json").read_text(encoding="utf-8"))
-        real = built(portal_nojs_pages.ABOUT_REL, "data/about.json", about, portal_nojs_pages.render_about)
-        self.assertIn('class="about-figure"', real)
-        self.assertNotIn("Loading…", real)
         real = built(portal_nojs_pages.HISTORY_REL, "data/articles.json", data, portal_nojs_pages.render_history)
         self.assertIn('<a class="entry" href="../library/', real)
         layout = self.real(portal_nojs_pages.LAYOUT_REL)
         self.assertRegex(layout, portal_nojs_pages._LAYOUT_META)
         self.assertRegex(layout, portal_nojs_pages._LAYOUT_NOTE)
-        self.assertRegex(self.real(portal_nojs_pages.ARTICLES_REL), portal_nojs_pages._ART_NOTE)
 
 
-class PhotosAndRoster(unittest.TestCase):
+class Photos(unittest.TestCase):
     def real(self, rel: Path) -> str:
         return (WWW / rel).read_text(encoding="utf-8")
 
@@ -415,58 +337,12 @@ class PhotosAndRoster(unittest.TestCase):
         self.assertIn('<picture><source type="image/webp" srcset="../p/t/a.webp"><img src="../p/t/a.jpg"', fig)
         self.assertNotIn("<picture>", portal_nojs_photos._figure({"title": "T", "src": "p/a.jpg"}, "../", []))
 
-    def test_roster_rows_and_count(self) -> None:
-        data = {
-            "items": [
-                {
-                    "id": "to-1",
-                    "kind": "turnout",
-                    "publicName": "Switch <1>",
-                    "systemName": "S1",
-                    "cp": "A;B",
-                    "hardware": "M1",
-                    "mqtt": "108",
-                    "comment": "n",
-                },
-                {"id": "s-2", "kind": "sensor"},
-            ]
-        }
-        out = roster(data)
-        self.assertIn(
-            '<tr id="to-1"><td><span class="kind-pill turnout">turnout</span></td><td>Switch &lt;1&gt;</td>'
-            '<td class="mono">S1</td><td>A, B</td><td class="mono">M1</td><td class="mono">108</td><td>n</td></tr>',
-            out,
-        )
-        self.assertIn('<td>—</td><td class="mono">—</td><td class="mono">—</td><td></td></tr>', out)
-        self.assertIn('id="roster-count">2 shown</span>', out)
-        self.assertIn('<nav class="jump" id="page-jump"', out)
-        self.assertIn("#roster-tools, #page-jump { display: none; }", out)
-        self.assertNotIn("needs JavaScript", out)
-
     def test_pages_without_the_markup_are_left_alone(self) -> None:
         self.assertIsNone(portal_nojs_photos.render_photos("<main></main>", {}))
-        self.assertIsNone(portal_nojs_photos.render_roster("<main></main>", {}))
-
-    def test_articles_jump_list_skips_empty_kinds_and_repeated_slugs(self) -> None:
-        items = [
-            {"title": "t", "href": "a.html"},
-            {"kind": "Film", "title": "t", "href": "a.html"},
-            {"kind": "film!", "title": "t", "href": "a.html"},
-            {"kind": "!!", "title": "t", "href": "a.html"},
-        ]
-        out = articles({"items": items})
-        self.assertEqual(out.count('id="kind-film"'), 1)
-        self.assertEqual(out.count('href="#kind-'), 1)
-        self.assertNotIn("None", out)
-        self.assertNotIn('id="kind-"', out)
 
 
 class RealTree(unittest.TestCase):
     """The stage matches markup by pattern; these fail when the pages or nav.js move away from it."""
-
-    def test_docs_shelf_has_its_loading_line(self) -> None:
-        self.assertRegex((WWW / portal_nojs_photos.DOCS_REL).read_text(encoding="utf-8"), portal_nojs_photos._PUB_ROOT)
-        self.assertRegex((WWW / portal_nojs_photos.DOCS_REL).read_text(encoding="utf-8"), portal_nojs_photos._PUB_NOTE)
 
     def test_every_page_with_chrome_has_the_empty_header_and_footer(self) -> None:
         for p in WWW.rglob("*.html"):

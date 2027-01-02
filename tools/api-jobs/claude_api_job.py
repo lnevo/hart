@@ -95,8 +95,8 @@ def make_worktree(topic: str, project: str | None, lane: str | None, what: str |
         if lane:
             args += [f"LANE={lane}", f"WHAT={what or topic}"]
     r = subprocess.run(args, cwd=REPO, capture_output=True, text=True)
-    wt = REPO / ".claude/worktrees" / topic
-    if r.returncode or not wt.is_dir():
+    wt = Path((r.stdout.strip().splitlines() or [""])[-1])  # why: make wt renames a topic that an earlier PR used
+    if r.returncode or not wt.is_absolute() or not wt.is_dir():
         raise Refused(f"make wt failed:\n{r.stdout}{r.stderr}")
     return wt
 

@@ -1,0 +1,89 @@
+---
+// Every page, by menu section. The list comes from the search index, which the site build writes after the pages: its
+// script draws it here, and the build fills the copy for a visitor without JavaScript (portal_nojs_pages.add_sitemap).
+import Finder from "../../layouts/Finder.astro";
+---
+
+<Finder
+  title="Sitemap — HART"
+  description="Every page on the HART Railroad site, grouped by the sections of the menu, with the rest under More pages."
+  section="sitemap"
+  jump={[]}
+  trail={[{ href: "index.html", label: "Home" }]}
+  banner={{
+    title: "Sitemap",
+    intro: "Every page on the site, grouped by the sections of the menu. Each section's main page comes first.",
+    image: { width: 1800, height: 800, src: "../assets/banners/sitemap.jpg", alt: "Topographic maps of the Pittsburgh area cut along the railroad lines and joined into one." },
+  }}
+>
+  <div class="folio sheet" id="sitemap-sections"><p class="muted">Loading…</p></div>
+  <noscript><p class="muted">The page list is drawn in the browser. Without JavaScript the menu sections are linked at the top of every page: <a href="../history/index.html">Prototype</a>, <a href="../operators/index.html">Operations</a>, <a href="../behind/index.html">Backshop</a>, <a href="../ai/index.html">Rerouted</a> and <a href="../about/index.html">About</a>.</p></noscript>
+  <Fragment slot="scripts">
+    <script is:inline>
+      var esc = HARTOps.esc;
+      // Page records from the search index (written by the site build), grouped by the menu section that lists
+      // each record's page id in data/site.json. A page whose section is still unknown (no id, or an id the menu
+      // does not list) takes the section of the nearest folder above it that has one, short of the site root.
+      // The rest go under "More pages".
+      function render(site, index) {
+        var pages = index.records.filter(function (r) {
+          return (r.kind === "page" || r.kind === "article") && r.url !== "sitemap/index.html";
+        });
+        var nav = site.nav || [];
+        var groups = nav.map(function (section) {
+          return { label: section.label, hub: HARTOps.folderUrl(section.href), items: [] };
+        });
+        groups.push({ label: "More pages", hub: "", items: [] });
+        var byUrl = {};
+        pages.forEach(function (r) {
+          if (!r.page) return;
+          for (var i = 0; i < nav.length; i++) {
+            if ((nav[i].pages || [nav[i].id]).indexOf(r.page) !== -1) return (byUrl[r.url] = i);
+          }
+        });
+        pages.forEach(function (r) {
+          var at = byUrl[r.url];
+          var parts = r.url.split("/").slice(0, -1);
+          for (; at === undefined && parts.length; parts.pop()) at = byUrl[parts.join("/") + "/index.html"];
+          groups[at === undefined ? nav.length : at].items.push(r);
+        });
+        var shown = groups.filter(function (g) { return g.items.length; });
+        var jump = shown.map(function (g, n) {
+          return '<li><a href="#sitemap-' + n + '">' + esc(g.label) + "</a></li>";
+        }).join("");
+        var rail = document.getElementById("page-jump");
+        rail.innerHTML = '<p class="jump-label">On this page</p><ul>' + jump + '</ul>';
+        rail.hidden = !jump;
+        return shown
+          .map(function (g, n) {
+            g.id = "sitemap-" + n;
+            g.items.sort(function (a, b) {
+              var hubA = HARTOps.folderUrl(a.url) === g.hub, hubB = HARTOps.folderUrl(b.url) === g.hub;
+              if (hubA !== hubB) return hubA ? -1 : 1;
+              return a.title.localeCompare(b.title);
+            });
+            return '<section class="site-group"><h2 id="' + g.id + '">' + esc(g.label) + '</h2><ul class="sitemap-list">' +
+              g.items.map(function (r) {
+                var url = HARTOps.folderUrl(r.url);
+                return '<li' + (url === g.hub ? ' class="is-hub"' : "") + '><a href="' + esc(HARTOps.base() + url) +
+                  '">' + esc(r.title) + "</a></li>";
+              }).join("") + "</ul></section>";
+          })
+          .join("");
+      }
+      document.addEventListener("DOMContentLoaded", async function () {
+        var box = document.getElementById("sitemap-sections");
+        try {
+          var site = await HARTOps.loadSite();
+          var res = await fetch(HARTOps.base() + "search-index.json", { cache: "no-cache" });
+          if (!res.ok) throw new Error("search-index.json " + res.status);
+          box.innerHTML = render(site, await res.json());
+        } catch (err) {
+          console.error(err);
+          if (box.hasAttribute("data-static")) return;
+          box.innerHTML = '<p class="muted">The sitemap could not be loaded. The menu sections are linked at the top of every page.</p>';
+        }
+      });
+    </script>
+  </Fragment>
+</Finder>
