@@ -14,12 +14,14 @@ interface Props {
   // ids a page's links and scripts use
   titleId?: string;
   introId?: string;
+  // "header" keeps the banner words out of the search index's page text
+  tag?: "div" | "header";
 }
-const { kicker, title, intro, pub, size = "title", image, class: cls, titleId, introId } = Astro.props;
+const { kicker, title, intro, pub, size = "title", image, class: cls, titleId, introId, tag: Tag = "div" } = Astro.props;
 const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280", "data-sizes": "(max-width: 640px) 100vw, 61vw" };
 ---
 
-<div class:list={["panorama relative isolate grid items-center bg-media-bg text-on-media-strong", size === "headline" && "under-section", cls]}>
+<Tag class:list={["panorama relative isolate grid items-center bg-media-bg text-on-media-strong", size === "headline" && "under-section", cls]}>
   <img width={image.width} height={image.height} src={image.src} alt={image.alt} {...widths} fetchpriority="high" />
   <div class="hero-inner">
     <div class="banner-copy max-w-banner max-sm:max-w-none">
@@ -29,7 +31,7 @@ const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280",
       <p id={introId} class="intro m-0 text-lg leading-detail text-pretty max-sm:text-base">{intro}</p>
     </div>
   </div>
-</div>
+</Tag>
 
 <style is:global>
   /* Every banner is --banner-h tall (css/ops.css; phones, css/theme.css), its picture greyscale under the home page hero's teal wash. */

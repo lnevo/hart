@@ -26,7 +26,7 @@ const { title, description, root = "../", section, page, class: cls = "finder", 
 
 <Base title={title} description={description} root={root} section={section} page={page}>
   <main id="main" class={cls} tabindex="-1">
-    <SectionHero size="headline" {...banner}>
+    <SectionHero size="headline" tag="header" {...banner}>
       <Fragment slot="trail">
         {trail ? <Crumb root={root} trail={trail} /> : banner.kicker && <p class="hero-kicker">{banner.kicker}</p>}
       </Fragment>
