@@ -23,9 +23,9 @@ async function main() {
   const p = loadPage(js("photos.js"), { ids: [], json: JSON_FILES, before: [js("photos-edit.js"), path.join(WWW, "astro/src/scripts/photos-tabs.js")] });
   const lib = p.ctx.HARTPhotos.lib;
 
-  // New for 30 days from the day a picture was added, by the calendar; no date is not new.
+  // New for 14 days from the day a picture was added, by the calendar; no date is not new.
   const on = (added, day) => lib.recent({ added }, new Date(day + "T23:30:00"));
-  same([on("2026-12-05", "2026-12-05"), on("2026-12-05", "2027-01-03"), on("2026-12-05", "2027-01-04"), on("2026-12-05", "2026-12-04"), on(undefined, "2026-12-05")], [true, true, false, false, false]);
+  same([on("2026-12-05", "2026-12-05"), on("2026-12-05", "2026-12-18"), on("2026-12-05", "2026-12-19"), on("2026-12-05", "2026-12-04"), on(undefined, "2026-12-05")], [true, true, false, false, false]);
   same([lib.dateLabel("2025-08-09"), lib.dateLabel("2025-08"), lib.dateLabel("about 1951"), lib.dateLabel(undefined)], ["9 August 2025", "August 2025", "about 1951", ""]);
 
   // Addresses: a collection, a section or album slug, an item's id, the captions list; anything else is Historical.

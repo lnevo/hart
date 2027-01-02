@@ -1,6 +1,6 @@
 // Photos (photos/index.html) and the build timeline (build/timeline.html): the collections with their filters, the
 // month by month chapters, and the full screen viewer both pages open. Data: data/archive.json, gallery.json,
-// fleet-gallery.json and videos.json. "added" is the day a picture came to the site; for 30 days it is marked New.
+// fleet-gallery.json and videos.json. "added" is the day a picture came to the site; for 14 days it is marked New.
 // On the local server js/photos-edit.js adds the owner's sorting and editing. Load it after nav.js and photos-edit.js.
 // Tests: scripts/tests/photos_test.js.
 (() => {
@@ -31,7 +31,7 @@
   function recent(item, now = new Date()) {
     const day = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
     const age = (day - Date.parse(item.added)) / 86400000;
-    return age >= 0 && age < 30;
+    return age >= 0 && age < 14;
   }
 
   const marks = {
