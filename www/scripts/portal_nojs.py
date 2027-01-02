@@ -137,8 +137,5 @@ def nojs_stage(dest: Path) -> None:
         [p.as_posix() for p in own if (dest / p).is_file()],
         guide,
     )
-    pages = (
-        portal_nojs_pages.add_pages(dest, drawn)
-        + portal_nojs_library.add_pages(dest, drawn)
-    )
+    pages = portal_nojs_pages.add_pages(dest, drawn) + portal_nojs_library.add_pages(dest, drawn)
     print(f"No-JS fallbacks: header and footer on {n} pages" + (f", content on {', '.join(pages)}" if pages else ""))
