@@ -1,8 +1,6 @@
 """portal_nojs.py (stage 7b of prepare_site.py): the static header, footer and primer text a visitor without
 JavaScript sees, on a fixture tree, plus checks that the real pages and nav.js still match what the stage expects."""
 
-import contextlib
-import io
 import json
 import re
 import sys
@@ -19,7 +17,6 @@ hartlib.root.use("www/scripts")
 import astro_site  # noqa: E402
 import portal_nojs  # noqa: E402
 import portal_nojs_pages  # noqa: E402
-import portal_nojs_photos  # noqa: E402
 import portal_nojs_shared  # noqa: E402
 
 WWW = hartlib.root.REPO_ROOT / "www"
@@ -262,85 +259,6 @@ class Pages(unittest.TestCase):
         layout = self.real(portal_nojs_pages.LAYOUT_REL)
         self.assertRegex(layout, portal_nojs_pages._LAYOUT_META)
         self.assertRegex(layout, portal_nojs_pages._LAYOUT_NOTE)
-
-
-class Photos(unittest.TestCase):
-    def real(self, rel: Path) -> str:
-        return (WWW / rel).read_text(encoding="utf-8")
-
-    def photos(self) -> str:
-        archive = {
-            "kinds": [{"id": "photo", "label": "Photos"}, {"id": "ad", "label": "Ads"}],
-            "items": [
-                {
-                    "id": "a",
-                    "bucket": "curated",
-                    "kind": "photo",
-                    "title": "A & B",
-                    "src": "x/a.jpg",
-                    "thumb": "x/t/a.jpg",
-                    "width": 4,
-                    "height": 3,
-                    "date": "1949",
-                    "caption": "C",
-                    "credit": "Cr",
-                },
-                {"id": "b", "bucket": "review", "kind": "photo", "title": "Hidden", "src": "x/b.jpg"},
-            ],
-        }
-        gallery = {
-            "albums": [{"id": "l", "label": "Session night"}, {"id": "p", "label": "Panels"}],
-            "items": [
-                {"album": "p", "title": "P1", "src": "x/p.jpg", "caption": "pc"},
-                {"album": "l", "title": "L1", "src": "x/l.jpg", "caption": "lc"},
-            ],
-        }
-        fleet = {
-            "albums": [{"id": "locos", "label": "Locomotives"}],
-            "items": [{"album": "locos", "title": "CSX 2738", "src": "x/c.jpg", "caption": "cc"}],
-        }
-        text = self.real(portal_nojs_photos.PHOTOS_REL)
-        return portal_nojs_photos.render_photos(text, {"archive": archive, "gallery": gallery, "fleet": fleet}) or ""
-
-    def test_photos_show_every_tab_with_links_to_the_full_pictures(self) -> None:
-        out = self.photos()
-        self.assertIn(
-            '<div id="archive-grid"></div><div class="photo-records" id="historical-captions">'
-            '<h3>Photos</h3><div class="gallery-masonry"><figure class="g-item">'
-            '<noscript><span id="historical/a"></span></noscript>'
-            '<a href="../x/a.jpg"><img src="../x/t/a.jpg" alt="A &amp; B" width="4" height="3" loading="lazy"'
-            ' decoding="async"></a><figcaption><strong>A &amp; B</strong><br><span>1949 · Photos</span><br><span>C</span>'
-            "<br><span>Cr</span></figcaption></figure></div></div>",
-            out,
-        )
-        self.assertNotIn("Hidden", out)
-        self.assertNotIn("<h3>Ads</h3>", out)
-        self.assertLess(out.index("<h3>Session night</h3>"), out.index("<h3>Panels</h3>"))
-        self.assertIn('id="rolling-stock-captions"><h3>Locomotives</h3>', out)
-        self.assertNotIn("Loading…", out)
-
-    def test_photos_without_script_show_the_captioned_sections(self) -> None:
-        out = self.photos()
-        self.assertIn("#archive-grid, #layout-grid, #fleet-view { display: none; }", out)
-        self.assertRegex(
-            out,
-            r'id="cat-layout" aria-labelledby="layout">\s*'
-            r'<h2 class="section-title photo-title" id="layout">Layout</h2>',
-        )
-        self.assertNotIn("needs JavaScript", out)
-
-    def test_absolute_picture_addresses_are_kept(self) -> None:
-        fig = portal_nojs_photos._figure({"title": "T", "src": "https://example.org/a.jpg"}, "../", [])
-        self.assertIn('<a href="https://example.org/a.jpg"><img src="https://example.org/a.jpg"', fig)
-
-    def test_thumb_with_a_webp_copy_is_a_picture_like_the_js_gallery(self) -> None:
-        it = {"title": "T", "src": "p/a.jpg", "thumb": "p/t/a.jpg", "thumb_webp": "p/t/a.webp"}
-        fig = portal_nojs_photos._figure(it, "../", [])
-        self.assertIn('<picture><source type="image/webp" srcset="../p/t/a.webp"><img src="../p/t/a.jpg"', fig)
-        self.assertNotIn("<picture>", portal_nojs_photos._figure({"title": "T", "src": "p/a.jpg"}, "../", []))
-
-    def test_pages_without_the_markup_are_left_alone(self) -> None:
-        self.assertIsNone(portal_nojs_photos.render_photos("<main></main>", {}))
 
 
 class RealTree(unittest.TestCase):

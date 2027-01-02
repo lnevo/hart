@@ -26,7 +26,7 @@ const shared = (selector) => !selector.replace(/\[[^\]]*\]/g, "").includes("#") 
 const finder = (selector) =>
   selector === "main li > a:only-child" || (!shared(selector) && !/\.(panorama|room|article-head)\b/.test(selector));
 
-const PAGE_SHEETS = ["achievements.css", "archive.css"];
+const PAGE_SHEETS = ["achievements.css", "archive.css", "prototype-sources.css"];
 
 function rules(name, wanted = shared) {
   const root = postcss.parse(css(name));

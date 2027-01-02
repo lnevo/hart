@@ -38,7 +38,18 @@ SHEETS = (
     "css/achievements.css",
 )
 # the files under data/ the pages import as @data/<name>
-DATA = ("about.json", "articles.json", "crew.json", "layout-index.json", "publications.json", "site.json")
+DATA = (
+    "about.json",
+    "archive.json",
+    "articles.json",
+    "crew.json",
+    "fleet-gallery.json",
+    "gallery.json",
+    "layout-index.json",
+    "prototype-sources.json",
+    "publications.json",
+    "site.json",
+)
 KEEP = 4  # builds and installs kept, so checkouts on different branches do not rebuild each other's
 _ASSET = re.compile(r'((?:href|src)=")/_astro/')
 
@@ -83,6 +94,14 @@ def _data(portal: Path, tree: Path | None) -> list[tuple[str, bytes]]:
     out = []
     for name in DATA:
         rel = f"data/{name}"
+        if name == "prototype-sources.json":  # worked out from the repo, and published only as the page
+            import prototype_sources_page
+
+            try:
+                out.append((name, prototype_sources_page.view().encode()))
+            except (prototype_sources_page.PageError, OSError, ValueError) as err:
+                raise PortalBuildError(f"{rel}, which the Astro pages read, does not build: {err}") from err
+            continue
         import site_package  # why: it loads the builders, which only a page's data needs
 
         if tree and rel not in site_package.FILLED and (tree / rel).is_file():
@@ -193,8 +212,9 @@ def build(portal: Path = PORTAL, tree: Path | None = None) -> Path:
 
 
 def built_page(out: Path, rel: str) -> str:
-    """A built page with its style sheets linked from where it is, so it opens under any folder."""
-    up = "../" * rel.count("/")
+    """A built page with its style sheets linked from where it is, so it opens under any folder. 404.html is shown at
+    any address, so it keeps them at the site root."""
+    up = "/" if rel == "404.html" else "../" * rel.count("/")
     return _ASSET.sub(lambda m: f"{m.group(1)}{up}_astro/", (out / rel).read_text(encoding="utf-8"))
 
 

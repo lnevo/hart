@@ -1,13 +1,13 @@
-# why: library/prototype-sources.html is committed as its frame; the build fills the list from the repo's own data
-# why: (ADR-036). prototype_sources_words.json holds only plain wording: a source it does not name shows its own text
+# why: the list on library/prototype-sources.html is built from the repo's own data (ADR-036): this gathers and orders
+# why: it, and astro/src/pages/library/prototype-sources.astro lays it out. prototype_sources_words.json holds only
+# why: plain wording: a source it does not name shows its own text
 from __future__ import annotations
 
-import html
 import json
 import re
 import sys
 from pathlib import Path
-from typing import NamedTuple, TypedDict
+from typing import TypedDict
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -17,7 +17,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts")
 import prototype_sources_data as data  # noqa: E402
 
-PAGE_REL = Path("library/prototype-sources.html")
 WORDS = Path(__file__).with_name("prototype_sources_words.json")
 MORE, OTHER = "more-sites", "other-credits"
 SUBJECTS = {
@@ -47,7 +46,6 @@ PLANS, PICTURES, LOOSE = "Track maps, timetables and station lists", "Photos, ad
 KINDS = {"ad": "Ad", "document": "Document", "graphic": "Illustration", "map": "Map", "clipping": "Clipping"}
 MONTHS = "January February March April May June July August September October November December".split()
 NUMBERS = ("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")
-ARROW = '<span aria-hidden="true">&nbsp;↗</span><span class="sr-only"> (Other site)</span>'
 
 
 class PageError(Exception):
@@ -77,21 +75,10 @@ def load_words(path: Path = WORDS) -> Words:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def esc(value: str) -> str:
-    return html.escape(value, quote=True)
-
-
 def plain_date(value: str) -> str:
     if m := re.fullmatch(r"(\d{4})-(\d\d)(?:-(\d\d))?", value):
         return (f"{int(m[3])} " if m[3] else "") + f"{MONTHS[int(m[2]) - 1]} {m[1]}"
     return value.replace("c. ", "About ", 1)
-
-
-class Row(NamedTuple):
-    """A rendered record, with what places it: its title (for order), topic and offline fold."""
-
-    markup: str
-    topic: str = ""
 
 
 class Renderer:
@@ -106,7 +93,7 @@ class Renderer:
         words = self.words["articles"].get(article.id, {})
         return words.get("short") or article.title, words.get("title") or article.title
 
-    def picture(self, photo: data.Photo, record: data.Record, title: str, later: set[str]) -> str:
+    def picture(self, photo: data.Photo, record: data.Record, title: str, later: set[str]) -> dict:
         """A link to the album picture; a credit shared with a `later` picture is left to the last one."""
         words = self.words["photos"].get(photo.id, {})
         if not words:
@@ -120,23 +107,26 @@ class Renderer:
         still = video and photo.title.endswith("(video still)")
         when = words.get("date") or plain_date(photo.date)
         kind = words.get("kind") or ("Video still" if still else KINDS.get(photo.kind, "Photo"))
-        credit = ""
+        credits = []
         if not video and photo.credit and photo.credit not in later:
             shown = self.words["credits"].get(photo.credit)
             if shown is None:
                 self.missing[photo.credit] = None
                 doubt = {"likely": "Likely source · ", "none": "Source unconfirmed · "}.get(photo.confidence, "")
                 shown = doubt + photo.credit
-            credit = f'<span class="credit">{esc(shown)}</span>'
+            credits.append(shown)
         if note := words.get("note"):
-            credit += f'<span class="credit">{esc(note)}</span>'
-        return (
-            f'<div class="image-ref"><a href="../photos/index.html#historical/{esc(photo.id)}" '
-            f'aria-label="{esc(spoken)}">{esc(label)}</a> <span class="image-data">'
-            f"{esc(kind + (' · ' + when if when else ''))}</span>{credit}</div>"
-        )
+            credits.append(note)
+        return {
+            "href": f"../photos/index.html#historical/{photo.id}",
+            "spoken": spoken,
+            "label": label,
+            "data": kind + (" · " + when if when else ""),
+            "credits": credits,
+        }
 
-    def uses(self, record: data.Record) -> str:
+    def uses(self, record: data.Record) -> list[list[dict]]:
+        """For each article, its links to where it uses the source."""
         out = []
         for article in record.articles(self.sources.articles):
             short, full = self.article(article)
@@ -148,12 +138,8 @@ class Renderer:
                 targets = list(zip(sections, names))
             else:
                 targets = [("main" if inline or not article.has_sources else "sources", short)]
-            anchors = "".join(
-                f'<a href="../{esc(article.href)}#{esc(anchor)}" title="{esc(full)}">{esc(name)}</a>'
-                for anchor, name in targets
-            )
-            out.append(f'<div class="uses">{anchors}</div>')
-        return "".join(out)
+            out.append([{"href": f"../{article.href}#{a}", "title": full, "name": name} for a, name in targets])
+        return out
 
     def title(self, record: data.Record) -> str:
         """The plain wording of a linked source, else its own words."""
@@ -190,24 +176,18 @@ class Renderer:
         words += [r.owner_name for r in record.industries] + extra
         return " ".join(dict.fromkeys(w for w in words if w))
 
-    def record(self, record: data.Record, heading: str = "", place: tuple[str, ...] = ()) -> str:
+    def record(self, record: data.Record, heading: str = "", place: tuple[str, ...] = ()) -> dict:
         words = self.links.get(record.key, {})
-        item, title = [], ""
-        if heading:
-            item.append(f"<h3>{esc(heading)}</h3>")
+        link, citation, title = None, None, ""
         extra = [*place, words.get("topic", "")]
         if record.urls:
             title = self.title(record)
             if record.host() == "youtube.com" and (at := re.search(r"[?&]t=(\d+)", record.url())):
                 title = f"{int(at[1]) // 60}:{int(at[1]) % 60:02} · {title}"
-            item.append(f'<a class="original" href="{esc(record.url())}">{esc(title)}{ARROW}</a>')
-            if note := words.get("note"):
-                item.append(f'<p class="lookup">{esc(note)}</p>')
             owners = words.get("owners", "")
             if not words and record.industries:
                 owners = " · ".join(dict.fromkeys(r.owner_name for r in record.industries))
-            if owners:
-                item.append(f'<p class="owners">{esc(owners)}</p>')
+            link = {"href": record.url(), "title": title, "note": words.get("note", ""), "owners": owners}
             if record.host() == "sec.gov":
                 extra.append("SEC EDGAR")
         elif record.citations:
@@ -215,43 +195,55 @@ class Renderer:
             known = self.words["citations"].get(first.text, {})
             if not known:
                 self.missing[first.text] = None
-            name = esc(known.get("title") or first.text)
-            local = next((c.local for c in record.citations if c.local), "")
-            item.append(f'<a href="{esc(local)}">{name}</a>' if local else f'<span class="print-title">{name}</span>')
-            if note := known.get("note"):
-                item.append(f'<p class="lookup">{esc(note)}</p>')
+            citation = {
+                "name": known.get("title") or first.text,
+                "href": next((c.local for c in record.citations if c.local), ""),
+                "note": known.get("note", ""),
+            }
             extra.append(known.get("group", LOOSE))
-        pictures = "".join(
+        pictures = [
             self.picture(p, record, words.get("title", ""), {q.credit for q in record.photos[n + 1 :]})
             for n, p in enumerate(record.photos)
-        )
+        ]
+        folded = ""
         if len(record.photos) > 1 and record.key == data.key("https://www.tumblr.com/pittsburghohiovalleyrailroad"):
             count = len(record.photos)
             many = NUMBERS[count - 1] if count <= len(NUMBERS) else str(count)
-            pictures = (
-                f'<details class="wording"><summary>{many} items from the photo album</summary>{pictures}</details>'
-            )
-        if not item:
-            item, pictures = [pictures], ""
-        linked = self.uses(record) + pictures
-        connections = f'<div class="connections">{linked}</div>' if linked else ""
-        return (
-            f'<div class="record" data-subject="{" ".join(self.subjects(record))}" '
-            f'data-index="{esc(self.index(record, extra))}"><div class="item">{"".join(item)}</div>{connections}</div>\n'
-        )
+            folded = f"{many} items from the photo album"
+        return {
+            "subject": " ".join(self.subjects(record)),
+            "index": self.index(record, extra),
+            "heading": heading,
+            "link": link,
+            "citation": citation,
+            "uses": self.uses(record),
+            "pictures": pictures,
+            "folded": folded,
+        }
 
     def fold(
-        self, title: str, body: str, count: int, unit: str, kind: str = "topic", more: str = "", attr: str = ""
-    ) -> str:
-        tag = "h3" if kind == "place" else "span"
-        summary = f'<span class="fold-name">{esc(title)}</span>'
-        if more:
-            summary += f'<span class="description">{esc(more)}</span>'
-        return (
-            f'<details class="{kind}"{attr}>\n<summary><{tag} class="fold-label">{summary}</{tag}>'
-            f'<span class="amount" data-unit="{unit}">{count} {unit if count != 1 else unit[:-1]}</span></summary>\n'
-            f"{body}</details>\n"
-        )
+        self,
+        title: str,
+        records: list[dict],
+        count: int,
+        unit: str,
+        kind: str = "topic",
+        more: str = "",
+        host: str = "",
+        editorial: str = "",
+        folds: tuple[dict, ...] = (),
+    ) -> dict:
+        return {
+            "kind": kind,
+            "title": title,
+            "more": more,
+            "host": host,
+            "editorial": editorial,
+            "records": records,
+            "folds": list(folds),
+            "unit": unit,
+            "amount": f"{count} {unit if count != 1 else unit[:-1]}",
+        }
 
     def topic(self, record: data.Record) -> str:
         if record.host() == "youtube.com":
@@ -261,30 +253,30 @@ class Renderer:
             return self.links.get(record.key, {}).get("topic", "Other posts")
         return ""
 
-    def place(self, host: str, records: list[data.Record]) -> str:
+    def place(self, host: str, records: list[data.Record]) -> dict:
+        """{"fold": ...}, or {"host", "record"} for a site with one source."""
         words = self.words["places"].get(host, {})
         if not words:
             self.missing[host] = None
         name = words.get("name") or host
         about = words.get("description", "")
-        attr = f' data-host="{esc(host)}"'
         context = (name, about, self.words["groups"].get(words.get("group", ""), ""))
         # the first group's places always fold, so each shows its description
         if len(records) == 1 and words.get("group") != next(iter(self.words["groups"])):
-            return f'<div class="place single"{attr}>\n{self.record(records[0], name, context)}</div>\n'
+            return {"host": host, "record": self.record(records[0], name, context)}
         if not about:
             self.missing[f"{host} description"] = None
             about = self.title(records[0])
         videos = host == "youtube.com"
-        topics: dict[str, list[str]] = {}
+        topics: dict[str, list[dict]] = {}
         for r in records:
             topics.setdefault(self.topic(r), []).append(self.record(r, place=context))
-        body = f'<p class="editorial">{esc(self.words["blogNote"])}</p>\n' if host == data.BLOG else ""
-        body += "".join(topics.pop("", []))
+        editorial = self.words["blogNote"] if host == data.BLOG else ""
+        direct = topics.pop("", [])
         unit = "video links" if videos else "posts"
-        body += "".join(self.fold(t, "".join(rows), len(rows), unit) for t, rows in topics.items())
+        folds = tuple(self.fold(t, rows, len(rows), unit) for t, rows in topics.items())
         unit = "video links" if videos else "links"
-        return self.fold(name, body, len(records), unit, "place", about, attr)
+        return {"fold": self.fold(name, direct, len(records), unit, "place", about, host, editorial, folds)}
 
     def offline_order(self, record: data.Record) -> tuple[int, int]:
         """Citations, then pictures, each in the order of their words; unworded ones last."""
@@ -295,8 +287,8 @@ class Renderer:
         )
         return kind, list(table).index(name) if name in table else len(table)
 
-    def render(self) -> tuple[str, str]:
-        """(the group menu, the list)."""
+    def render(self) -> list[dict]:
+        """The groups of the list, each with its places; the group menu is their ids and titles."""
         linked = sorted(
             (r for r in self.sources.records if r.urls), key=lambda r: self.order.get(r.key, len(self.order))
         )
@@ -304,12 +296,12 @@ class Renderer:
         for record in linked:
             hosts.setdefault(record.host(), []).append(record)
         titles = {**self.words["groups"], MORE: "Other websites"}
-        groups: dict[str, str] = dict.fromkeys(titles, "")
+        groups: dict[str, list[dict]] = {g: [] for g in titles}
         for host, records in hosts.items():
             if records:
                 group = self.words["places"].get(host, {}).get("group", MORE)
-                groups[group if group in groups else MORE] += self.place(host, records)
-        offline: dict[str, list[str]] = {}
+                groups[group if group in groups else MORE].append(self.place(host, records))
+        offline: dict[str, list[dict]] = {}
         for record in sorted((r for r in self.sources.records if not r.urls), key=self.offline_order):
             if record.citations:
                 fold = self.words["citations"].get(record.citations[0].text, {}).get("group", LOOSE)
@@ -317,25 +309,14 @@ class Renderer:
                 fold = PLANS if record.photos[0].kind in ("map", "document") else PICTURES
             offline.setdefault(fold, []).append(self.record(record))
         titles[OTHER] = "Sources without outside links"
-        groups[OTHER] = f'<p class="editorial">{esc(self.words["offlineNote"])}</p>\n' + "".join(
-            self.fold(name, "".join(rows), len(rows), "sources", "place") for name, rows in offline.items() if rows
-        )
-        shown = [g for g in groups if groups[g]]
-        menu = "".join(f'<li><a href="#{g}">{esc(titles[g])}</a></li>' for g in shown)
-        body = "".join(
-            f'<section class="source-group site-group" id="{g}" aria-labelledby="{g}-title">\n'
-            f'<h2 id="{g}-title">{esc(titles[g])}</h2>\n{groups[g]}</section>\n'
-            for g in shown
-        )
-        return menu, body
-
-
-def fill(page: str, regions: dict[str, str]) -> str:
-    for name, value in regions.items():
-        page, found = re.subn(rf"(<!--ps:{name}-->).*?(<!--/ps-->)", lambda m: m[1] + value + m[2], page, flags=re.S)
-        if found != 1:
-            raise PageError(f"{PAGE_REL} has {found} ps:{name} regions, not 1")
-    return page
+        groups[OTHER] = [
+            {"fold": self.fold(name, rows, len(rows), "sources", "place")} for name, rows in offline.items()
+        ]
+        return [
+            {"id": g, "title": titles[g], "editorial": self.words["offlineNote"] if g == OTHER else "", "places": places}
+            for g, places in groups.items()
+            if places or g == OTHER
+        ]
 
 
 def unworded(missing: list[str], limit: int = 12) -> str:
@@ -344,11 +325,11 @@ def unworded(missing: list[str], limit: int = 12) -> str:
     return f"History sources: {len(missing)} with no plain wording yet: {'; '.join(names)}{more}"
 
 
-def write(www: Path) -> None:
+def view() -> str:
+    """The list as JSON, for the page; what lacks plain wording is printed."""
     words = load_words()
     renderer = Renderer(data.collect(words["citations"]), words)
-    menu, body = renderer.render()
-    path = Path(www) / PAGE_REL
-    path.write_text(fill(path.read_text(encoding="utf-8"), {"groups": menu, "list": body}), encoding="utf-8")
+    groups = renderer.render()
     if renderer.missing:
         print(unworded(list(renderer.missing)))
+    return json.dumps({"groups": groups}, ensure_ascii=False)

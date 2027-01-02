@@ -7,15 +7,16 @@ import { fontsHref } from "../../shared-css.mjs";
 interface Props {
   title: string;
   description: string;
-  // from this page up to the site root: "" for the home page
+  // from this page up to the site root: "" for the home page, "/" for a page shown at any address
   root?: string;
   // the header's four section links, with this one marked; also the page id js/nav.js mounts
   section?: string;
   page?: string;
   verification?: string;
   bodyClass?: string;
+  noindex?: boolean;
 }
-const { title, description, root = "../", section, page, verification, bodyClass } = Astro.props;
+const { title, description, root = "../", section, page, verification, bodyClass, noindex } = Astro.props;
 const id = page ?? section ?? "home";
 // Written out, not bundled: the search index and the share cards read the page id from this call.
 const mount = `document.addEventListener("DOMContentLoaded", function () {
@@ -30,6 +31,7 @@ const mount = `document.addEventListener("DOMContentLoaded", function () {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  {noindex && <meta name="robots" content="noindex" />}
   {verification && <meta name="google-site-verification" content={verification} />}
   <title>{title}</title>
   <meta name="description" content={description} />
