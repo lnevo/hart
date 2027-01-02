@@ -1,4 +1,4 @@
-/* The Diverging Route article. The illustrated banner and diagrams use their own drawing colors. */
+/* The Diverging Route article. The diagrams use their own drawing colors. */
 /* As tall as the other three section banners: their padding and the height of their text. */
 .rerouted .panorama {
   min-height: calc(2 * clamp(2.25rem, 3.3vw, 4rem) + 9.75rem);
@@ -7,13 +7,13 @@
 .rerouted .panorama::after {
   background: linear-gradient(90deg, var(--media-bg) 41%, color-mix(in srgb, var(--media-bg) 86%, transparent) 49%, transparent 68%);
 }
-/* The home page's bridge scene, held still in the sepia of the other section banners: scripts/home_art/render.py draws it. */
+/* The PC&Y bridge in 2001, in the sepia of the other section banners: scripts/home_art/render.py tones it. */
 .land {
   position: absolute;
   inset: 0 0 0 auto;
   width: 58%;
   height: 100%;
-  background: url("../assets/home/banner-sepia-2000.webp") center / cover no-repeat;
+  background: url("../assets/home/bridge-photo-sepia.webp") left center / cover no-repeat;
   z-index: -2;
 }
 .rerouted .panorama h1 {
