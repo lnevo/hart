@@ -6,7 +6,7 @@ import "../../../../styles/pages/admin/code-size.css";
 ---
 
 <AdminPage title="Code Size — HART Railroad Headquarters" description="Engineering and Backshop: how much code the HART Railroad's software holds, by part of the railroad, and how it changes each day." path="admin/eng/code/" bodyId="code-size" current="/admin/eng/" currentAs="true" sheets={["eng/eng"]} palette={'{box:"#0d2b45",card:"#143b5e",ink:"#f2f8ff",cap:"#73dcff",edge:"#42c0eb",line:"#2b5d87"},{nightEdge:true,ribbonB:true,stBtn:true}'} kicker="Engineering & Backshop" heading="Code Size" record={{ label: "Figures as of", id: "feed-built", text: "reading" }} footer={false}>
-  <script is:inline slot="head-scripts" src="/admin/build-times.js"></script>
+  <script is:inline slot="head-scripts" src="/admin/build-times.js" data-feed="code-size.json"></script>
   <a slot="before-mast" class="skip-link" href="#main">Skip to the code breakdown</a>
 <main class="shell" id="main" tabindex="-1">
   <nav class="eng-tabs" aria-label="Engineering pages"><a href="/admin/eng/">Build Times</a><a href="/admin/eng/code/" class="primary" aria-current="page"><span>Code Size</span></a></nav>

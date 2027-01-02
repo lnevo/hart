@@ -63,6 +63,7 @@ import summary
 import unowned
 import up_next
 import waves
+import work_views
 from lane_table import STARTS_COLUMNS, lane_cells
 from work_github import local, main_ci, portal_prs as pull_requests, wiki_pages
 from work_projects import ms, wiki_status as wiki_status
@@ -267,7 +268,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
             for h in ("pi", "win", "website")
         },
         "samples": [e for e in samples if ms(e["at"]) >= sample_from],
-        # why: main() moves this out to data/samples.json, so the projects' spans share one copy of the samples
+        # why: run() takes this out and gives each project's page file the samples inside its span
         "project_samples": spanned(samples, [p.samples_span for p in projects if p.samples_span]),
         "blocks": [b for b in blocks if ms(b["at"]) >= (now - timedelta(days=1)).timestamp()][:BLOCKS_SHOWN],
         "block_counts": [{"rule": r, "count": n} for r, n in Counter(b["rule"] for b in blocks).most_common()],
@@ -333,9 +334,11 @@ def run(out: Path) -> dict[str, Any]:
     with steps.step("work.build"):
         data = build(logs, now)
     with steps.step("work.write"):
-        shared = {"schema": 1, "built": data["built"], "shown": SAMPLES_SHOWN, "samples": data.pop("project_samples")}
-        write_json(out.with_name("samples.json"), shared)
+        samples = data.pop("project_samples")
         write_json(out, data)
+        # why: each sample's time is read once, not once per project
+        timed = [(round(ms(s["at"]) * 1000), s) for s in samples]
+        work_views.write(out.parent, data, lambda a, z: [s for t, s in timed if a <= t <= z], SAMPLES_SHOWN, write_json)
     return data
 
 
