@@ -19,27 +19,28 @@
 <meta name="twitter:card" content="summary_large_image">
 
 <style>
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap");
 *{box-sizing:border-box}
-:root{--paper:#f6f1e6;--ink:#102e36;--soft:#405960;--accent:#096b6a;--sun:#ffc458;--far:#bed1c5;--mid:#7da9a3;--hill:#397778;--pine:#164954;--near:#092833;--sky:#ffe5ad;--gold:#ffc450}
+:root{--font-display:"Barlow Condensed","Arial Narrow",sans-serif;--font-body:"Source Sans 3","Segoe UI",sans-serif;--font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--paper:#f6f1e6;--ink:#102e36;--soft:#405960;--accent:#096b6a;--sun:#ffc458;--far:#bed1c5;--mid:#7da9a3;--hill:#397778;--pine:#164954;--near:#092833;--sky:#ffe5ad;--gold:#ffc450}
 :root.dark{color-scheme:dark;--paper:#0e1418;--ink:#e3eaef;--soft:#b4c7cf;--accent:#9fd3e0;--sun:#fff0c3;--far:#455f72;--mid:#314d63;--hill:#21394e;--pine:#122736;--near:#06111b;--sky:#284b60}
 body,h1,h2,p{margin:0}
-body{background:var(--paper);color:var(--ink);font:500 clamp(18px,1.55vw,32px)/1.45 system-ui,sans-serif}
+body{background:var(--paper);color:var(--ink);font:500 clamp(18px,1.55vw,32px)/1.45 var(--font-body)}
 header{position:absolute;top:0;width:100%;display:flex;align-items:center;padding:clamp(16px,3vh,42px) 5%;z-index:3}
-header b{font:900 clamp(23px,2vw,42px) Arial;letter-spacing:-.04em}
+header b{font:700 clamp(23px,2vw,42px) var(--font-display)}
 header span{font-size:.72em;margin-left:1em;border-left:1px solid;padding-left:1em;color:var(--soft)}
-button{margin-left:auto;border:1px solid color-mix(in srgb,currentColor 32%,transparent);background:none;color:inherit;border-radius:50%;width:max(44px,3vw);aspect-ratio:1;display:grid;place-items:center;cursor:pointer}
+button{font-family:inherit;margin-left:auto;border:1px solid color-mix(in srgb,currentColor 32%,transparent);background:none;color:inherit;border-radius:50%;width:max(44px,3vw);aspect-ratio:1;display:grid;place-items:center;cursor:pointer}
 button:hover{background:var(--far)}
 .dark #moon,html:not(.dark) #day{display:none}
 .hero{height:100vh;height:100svh;min-height:660px;position:relative;overflow:hidden;text-align:center;background:linear-gradient(var(--paper) 48%,var(--sky) 78%)}
 .intro{position:absolute;top:13%;width:100%;z-index:1}
-h1,h2{font-family:"Helvetica Neue",Arial,sans-serif;letter-spacing:-.066em;line-height:.96;font-weight:700;text-wrap:balance}
-h1{font-size:clamp(60px,min(8vw,12svh),220px)}
+h1,h2{font-family:var(--font-display);letter-spacing:.02em;line-height:.96;font-weight:700;text-wrap:balance}
+h1{font-size:clamp(60px,min(8vw,12svh),5.4rem)}
 em{font-style:normal;color:var(--accent)}
 p{color:var(--soft);max-width:36ch;margin:1.1em auto 0;text-wrap:pretty}
 .intro p{max-width:45ch;width:90%;font-size:clamp(17px,min(1.6vw,2.5svh),36px);text-wrap:balance}
 .land{position:absolute;width:max(100%,145svh);height:51%;bottom:0;left:50%;transform:translateX(-50%)}
 .dark #crossing{--near:#7394a4;--hill:#456578;--pine:#587b8d}
-small,.scroll{font:700 clamp(12px,.94vw,20px)/1.5 ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+small,.scroll{font:700 clamp(12px,.94vw,20px)/1.5 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
 .scroll{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);text-decoration:none;color:white;white-space:nowrap;padding:10px}
 .scroll span{color:var(--gold);font-size:1.5em;vertical-align:middle}
 section{min-height:100vh;min-height:100svh;display:grid;place-items:center;text-align:center;padding:10vh 6vw}
@@ -112,7 +113,7 @@ details{margin:3em auto 0;max-width:38em;font-size:.86em}
 summary{cursor:pointer;color:var(--accent);padding:.65em}
 details p{text-align:left;max-width:unset}
 .jump{position:absolute;left:0;top:0;width:2px;height:2px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.jump:focus-within{position:fixed;width:auto;height:auto;overflow:visible;clip-path:none;z-index:10;background:var(--paper);padding:8px 12px;font:600 14px/1.4 system-ui,sans-serif}
+.jump:focus-within{position:fixed;width:auto;height:auto;overflow:visible;clip-path:none;z-index:10;background:var(--paper);padding:8px 12px;font:600 14px/1.4 var(--font-body)}
 .jump a{display:inline-block;padding:12px 8px;color:var(--accent);opacity:0}
 .jump:focus-within a{opacity:1}
 </style>
@@ -197,7 +198,7 @@ details p{text-align:left;max-width:unset}
 <path fill="#112938" d="M-110-102h54l13 9h-67zM-99-88h20v17h-20zM-74-88h17l5 4v13h-22z"/>
 <path stroke="#fff1c0" stroke-width="4" fill="none" d="M-283-43h167l33-22M-300-27v-27h16m266 0h12v26M-300-26H-3"/>
 <path stroke="#081f29" stroke-width="23" stroke-dasharray="3 4" d="M-275-66h51m80 0h24"/>
-<text x="-216" y="-56" fill="#fff3cf" font-size="22" font-family="Arial" font-weight="900" letter-spacing="3">HART</text>
+<text x="-216" y="-56" fill="#fff3cf" font-size="22" style="font-family:var(--font-display)" font-weight="700" letter-spacing="3">HART</text>
 <circle cx="-45" cy="-78" r="5" fill="#fffacf"/>
 </g>
 </g>
@@ -240,7 +241,7 @@ details p{text-align:left;max-width:unset}
 <path d="M255 46h90" stroke="var(--ink)" stroke-width="4"/>
 <rect x="228" y="34" width="65" height="24" rx="12" fill="var(--ink)"/>
 <circle cx="244" cy="46" r="7" fill="#fa6955"/><circle cx="264" cy="46" r="7" fill="var(--soft)"/>
-<text x="300" y="82" fill="var(--ink)" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="30">WEST</text>
+<text x="300" y="82" fill="var(--ink)" text-anchor="middle" style="font-family:var(--font-mono)" font-weight="bold" font-size="30">WEST</text>
 <ellipse cx="300" cy="65" rx="105" ry="55" transform="rotate(-6 300 65)" stroke="#df6143" fill="none" stroke-width="4"/>
 </svg>
 </div>
@@ -261,7 +262,7 @@ details p{text-align:left;max-width:unset}
 <path d="M86 149h79v25m-12 0h24" fill="none" stroke="white" stroke-width="4"/>
 <rect x="65" y="132" width="78" height="34" rx="17" fill="#071117"/>
 <circle cx="84" cy="149" r="10" fill="#ff6a5b"/><circle cx="108" cy="149" r="10" fill="#324654"/>
-<g font-family="monospace" font-size="24" font-weight="bold" text-anchor="middle" fill="#f6f3dc">
+<g style="font-family:var(--font-mono)" font-size="24" font-weight="bold" text-anchor="middle" fill="#f6f3dc">
 <text id="label" x="242" y="196" font-size="40" fill="#ffca64">WEST</text>
 <text x="548" y="84">EAST</text>
 <g id="stamp" fill="#78e5bb"><path d="M42 270l10 10 23-28" stroke="#78e5bb" fill="none" stroke-width="6"/><text x="134" y="281">SAVED</text></g>

@@ -34,8 +34,8 @@ function sigFig(arms,plate){
   const n=arms.length,top=34,gap=46,last=top+(n-1)*gap,h=last+34+(plate?18:0);
   let g="";
   armsOf(arms,"sigFig").forEach((A,i)=>{const y=top+i*gap,k=arms[i];
-    g+=`<g transform="rotate(${A.a} 30 ${y})"><rect x="30" y="${y-5}" width="34" height="10" fill="none" stroke="currentColor" stroke-width="2"/></g><circle cx="30" cy="${y}" r="9" fill="${A.c}" stroke="currentColor" stroke-width="1.5"/><text x="30" y="${y+4}" text-anchor="middle" font-size="11" font-weight="700" fill="${A.t}" font-family="system-ui,sans-serif">${k}</text>`});
-  const pl=plate?`<rect x="24" y="${last+14}" width="${plate.length>1?28:20}" height="15" fill="#f5f0e1" stroke="currentColor" stroke-width="1.5"/><text x="${24+(plate.length>1?14:10)}" y="${last+25}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d2733" font-family="system-ui,sans-serif">${plate}</text>`:"";
+    g+=`<g transform="rotate(${A.a} 30 ${y})"><rect x="30" y="${y-5}" width="34" height="10" fill="none" stroke="currentColor" stroke-width="2"/></g><circle cx="30" cy="${y}" r="9" fill="${A.c}" stroke="currentColor" stroke-width="1.5"/><text x="30" y="${y+4}" text-anchor="middle" font-size="11" font-weight="700" fill="${A.t}" style="font-family:var(--font-body)">${k}</text>`});
+  const pl=plate?`<rect x="24" y="${last+14}" width="${plate.length>1?28:20}" height="15" fill="#f5f0e1" stroke="currentColor" stroke-width="1.5"/><text x="${24+(plate.length>1?14:10)}" y="${last+25}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d2733" style="font-family:var(--font-body)">${plate}</text>`:"";
   return `<svg class="ce-sig" viewBox="0 0 76 ${h}" width="76" height="${h}" role="img" aria-label="Semaphore signal, arms top to bottom: ${armWords(arms)}${plate?", "+plate+" plate":""}"><line x1="21" y1="${top-14}" x2="21" y2="${h-6}" stroke="currentColor" stroke-width="3"/><line x1="10" y1="${h-6}" x2="32" y2="${h-6}" stroke="currentColor" stroke-width="4"/>${g}${pl}</svg>`;
 }
 
@@ -49,7 +49,7 @@ function lightFig(heads,plate){
   let g="";
   lampsOf(heads,"lightFig").forEach((L,i)=>{const y=top+i*gap;
     g+=`<rect x="14" y="${y-15}" width="30" height="30" rx="15" fill="#1d2733" stroke="var(--fig-edge)" stroke-width="1.5"/><circle cx="29" cy="${y}" r="10" fill="${L.c}"/>`});
-  const pl=plate?`<rect x="34" y="${h-34}" width="${plate.length>2?36:26}" height="16" fill="#f5f0e1" stroke="currentColor" stroke-width="1.5"/><text x="${34+(plate.length>2?18:13)}" y="${h-22}" text-anchor="middle" font-size="11" font-weight="700" fill="#1d2733" font-family="system-ui,sans-serif">${plate}</text>`:"";
+  const pl=plate?`<rect x="34" y="${h-34}" width="${plate.length>2?36:26}" height="16" fill="#f5f0e1" stroke="currentColor" stroke-width="1.5"/><text x="${34+(plate.length>2?18:13)}" y="${h-22}" text-anchor="middle" font-size="11" font-weight="700" fill="#1d2733" style="font-family:var(--font-body)">${plate}</text>`:"";
   return `<svg class="ce-sig" viewBox="0 0 80 ${h}" width="80" height="${h}" role="img" aria-label="Color light signal, ${lampWords(heads)}${plate?", "+plate+" plate":""}"><line x1="29" y1="${top+15}" x2="29" y2="${h-6}" stroke="currentColor" stroke-width="3"/><line x1="18" y1="${h-6}" x2="40" y2="${h-6}" stroke="currentColor" stroke-width="4"/>${g}${pl}</svg>`;
 }
 

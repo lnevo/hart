@@ -617,7 +617,7 @@ function pageHtml(n, toc, groups, GEN, REFS) {
 .xa-top{margin:6px 0 0;text-align:right;font-size:14px}
 .xa-q{border:1px solid var(--xa-line);border-radius:6px;padding:10px 14px;margin:10px 0}
 .xa-q h3{margin:2px 0 6px}
-.xa-meta{margin:0;font-size:12px;color:var(--xa-muted);font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.xa-meta{margin:0;font-size:12px;color:var(--xa-muted);font-family:var(--font-mono)}
 .xa-opts{margin:6px 0;padding-left:22px}
 .xa-opts li{margin:2px 0}
 .xa-fig{margin:4px 0;color:var(--xa-ink)}
@@ -634,9 +634,9 @@ function pageHtml(n, toc, groups, GEN, REFS) {
 .xa-dlg td,.xa-dlg th{border-bottom:1px solid var(--xa-rule);padding:4px 6px;text-align:left;vertical-align:top}
 .xa-dlg ul{padding-left:20px;font-size:15px}
 .xa-some{font-size:12px;color:var(--xa-muted);font-style:italic}
-.xa-box{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;width:2.5em}
-.xa-wh{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:13px}
-.xa-order{background:var(--xa-order-bg);border:1px solid var(--xa-rule);padding:8px 12px;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:14px;margin:6px 0}
+.xa-box{font-family:var(--font-mono);width:2.5em}
+.xa-wh{font-family:var(--font-mono);font-size:13px}
+.xa-order{background:var(--xa-order-bg);border:1px solid var(--xa-rule);padding:8px 12px;font-family:var(--font-mono);font-size:14px;margin:6px 0}
 .xa-opts li.ok{font-weight:600;color:var(--xa-ok);list-style:"✓  "}
 .xa-ow,.xa-why{color:var(--xa-muted);font-size:14px}
 .xa-sec h2 small{font-weight:400;color:var(--xa-muted)}

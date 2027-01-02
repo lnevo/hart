@@ -137,11 +137,11 @@ function render(shifts) {
 .xa-top{margin:6px 0 0;text-align:right;font-size:14px}
 .xa-q{border:1px solid var(--xa-line);border-left:3px solid var(--xa-accent);border-radius:6px;padding:10px 14px;margin:10px 0;background:var(--xa-sheet)}
 .xa-q h4{margin:2px 0 6px;font-size:1.05rem}
-.xa-meta{margin:0;font-size:12px;color:var(--xa-muted);font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.xa-meta{margin:0;font-size:12px;color:var(--xa-muted);font-family:var(--font-mono)}
 .xa-opts{margin:6px 0;padding-left:22px}
 .xa-opts li{margin:2px 0}
 .xa-opts li.ok{font-weight:600;color:var(--xa-ok);list-style:"✓  "}
-.xa-wl{margin:2px 0 8px;padding-left:22px;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:13px}
+.xa-wl{margin:2px 0 8px;padding-left:22px;font-family:var(--font-mono);font-size:13px}
 .xa-ow,.xa-why{color:var(--xa-muted);font-size:14px}
 .xa-sec h3 small,.xa-grp h2 small{font-weight:400;color:var(--xa-muted)}
 body.xa-hide .xa-opts li.ok{font-weight:inherit;color:inherit;list-style:disc}
