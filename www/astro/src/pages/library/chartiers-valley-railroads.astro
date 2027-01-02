@@ -1,37 +1,20 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Railroads of the Chartiers Valley — HART</title>
-  <meta name="description" content="History of the railroads in the Chartiers Creek valley: the Chartiers Branch, the PC&amp;Y, the P&amp;LE and today's POHC.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/prototype-sources.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="history"></header>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <div class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="../history/index.html">Prototype</a> <span aria-hidden="true">/</span> <a href="../articles/index.html">All articles</a></nav>
-        <h1>Railroads of the Chartiers Valley</h1>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+
+const trail = [{ href: "history/index.html", label: "Prototype" }, { href: "articles/index.html", label: "All articles" }];
+---
+
+<Base section="history" page="articles" title="Railroads of the Chartiers Valley — HART" description="History of the railroads in the Chartiers Creek valley: the Chartiers Branch, the PC&Y, the P&LE and today's POHC.">
+  <ArticlePage headDiv root="../" title="Railroads of the Chartiers Valley" trail={trail} label="Railroads of the Chartiers Valley" sheets={["prototype-sources"]}>
+      <Fragment slot="head">
         <p>Chartiers Branch, Pittsburgh, Chartiers &amp; Youghiogheny (PC&amp;Y), Pittsburgh &amp; Lake Erie (P&amp;LE), and Pittsburgh &amp; Ohio Central (POHC) · September 2026</p>
-      </div>
-      <figure class="cover">
+      </Fragment>
+      <figure class="cover" slot="cover">
         <a href="../photos/index.html#historical/pcy-back-channel-bridge-2001"><img fetchpriority="high" src="../assets/archive/pcy-back-channel-bridge-2001.jpg" width="1161" height="300" alt="PC&amp;Y bridge over the back channel (2001)" data-webp-widths="320,480,640,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw"></a>
         <figcaption>The PC&amp;Y bridge from Fleming Park to Neville Island. <span>© 2001 Bruce S. Cridlebaugh, Bridges and Tunnels of Allegheny County, PA</span></figcaption>
       </figure>
-    </div>
-    <div class="reader">
-      <nav class="guide" id="page-jump" aria-label="On this page">
-        <div class="guide-title">On this page</div>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <details class="lookup">
+        <details class="lookup" slot="lookup">
           <summary><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><span>Lines<span class="long-label"> &amp; junctions</span></span></summary>
           <div class="directory">
             <input hidden type="search" aria-label="Railroad or junction" placeholder="Railroad or junction" autocomplete="off">
@@ -63,7 +46,7 @@
             <span role="status"></span>
           </div>
         </details>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#opening">Introduction</a>
           <a href="#the-two-chartiers-lines" data-short="Two lines" aria-label="The two Chartiers lines"><span>The two Chartiers lines</span></a>
           <a href="#chartiers-valley-railroad-prr-chartiers-branch" data-short="PRR Chartiers Branch" aria-label="Chartiers Valley Railroad / PRR Chartiers Branch"><span>Chartiers Valley Railroad / PRR Chartiers Branch</span></a>
@@ -75,10 +58,7 @@
           <a href="#other-connecting-railroads" data-short="Other railroads" aria-label="Other railroads nearby"><span>Other railroads nearby</span></a>
           <a href="#ownership-chronology" data-short="Ownership" aria-label="Ownership by date"><span>Ownership by date</span></a>
           <a href="#sources">Sources</a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story" aria-label="Railroads of the Chartiers Valley">
+      </Fragment>
         <section id="opening" tabindex="-1">
           <p>Two railroads ran along Chartiers Creek. The <strong>Chartiers Branch</strong> was the Pennsylvania Railroad (PRR) line from Carnegie (Mansfield) to Washington. The <strong>Pittsburgh, Chartiers &amp; Youghiogheny (PC&amp;Y)</strong> was a shorter industrial line from McKees Rocks toward Woodville, with a branch onto Neville Island. Today’s <strong>Pittsburgh &amp; Ohio Central (POHC)</strong> is a short line, a small local railroad that began in December 1996 as the Pittsburgh Industrial Railroad (PIR). It was made from pieces of the Chartiers Branch and the PC&amp;Y. The Ohio Central system bought PIR in December 2000 and merged it into the POHC in 2001.</p>
           <p>Related pages: <a href="../railroads/index.html">Railroads chart</a> (this history as a chart) · <a href="neville-island-coke-cement-chemical-history.html">Neville Island coke, cement, and chemical history</a> · <a href="pohc-line-industries.html">POHC line industries, McKees Rocks to Washington</a> · ICC valuation maps of the <a href="../photos/index.html#historical/icc-valuation-map-pcy-railway">PC&amp;Y (1916)</a> and the <a href="../photos/index.html#historical/icc-valuation-map-pa-mckees-rocks-1917">Pittsburgh Allegheny &amp; McKees Rocks Railroad (1917)</a></p>
@@ -233,16 +213,6 @@
           </a>
           <a href="#main">Back to top ↑</a>
         </nav>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("articles");
-    });
-  </script>
-</body>
-</html>
+  </ArticlePage>
+  <Fragment slot="scripts"><script is:inline src="../js/article-history.js"></script></Fragment>
+</Base>

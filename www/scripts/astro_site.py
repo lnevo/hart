@@ -33,7 +33,6 @@ SHEETS = (
     "css/theme.css",
     "css/video.css",
     "css/article-history.css",
-    "css/operations-pages.css",
     "css/finder.css",
     "css/achievements.css",
 )

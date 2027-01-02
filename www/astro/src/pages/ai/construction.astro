@@ -1,50 +1,30 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI and construction — HART</title>
-  <meta name="description" content="How AI helped build the HART Railroad's benchwork: the helix plan, 47 printed tools, framing drawings and cut plans for the main level, and 3D-printed station maps.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/route-article.css">
-</head>
-<body data-page="behind-ai-construction">
-  <header class="site-header" data-ops-header data-section-nav="behind-ai"></header>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <header class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="index.html">Rerouted</a> <span aria-hidden="true">/</span> <a href="index.html#examples">Examples</a></nav>
-        <h1 id="topic-title">Construction</h1>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+
+const trail = [{ href: "ai/index.html", label: "Rerouted" }, { href: "ai/index.html#examples", label: "Examples" }];
+---
+
+<Base section="behind-ai" page="behind-ai-construction" title="AI and construction — HART" description="How AI helped build the HART Railroad's benchwork: the helix plan, 47 printed tools, framing drawings and cut plans for the main level, and 3D-printed station maps.">
+  <ArticlePage root="../" title="Construction" titleId="topic-title" trail={trail} sheets={["route-article"]}>
+      <Fragment slot="head">
         <p class="standfirst">AI planned the benchwork in conversation, wrote scripts that drew the parts, and designed tools that were printed and used on the bench.</p>
         <p class="byline">Construction · updated November 2026</p>
-      </div>
-      <div class="cover">
+      </Fragment>
+      <div class="cover" slot="cover">
         <div class="still"><img src="../assets/ai/clinic/helix.jpg" width="1264" height="948" fetchpriority="high" alt="The helix under construction: loops of track on plywood rings held by wooden posts." data-webp-widths="320,480,640,960,1200" data-sizes="(max-width: 43rem) 100vw, 52vw"></div>
       </div>
-    </header>
-
-    <div class="reader">
-      <nav class="guide" aria-label="On this page">
-        <div class="guide-title">On this page</div>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#intro">Introduction</a>
           <a href="#helix-plan">Planning the helix</a>
           <a href="#fixtures" data-short="Printed tools" aria-label="Printed tools for the helix"><span>Printed tools for the helix</span></a>
           <a href="#framing" data-short="Framing plans" aria-label="Framing drawings and cut plans"><span>Framing drawings and cut plans</span></a>
           <a href="#maps" data-short="Station maps" aria-label="Station maps in plastic"><span>Station maps in plastic</span></a>
-        </div>
-        <div class="guide-end">
+      </Fragment>
+        <div class="guide-end" slot="guide-end">
           <a class="return" href="#main">Back to top ↑</a>
           <a href="#examples">More examples ↓</a>
         </div>
-      </nav>
-      <article class="story" aria-labelledby="topic-title">
         <section tabindex="-1" id="intro" aria-label="Introduction">
           <p class="lede">Benchwork is the wood frame under the track. A wrong number wastes real wood. Each job followed the same steps. The design was worked out in words. A script turned it into drawings from one set of numbers. Then the real parts were measured, and the measurement won.</p>
         </section>
@@ -163,12 +143,6 @@
             <li><a href="mmr.html">Master Model Railroader</a></li>
           </ol>
         </nav>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js" defer></script>
-  <script src="../js/ai-topic.js" defer></script>
-  <script src="../js/article-history.js" defer></script>
-</body>
-</html>
+  </ArticlePage>
+  <Fragment slot="scripts"><script is:inline src="../js/article-history.js"></script></Fragment>
+</Base>

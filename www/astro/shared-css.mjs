@@ -3,7 +3,7 @@
 //   src/styles/gen/shared.css  colours, type scale and the other tokens; element rules; header, menu, search, footer
 //   src/styles/gen/theme.css   the same tokens under Tailwind's names (bg-surface, text-xl, font-display)
 //   src/styles/gen/video.css   css/video.css, for the players js/video.js draws
-//   src/styles/gen/article.css css/article-history.css and css/operations-pages.css, for the article layout
+//   src/styles/gen/article.css css/article-history.css and ops.css's article parts, for the article layout
 //   src/styles/gen/finder.css  css/finder.css, with the rules of ops.css and theme.css for the parts on those pages
 import fs from "node:fs";
 import path from "node:path";
@@ -27,6 +27,17 @@ const finder = (selector) =>
   selector === "main li > a:only-child" || (!shared(selector) && !/\.(panorama|room|article-head)\b/.test(selector));
 
 const PAGE_SHEETS = ["achievements.css", "archive.css", "prototype-sources.css"];
+
+// ops.css's own rules for parts of article pages: a selector naming one of these, with no class beyond these and the
+// shared ones. They go with the article sheets, so no other page takes them.
+const ARTICLE = /^(btn-ink|link-line|lone-link|wrap-anywhere|roster|refs|ai-see|ai-pager|person|saying|story|prose|tt-table)$/;
+const article = (selector) => {
+  const names = classesOf(selector);
+  return !selector.includes("#") && names.some((n) => ARTICLE.test(n)) && names.every((n) => ARTICLE.test(n) || CLASSES.test(n));
+};
+
+// ops.css's own .card, for the boxes the clinic slides and the speed-run viewer draw. Only those two pages import it.
+const plainCard = (selector) => /^\.card(?![\w-])[^.#]*$/.test(selector);
 
 function rules(name, wanted = shared) {
   const root = postcss.parse(css(name));
@@ -82,7 +93,9 @@ export function writeShared() {
   write("finder.css", [rules("ops.css", finder), rules("theme.css", finder), css("finder.css")].join("\n"));
   // sheets one or two pages share with pages still on the old sheets
   for (const name of PAGE_SHEETS) write(name, css(name));
-  write("article.css", css("article-history.css") + css("operations-pages.css"));
+  // why: in the layer of the shared rules, under the sheets a page links
+  write("card.css", `@layer base {\n${rules("ops.css", plainCard)}\n}\n`);
+  write("article.css", rules("ops.css", article) + "\n" + css("article-history.css"));
 }
 
 // The fonts ops.css imports, for the <head> of these pages.
