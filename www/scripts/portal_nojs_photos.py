@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from photo_tabs import tab_subs
-from portal_nojs_shared import esc, fill_jump, page_base, read_json
+from portal_nojs_shared import esc, page_base, read_json
 
 PHOTOS_REL = Path("photos/index.html")
 

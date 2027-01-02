@@ -1,8 +1,6 @@
 """portal_nojs.py (stage 7b of prepare_site.py): the static header, footer and primer text a visitor without
 JavaScript sees, on a fixture tree, plus checks that the real pages and nav.js still match what the stage expects."""
 
-import contextlib
-import io
 import json
 import re
 import sys

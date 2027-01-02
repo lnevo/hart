@@ -16,7 +16,7 @@ import json
 import re
 from pathlib import Path
 
-from portal_nojs_shared import esc, fill_jump, page_base, read_json, set_text
+from portal_nojs_shared import esc, page_base, read_json, set_text
 
 HISTORY_REL = Path("history/index.html")
 LAYOUT_REL = Path("layout/index.html")

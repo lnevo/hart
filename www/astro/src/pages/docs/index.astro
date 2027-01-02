@@ -15,7 +15,7 @@ const actions = (d: any) =>
     d.page && { href: root + d.page, label: "Open" },
     d.page && d.printable && { href: root + d.page + "#print", label: "Print", ghost: true },
     d.pdf && { href: encodeURI(root + d.pdf), label: "Download PDF", ghost: !!d.page },
-    d.source && !d.pdf && { href: encodeURI(root + d.source), label: "Download " + (d.sourceLabel || "docx"), ghost: true, local: true },
+    d.source && !d.pdf && { href: encodeURI(root + d.source), label: "Download " + (d.sourceLabel || "docx"), ghost: true, previewOnly: true },
   ].filter(Boolean) as any[];
 ---
 
@@ -47,7 +47,7 @@ const actions = (d: any) =>
                 <div><h3>{d.title}</h3><p>{d.blurb}</p></div>
                 <div class="actions">
                   {actions(d).map((a) => (
-                    <a class:list={["btn", a.ghost && "btn-ghost"]} href={a.href} aria-label={`${a.label} ${d.title}`} data-local-only={a.local ? "" : undefined}>{a.label}</a>
+                    <a class:list={["btn", a.ghost && "btn-ghost"]} href={a.href} aria-label={`${a.label} ${d.title}`} data-local-only={a.previewOnly ? "" : undefined}>{a.label}</a>
                   ))}
                 </div>
               </li>
