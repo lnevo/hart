@@ -4,7 +4,8 @@
               WARN line that says unreachable, down or failed) in the newest alert batch
      decision a decision still waiting in summary.json
      merge    summary.json: failed checks on main, a serious CodeQL alert, a leaked secret, a Dependabot alert. Once
-              fixed it is a green row, resolved: true, for a day (factory/status/merge_stops.py)
+              fixed it is a green row, resolved: true, for a day (factory/status/merge_stops.py). Also a failed
+              worktree sweep or a worktree it cannot clear, gone once it can (factory/agent/owner_notify.py)
    A late lane or project raises none; the pages mark it themselves. alertRows(summary, net, now) gives them as board rows; order(alerts) puts unacknowledged above acknowledged,
    newest first inside each group (raised, epoch ms: when the fault began, not the newest sample). mount(opts) wires a page with no board of its own: it reads the
    feeds, keeps the acknowledgements and draws the bell. The home page's duty board calls alertRows and renderBell itself.
