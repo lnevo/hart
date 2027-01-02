@@ -148,7 +148,7 @@ function hartPaintLedger(got) {
   const deployBody = document.getElementById("deploy-body");
   const blocks = document.getElementById("block-rows");
   if (!got || !got.ok) {
-    const error = got && got.error ? got.error : "Could not read work.json";
+    const error = got && got.error ? got.error : "Could not read work-light.json";
     if (prHead) prHead.textContent = "Pull requests";
     if (prBody) prBody.replaceChildren(hartMessageRow(error, 4));
     if (deployBody) deployBody.replaceChildren(hartMessageRow(error, 4));

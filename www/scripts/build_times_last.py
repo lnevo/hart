@@ -16,6 +16,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import build_times_views
+
 PORTAL = Path(__file__).resolve().parents[1]  # www/
 REL = Path("admin/data/build-times.json")  # its path in the site
 TRACKED = "www/admin/data/build-times.json"  # its path in the repo, committed until 2026-12-25
@@ -113,17 +115,26 @@ def newest(portal: Path, last: Path | None = None) -> Path | None:
 
 
 def place(dest: Path, portal: Path, last: Path | None = None) -> str:
-    """Copy the newest feed to `dest`/REL; one line saying what was done."""
+    """Put the newest feed's page files (build_times_views) in `dest`; one line saying what was done. The checkout's own
+    build-times.json stays whole, as it holds the older points."""
     last = last or LAST
     src = newest(portal, last)
     if src is None:
         return f"build-times feed: none here (no {portal / REL}, no {last}); the site keeps its copy"
     out = dest / REL
-    if src.resolve() == out.resolve():
-        return f"build-times feed: {out} is the newest"
+    same = src.resolve() == out.resolve()
+    own = dest.resolve() == portal.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src, out)  # why: copy2 keeps the time it was written, which newest() compares
-    return f"build-times feed: copied from {src}"
+    if own and not same:
+        shutil.copy2(src, out)  # why: copy2 keeps the time it was written, which newest() compares
+    feed = read_feed(src)
+    if feed and "built" in feed:
+        for name, data in build_times_views.views(feed).items():
+            if name != build_times_views.PAGE or not own:
+                write_whole(out.with_name(name), build_times_views.text(data))
+    elif not own and not same:
+        shutil.copy2(src, out)
+    return f"build-times feed: {out} is the newest" if same else f"build-times feed: copied from {src}"
 
 
 def main() -> int:

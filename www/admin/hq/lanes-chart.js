@@ -6,7 +6,7 @@ function hartPaintGantt(got) {
   const key = document.getElementById("gm-gantt-key");
   if (!box || !key || !hartLastWork || !hartWideMq.matches) return;
   if (!window.Gantt || !window.Portal) { box.replaceChildren(hartEl("p", "The lane chart did not load.")); return; }
-  if (!hartLastWork.ok || !hartLastWork.data || !Array.isArray(hartLastWork.data.projects)) { box.replaceChildren(hartEl("p", "Could not read work.json")); return; }
+  if (!hartLastWork.ok || !hartLastWork.data || !Array.isArray(hartLastWork.data.projects)) { box.replaceChildren(hartEl("p", "Could not read work-light.json")); return; }
   const running = hartLastWork.data.projects.filter(p => p.status === "running");  // the picker, the chart and the count share it
   hartGanttFilter.projects(running.map(p => ({ id: p.id, title: p.title })));
   const keep = window.HartFilters.projects({ projects: running }, hartGanttFilter.choice());

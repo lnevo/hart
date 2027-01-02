@@ -50,7 +50,7 @@ class DeployScriptTest(unittest.TestCase):
             _git(repo, "config", key, value)
         scripts = repo / "www" / "scripts"
         scripts.mkdir(parents=True)
-        for script in (SCRIPT, LOGIN_CHECK):
+        for script in (SCRIPT, LOGIN_CHECK, SCRIPT.with_name("build_times_views.py")):
             shutil.copy(script, scripts / script.name)
         # why: committed, so each test's tree is clean as in a real deploy; it marks <test tmp>/built (repo's parent)
         (scripts / "prepare_site.py").write_text(
@@ -255,10 +255,12 @@ exit 1
             "import pathlib, sys, time\nout = pathlib.Path(sys.argv[1]); (out / 'data').mkdir(parents=True)\n"
             "(out / 'index.html').write_text('x')\n"
             "(out / 'data' / 'samples.json').write_text('{\"samples\": []}')\n"
+            "(out / 'data' / 'projects').mkdir()\n"
+            "(out / 'data' / 'projects' / 'one.json').write_text('{}')\n"
             "(out / 'data' / 'netdata.json').write_text('{}')\n"
             f"p =pathlib.Path({str(self.tmp / 'payload')!r})\n"
             "body = p.read_text() if p.exists() else 'one'\n"
-            '(out / \'data\' / \'work.json\').write_text(\'{"built": "%s", "v": "%s"}\' % (time.time_ns(), body))\n'
+            '(out / \'data\' / \'work-light.json\').write_text(\'{"built": "%s", "v": "%s"}\' % (time.time_ns(), body))\n'
         )
         if known:
             (self.cache / "deploy_known_hosts").write_text("server.invalid ssh-ed25519 AAAA\n")
@@ -282,7 +284,7 @@ exit 1
         done = self.portal_run()
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual([("portal", "run", "ok")], self.rows(log))
-        curl, pages, line, admin_curl, admin = self.network()
+        curl, pages, line, admin_curl, admin, projects = self.network()
         # why: the first run has no pages hash, so the pages go up before the data
         self.assertTrue(pages.endswith("/status/ nowhere.invalid:/nowhere/status/"), pages)
         self.assertIn("https://www.hartrailroad.com/status/", curl)
@@ -295,9 +297,10 @@ exit 1
         # why: then the work files go to admin/data/, by name, once admin/ asks for a login
         self.assertIn("https://www.hartrailroad.com/admin/", admin_curl)
         self.assertTrue(admin.endswith("/status/data/ nowhere.invalid:/nowhere/admin/data/"), admin)
-        self.assertIn(" --delete --include=work.json ", admin)
+        self.assertIn(" --delete --include=work-light.json ", admin)
         self.assertNotIn("netdata", admin)
-        for sent in (pages, line, admin):
+        self.assertTrue(projects.endswith("/data/projects/ nowhere.invalid:/nowhere/admin/data/projects/"), projects)
+        for sent in (pages, line, admin, projects):
             self.assertIn("StrictHostKeyChecking=yes", sent)
             self.assertIn(f"UserKnownHostsFile={self.cache}/deploy_known_hosts", sent)
             for loose in ("LogLevel", "/dev/null", "accept-new", "StrictHostKeyChecking=no"):
@@ -358,7 +361,8 @@ exit 1
             "status/data/keep.txt",
             "admin/data/build-times.json",
             "admin/data/news.json",
-            "admin/data/work.json",
+            "admin/data/work-light.json",
+            "admin/data/projects/gone.json",
         ):
             f = self.tmp / "server" / name
             f.parent.mkdir(parents=True, exist_ok=True)
@@ -385,14 +389,14 @@ exit 1
                 "status/old.html",
                 "status/data/netdata.json",
                 "status/data/keep.txt",
-                "admin/data/work.json",
-                "admin/data/samples.json",
+                "admin/data/work-light.json",
+                "admin/data/projects/one.json",
                 "admin/data/build-times.json",
             },
         )
         # why: news.json, a work file the build did not make, is deleted; the file others send is untouched
         self.assertEqual((self.tmp / "server/admin/data/build-times.json").read_text(), "old")
-        self.assertIn('"v": "two"', (self.tmp / "server/admin/data/work.json").read_text())
+        self.assertIn('"v": "two"', (self.tmp / "server/admin/data/work-light.json").read_text())
         self.assertEqual((self.tmp / "server/status/index.html").read_text(), "old")  # why: the page is not sent
         self.assertIn("portal: step upload ", done.stdout)
         self.assertIn("portal: total ", done.stdout)
@@ -415,7 +419,8 @@ exit 1
                 "status/data/keep.txt",
                 "admin/data/build-times.json",
                 "admin/data/news.json",
-                "admin/data/work.json",
+                "admin/data/work-light.json",
+                "admin/data/projects/gone.json",
             },
         )
         self.assertEqual((self.tmp / "server/status/index.html").read_text(), "x")
@@ -587,16 +592,16 @@ exit 1
             self.assertTrue(any(line.startswith("curl") for line in self.network()))
             return self.rsyncs()
 
-        self.assertEqual(len(run()), 3)  # why: the pages, then the data for status/ and for admin/
+        self.assertEqual(len(run()), 4)  # why: the pages, then the data for status/, admin/ and admin/data/projects/
         self.assertEqual(self.done.returncode, 0, self.done.stderr)
         first = pages_hash.read_text()
         self.assertEqual(len(first.strip()), 40)  # why: shasum, a SHA-1 hex digest
-        data, admin = run()
+        data, admin, _ = run()
         self.assertIn("--include=*.json", data)
         self.assertIn("/admin/data/", admin)
         stub = self.repo / "factory/status/build.py"
         stub.write_text(stub.read_text().replace("write_text('x')", "write_text('y')"))
-        pages, data, _ = run()  # why: a changed page goes up before the data
+        pages, data, _, _ = run()  # why: a changed page goes up before the data
         self.assertIn("--exclude=/data/", pages)
         self.assertIn("--include=*.json", data)
         self.assertNotEqual(pages_hash.read_text(), first)
@@ -661,13 +666,14 @@ exit 1
         (sent,) = self.rsyncs()
         self.assertIn("--delete --filter=P /status/ ", sent)  # why: the site copy leaves the portal alone
         self.assertIn(" --filter=P /admin/data/build-times.json ", sent)  # why: a build with no feed keeps the live one
+        self.assertIn(" --filter=P /admin/data/projects/*** ", sent)
         phases = ("gate-main", "gate-ci-wait", "build", "check", "rsync", "record")
         self.assertEqual(
             [("deploy", "start", "ok"), *[("deploy-site", p, "ok") for p in phases], ("deploy", "site", "ok")],
             self.rows(log),
         )
 
-    def test_feed_sends_one_file_and_only_behind_the_login(self):
+    def test_feed_sends_the_three_feed_files_and_only_behind_the_login(self):
         os.environ["HART_RSYNC"] = str(self.bin / "rsync")
         self.addCleanup(os.environ.pop, "HART_RSYNC", None)
         feed = self.repo / "www/admin/data/build-times.json"
@@ -676,7 +682,7 @@ exit 1
         self.assertEqual(missing.returncode, 1)
         self.assertIn("feed: not sent", missing.stderr)
         feed.parent.mkdir(parents=True, exist_ok=True)
-        feed.write_text("{}")
+        feed.write_text('{"built": "2027-01-02T00:00:00Z", "series": []}')
         for answer, copies in (("200", 0), ("401", 1)):
             self.portal_stubs(status=answer)
             sent = len(self.network())
@@ -684,6 +690,8 @@ exit 1
             self.assertEqual(done.returncode, 1 - copies, done.stderr)
             lines = [ln for ln in self.network()[sent:] if "build-times.json" in ln]
             self.assertEqual(len(lines), copies, lines)
+            for name in ("build-times-hq.json", "code-size.json"):
+                self.assertEqual(name in "".join(lines), bool(copies), name)
             self.assertNotIn("--delete", "".join(lines))
 
     # ---- the site deploy asks /admin/ for a login before it copies ----

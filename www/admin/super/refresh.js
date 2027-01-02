@@ -2,7 +2,7 @@ let hartDrawn = "";
 function hartRefresh() {
   return Promise.all([
     hartLoad("summary.json"),
-    hartLoad("work.json"),
+    hartLoad("work-light.json"),
     hartLoad("news.json"),
     hartLoad("cards.json"),
     hartLoad("cards-detail.json")
@@ -32,5 +32,5 @@ function hartRefresh() {
 }
 
 hartRefresh();
-setInterval(hartRefresh, 60000);
+HARTEvery(60000, hartRefresh);
 

@@ -17,7 +17,7 @@ TIMEOUT_S = 5
 LOCKED = (
     "/admin/", "/admin/super/", "/admin/eng/", "/admin/signals/", "/admin/rules/", "/admin/ops/", "/admin/vpn/",
     "/admin/admin-shell.css", "/admin/data/rulings.json", "/admin/api/decisions.php", "/status/",
-    "/admin/data/work.json", "/sessions/admin/", "/sessions/api.php?a=sessions",
+    "/admin/data/work-light.json", "/sessions/admin/", "/sessions/api.php?a=sessions",
 )  # fmt: skip
 
 Reply = tuple[int, str, bytes]

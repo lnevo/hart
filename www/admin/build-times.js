@@ -1,7 +1,9 @@
-/* The one reader of the build-times feed (/admin/data/build-times.json, built by www/scripts/build_times_feed.py).
+/* The one reader of the build-times feed (/admin/data/build-times.json, built by www/scripts/build_times_feed.py). A page
+   that needs part of it names its file in the script tag's data-feed (www/scripts/build_times_views.py).
    Every build time on the admin pages comes through here; a series with no points in the range is "not recorded". */
 (() => {
   "use strict";
+  const FILE = (document.currentScript && document.currentScript.dataset.feed) || "build-times.json";
   const RANGES = [["24h", "24 h", 86400], ["7d", "7 days", 604800], ["30d", "30 days", 2592000], ["all", "all", null]];
   /* Board and card rows: [row id, label, series id]. A series the feed lacks reads as not recorded. */
   const ROWS = [
@@ -49,7 +51,7 @@
   }
 
   function load() {
-    return fetch("/admin/data/build-times.json", { cache: "no-cache", credentials: "same-origin" })
+    return fetch("/admin/data/" + FILE, { cache: "no-cache", credentials: "same-origin" })
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(feed => { state.feed = feed && Array.isArray(feed.series) ? feed : null; state.split = null; })
       .catch(() => { state.feed = null; })
