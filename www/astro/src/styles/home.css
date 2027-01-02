@@ -2,8 +2,9 @@
 /* The hero is the tallest section and has the largest type on the site. The four layers below share one height. */
 .hero-bleed {
   position: relative;
-  min-height: clamp(32rem, 88vh, 64rem);
-  min-height: clamp(32rem, 88svh, 64rem);
+  /* With the menu bar, 85% of the window: the next scene shows below. */
+  min-height: clamp(30rem, 85vh - var(--header-h), 60rem);
+  min-height: clamp(30rem, 85svh - var(--header-h), 60rem);
   display: grid;
   align-items: end;
   color: var(--on-hero);
@@ -55,8 +56,9 @@
 
 /* One line at every width, phones included. */
 .hero-bleed .lede {
-  font-size: clamp(0.8rem, 3.5vw, 1.05rem);
+  font-size: clamp(1.0625rem, 0.97rem + 0.38vw, 1.45rem);
   color: var(--on-media-lede);
+  text-wrap: balance;
   margin: 0 0 1.4rem;
 }
 
@@ -93,7 +95,7 @@
 
 .layer .layer-copy {
   z-index: 1;
-  width: min(90%, 46ch);
+  width: min(90%, 60ch);
   text-wrap: balance;
 }
 
@@ -105,6 +107,7 @@
 
 .layer p {
   color: var(--text-soft);
+  font-size: clamp(1.0625rem, 0.95rem + 0.27vw, 1.3rem);
   margin: 0.85em auto 1.1em;
 }
 
@@ -169,14 +172,13 @@
   color: var(--on-media-quote);
 }
 
-/* Tall enough to leave only a little sky over the signal. */
 .layer-signal .layer-scene {
-  width: max(100%, 48rem, (var(--layer-h) - 5.5rem) * 16 / 7);
-  margin-top: max(-19vw, -18rem);
+  width: max(100%, 48rem, (var(--layer-h) * 0.8 - var(--footer-h)) * 16 / 7);
+  margin-top: max(-22vw, -27rem);
 }
 
 .layer-signal .layer-copy {
-  width: min(40%, 37ch);
+  width: min(40%, 48ch);
   margin-left: var(--gutter);
   justify-self: start;
   text-align: left;
@@ -206,7 +208,7 @@
 
 .layer-helix .layer-scene {
   position: relative;
-  width: min(100%, 62rem);
+  width: min(100%, 62rem, var(--layer-h) * 0.92);
   grid-area: 1 / 1;
 }
 
@@ -234,12 +236,22 @@
   text-align: left;
 }
 
+/* About three quarters of the hero. The height comes out of the sky. */
+@media (min-width: 851px) {
+  .layer {
+    min-height: calc(var(--layer-h) * 0.8);
+  }
+
+  .layer-island .layer-scene {
+    margin-top: -3vw;
+  }
+}
+
 /* The bridge scene, drawn in index.html and moved by js/home-crossing.js. */
 .layer.layer-bridge {
   --br-paper: #e7edef;
   --br-sky: #cfdad8;
   position: relative;
-  height: var(--layer-h);
   /* The words sit in the sky, just over the truss. */
   padding-bottom: calc(var(--layer-h) * 0.47);
   background: linear-gradient(var(--br-paper) 48%, var(--br-sky) 78%);
@@ -250,7 +262,7 @@
   bottom: 0;
   left: 50%;
   width: max(100%, min(145svh, 1305px));
-  height: 51%;
+  height: calc(var(--layer-h) * 0.51);
   transform: translateX(-50%);
 }
 
@@ -412,8 +424,8 @@ main + .site-footer a {
 main.holds-signal::after {
   content: "";
   display: block;
-  height: 65vh;
-  height: 65svh;
+  height: 130vh;
+  height: 130svh;
 }
 
 .holds-signal :is(.layer-helix, .layer-signal) {
@@ -458,7 +470,7 @@ main.holds-signal::after {
   }
 
   .layer h2 {
-    font-size: var(--text-headline);
+    font-size: clamp(2.2rem, 9.7vw, 3.1rem);
   }
 
   .layer .layer-copy {
@@ -469,9 +481,15 @@ main.holds-signal::after {
   }
 
   /* Keep the key features inside the narrower crops. */
+  .layer.layer-island {
+    min-height: calc(var(--layer-h) - 3rem);
+  }
+
+  /* From the whole bridge at the left edge to the two tall stacks. */
   .layer-island .layer-scene {
-    position: relative;
-    left: max(0px, (58rem - 100%) * 0.1);
+    width: max(100%, 38rem);
+    justify-self: start;
+    margin-top: 1.75rem;
   }
 
   .layer-signal .layer-scene {
@@ -484,7 +502,7 @@ main.holds-signal::after {
   .layer-bridge .br-land {
     left: 37%;
     width: 232%;
-    height: min(51%, 95vw);
+    height: min(var(--layer-h) * 0.51, 95vw);
   }
 
   .layer.layer-helix {
@@ -516,10 +534,10 @@ main.holds-signal::after {
     --on-action: var(--surface);
   }
 
-  html[data-theme="dark"] .layer.layer-bridge {
-    --br-paper: var(--surface);
-    --br-sky: #304855;
-            }
+  /* The night sky fills the layer from its top edge, so the hills do not sit under a black band. */
+  html[data-theme="dark"] .layer:is(.layer-bridge, .layer-island) {
+    background: linear-gradient(var(--surface), #18262e 28%, #263a45 54%, #40565f 80%);
+  }
 
   html[data-theme="dark"] .layer-bridge .br-back {
     background-image: url("../assets/home/bridge-dark-2000.webp");
@@ -546,10 +564,10 @@ main.holds-signal::after {
     --on-action: var(--surface);
   }
 
-  html[data-theme="device"] .layer.layer-bridge {
-    --br-paper: var(--surface);
-    --br-sky: #304855;
-            }
+  /* The night sky fills the layer from its top edge, so the hills do not sit under a black band. */
+  html[data-theme="device"] .layer:is(.layer-bridge, .layer-island) {
+    background: linear-gradient(var(--surface), #18262e 28%, #263a45 54%, #40565f 80%);
+  }
 
   html[data-theme="device"] .layer-bridge .br-back {
     background-image: url("../assets/home/bridge-dark-2000.webp");
