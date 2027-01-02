@@ -478,7 +478,7 @@
     "briefing/index.html": {
       "image": "assets/share/link-briefing.jpg",
       "alt": "Drawing of a hand holding a wireless throttle beside the layout, with a track diagram on the fascia and a switcher beyond.",
-      "from": "scripts/share-card-sources/primer-first-throttle.svg (drawn by Astra for this card, 2027-01-01), rendered at 2400 x 1600, focus 50,53"
+      "from": "scripts/share-card-sources/primer-first-throttle.svg (drawn by Astra for this card, 2027-01-01), rendered at 2400 x 1600, focus 50,50"
     },
     "build/index.html": {
       "image": "assets/share/link-build-level.jpg",
