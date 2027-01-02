@@ -1,0 +1,31 @@
+---
+// A page that has moved: it sends the visitor on, and says where to without JavaScript or a refresh. It has no
+// header or footer.
+interface Props {
+  // the new address, from this page
+  to: string;
+  // from this page up to the site root
+  root: string;
+  // style sheets beside css/ops.css
+  styles?: string[];
+}
+const { to, root, styles = [] } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="refresh" content={`0; url=${to}`} />
+  <title>Moved — HART</title>
+  {/* a script that picks another address runs here, before the refresh above */}
+  <slot name="head" />
+  <link rel="stylesheet" href={`${root}css/ops.css`} />
+  <script is:inline src={`${root}js/theme.js`}></script>
+  {styles.map((name) => <link rel="stylesheet" href={`${root}css/${name}.css`} />)}
+</head>
+<body>
+  <slot />
+</body>
+</html>

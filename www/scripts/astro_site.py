@@ -43,6 +43,11 @@ def _tracked(src: Path) -> list[Path]:
     return [Path(n) for n in out.split("\0") if n and (src / n).is_file()]
 
 
+def _route_pattern(route: str) -> str:
+    """The pages a route can make: [name] is one folder or file name, [...name] any path."""
+    return re.sub(r"\\\[(\\\.\\\.\\\.)?\w+\\\]", lambda m: ".+" if m.group(1) else "[^/]+", re.escape(route))
+
+
 @functools.cache
 def pages(portal: Path = PORTAL) -> dict[str, Path]:
     """{published page ("history/index.html"): its source file} for every Astro page. Which pages a route with a
@@ -56,8 +61,10 @@ def pages(portal: Path = PORTAL) -> dict[str, Path]:
     if routes := [page for page in sources if "[" in page]:
         built = build(portal)
         for page in sorted(p.relative_to(built).as_posix() for p in built.rglob("*.html")):
-            for route in routes:
-                if page not in out and re.fullmatch(re.sub(r"\\\[\w+\\\]", "[^/]+", re.escape(route)), page):
+            for route in sorted(
+                routes, key=lambda r: "..." in r
+            ):  # why: a [...name] route also matches the others' pages
+                if page not in out and re.fullmatch(_route_pattern(route), page):
                     out[page] = portal / "astro/src/pages" / Path(route).with_suffix(".astro")
     return out
 
