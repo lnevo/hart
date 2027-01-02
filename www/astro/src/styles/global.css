@@ -22,12 +22,12 @@
 @media print {
   .main-hub .card { break-inside: avoid; }
 }
-/* Every tab's chapter prints, as do the photo tabs, and find-in-page reaches a closed photo tab. An earlier layer than
+/* Every tab's chapter prints, as do the photo captions, and find-in-page reaches the closed captions. An earlier layer than
    base, so these beat the shared [hidden] !important. */
 @layer theme {
   @media print { .chapter[hidden] { display: block !important; } }
-  @media print { .album :is(.photo-cat, .photo-records)[hidden] { display: block !important; } }
+  @media print { .photo-records[hidden] { display: block !important; } }
   @media screen {
-    @supports (content-visibility: hidden) { .album [hidden="until-found"] { display: block !important; } }
+    @supports (content-visibility: hidden) { .photo-records[hidden="until-found"] { display: block !important; } }
   }
 }

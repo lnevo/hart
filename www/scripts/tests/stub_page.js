@@ -1,4 +1,4 @@
-// A stub page for running one www/js viewer (archive.js, gallery.js, wiring.js) in node: nav.js and the viewer run in
+// A stub page for running one www/js viewer (photos.js, photo-viewer.js, wiring.js) in node: nav.js and the viewer run in
 // a vm against stub elements that keep what the script writes. Elements do not parse their HTML: querySelectorAll
 // finds what a test put in el.all (nothing by default) and querySelector hands back one stub per selector, so a test
 // drives the page through its URL, its stored view, its public API and the listeners on the named elements and the

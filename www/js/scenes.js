@@ -1,5 +1,5 @@
 // Scenic plans (build/scenic-plans.html): opens the photos of a scene row in the shared lightbox (HARTViewer in
-// photo-viewer.js, the one the Photos page uses). The card shows the photo's label, caption and credit from its
+// photo-viewer.js). The card shows the photo's label, caption and credit from its
 // figure, and the arrows step through that row only. Load it after photo-viewer.js.
 (function () {
   var CARD =

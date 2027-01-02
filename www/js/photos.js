@@ -193,9 +193,12 @@
     return pool.some(item => split(key).of(item) === name) ? { key, kind: name } : { key, id: name };
   }
 
-  async function load() {
+  // fresh, after a save: past the browser's copy, which two saves in one second would leave in place.
+  async function load(fresh = false) {
+    const read = async file => fresh
+      ? (await fetch(HARTOps.base() + file, { cache: "reload" })).json() : HARTOps.loadJson(file);
     const [archive, layout, stock, film] = await Promise.all(["archive", "gallery", "fleet-gallery", "videos"]
-      .map(name => HARTOps.loadJson("data/" + name + ".json")));
+      .map(name => read("data/" + name + ".json")));
     const from = (data, collection, album, labels) => data.map(item => ({
       ...item, collection, album: item[album], album_label: labels.find(a => a.id === item[album])?.label || item[album] }));
     items = [
@@ -255,6 +258,7 @@
       selected = key;
       kind = album;
       newOnly = false;
+      facet.value = "";
       search.value = "";
       search.placeholder = s.hint;
       search.setAttribute("aria-label", "Search " + collection(key) + ": " + s.hint);
@@ -357,7 +361,7 @@
     facet.addEventListener("change", render);
     search.addEventListener("input", render);
     fresh.onclick = () => { newOnly = !newOnly; render(); };
-    index.onclick = () => { listing = !listing; render(); };
+    index.onclick = () => { listing = !listing && !reading; render(); };
     $("#reset").onclick = () => {
       choose(selected, sections(pool(selected)).some(part => part.id === kind) ? kind : "");
       search.focus();
@@ -418,16 +422,16 @@
     const months = new Map();
     const sign = descending ? -1 : 1;
     const newest = (a, b) => sign * (a < b ? -1 : a > b ? 1 : 0);
-    const keyOf = item => /^\d{4}-(0[1-9]|1[0-2])/.exec(item.date)?.[0] || "Undated";
+    const keyOf = item => /^\d{4}-(0[1-9]|1[0-2])/.exec(item.date)?.[0] || "";
     for (const key of [...new Set(items.map(keyOf))].sort(newest)) {
       // A month keeps the album's order, which the owner sorts by hand. Newest first turns the days round, and the
       // photos of one day stay as they are.
       const days = [];
       for (const item of items.filter(x => keyOf(x) === key)) {
-        if (days.at(-1)?.[0].date === item.date) days.at(-1).push(item);
+        if (days.length && days.at(-1)[0].date === item.date) days.at(-1).push(item);
         else days.push([item]);
       }
-      months.set(key, (descending ? days.reverse() : days).flat());
+      months.set(key || "Undated", (descending ? days.reverse() : days).flat());
     }
     return months;
   }
@@ -799,7 +803,7 @@
       arrange: () => page.arrange(),
       open: key => viewer.open(visible.findIndex(item => mediaKey(item) === key)),
       async saved() {
-        editor.data = await load();
+        editor.data = await load(true);
         const top = window.scrollY;
         page.redraw();
         window.scrollTo(0, top);

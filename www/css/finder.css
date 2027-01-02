@@ -37,7 +37,7 @@ main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2r
 .rail a[aria-current] { box-shadow: inset 4px 0 var(--accent); background: var(--target-bg); color: var(--brand); font-weight: 600; }
 .rail :focus-visible, .finder :is(.views, .sitemap-list, .album-bar) :focus-visible { outline-offset: -3px; }
 
-.sheet h2, .photo-records h3 {
+.sheet h2 {
   font: 700 var(--text-section)/1.13 var(--font-display); color: var(--brand);
   margin: 0 0 .8rem; letter-spacing: 0; break-after: avoid;
 }
@@ -93,38 +93,6 @@ main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2r
 .routes .lost-actions { display: grid; gap: .7rem; }
 .routes .btn { justify-content: space-between; }
 
-/* Photo tabs replace the in-page jumps only when the viewer is running. */
-.album .views { margin: 0; grid-template-columns: repeat(3,minmax(0,1fr)); border: 0; }
-.album .views [role=tab] {
-  font: 700 var(--text-2xl)/1.2 var(--font-display); color: var(--brand);
-  justify-content: center; padding: 1rem .2rem; margin: 0; background: transparent;
-  border: 0; border-bottom: 1px solid var(--rule); letter-spacing: 0;
-}
-.album .views [role=tab] + [role=tab] { border-left: 1px solid var(--rule); }
-.album .views [role=tab]:hover { background: var(--hover-tint); }
-.album .views [aria-selected=true] { background: var(--card); box-shadow: inset 0 4px var(--accent); border-bottom-color: transparent; }
-.album .jump { padding: 1rem; }
-.album .photo-title, .album .photo-intro { margin-top: 0; }
-.album .photo-cat:focus-visible { outline-offset: -4px; }
-.album .caption-switch { margin-bottom: 1rem; min-height: 2.6rem; padding: .45rem .8rem; }
-.album .g-item { box-shadow: none; }
-.album .g-item strong { font-size: var(--text-xl); }
-.album .g-item img { height: auto; }
-.album :is(.archive-filter-row, .fleet-filters) :is(label,select,input), .album .fleet-stage figure { min-width: 0; max-width: 100%; }
-.album .archive-filter-row label { flex: 1 1 14rem; }
-.album .archive-filter-row :is(input,select) { flex: 1; }
-.album .photo-records h3 { margin-top: 1rem; }
-.album .photo-records .g-item { break-inside: avoid; }
-.finder .photo-cat .fleet-list-wrap { overflow-wrap: normal; }
-@media screen {
-  .album .photo-cat:not(.live) > :is(.archive-filters, .archive-tabs, .layout-controls, .fleet-controls, #album-bar),
-  .album .reading-captions > :not(.photo-records, .caption-switch, .photo-title, .photo-intro) { display: none; }
-  .album.enhanced .photo-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  @supports (content-visibility: hidden) {
-    .album [hidden="until-found"] { display: block !important; content-visibility: hidden; padding: 0; margin: 0; }
-  }
-}
-
 @media (max-width: 880px) {
   html:has(.finder, .rail) { --mast: 7rem; }
   .directory, .lost { grid-template-columns: minmax(0,1fr); }
@@ -153,24 +121,19 @@ main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2r
   .catalog-card .actions { margin-top: .55rem; }
   .sheet .shelf .actions { max-width: none; }
   .sheet .actions .btn { padding: .45rem .75rem; }
-  .album .views [role=tab] { font-size: var(--text-base); overflow-wrap: anywhere; }
-  .album .archive-filter-row label { flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lightbox.open, .finder *, .finder *::before, .finder *::after { transition: none !important; animation: none !important; }
 }
 @media print {
   .finder .panorama, .finder .panorama :is(a,h1,p), .finder .panorama .intro { background: none; color: black; }
-  .finder .hero-inner, .finder .workbench, .finder .sheet, .finder .photo-cat { display: block; max-width: none; padding: 0; }
+  .finder .hero-inner, .finder .workbench, .finder .sheet { display: block; max-width: none; padding: 0; }
   .finder .panorama h1 { font-size: var(--text-3xl); }
   .finder .panorama { margin-bottom: 1rem; }
   .finder .panorama, .finder .banner-copy { display: block; max-width: none; }
-  .finder .panorama > :is(picture,img), .finder .panorama::after, .finder .jump, .rail .jump, .rail .return, .album .views,
-  .album:has(.photo-records) .photo-cat > :not(.photo-records,.photo-title,.photo-intro) { display: none !important; }
-  .album .photo-cat[hidden], .album .photo-records[hidden] { display: block !important; content-visibility: visible; }
+  .finder .panorama > :is(picture,img), .finder .panorama::after, .finder .jump, .rail .jump, .rail .return { display: none !important; }
   .rail, .finder .folio { position: static; border: 0; box-shadow: none; max-height: none; overflow: visible; }
   .finder .table-wrap { overflow: visible; overflow-wrap: anywhere; }
-  .album .gallery-masonry { columns: 2; }
   .finder table { font-size: var(--print-sm); width: 100%; table-layout: fixed; overflow-wrap: anywhere; }
   .finder tr { break-inside: avoid; }
   .finder .actions .btn { color: black; }
