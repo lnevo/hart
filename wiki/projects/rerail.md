@@ -498,7 +498,7 @@ Added on 2026-12-26, a wish of the owner: the Windows Engineer's context is miss
 - Prune old statusline and context-monitor files. Shorten the start block (`.claude/hooks/worktree_sweep.py`) and orient.
 - The session watch keeps context and desk alerts only. Fix its help text in `factory/mk/status.mk` ("50% and 60%").
 - `.claude/skills/cloud-engineer/SKILL.md`: the line about a clear at 60% by the owner goes; a session that has compacted reads the skill again before its next job. The Context line in the body of #2780 goes once `factory/status/engineer.py` no longer needs it.
-- `.claude/hooks/pr_owner_stop.py` does nothing since W1d and stays only for sessions started before it. Delete it once they have all restarted.
+- `.claude/hooks/pr_owner_stop.py`, which did nothing since W1d, was deleted on 2027-01-02 (#4037).
 
 ### W5b
 
@@ -630,7 +630,7 @@ Every limit written in a rerail PR was read again on 2026-12-27 against the code
 
 - Some tests of the checks that another test may cover stay: C1, C3, C5, C6, C9 and the rest of C7 of the test list, about 100 lines.
 - The check takes about 3 min 24 s (median of wave 10); the goal of 3 minutes is missed. `shard_weights.tsv` is refreshed by hand, and `shards.py stale` warns.
-- `.claude/hooks/pr_owner_stop.py` does nothing. It goes when no session from before 2026-12-26 runs any more.
+- `.claude/hooks/pr_owner_stop.py` was deleted on 2027-01-02 (#4037).
 - `requires-python` of `hartlib` still says 3.9, but `core/files.py` needs 3.11. Everything here runs on 3.15.
 - `ship.py` still takes the old word `wt2`, because a script in `tools/hosts/` calls it.
 - Before a job has a PR, its ETA is a guess of 60 minutes after the start, to be set from a week of records.
