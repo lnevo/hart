@@ -24,7 +24,8 @@ hartlib.root.use("jmri/build/anyrail")
 import levels_page as LP  # noqa: E402
 
 LEVELS = HERE.parent / "levels"
-PAGE = LP.render(LEVELS)[0]
+SITE = LP.render(LEVELS)[0]  # the data the site build writes
+PAGE = json.loads(SITE)["reader"]
 
 
 def text_of(html):
@@ -295,7 +296,7 @@ class TheInputsAreChecked(unittest.TestCase):
             png, site, art = Path(tmp) / "p.png", Path(tmp) / "site.html", Path(tmp) / "art.html"
             png.write_bytes(b"\x89PNG")
             LP.main(["--site", str(site), "--artifact", str(art), "--panel", str(png)])
-            self.assertEqual(site.read_text(), PAGE)
+            self.assertEqual(site.read_text(), SITE)
             self.assertIn('src="data:image/png;base64,iVBORw=="', art.read_text())
             self.assertNotIn("@PANEL@", art.read_text())
             site.unlink()
@@ -303,7 +304,7 @@ class TheInputsAreChecked(unittest.TestCase):
             with self.assertRaises(SystemExit) as cm:
                 LP.main(["--site", str(site), "--artifact", str(art), "--panel", str(Path(tmp) / "none.png")])
             self.assertIn("cannot read the panel picture", str(cm.exception))
-            self.assertEqual(site.read_text(), PAGE)  # the site article is written all the same
+            self.assertEqual(site.read_text(), SITE)  # the site article is written all the same
             self.assertFalse(art.exists())
 
     def test_a_plan_version_that_is_not_one_stops(self) -> None:

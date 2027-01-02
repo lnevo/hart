@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import html
 import json
 import os
 import re
@@ -42,12 +43,14 @@ DATA = (
     "about.json",
     "archive.json",
     "articles.json",
+    "bench-sheets.json",  # from SHEET_SOURCES
     "briefing.json",
     "chartiers-lineage.json",
     "crew.json",
     "fleet-gallery.json",
     "gallery.json",
     "industries.json",
+    "layout-docs.json",
     "layout-index-cats.json",
     "layout-index.json",
     "lcos-sheets.json",
@@ -55,8 +58,22 @@ DATA = (
     "prototype-sources.json",
     "publications.json",
     "site.json",
+    "track-plan.json",
     "videos.json",
     "wiring-inventory.json",
+)
+# the bench sheets, by the name each is published under in build/files/. Each is a whole document: its head is the
+# site's (astro/src/pages/build/files/[sheet].astro), and its body, with its own header, footer and scripts, is kept.
+SHEET_SOURCES = {
+    "main-level-plywood-cut-plan": "www/scripts/sheets/main-level-plywood-cut-plan.html",
+    "main-level-lumber-cut-list": "docs/benchwork/main_level/lumber_cut_list.html",
+    "main-level-lumber-cut-list-changes": "docs/benchwork/main_level/lumber_cut_list_changes.html",
+    "main-level-foam-cut-sheet": "docs/benchwork/main_level/foam_cut_sheet.html",
+}
+_SHEET = re.compile(
+    r"<title>(?P<title>.*?)</title>\s*<meta name=\"description\" content=\"(?P<description>[^\"]*)\">(?P<links>.*?)"
+    r"<style>(?P<style>.*?)</style>(?P<body>.*?)(?:</html>\s*)?\Z",
+    re.S,
 )
 KEEP = 4  # builds and installs kept, so checkouts on different branches do not rebuild each other's
 _ASSET = re.compile(r'((?:href|src)=")/_astro/')
@@ -96,6 +113,19 @@ def pages(portal: Path = PORTAL) -> dict[str, Path]:
     return out
 
 
+def _bench_sheets(portal: Path) -> bytes:
+    out = []
+    for slug, rel in SHEET_SOURCES.items():
+        path = portal.parent / rel
+        found = _SHEET.search(path.read_text(encoding="utf-8")) if path.is_file() else None
+        if not found:
+            raise PortalBuildError(f"{rel} is not a bench sheet: it needs a title, a description and a style")
+        sheet = {"slug": slug, **{k: html.unescape(found[k]) for k in ("title", "description")}}
+        sheet["fonts"] = [u for u in re.findall(r'<link rel="stylesheet" href="(https:[^"]+)"', found["links"])]
+        out.append(sheet | {"style": found["style"], "body": found["body"].strip()})
+    return json.dumps(out, ensure_ascii=False).encode()
+
+
 def _data(portal: Path, tree: Path | None) -> list[tuple[str, bytes]]:
     """(name, bytes) of each DATA file: the tree's copy, else built now (ADR-036), else the portal's own. One that is committed without what the build fills in (site_package.FILLED)
     is filled here, since the build does that after these pages."""
@@ -110,6 +140,9 @@ def _data(portal: Path, tree: Path | None) -> list[tuple[str, bytes]]:
             except (prototype_sources_page.PageError, OSError, ValueError) as err:
                 raise PortalBuildError(f"{rel}, which the Astro pages read, does not build: {err}") from err
             continue
+        if name == "bench-sheets.json":  # published only as the pages
+            out.append((name, _bench_sheets(portal)))
+            continue
         import site_package  # why: it loads the builders, which only a page's data needs
 
         if tree and rel not in site_package.FILLED and (tree / rel).is_file():
@@ -123,6 +156,13 @@ def _data(portal: Path, tree: Path | None) -> list[tuple[str, bytes]]:
             try:
                 out.append((name, site_package.build(rel, site_package.VIEWS[rel]).encode()))
             except site_package.ViewError as err:
+                raise PortalBuildError(f"{rel}, which the Astro pages read, does not build: {err}") from err
+        elif name == "layout-docs.json":
+            import site_views  # why: it loads the builders, which only a page's data needs
+
+            try:
+                out.append((name, site_views.build(rel).encode()))
+            except site_views.ViewError as err:
                 raise PortalBuildError(f"{rel}, which the Astro pages read, does not build: {err}") from err
         elif (portal / rel).is_file():
             out.append((name, (portal / rel).read_bytes()))

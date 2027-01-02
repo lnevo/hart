@@ -53,7 +53,7 @@ def _layout_docs(package: Path | None = None) -> str:
 
 
 # site path -> builder of its text from the values in a site package folder, or worked out now with no folder
-FROM_VALUES = {"behind/layout-docs.html": _layout_docs}
+FROM_VALUES = {"data/layout-docs.json": _layout_docs}
 # site path -> builder of its checked text
 OWN = {"admin/data/rulings.json": _rulings_text, **FROM_VALUES}
 VIEWS = {**OWN, **site_package.VIEWS}
