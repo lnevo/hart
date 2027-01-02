@@ -391,7 +391,9 @@
     });
     draw();
     refresh();
-    setInterval(refresh, 60000);
+    // why: the status portal's copy has no admin-theme.js
+    if (root.HARTEvery) root.HARTEvery(60000, refresh);
+    else setInterval(refresh, 60000);
   }
 
   var api = {

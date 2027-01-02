@@ -272,16 +272,23 @@ window.HARTHqFrame.clock=function(){
   }
   tick();
 };
-// The header's "Data taken" time: when work.json was built
+// The pages' reloads: none while the tab is hidden, and one at once when it is shown again with data older than ms
+window.HARTEvery=function(ms,run){
+  let last=Date.now();
+  const tick=()=>{ if(document.hidden) return; last=Date.now(); run(); };
+  setInterval(tick,ms);
+  document.addEventListener("visibilitychange",()=>{ if(Date.now()-last>=ms) tick(); });
+};
+// The header's "Data taken" time: when summary.json was built, in the same run as the work data
 window.HARTHqFrame.dataTaken=function(){
-fetch("/admin/data/work.json", { cache: "no-store", credentials: "same-origin" }).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(w => {
+fetch("/admin/data/summary.json", { cache: "no-store", credentials: "same-origin" }).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(w => {
   const n = document.getElementById("data-taken");
   const t = w && typeof w.built === "string" ? Date.parse(w.built) : NaN;
   if (!n || Number.isNaN(t)) return;
   const o = {};
   for (const p of new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t))) o[p.type] = p.value;
   n.textContent = o.month + " " + o.day + " " + o.year + " · " + o.hour + ":" + o.minute + " ET";
-}).catch(() => { const n = document.getElementById("data-taken"); if (n && n.textContent === "…") n.textContent = "Could not read work.json"; });
+}).catch(() => { const n = document.getElementById("data-taken"); if (n && n.textContent === "…") n.textContent = "Could not read summary.json"; });
 };
 function shade(hex,amt){
   const n=parseInt(hex.slice(1),16);

@@ -62,7 +62,7 @@ function hartPaintWho(got) {
   const say = text => slot.replaceChildren(hartEl("p", text));
   if (!got.ok) return say(got.error);
   const work = got.data;
-  if (!Array.isArray(work.doing)) return say("work.json has no list of who is doing what");
+  if (!Array.isArray(work.doing)) return say("work-light.json has no list of who is doing what");
   const list = hartWhoRows(work.doing, work.sessions);
   if (!list.length) return say("nobody is listed");
   const titles = new Map((Array.isArray(work.projects) ? work.projects : []).filter(p => p && typeof p === "object").map(p => [p.id, hartText(p.title)]));

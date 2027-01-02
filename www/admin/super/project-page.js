@@ -1,4 +1,4 @@
-// super/project.html?id=: one project from work.json, with its host load from samples.json; reloaded every minute.
+// super/project.html?id=: one project and its host load from projects/<id>.json; reloaded every minute.
 // A part that cannot be drawn says so in its own box and the rest still draw.
 (function () {
   "use strict";
@@ -6,6 +6,8 @@
   const W = window.Work;
   const $ = id => document.getElementById(id);
   const ID = new URLSearchParams(location.search).get("id") || "";
+  // why: the id names a file; the shape factory/status/work_views.py writes
+  const SAFE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(ID);
 
   function header(p, D) {
     document.title = p.title + " · HART Railroad";
@@ -57,13 +59,18 @@
   function say(text) {
     $("meta").textContent = text;
   }
+  function none() {
+    say(ID ? `No project "${ID}" in the work data.` : "No project named: open one from All projects.");
+    window.HARTHqFrame.dataTaken();
+  }
   function refresh() {
-    return Promise.all([hartLoad("work.json"), hartLoad("samples.json")]).then(([work, samples]) => {
-      hartPaintTaken(work.ok ? [work.data.built] : [], !work.ok);
-      if (!work.ok) { say(work.error); return; }
-      const D = work.data, p = (D.projects || []).find(x => x.id === ID);
-      if (!p) { say(ID ? `No project "${ID}" in work.json.` : "No project named: open one from All projects."); return; }
-      p.samples = samples.ok ? W.spanSamples(samples.data.samples, samples.data.shown, p.samples_span) : [];
+    if (!SAFE) return Promise.resolve(none());
+    return hartLoad("projects/" + ID + ".json").then(got => {
+      if (got.missing) { none(); return; }
+      hartPaintTaken(got.ok ? [got.data.built] : [], !got.ok);
+      if (!got.ok) { say(got.error); return; }
+      const D = got.data, p = D.project;
+      p.samples = D.samples;
       part("meta", () => header(p, D));
       part("opentable", () => openNow(p, D));
       part("tiles", () => tiles(p));
@@ -77,5 +84,5 @@
     });
   }
   refresh();
-  setInterval(refresh, 60000);
+  window.HARTEvery(60000, refresh);
 })();

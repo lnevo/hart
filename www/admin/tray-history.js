@@ -50,5 +50,5 @@
     paint(body.answers);
   }
   load();
-  setInterval(load, REFRESH_MS);
+  window.HARTEvery(REFRESH_MS, load);
 })();

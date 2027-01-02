@@ -1,7 +1,7 @@
 function hartRefresh() {
   return Promise.all([
     hartLoad("summary.json"),
-    hartLoad("work.json"),
+    hartLoad("work-light.json"),
     hartLoad("netdata.json"),
     hartLoad("layout.json"),
     hartLoad("news.json"),
@@ -29,6 +29,6 @@ function hartRefresh() {
 }
 
 hartRefresh();
-setInterval(hartRefresh, 60000);
+HARTEvery(60000, hartRefresh);
 HartBuildTimes.onLoad(hartRefresh);
 

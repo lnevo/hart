@@ -5,6 +5,7 @@
                                          files of www/ they share with the site and its admin pages (SHARED)
   OUT/work/                              redirects to the admin pages that took its place
   OUT/data/work.json                     factory/status/work.py: projects, lanes, PRs, deploys, host load
+  OUT/data/work-light.json, projects/    work_views.py: what the admin pages load of it; work.json is not published
   OUT/data/cards.json                    scores.json on origin/main and the nightly results, with the cutoffs; cards-detail.json: cards_read.py
   OUT/data/netdata.json                  the network project's file, as it wrote it ($HART_NETDATA, default below)
   OUT/data/layout.json                   factory/status/layout.py: the panel lamps (LCOS link, track power), read from JMRI
