@@ -1,4 +1,4 @@
-/* The Diverging Route uses the history reader. Keep diagrams whole in the banner. */
+/* Rerouted uses the history reader. Keep diagrams whole in the banner. */
 .headline .byline { margin-top: .8rem; font-size: var(--text-base); color: var(--on-media-hint) }
 .cover.diagram { left: 52%; right: max(1.25rem, (100% - var(--max)) / 2 + 1.25rem); inset-block: 1.75rem }
 .cover.diagram img { object-fit: contain; object-position: right center }
