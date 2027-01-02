@@ -1,5 +1,6 @@
 """The code_files block of the build-times feed (build_times_code.py, build_times_topics.py): the Code Size page."""
 
+import json
 import os
 import subprocess
 import sys
@@ -61,13 +62,20 @@ class CodeFiles(unittest.TestCase):
             git(repo, "init", "-q")
             for lines, when in enumerate(("12-23T09:00:00", "12-23T23:59:59", "12-25T00:00:00"), 1):
                 (repo / "a.py").write_text("x\n" * lines, encoding="utf-8")
+                (repo / "tests").mkdir(exist_ok=True)
+                (repo / f"tests/test_{lines}.py").write_text("x\n", encoding="utf-8")
                 git(repo, "add", "-A")
                 with mock.patch.dict(os.environ, {"GIT_COMMITTER_DATE": "2026-" + when}):
                     git(repo, "commit", "-qm", "files")
             git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+            tip = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+            (repo / "cache").mkdir()
+            (repo / "cache" / code.CACHE_NAME).write_text(json.dumps({tip: {"railroad_code": 99}}), encoding="utf-8")
             got = code.code_size(repo, repo / "cache", None)
         self.assertEqual([day["railroad_code"] for day in got["days"][:3]], [2, 2, 3])
         self.assertEqual(got["current"]["railroad_code"], 3)
+        self.assertEqual([sum(day["files"].values()) for day in got["days"][:3]], [3, 3, 4])
+        self.assertEqual(sum(got["current"]["files"].values()), 4)
 
     def test_the_longest_prefix_gives_the_area(self) -> None:
         for path, area in (

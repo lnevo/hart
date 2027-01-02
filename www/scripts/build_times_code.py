@@ -1,4 +1,4 @@
-"""Code and test lines at the end of each day and at main's tip, for the build-times feed."""
+"""Code and test lines and files at the end of each day and at main's tip, for the build-times feed."""
 
 from __future__ import annotations
 
@@ -50,11 +50,13 @@ def code_rows(repo: Path, sha: str) -> list[tuple[str, int, str]]:
     return rows
 
 
-def count(repo: Path, sha: str) -> dict[str, int]:
-    found = dict.fromkeys(KINDS, 0)
+def count(repo: Path, sha: str) -> dict:
+    # why: lines by kind, and under "files" the number of files by kind
+    found, files = dict.fromkeys(KINDS, 0), dict.fromkeys(KINDS, 0)
     for _path, lines, kind in code_rows(repo, sha):
         found[kind] += lines
-    return found
+        files[kind] += 1
+    return {**found, "files": files}
 
 
 def code_files(repo: Path, previous: dict | None) -> dict | None:
@@ -78,8 +80,8 @@ def code_size(repo: Path, cache_dir: Path, previous: dict | None) -> dict | None
     except (OSError, ValueError):
         counts = {}
 
-    def counted(sha: str) -> dict[str, int]:
-        if sha not in counts:
+    def counted(sha: str) -> dict:
+        if "files" not in counts.get(sha, {}):  # why: an older cache holds lines only
             counts[sha] = count(repo, sha)
         return counts[sha]
 
