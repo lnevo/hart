@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Page not found — HART Railroad</title>
-  <meta name="description" content="No page exists at this address. The page may have moved or the link is wrong; use the site search or return to the yard office.">
+  <meta name="description" content="No page exists at this address. The page may have moved or the link is wrong; go back to the yard office.">
   <!-- Served for any missing path, at any depth: every link here starts at the site root. -->
   <link rel="stylesheet" href="/css/ops.css">
   <script src="/js/theme.js"></script>
@@ -168,27 +168,22 @@
 <body>
   <header class="site-header" data-ops-header data-section-nav="404"></header>
   <main id="main" class="finder" tabindex="-1">
-    <header class="panorama plain">
+    <header class="panorama">
+      <img width="1800" height="800" src="/assets/banners/end-of-track.jpg" alt="Tracks curving around a corner of the layout." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high">
       <div class="hero-inner">
         <div class="banner-copy page-head">
           <p class="hero-kicker">404 · Page not found</p>
           <h1>End of track.</h1>
           <p class="intro">
-            There's no page at this address. It may have moved, or the link that brought you
-            here is wrong. The dispatcher has been told, and sent the order alongside.
+            The track you are looking for may have moved or the link was lined wrong.
           </p>
         </div>
       </div>
     </header>
     <div class="workbench lost">
       <div class="folio routes">
-        <p class="lost-search small">
-          Looking for something? <a href="/" data-lost-search>Search the site</a>.
-        </p>
         <div class="lost-actions">
           <a class="btn" href="/">Back to the yard office</a>
-          <a class="btn btn-ghost" href="/history/index.html">Prototype</a>
-          <a class="btn btn-ghost" href="/operators/index.html">Operations</a>
         </div>
       </div>
 
@@ -224,20 +219,6 @@
       var slot = document.querySelector("[data-lost-path]");
       if (slot && path && path !== "/" && !/\/404\.html$/.test(path)) {
         slot.textContent = path.length > 60 ? path.slice(0, 57) + "…" : path;
-      }
-
-      // "Search the site" opens the menu's search (as "/" does), with words from the missing path typed in.
-      var find = document.querySelector("[data-lost-search]");
-      if (find) {
-        // The last named part of the path ("photos/rolling-stock/csx-2738.html" -> "csx 2738"): every word
-        // has to match, so earlier folders would only turn a good guess into "No match".
-        var parts = path.replace(/\.(html?|php)$/i, "").split("/").filter(function (s) {
-          return s && !/^(index|www)$/i.test(s);
-        });
-        var guess = (parts.pop() || "").split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, 3).join(" ");
-        find.addEventListener("click", function (e) {
-          if (window.HARTOps && window.HARTOps.openSearch(guess)) e.preventDefault(); // no search on this host: the link goes home
-        });
       }
 
       var excuses = [

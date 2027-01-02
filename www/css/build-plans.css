@@ -11,9 +11,9 @@
 .build-plan .story code { overflow-wrap: anywhere }
 @media screen and (min-width: 60rem) {
   :is(.track-plan, .roadbed, .scenic-plans, .helix) .reader { width: min(100%, 82rem); grid-template-columns: 16rem minmax(0, 1fr) }
-  .build-plan.build .headline { display: grid; grid-template-columns: 45% 1fr; column-gap: 4% }
-  .build-plan.build .headline p { grid-area: 1 / 2 / span 2; align-self: center }
-  .build-plan.build .headline p + p { grid-area: 3 / 2 }
+  .build-plan.build .article-head:not(:has(.cover)) .headline { display: grid; grid-template-columns: 45% 1fr; column-gap: 4% }
+  .build-plan.build .article-head:not(:has(.cover)) .headline p { grid-area: 1 / 2 / span 2; align-self: center }
+  .build-plan.build .article-head:not(:has(.cover)) .headline p + p { grid-area: 3 / 2 }
 }
 
 .build-plan .pair, .build-plan .levels { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr) }

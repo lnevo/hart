@@ -272,3 +272,8 @@
   .ap-dash-bar, .ap-mark { print-color-adjust: exact; }
   .ap-tools { display: none; }
 }
+
+/* These banners carry long introductions. */
+@media screen and (min-width: 641px) { .finder .panorama { --banner-edge: 50%; } .finder .banner-copy { max-width: min(54vw, 36rem); } .finder .panorama h1 { font-size: min(var(--text-headline), 2.9rem); } .finder .panorama .intro { font-size: var(--text-base); } }
+@media (min-width: 641px) and (max-width: 1000px) { .finder .panorama h1 { font-size: 2.2rem; } .finder .panorama .intro { font-size: .94rem; line-height: 1.35; } }
+.ap-wrap .folio > .small:first-child { margin: 0 0 1.2rem; }

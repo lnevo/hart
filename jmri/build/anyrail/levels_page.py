@@ -504,6 +504,7 @@ SITE = """<!DOCTYPE html>
         <h1>Track plan</h1>
         <p>@CAPITAL_LEVELS@ level drawn to scale from plan @PLAN@, with @HELIX@the plan and timed block lengths.</p>
       </div>
+      <figure class="cover tinted"><div class="still"><img width="1800" height="800" src="../assets/banners/track-plan.jpg" alt="The plan with scenery at North Yard and Shenango Coke Works." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>
     </div>
     <div class="reader">
       <nav class="guide" id="page-jump" aria-label="On this page">

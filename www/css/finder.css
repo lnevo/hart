@@ -1,21 +1,19 @@
 /* Secondary pages use the section masthead, panorama and folio from theme.css. */
 html:has(.finder, .rail) { scroll-behavior: auto; --mast: 4.15rem; scroll-padding-top: calc(var(--mast) + 1rem); }
 main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2rem); }
+.finder > .page-body { max-width: var(--max); margin: 0 auto; padding: 1.5rem 1.25rem 0; }
 .finder .panorama { overflow-wrap: anywhere; }
 .finder .banner-copy { margin: 0; max-width: min(43vw, 30rem); }
-.finder .hero-inner { min-width: 0; padding-block: clamp(1.8rem, 3vw, 3rem); }
-.finder .plain { background: linear-gradient(110deg, var(--media-bg), var(--brand-bg)); }
-.finder .plain .banner-copy { max-width: 56rem; }
+.finder .hero-inner { min-width: 0; }
 .finder .panorama h1 { letter-spacing: 0; font-size: var(--text-headline); margin-bottom: .75rem; }
-.finder .plain h1 { font-size: var(--text-headline); }
 .finder .panorama a { color: var(--accent-on-dark); }
 .finder .panorama a:hover { color: var(--on-media-strong); text-decoration: underline; }
 .finder .panorama :focus-visible { outline-color: var(--accent-on-dark); }
 .finder .crumb { margin-bottom: .75rem; }
+.finder .banner-copy .sheet-pub { color: var(--on-media-hint); }
 .finder .crumb ol { align-items: center; }
 .finder .crumb ol::before { content: ""; width: 2rem; height: 3px; background: var(--accent-on-dark); margin-right: .4rem; }
 .finder .crumb li:last-child a::after { content: none; }
-.finder .plain .intro { font-size: var(--text-lg); }
 .finder :is(.directory, .lost, .photo-cat, .tool-intro) { overflow-wrap: anywhere; }
 .finder :is(.sheet, .routes, .photo-cat) { padding: var(--inset); min-width: 0; }
 .finder :is(.sheet, .workspace) [id] { scroll-margin-top: 0; }
@@ -71,8 +69,8 @@ main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2r
 .sheet .shelf-group { margin-bottom: 0; }
 .sheet .shelf-group:first-child { margin-top: 1.3rem; }
 .sheet .shelf .actions { max-width: 14rem; }
-.sheet .shelf .btn-ghost, .routes .btn-ghost { background: transparent; border-color: var(--border-ui); color: var(--link); }
-.sheet .shelf .btn-ghost:hover, .routes .btn-ghost:hover { background: var(--hover-tint); color: var(--text); }
+.sheet .shelf .btn-ghost { background: transparent; border-color: var(--border-ui); color: var(--link); }
+.sheet .shelf .btn-ghost:hover { background: var(--hover-tint); color: var(--text); }
 .sheet .shelf h3 { font: 600 var(--text-xl)/1.2 var(--font-display); color: var(--brand); }
 .sheet .shelf p:not(.pub-no) { font-size: var(--text-base); }
 .sheet .shelf .pub-no small { font-size: var(--text-sm); }
@@ -83,7 +81,6 @@ main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2r
 .sitemap-list .is-hub a { font-weight: 600; color: var(--brand); }
 
 /* Leave the explorer's drawing area at the full available width. */
-.tools .hero-inner { padding-block: 1.4rem; }
 .tools .panorama h1 { font-size: var(--text-headline); }
 .tools .panorama { --banner-focus: center 68%; }
 .explorer-page .workspace { max-width: none; padding-inline: 1rem; }
@@ -93,7 +90,6 @@ main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2r
 .tool-intro ul { margin: 0; }
 .tool-intro :is(p, nav), .toolbar > * { min-width: 0; max-width: 100%; }
 .lost { display: grid; gap: 2rem; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; }
-.routes .lost-search { margin: 0 0 1.3rem; font-size: var(--text-lg); }
 .routes .lost-actions { display: grid; gap: .7rem; }
 .routes .btn { justify-content: space-between; }
 
@@ -147,12 +143,10 @@ main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2r
 @media (max-width: 640px) {
   .finder .banner-copy { max-width: none; }
   .finder .hero-inner { padding: 7rem 1rem 1.2rem; }
-  .finder .plain .hero-inner { padding-top: 1.4rem; }
-  .finder .panorama:not(.plain)::after {
+  .finder .panorama::after {
     background: linear-gradient(transparent, color-mix(in srgb, var(--media-bg) 94%, transparent) 7rem, var(--media-bg));
   }
   .finder .panorama > img, .finder .panorama > picture > img { height: 12rem; }
-  .finder .plain .intro { font-size: var(--text-base); }
   .finder .crumb { margin-bottom: .6rem; font-size: var(--text-xs); }
   .sheet .catalog-card { display: block; }
   .sheet .catalog-card h2 { margin-block: .4rem; font-size: var(--text-2xl); }
