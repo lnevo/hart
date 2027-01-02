@@ -1,6 +1,6 @@
 # Railroads of the Chartiers Valley
 
-**Prototype reference for HART** · September 2026
+**Prototype reference for HART** · January 2027
 
 Two railroads ran along Chartiers Creek. The **Chartiers Branch** was the Pennsylvania Railroad (PRR) line from Carnegie (Mansfield) to Washington. The **Pittsburgh, Chartiers & Youghiogheny (PC&Y)** was a shorter industrial line from McKees Rocks toward Woodville, with a branch onto Neville Island. Today’s **Pittsburgh & Ohio Central (POHC)** is a short line, a small local railroad that began in December 1996 as the Pittsburgh Industrial Railroad (PIR). It was made from pieces of the Chartiers Branch and the PC&Y. The Ohio Central system bought PIR in December 2000 and merged it into the POHC in 2001.
 
@@ -67,7 +67,7 @@ In **December 1996** the **Pittsburgh Industrial Railroad (PIR)**, owned by Rail
 
 RailAmerica bought RailTex in February 2000. RailAmerica sold PIR in **December 2000** to Summit View, the holding company of the Ohio Central system. PIR merged into the **Pittsburgh & Ohio Central Railroad (POHC, also styled P&OHC)** effective 9 February 2001. On 4 August 2008 Genesee & Wyoming (G&W) announced it would buy the Ohio Central system. The STB approved the purchase on **30 December 2008**.
 
-POHC runs from Neville Island south toward Arden, with its office at McKees Rocks. It carries chemicals, plastics, metals, minerals and petroleum products. On **11 November 2026** G&W announced it will split into three companies. Under the plan, POHC would become part of **Atlantic & Great Lakes Transportation Inc.** of Rochester from **1 January 2027**, subject to regulatory approval.
+POHC runs from Neville Island south toward Arden, with its office at McKees Rocks. It carries chemicals, plastics, metals, minerals and petroleum products. On **11 November 2026** G&W announced it would split into three companies. The split took effect on **1 January 2027**, and POHC is now part of **Atlantic & Great Lakes Transportation Inc.** of West Henrietta, New York.
 
 ---
 
@@ -116,7 +116,7 @@ The **Pittsburgh & West Virginia** began as the Wabash Pittsburgh Terminal. The 
 | Dec 1996 | PIR (RailTex) buys Conrail Chartiers track + PC&Y mileage |
 | Feb–Dec 2000 | RailAmerica buys RailTex, sells PIR to Summit View (Ohio Central); POHC from February 2001 |
 | 30 Dec 2008 | G&W control of Ohio Central / POHC approved |
-| 1 Jan 2027 | POHC to Atlantic & Great Lakes Transportation in the G&W split (announced 11 Nov 2026) |
+| 1 Jan 2027 | G&W splits into three companies; POHC goes to Atlantic & Great Lakes Transportation (announced 11 Nov 2026) |
 
 ---
 
@@ -188,3 +188,5 @@ The **Pittsburgh & West Virginia** began as the Wabash Pittsburgh Terminal. The 
 
 27. American-Rails.com, Pittsburgh & Lake Erie (CSX bought the lines it wanted in July 1991); Railroad Retirement Board record of Three Rivers Railway, ICC FD 32055. Wikipedia and NYCSHS give 1993.  
    https://american-rails.com/ple.html
+28. Atlantic & Great Lakes Transportation, company website (POHC’s owner since 1 January 2027; offices in West Henrietta, New York).  
+    https://www.aglrr.com/

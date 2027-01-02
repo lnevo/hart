@@ -1,6 +1,6 @@
 # Neville Island coke, cement, and chemical history
 
-**Prototype reference for HART** · September 2026
+**Prototype reference for HART** · January 2027
 
 The plant at the east end of Neville Island began as an American Steel & Wire blast furnace. Davison Coke & Iron made it a coke, iron and cement works. For decades it ran as Pittsburgh Coke & Chemical. The plant names used on HART (Shenango, Calgon, Kosmos and Aristech) are pieces of that one plant.
 
@@ -54,7 +54,7 @@ In the 1960s PC&C split into parts, and each part was sold:
 | Ingot molds | Shenango-Penn Mold (by the 1940s) at 3100 Grand Avenue, middle of the island → foundry closed in 1990. Hot metal came from the east-end furnaces. This is not the 1962 coke-and-iron purchase. | — |
 | Cement | Green Bag → Marquette (1961) → Lone Star (1982) → Kosmos (from 1988) → Eagle Materials (2020); now a terminal | Kosmos Cement |
 | Activated carbon | PC&C Activated Carbon → Pittsburgh Activated Carbon → Calgon (1965) | Calgon Carbon |
-| Industrial chemicals | PC&C chemicals → U.S. Steel / USS Chemicals (1966) → Aristech (1986) → Mitsubishi-backed buyout (1990) → Sunoco (1 Jan 2001) → plasticizer business to BASF (2004); plant to Ashland (2007) | Aristech Chemical |
+| Industrial chemicals | PC&C chemicals → U.S. Steel / USS Chemicals (1966) → Aristech (1986) → Mitsubishi-backed buyout (1990) → Sunoco (1 Jan 2001) → plasticizer business to BASF (2004); plant to Ashland (2007) → probably INEOS Composites (2019) | Aristech Chemical |
 
 [Plants](../plants/index.html) shows the same breakup as a chart, with company logos and a year-by-year table.
 
@@ -104,7 +104,7 @@ The plant is at 200 Neville Road, on the southeast corner of the island, east of
 
 ---
 
-## Chemicals: Aristech, Sunoco, BASF, Ashland
+## Chemicals: Aristech, Sunoco, BASF, Ashland, INEOS
 
 U.S. Steel bought the chemical business in 1964, when it was known as Pittsburgh Chemical Company. The Neville Island plant's later advertising gives that year for the purchase. In 1966 U.S. Steel formed **USS Chemicals Division**, which included the Neville Island plant. In 1986 USX transferred substantially all USS Chemicals assets to newly formed **Aristech Chemical Corporation**.
 
@@ -116,7 +116,8 @@ After Sunoco:
 
 - **January 2004:** BASF buys Sunoco’s phthalate plasticizer *business* and the Pasadena, TX plant. Neville Island remains with Sunoco and toll-manufactures plasticizers for BASF, plus 15-year terminalling.
 - **By 31 March 2007:** plasticizer manufacturing at Neville Island stops.
-- **December 2007:** Ashland purchases the remaining facility and uses it as a terminal for BASF product shipping, bordered east and northeast by Shenango.
+- **December 2007:** Ashland purchases the remaining facility and uses it as a terminal for BASF product shipping, bordered east and northeast by Shenango. Ashland already owned the resin units.
+- **3 September 2019:** INEOS buys Ashland’s composites business. This plant probably came with it: a 2023 state fact sheet names INEOS Composites as the operator, still making polyester resin and handling plasticizers.
 
 ---
 
@@ -164,6 +165,7 @@ Pittsburgh Coke & Chemical
         │       ──► Sunoco (1 Jan 2001)
         │       ──► plasticizer business to BASF (2004)
         │       ──► plant to Ashland (2007), shipping for BASF
+        │       ──► probably INEOS Composites (2019)
         │
         └── Pesticides (1949–1955) ──► no successor
 ```
@@ -217,6 +219,7 @@ Pittsburgh Coke & Chemical
 | 2008 | DTE Energy buys Shenango. |
 | 6 Jan 2016 | Last **coke** produced at Shenango (the 56-oven battery); 173 jobs. Pig iron had already been gone about 25 years. Stacks imploded May 2018. Lindy Paving buys the site on 6 November 2020 (about $5.5 million). |
 | 9 Mar 2018 | Kuraray completes acquisition of Calgon Carbon. |
+| 3 Sep 2019 | **INEOS** buys Ashland’s composites business. The Neville Island plant probably came with it: a 2023 state fact sheet names INEOS Composites as the operator. |
 | 6 Mar 2020 | Eagle Materials closes on the Kosmos Cement business, including the Pittsburgh terminal at 200 Neville Road. At the sale Cemex held 75% of Kosmos and a Buzzi Unicem subsidiary the rest. Kosmos remains the terminal name. |
 
 ---
@@ -398,3 +401,9 @@ Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley
 
 38. Calgon Carbon, History and Timeline (1942 gas-mask carbon, under the Pittsburgh Coke & Chemical name); Pittsburgh Coke & Chemical company history on the P&OV blog (Davison Coke & Iron 1928–36; Pittsburgh Coke & Iron 1936–44).  
     https://www.calgoncarbon.com/about/history/
+
+39. INEOS, “INEOS completes the acquisition of the Ashland Composites business,” September 2019. The release does not name Neville Island.  
+    https://www.ineos.com/news/ineos-completes-the-acquisition-of-the-ashland-composites-business
+
+40. Pennsylvania DEP, NPDES permit PA0003832 draft fact sheet, August 2023: INEOS Composites US at the Neville Island Plant, making polyester resin and handling plasticizers.  
+    https://files.dep.state.pa.us/water/Wastewater%20Management/eDMRPortalFiles/Permits/PA0003832_FACT_SHEET_20230830_DRAFT_V2.pdf
