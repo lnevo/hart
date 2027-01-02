@@ -30,7 +30,7 @@
   var FRAME_STYLE = [
     "html:not([data-hq-ready]) body{visibility:hidden}",
     "[data-hq-anc]>:not([data-hq-anc]):not([data-hq-self]):not(.hq-view-bar):not(script):not(style):not(link){display:none!important}",
-    ".hq-view-bar{display:flex;gap:1em;align-items:baseline;padding:.4rem .2rem .6rem;color:var(--ink)}.hq-view-bar strong{font:600 1.2rem var(--font-display)}",
+    ".hq-view-bar{display:flex;gap:1em;align-items:baseline;padding:.4rem .2rem .6rem;color:var(--ink)}.hq-view-bar strong{font:normal 1.2rem var(--font-title)}",
     "[data-hq-self]{margin:0!important;width:auto!important;max-width:none!important;height:auto!important;max-height:none!important}",
     "[data-hq-anc]{display:block!important;width:auto!important;max-width:none!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;min-height:0!important}",
     "[data-hq-anc]:not(html):not(body){background:none!important}",

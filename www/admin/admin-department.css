@@ -40,7 +40,7 @@ figcaption{display:flex;justify-content:space-between;font-size:.86em;color:var(
 .grade .row b{font-size:1.07rem}
 .running .row{padding-block:13px}
 .running .late{color:var(--rust)}
-.grade .row b{border:3px double var(--ok);border-radius:50%;width:54px;text-align:center;line-height:1.9;font-family:var(--font-display)}
+.grade .row b{border:3px double var(--ok);border-radius:50%;width:54px;text-align:center;line-height:1.9;font-family:var(--font-title)}
 @media(min-width:761px){
 .desk .running .row{padding-block:.6em}
 }
