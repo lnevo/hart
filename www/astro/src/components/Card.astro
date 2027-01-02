@@ -25,7 +25,7 @@ const heights = {
 
 {
   tile ? (
-    <a class={`card tile relative isolate flex items-end overflow-hidden bg-media-bg text-on-media-strong no-underline ${heights[size]}`} href={card.href} data-card-style="tile">
+    <a class={`card tile relative isolate flex items-end overflow-hidden rounded-md bg-media-bg text-on-media-strong no-underline ${heights[size]}`} href={card.href} data-card-style="tile">
       {card.image && <img class="card-thumb" src={card.image} width="1200" height="630" alt="" />}
       <span class="caption flex w-full items-center gap-3.5 px-5 pt-12 pb-5 max-xl:gap-2.5 max-xl:px-4 max-xl:pb-4">
         <span class:list={["round grid size-10 flex-none place-items-center rounded-full border-2 border-current bg-scrim-brand", size === "explore" && "mt-1 self-start"]}>
@@ -68,7 +68,7 @@ const heights = {
   .tile:is(:hover, :focus-visible) .round { color: var(--on-accent); background: var(--accent-on-dark); border-color: transparent; }
   /* The picture the site build adds. */
   .tile .card-thumb { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .entry-row .card-thumb { flex: none; width: var(--spacing-thumb); aspect-ratio: 13 / 10; object-fit: cover; border: 1px solid var(--border); }
+  .entry-row .card-thumb { flex: none; width: var(--spacing-thumb); aspect-ratio: 13 / 10; object-fit: cover; border: 1px solid var(--border); border-radius: var(--radius-md); }
   .entry-row:is(:hover, :focus-visible) strong { text-decoration: underline; }
   @media (max-width: 640px) { .entry-row .card-thumb { width: 4.25rem; aspect-ratio: 1; align-self: start; } }
 </style>

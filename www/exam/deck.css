@@ -9,7 +9,7 @@
 .ce button{font:inherit;color:inherit}
 .ce .tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);flex-wrap:wrap}
 .ce .tabs button{font-family:var(--f-head);font-size:19px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;
-  background:transparent;color:var(--muted);border:2px solid transparent;border-bottom:none;padding:6px 14px 4px;cursor:pointer;border-radius:4px 4px 0 0;margin-bottom:-2px}
+  background:transparent;color:var(--muted);border:2px solid transparent;border-bottom:none;padding:6px 14px 4px;cursor:pointer;border-radius:0;margin-bottom:-2px}
 .ce .tabs button[aria-selected="true"]{background:var(--paper);color:var(--ink);border-color:var(--ink)}
 .ce-panel{display:flex;flex-direction:column;gap:14px}
 .ce-chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -18,13 +18,13 @@
 .ce-chip .n{font-family:var(--font-mono);font-size:11px;opacity:.75}
 .ce .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ce .label{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.ce-btn{border:1.5px solid var(--ink);background:var(--paper);border-radius:6px;padding:8px 14px;cursor:pointer;font-weight:600}
+.ce-btn{border:1.5px solid var(--ink);background:var(--paper);border-radius:var(--radius-sm);padding:8px 14px;cursor:pointer;font-weight:600}
 .ce-btn.primary{background:var(--ink);color:var(--paper)}
 .ce-btn.again{border-color:var(--signal-red);color:var(--signal-red)}
 .ce-btn.got{border-color:var(--signal-green);color:var(--signal-green)}
 .ce-btn:disabled{opacity:.4;cursor:default}
 .ce-btn.ce-sm{padding:5px 10px;font-size:13px;font-weight:500}
-.ce .kbd{font-family:var(--font-mono);font-size:11px;border:1px solid var(--rule);border-radius:3px;padding:0 4px;color:var(--muted);margin-left:4px}
+.ce .kbd{font-family:var(--font-mono);font-size:11px;border:1px solid var(--rule);border-radius:calc(var(--radius-sm) / 3);padding:0 4px;color:var(--muted);margin-left:4px}
 
 /* the flimsy */
 .ce .flimsy{background:var(--paper);border:1.5px solid var(--ink);border-radius:3px;position:relative;
@@ -36,14 +36,14 @@
 .ce .back{font-size:16px;line-height:1.6;background:var(--paper);white-space:pre-line}
 .ce .src{font-family:var(--font-mono);font-size:12px;color:var(--muted);background:var(--paper);align-self:flex-start}
 .ce .ce-speed svg{display:block;height:auto;width:58px}
-.ce .ce-gloss{margin:10px 0;border:1px solid var(--rule);border-radius:4px;padding:8px 12px;background:var(--paper)}
+.ce .ce-gloss{margin:10px 0;border:1px solid var(--rule);border-radius:var(--radius-md);padding:8px 12px;background:var(--paper)}
 .ce .ce-gloss summary{cursor:pointer;font-weight:600}
 .ce .ce-gloss dl{margin:8px 0 0;max-height:60vh;overflow:auto}
 .ce .ce-gloss dt{font-weight:600;margin-top:8px}
 .ce .ce-gloss dt small{font-weight:400;color:var(--muted);font-family:var(--font-mono);font-size:11px;margin-left:6px}
 .ce .ce-gloss dd{margin:2px 0 0;font-size:14px}
 .ce .ce-fig{display:flex;justify-content:center;margin:6px 0 2px;color:var(--ink)}
-.ce .note{border-left:3px solid var(--signal-yellow);background:var(--yellow-wash);padding:8px 12px;font-size:14px;border-radius:0 4px 4px 0}
+.ce .note{border-left:3px solid var(--signal-yellow);background:var(--yellow-wash);padding:8px 12px;font-size:14px;border-radius:0 var(--radius-sm) var(--radius-sm) 0}
 .ce .flipzone{cursor:pointer;display:flex;flex-direction:column;gap:12px;flex:1}
 .ce .hint{font-size:13px;color:var(--muted);background:var(--paper);align-self:flex-start}
 .ce .meter{display:flex;gap:10px;align-items:center;font-family:var(--font-mono);font-size:12px;color:var(--muted);flex-wrap:wrap}
@@ -53,7 +53,7 @@
 
 /* quiz */
 .ce .opts{display:flex;flex-direction:column;gap:8px;background:var(--paper)}
-.ce .opt{text-align:left;border:1.5px solid var(--rule);background:var(--paper);border-radius:6px;padding:10px 12px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;line-height:1.45}
+.ce .opt{text-align:left;border:1.5px solid var(--rule);background:var(--paper);border-radius:var(--radius-sm);padding:10px 12px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;line-height:1.45}
 .ce .opt .k{font-family:var(--font-mono);font-size:12px;color:var(--muted);padding-top:2px;min-width:14px}
 .ce .opt:hover:not(:disabled){border-color:var(--ink)}
 .ce .opt.right{border-color:var(--signal-green);background:var(--green-wash)}
@@ -65,17 +65,17 @@
 .ce .secrow{display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:4px 12px;align-items:center;font-size:14px}
 .ce .secrow .bar{min-width:0;grid-column:1/-1}
 .ce .missed{display:flex;flex-direction:column;gap:10px}
-.ce .missed details{background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:8px 12px}
+.ce .missed details{background:var(--paper);border:1px solid var(--rule);border-radius:var(--radius-md);padding:8px 12px}
 .ce .missed summary{cursor:pointer;font-weight:500}
 .ce .history{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
 .ce .guides{display:flex;flex-direction:column;gap:12px}
-.ce .guides article{background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:12px 16px}
+.ce .guides article{background:var(--paper);border:1px solid var(--rule);border-radius:var(--radius-md);padding:12px 16px}
 .ce .guides h3{font-family:var(--f-head);font-size:21px;margin:0 0 4px;font-weight:600}
 .ce .guides p,.ce .guides ul{margin:6px 0}
 .ce .guides ul{padding-left:20px}
 @media (prefers-reduced-motion:no-preference){.ce .flimsy{transition:transform .15s ease}}
 .ce .learn{display:flex;flex-direction:column;gap:16px}
-.ce .learn article{background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:14px 18px;scroll-margin-top:calc(var(--header-h) + 12px)}
+.ce .learn article{background:var(--paper);border:1px solid var(--rule);border-radius:var(--radius-md);padding:14px 18px;scroll-margin-top:calc(var(--header-h) + 12px)}
 .ce .learn h3{font-family:var(--f-head);font-size:26px;font-weight:700;margin:0 0 6px;text-wrap:balance}
 .ce .learn h4{font-family:var(--f-head);font-size:19px;font-weight:600;margin:14px 0 2px;letter-spacing:.02em}
 .ce .learn p,.ce .learn li{font-size:16px;line-height:1.6;max-width:70ch}

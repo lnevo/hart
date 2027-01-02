@@ -132,10 +132,10 @@ function render(shifts) {
 .xa-count{font-size:var(--text-sm);color:var(--xa-muted)}
 .xa-back{margin:0 0 6px;font-weight:600}
 .xa-varies{font-size:var(--text-sm);color:var(--xa-muted);margin:4px 0}
-.xa-tools input[type=search]{flex:1 1 240px;font:inherit;padding:8px 10px;border:1px solid var(--xa-input-line);border-radius:4px}
+.xa-tools input[type=search]{flex:1 1 240px;font:inherit;padding:8px 10px;border:1px solid var(--xa-input-line);border-radius:var(--radius-sm)}
 .xa-toc{font-size:var(--text-sm);line-height:1.8}
 .xa-top{margin:6px 0 0;text-align:right;font-size:var(--text-sm)}
-.xa-q{border:1px solid var(--xa-line);border-left:3px solid var(--xa-accent);border-radius:6px;padding:10px 14px;margin:10px 0;background:var(--xa-sheet)}
+.xa-q{border:1px solid var(--xa-line);border-left:3px solid var(--xa-accent);border-radius:var(--radius-md);padding:10px 14px;margin:10px 0;background:var(--xa-sheet)}
 .xa-q h4{margin:2px 0 6px;font-size:var(--text-base)}
 .xa-meta{margin:0;font-size:var(--text-xs);color:var(--xa-muted);font-family:var(--font-mono)}
 .xa-opts{margin:6px 0;padding-left:22px}

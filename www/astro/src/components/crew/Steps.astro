@@ -12,7 +12,7 @@ const { job, steps } = Astro.props;
 
 <style is:global>
   .steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 0.5rem; font-size: var(--text-lg); line-height: var(--leading-detail); }
-  .steps li { counter-increment: step; background: var(--surface-raised); border: 1px solid var(--border); }
+  .steps li { counter-increment: step; background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius-md); }
   .steps label { display: grid; grid-template-columns: 2rem 1.5rem 1fr; gap: 0.5rem; align-items: start; padding: 0.75rem; cursor: pointer; }
   .steps label::before { content: counter(step); grid-column: 1; grid-row: 1; font-family: var(--font-display); font-weight: 700; font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--accent-text); }
   .steps input { grid-column: 2; grid-row: 1; width: 1.25rem; height: 1.25rem; margin: 0.25rem 0 0; accent-color: var(--status-ok); }

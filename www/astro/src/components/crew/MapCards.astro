@@ -15,9 +15,9 @@ const thumb = (m: any) => (archive || !m.sheets?.length ? root + m.img : sheetSr
 
 <style is:global>
   .map-cards { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
-  .map-card { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.5rem; align-items: center; padding: 0.5rem; background: var(--surface-raised); border: 1px solid var(--border); text-decoration: none; color: inherit; }
+  .map-card { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.5rem; align-items: center; padding: 0.5rem; background: var(--surface-raised); border: 1px solid var(--border); text-decoration: none; color: inherit; border-radius: var(--radius-md); }
   .map-card:hover { border-color: var(--brand-2); color: inherit; }
-  .map-card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--matte); border: 1px solid var(--border); }
+  .map-card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--matte); border: 1px solid var(--border); border-radius: calc(var(--radius-sm) / 2); }
   .map-card strong { display: block; font-family: var(--font-display); font-size: var(--text-lg); color: var(--brand); }
   .map-card small { color: var(--text-muted); }
 </style>

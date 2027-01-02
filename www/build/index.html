@@ -63,6 +63,8 @@
       border: 1px solid var(--rule);
       text-decoration: none;
       padding: 1rem .6rem 1.6rem;
+      border-radius: var(--radius-md);
+      overflow: clip;
     }
     .model picture { display: contents; }
     .model img[hidden] { display: none; }
@@ -83,6 +85,7 @@
       color: var(--on-brand);
       padding: .75rem 1rem;
       font: 600 var(--text-base)/1.2 var(--font-body);
+      border-radius: var(--radius-sm);
     }
     .model:is([data-view="helix"], [data-view="lower"]) .launch { left: auto; right: 1rem; }
     .model:hover .launch, .model:focus-visible .launch { background: var(--brand-bg-2); }
@@ -147,6 +150,7 @@
       color: var(--on-media-strong);
       text-decoration: none;
       font: 600 var(--text-2xl)/1.15 var(--font-display);
+      border-radius: var(--radius-md);
     }
     .filmstrip img, .filmstrip a::before {
       position: absolute;
@@ -224,8 +228,8 @@
 
     /* The live viewer and a playing video take the picture's own frame. */
     .stage { display: grid; position: relative; min-width: 0; }
-    .stage > iframe { width: 100%; border: 1px solid var(--rule); }
-    .stage > .expand { position: absolute; top: .75rem; right: .75rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; background: var(--brand-bg); color: var(--on-brand); }
+    .stage > iframe { width: 100%; border: 1px solid var(--rule); border-radius: var(--radius-md); }
+    .stage > .expand { position: absolute; top: .75rem; right: .75rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; background: var(--brand-bg); color: var(--on-brand); border-radius: var(--radius-sm); }
     .stage > .expand:is(:hover, :focus-visible) { background: var(--brand-bg-2); }
     .stage > .model[hidden] { display: none; }
     .filmstrip a.is-playing::before { display: none; }
