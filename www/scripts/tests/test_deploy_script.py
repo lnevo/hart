@@ -281,7 +281,7 @@ exit 1
         done = self.portal_run()
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual([("portal", "run", "ok")], self.rows(log))
-        curl, pages, line = self.network()
+        curl, pages, line, admin_curl, admin = self.network()
         # why: the first run has no pages hash, so the pages go up before the data
         self.assertTrue(pages.endswith("/status/ nowhere.invalid:/nowhere/status/"), pages)
         self.assertIn("https://www.hartrailroad.com/status/", curl)
@@ -291,7 +291,12 @@ exit 1
             and line.endswith("/status/data/ nowhere.invalid:/nowhere/status/data/"),
             line,
         )
-        for sent in (pages, line):
+        # why: then the work files go to admin/data/, by name, once admin/ asks for a login
+        self.assertIn("https://www.hartrailroad.com/admin/", admin_curl)
+        self.assertTrue(admin.endswith("/status/data/ nowhere.invalid:/nowhere/admin/data/"), admin)
+        self.assertIn(" --delete --include=work.json ", admin)
+        self.assertNotIn("netdata", admin)
+        for sent in (pages, line, admin):
             self.assertIn("StrictHostKeyChecking=yes", sent)
             self.assertIn(f"UserKnownHostsFile={self.cache}/deploy_known_hosts", sent)
             for loose in ("LogLevel", "/dev/null", "accept-new", "StrictHostKeyChecking=no"):
@@ -347,7 +352,13 @@ exit 1
 
     def seed_server(self) -> None:
         names = ("status/index.html", "status/old.html", "status/data/work.json", "status/data/gone.json")
-        for name in (*names, "status/data/keep.txt"):
+        for name in (
+            *names,
+            "status/data/keep.txt",
+            "admin/data/build-times.json",
+            "admin/data/news.json",
+            "admin/data/work.json",
+        ):
             f = self.tmp / "server" / name
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text("old")
@@ -374,8 +385,14 @@ exit 1
                 "status/data/work.json",
                 "status/data/samples.json",
                 "status/data/keep.txt",
+                "admin/data/work.json",
+                "admin/data/samples.json",
+                "admin/data/build-times.json",
             },
         )
+        # why: news.json, a work file the build did not make, is deleted; the file others send is untouched
+        self.assertEqual((self.tmp / "server/admin/data/build-times.json").read_text(), "old")
+        self.assertIn('"v": "two"', (self.tmp / "server/admin/data/work.json").read_text())
         self.assertEqual((self.tmp / "server/status/index.html").read_text(), "old")  # why: the page is not sent
         self.assertIn('"v": "two"', (self.tmp / "server/status/data/work.json").read_text())
         self.assertIn("portal: step upload ", done.stdout)
@@ -392,7 +409,15 @@ exit 1
         # why: old.html is deleted, index.html replaced, everything under data/ untouched
         self.assertEqual(
             self.server_files(),
-            {"status/index.html", "status/data/work.json", "status/data/gone.json", "status/data/keep.txt"},
+            {
+                "status/index.html",
+                "status/data/work.json",
+                "status/data/gone.json",
+                "status/data/keep.txt",
+                "admin/data/build-times.json",
+                "admin/data/news.json",
+                "admin/data/work.json",
+            },
         )
         self.assertEqual((self.tmp / "server/status/index.html").read_text(), "x")
         self.assertEqual((self.tmp / "server/status/data/work.json").read_text(), "old")
@@ -563,15 +588,16 @@ exit 1
             self.assertTrue(any(line.startswith("curl") for line in self.network()))
             return self.rsyncs()
 
-        self.assertEqual(len(run()), 2)  # why: the pages, then the data
+        self.assertEqual(len(run()), 3)  # why: the pages, then the data for status/ and for admin/
         self.assertEqual(self.done.returncode, 0, self.done.stderr)
         first = pages_hash.read_text()
         self.assertEqual(len(first.strip()), 40)  # why: shasum, a SHA-1 hex digest
-        (data,) = run()
+        data, admin = run()
         self.assertIn("--include=*.json", data)
+        self.assertIn("/admin/data/", admin)
         stub = self.repo / "factory/status/build.py"
         stub.write_text(stub.read_text().replace("write_text('x')", "write_text('y')"))
-        pages, data = run()  # why: a changed page goes up before the data
+        pages, data, _ = run()  # why: a changed page goes up before the data
         self.assertIn("--exclude=/data/", pages)
         self.assertIn("--include=*.json", data)
         self.assertNotEqual(pages_hash.read_text(), first)

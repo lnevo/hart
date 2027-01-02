@@ -1,40 +1,18 @@
 /* Shared by every portal page (Home, Work, Network), served from <portal>/shared/. Pages read helpers from
-   window.Portal and keep no local copies. Built and deployed by factory/status/build.py (ADR-040 amendment of 2026-11-30). */
+   window.Portal and keep no local copies; the status build puts
+   www/admin/portal-helpers.js (dates, numbers, data age) at the head of this file.
+   Built and deployed by factory/status/build.py (ADR-040 amendment of 2026-11-30). */
 (function () {
   'use strict';
-  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const { esc, short, ms, when, ageText, STALE_MIN, ageMin, REPO } = window.Portal;  // from portal-helpers.js, above
   const $ = s => document.querySelector(s);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const blank = v => v == null || v === '';
-
-  // ---- dates: local "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM[:SS]" strings; '' for a missing value ----
-  const short = d => (d ? `${+d.slice(8, 10)} ${MON[+d.slice(5, 7) - 1]}` : '');
-  const dayLabel = d => {
-    if (!d) return '';
-    const [y, m, dd] = d.slice(0, 10).split('-');
-    return new Date(+y, m - 1, +dd).toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + short(d);
-  };
-  const hm = t => (t && t.length > 10 ? t.slice(11, 16) : '');
-  const ms = t => new Date(t.length == 10 ? t + 'T00:00' : t).getTime();
-  const when = t => (t ? `${dayLabel(t)} ${hm(t)}`.trim() : '');
-
-  // ---- numbers ----
-  const f1 = v => (blank(v) ? '—' : (+v).toFixed(+v >= 100 ? 0 : 1));
-  const mb = v => (blank(v) ? '—' : +v >= 1024 ? (+v / 1024).toFixed(+v >= 10240 ? 0 : 1) + ' GB' : Math.round(+v) + ' MB');
   const niceTop = v => { const step = v > 1000 ? 500 : v > 200 ? 100 : v > 50 ? 25 : 10; return Math.max(step, Math.ceil(v / step) * step); };
   const pct = (vals, p) => { const s = vals.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  // ---- where the portal lives, and how old its data is ----
+  // ---- where the portal lives ----
   // portal.js is served from <portal>/shared/, so the portal's root is one folder up from this script.
   const ROOT = new URL('..', document.currentScript.src).href;
-  const STALE_MIN = 15;  // the network data changes every 5 min, the rest every minute; past this the Mac has stopped sending
-  /** Minutes since `ts`. */
-  const ageMin = ts => (Date.now() - ms(ts)) / 60000;
-  const ageText = m => (m < 90 ? `${Math.round(m)} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`);
-  /** Is the sample at `ts` too old to show live status colors? */
-  const stale = ts => ageMin(ts) > STALE_MIN;
-  /** A status class, or "idle" when the data is stale: an old green must not read as healthy now. */
-  const live = (status, ts) => (stale(ts) ? 'idle' : status || 'idle');
   /** Fill `el` with the age line; add a warning band when the data is old. */
   function freshness(el, ts, what) {
     const m = ageMin(ts), line = `${esc(what)} from <b class="mono">${esc(when(ts))}</b> (${ageText(m)} ago). The page reloads its data every minute.`;
@@ -47,7 +25,7 @@
   /** The portal's own pages, then the outside links. LAN-only links (the Orbi, JMRI) come from the data. */
   const PAGES = [['home', 'Home', ''], ['work', 'Projects', 'work/'], ['net', 'Network', 'net/']];
   const page = id => ROOT + (PAGES.find(p => p[0] === id) || ['', '', ''])[2];
-  const SITE = 'https://www.hartrailroad.com/', REPO = 'https://github.com/lnevo/hart';
+  const SITE = 'https://www.hartrailroad.com/';
   // Signs out of the site's passkey login and comes back here, which starts a new sign-in; the site's client asks
   // for the passkey on every sign-in (ADR-045), so this lands on the portal only after the passkey.
   // The HART title leads to the site's admin landing page, behind the same passkey login (owner, 2026-12-12).
@@ -207,5 +185,5 @@
     if (window.ResizeObserver) { let w = el.clientWidth; new ResizeObserver(() => { if (Math.abs(el.clientWidth - w) > 8) { w = el.clientWidth; draw(); } }).observe(el); }
   }
 
-  window.Portal = { $, esc, short, dayLabel, hm, ms, when, ageText, f1, mb, ROOT, page, SITE, REPO, stale, live, freshness, out, bar, data, every, fail, sections, chart };
+  Object.assign(window.Portal, { $, ROOT, page, SITE, freshness, out, bar, data, every, fail, sections, chart });
 })();

@@ -43,7 +43,7 @@ function hqAge(seconds) {
 }
 async function hqLoad(file) {
   try {
-    const response = await fetch("/status/data/" + file, { cache: "no-store", credentials: "same-origin" });
+    const response = await fetch((file === "netdata.json" ? "/status/data/" : "/admin/data/") + file, { cache: "no-store", credentials: "same-origin" });
     if (!response.ok) throw new Error(String(response.status));
     const data = await response.json();
     if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("not an object");

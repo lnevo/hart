@@ -10,11 +10,12 @@
 # HEAD ended red, and waits for a run still going when the changes need it (tools/hosts/deploy/ci_wait.py --site).
 # robots.txt, llms.txt and sitemap.xml come from the build (they replace the panel's robots.txt).
 # --portal builds the status portal (factory/status/build.py, ADR-040 amendment of 2026-11-30) and copies its data,
-# status/data/*.json, and first the pages when they changed; cron runs it every minute, under its own lock (a run still going skips the minute),
+# status/data/*.json, then the work files of it (WORK_DATA) to admin/data/ once admin/ asks for a login, and first the pages when they changed; cron runs it every minute, under its own lock (a run still going skips the minute),
 # and it builds nothing while factory/agent/portal_skip.py finds its inputs unchanged within 3 minutes (D1220-2b96 A).
 # It copies nothing unless status/ asks for a login,
 # and the site deploy never deletes status/.
 # The site deploy copies nothing unless admin/ asks for a login too: both are checked.
+# It never deletes the WORK_DATA files in admin/data/.
 # Only top-level *.json files in data/ go up; any other file there needs the script changed.
 # --portal-pages copies only the pages (the build without data/) to status/ and leaves status/data/ alone. Nothing starts it:
 # for the owner only (the build reads the Pi). An agent finding cron stopped or pages wrong reads the log, tells the owner. Locks, checks login.
@@ -46,6 +47,9 @@ fi
 # (via the shared git dir) so a deploy from any worktree compares with the same record.
 COMMON="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)"
 MANIFEST="$(cd "$COMMON/.." && pwd)/.deploy-manifest.json"
+# The data files about the work, which the admin pages read from admin/data/; netdata.json stays the network's.
+# admin/data/ also holds files others send (build-times.json, rulings.json, test-timings.json), so these go by name.
+WORK_DATA="work headquarters summary news cards cards-detail samples layout"
 FORCE=""
 ALLOW_BEHIND=""
 PORTAL=""
@@ -229,6 +233,12 @@ if [[ -n "$PORTAL" ]]; then
   # why: the include list sends data/*.json only; the excluded rest of status/data/ on the server is not deleted
   portal_rsync --delete --include='*.json' --exclude='*' "$WORK/status/data/" "${DEST}status/data/"
   step_done upload
+  need_login "${HART_ADMIN_URL:-https://www.hartrailroad.com/admin/}" "copy the work data"
+  names=()
+  for name in $WORK_DATA; do names+=(--include="$name.json"); done
+  # why: --delete reaches only the named files: everything excluded stays
+  portal_rsync --delete "${names[@]}" --exclude='*' "$WORK/status/data/" "${DEST}admin/data/"
+  step_done upload_admin
   python3 "$REPO/factory/agent/portal_skip.py" done --repo "$REPO" || true
   exit 0
 fi
@@ -292,7 +302,9 @@ SHIPPING=1
 deploy_phase rsync
 # status/ is the status portal (ADR-040 amendment of 2026-11-30), deployed by --portal from its own build: the site's --delete leaves it alone.
 # The build-times feed is gitignored (prepare_site.py copies the newest one in); a build that has none keeps the live copy.
-"$RSYNC" -az --delete --filter='P /status/' --filter='P /admin/data/build-times.json' "$DIST/" "$DEST"
+keep=()
+for name in $WORK_DATA; do keep+=(--filter="P /admin/data/$name.json"); done
+"$RSYNC" -az --delete --filter='P /status/' --filter='P /admin/data/build-times.json' "${keep[@]}" "$DIST/" "$DEST"
 # The counts plus what was deployed (ADR-040); make orient reads this record.
 deploy_phase record
 COMMIT="$COMMIT" BRANCH="$BRANCH" DIRTY="$DIRTY" WORKTREE="$REPO" STARTED="$STARTED" \

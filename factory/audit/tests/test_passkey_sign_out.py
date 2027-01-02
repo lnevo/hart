@@ -15,7 +15,8 @@ ROOT = hartlib.root.REPO_ROOT
 class PasskeySignOutTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_a_portal_data_fetch_sent_to_the_sign_in_says_signed_out(self):
-        js = (ROOT / "factory/status/site/shared/portal.js").read_text()
+        files = ("www/admin/portal-helpers.js", "factory/status/site/shared/portal.js")
+        js = "".join((ROOT / f).read_text() for f in files)
         script = (
             "global.window={};global.document={currentScript:{src:'https://h.invalid/status/shared/portal.js'}};"
             "global.fetch=async()=>({type:'opaqueredirect',ok:false,status:0});"

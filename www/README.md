@@ -136,6 +136,8 @@ The admin pages keep their own softer look (Georgia titles) as a theme of the si
 | `admin/admin-department.css` | `department.css` | Tables, tiles, organisation tree | Superintendent, Transportation |
 | `admin/eng/eng.css` | `engineering.css`, `mast.css`, `banner.css` | The Engineering pages | Build Times, Code Size |
 
+The admin pages read the work data (`work.json`, `summary.json` and the rest of `WORK_DATA` in the deploy script) from `/admin/data/`, and `netdata.json` from `/status/data/`; `deploy_hartrailroad.sh --portal` copies both. `admin/portal-helpers.js`, `mesh.js`, `gantt.js` and `schematic-bg.jpg` are also the status portal's: its build takes its copies from here (`factory/status/build.py`).
+
 The admin pages are Astro pages on `astro/src/layouts/AdminPage.astro` (head, masthead, menu, bell, page header, clock, footer; its header comment lists the slots). A page's own rules are in `astro/src/styles/pages/admin/`, its scripts in files under `admin/<page>/`, and Headquarters' are in `admin/hq/`. The layout links `admin-shell.css` and `admin-mast.css` in the body, after the page's own sheet.
 
 ## Sections

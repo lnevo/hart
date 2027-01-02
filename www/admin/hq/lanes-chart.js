@@ -1,4 +1,4 @@
-// Lanes by project: the status page's Gantt (/status/work/gantt.js) in its compact form, from the same work.json.
+// Lanes by project: the status page's Gantt (/admin/gantt.js) in its compact form, from the same work.json.
 let hartLastWork = null;
 function hartPaintGantt(got) {
   if (got) hartLastWork = got;

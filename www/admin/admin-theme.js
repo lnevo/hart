@@ -274,7 +274,7 @@ window.HARTHqFrame.clock=function(){
 };
 // The header's "Data taken" time: when work.json was built
 window.HARTHqFrame.dataTaken=function(){
-fetch("/status/data/work.json", { cache: "no-store", credentials: "same-origin" }).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(w => {
+fetch("/admin/data/work.json", { cache: "no-store", credentials: "same-origin" }).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(w => {
   const n = document.getElementById("data-taken");
   const t = w && typeof w.built === "string" ? Date.parse(w.built) : NaN;
   if (!n || Number.isNaN(t)) return;

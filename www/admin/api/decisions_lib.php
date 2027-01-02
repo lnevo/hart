@@ -55,10 +55,10 @@ function clean(string $text, int $max): string
     return mb_substr($text, 0, $max);
 }
 
-// The decisions waiting on the owner, by id: the status portal's summary.json, beside this site's files.
+// The decisions waiting on the owner, by id: the status build's summary.json, in admin/data/.
 function waiting_items(): array
 {
-    $file = getenv('HART_DECISIONS_WAITING') ?: dirname(__DIR__, 2) . '/status/data/summary.json';
+    $file = getenv('HART_DECISIONS_WAITING') ?: dirname(__DIR__) . '/data/summary.json';
     $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
     $out = [];
     foreach (is_array($data['decisions'] ?? null) ? $data['decisions'] : [] as $item) {

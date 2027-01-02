@@ -1,5 +1,5 @@
-/* The Orbi mesh drawing, shared by the Network page (net/index.html) and the Signals page's Mesh tab (www/admin/signals/).
-   Served from <portal>/shared/ next to portal.js, which it needs (Portal.live, esc, f1, when). It draws into elements the page
+/* The Orbi mesh drawing, shared by the Signals page's Mesh tab (www/admin/signals/) and the status portal's Network page,
+   which the status build copies it to. It needs portal-helpers.js (Portal.live, esc, f1, when). It draws into elements the page
    passes in and takes its colours from CSS variables (--panel, --panel2, --line, --fg, --mute, --good, --warn, --bad, --bg,
    --accent, --f-head, --f-mono), so each page restyles it through its own tokens.
      HARTMesh.draw(D, {svg, list, when, cap, ST, WAN, pop})   D is netdata.json; ST(k) is a check's status, WAN the WAN box label,

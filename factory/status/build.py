@@ -1,12 +1,14 @@
 #!/usr/bin/env hart-python
 """Build the status portal (ADR-040 amendment of 2026-11-30) into one folder, ready for `deploy_hartrailroad.sh --portal` to copy to status/.
 
-  OUT/index.html, work/, net/, shared/   the pages, from factory/status/site/ beside the code that runs
+  OUT/index.html, work/, net/, shared/   the pages, from factory/status/site/ beside the code that runs, and the files
+                                         of www/admin/ they share with the admin pages (SHARED)
   OUT/data/work.json                     factory/status/work.py: projects, lanes, PRs, deploys, host load
   OUT/data/cards.json                    scores.json on origin/main and the nightly results, with the cutoffs; cards-detail.json: cards_read.py
   OUT/data/netdata.json                  the network project's file, as it wrote it ($HART_NETDATA, default below)
   OUT/data/layout.json                   factory/status/layout.py: the panel lamps (LCOS link, track power), read from JMRI
 
+deploy_hartrailroad.sh copies the work files of data/ to the site's admin/data/ too.
 The network data holds LAN addresses and device names: it is never committed here, only copied into OUT.
 origin/main is fetched when `git ls-remote` shows a commit this checkout lacks; a failed fetch builds from the last one.
 The data code runs from origin/main too, like the pages: CODE_PATHS at origin/main's commit are extracted to
@@ -63,6 +65,14 @@ FETCH_TIMEOUT = 20  # why: a fetch that hangs must not take the cron's whole min
 FETCHED_ENV = "HART_STATUS_FETCHED"  # why: set for the re-run from origin/main's code, which then does not fetch again
 GH_DOWN_ENV = "HART_STATUS_GH_DOWN"  # why: the outer run's GitHub verdict, so the re-run does not probe again
 SITE = "factory/status/site"
+# why: used by the admin pages too, so the one copy is the site's (www/admin/), and the portal gets its own at build
+# why: the helpers go at the head of the portal's portal.js, so that one file stays complete on its own
+HELPERS = "www/admin/portal-helpers.js"
+SHARED = {
+    "www/admin/mesh.js": "shared/mesh.js",
+    "www/admin/schematic-bg.jpg": "shared/schematic-bg.jpg",
+    "www/admin/gantt.js": "work/gantt.js",
+}
 LESSONS = "wiki/lessons.md"
 SCORES = "docs/report-cards/scores.json"
 # why: lanes needs hartlib and orient_pages; run_progress.py imports timing_rows from factory/pipeline
@@ -75,7 +85,7 @@ CODE_PATHS = (
     "factory/audit",
     ".claude/hooks",
 )
-EXTRACTED = (*CODE_PATHS, "factory/ship_locks.py", "factory/ship_report.py")
+EXTRACTED = (*CODE_PATHS, "factory/ship_locks.py", "factory/ship_report.py", HELPERS, *SHARED)
 CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"
 CODE_KEPT = 3
 POOLS = ("mac", "windows", "claude plan", "api", "codex", "grok", "cloud")
@@ -159,6 +169,12 @@ def build(out: Path, from_checkout: bool = False, notice: bool = True, netdata: 
     sign_in_job = pool.submit(sign_in.read)
     with steps.step("pages"):
         shutil.copytree(CODE / SITE, out, dirs_exist_ok=True)
+        for src, dest in SHARED.items():
+            shutil.copyfile(CODE / src, out / dest)
+        portal = out / "shared/portal.js"
+        portal.write_text(
+            (CODE / HELPERS).read_text(encoding="utf-8") + portal.read_text(encoding="utf-8"), encoding="utf-8"
+        )
     with steps.step("work"):
         work_data = work.run(data / "work.json")
     if notice:  # why: only cron's minute build; a scratch or preview build raises no owner notice

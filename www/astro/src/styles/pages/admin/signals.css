@@ -175,7 +175,7 @@ body main :focus-visible{outline-color:var(--gold)}
 [hidden]{display:none!important}
 html:not(.night) body{color-scheme:light;--brand:var(--hq-0a3d4a);--dim:var(--hq-544a3d);--line:var(--hq-827460);--gold:var(--hq-755000);--red:var(--hq-962923);--green:var(--hq-21593f);--blue:var(--hq-146377);color:var(--hq-211b15);background:var(--hq-ede7db)}
 /* Light mode: the schematic under a light veil, so text stays AA over the drawing */
-html:not(.night) body{background:linear-gradient(var(--hq-rgba-250-247-240-p88),var(--hq-rgba-250-247-240-p94)),url("/status/shared/schematic-bg.jpg") center top/cover fixed,var(--hq-ede7db)}
+html:not(.night) body{background:linear-gradient(var(--hq-rgba-250-247-240-p88),var(--hq-rgba-250-247-240-p94)),url("/admin/schematic-bg.jpg") center top/cover fixed,var(--hq-ede7db)}
 html:not(.night) :is(.stats,.panel,.head,footer){background:var(--hq-faf7f0)}
 html:not(.night) :is(h1,.row b){color:var(--brand)}
 html:not(.night) :is(aside a,tr:hover,.track){background:var(--hq-ebdfca)}
@@ -267,14 +267,14 @@ html.night #latency .chart svg{background:var(--hq-0b141c)}
 #latency .axes .x-axis{grid-column:2;grid-row:2;display:flex;justify-content:space-between;gap:.4rem;padding-top:.35rem;font:600 var(--text-2xs)/1.2 var(--font-body);color:var(--hq-3a2e22)}
 #latency .axes svg{grid-column:2;grid-row:1;width:100%;height:148px;margin:0}
 html.night #latency .axes .y-axis,html.night #latency .axes .x-axis{color:var(--hq-e7dcc8)}
-html.night body{background:linear-gradient(var(--hq-rgba-18-22-28-p80),var(--hq-rgba-18-22-28-p90)),url("/status/shared/schematic-bg.jpg") center top/cover fixed,var(--hq-12161c)}
+html.night body{background:linear-gradient(var(--hq-rgba-18-22-28-p80),var(--hq-rgba-18-22-28-p90)),url("/admin/schematic-bg.jpg") center top/cover fixed,var(--hq-12161c)}
 /* The key lamp shows the healthy colour of the map, not the palette colour. */
 #mesh .key i:not([class]){background:var(--lamp-ok)}#mesh .key .warned{background:var(--lamp-warn)}#mesh .key .unread{background:var(--hq-8099a9)}
 /* A line or lamp keeps its own colour while its reading is healthy; a warning, a fault or no reading (hartNodeInfo) replaces it. */
 .map path.warn{stroke:var(--hq-efc376)}.map path.bad{stroke:var(--hq-ff8278)}.map path.none{stroke:var(--hq-8099a9)}
 html .map .node.warn i{background:var(--hq-efc376);box-shadow:0 0 0 .35em var(--hq-1b1511),0 0 0 .45em var(--hq-bea080)}
 html .map .node.none i{background:var(--hq-8099a9);box-shadow:0 0 0 .35em var(--hq-1b1511),0 0 0 .45em var(--hq-567581)}
-/* Mesh tab: the status page's mesh drawing (/status/shared/mesh.js), coloured through this page's tokens, light and dark. */
+/* Mesh tab: the status page's mesh drawing (/admin/mesh.js), coloured through this page's tokens, light and dark. */
 #meshnet{--fg:var(--hq-eef1ed);--mute:var(--dim);--panel:var(--hq-16232e);--panel2:var(--hq-1c2730);--line:var(--hq-4a5f6e);--good:var(--lamp-ok);--warn:var(--gold);--bad:var(--red);--accent:var(--gold);--bg:var(--hq-0e161e);--f-head:var(--font-display);--f-mono:var(--font-mono)}
 html:not(.night) #meshnet{--good:var(--hq-2e8b57);--fg:var(--hq-211b15);--panel:var(--hq-faf7f0);--panel2:var(--hq-ebdfca);--line:var(--hq-827460);--bg:var(--hq-ede7db)}
 #meshnet .head{align-items:baseline}
