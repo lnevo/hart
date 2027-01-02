@@ -498,7 +498,7 @@ READER = """      <nav class="guide" id="page-jump" aria-label="On this page">
 @BODY@
       </article>
 """
-LEAD = "@CAPITAL_LEVELS@ level drawn to scale from plan @PLAN@, with @HELIX@the plan and timed block lengths."
+LEAD = "@CAPITAL_LEVELS@ level@S@, drawn to scale from plan @PLAN@."
 DESCRIPTION = "Track plan@S@ of the @LEVELS@ level@S@ drawn to scale from plan @PLAN@, with @HELIX@the plan and timed block lengths."
 
 ART = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

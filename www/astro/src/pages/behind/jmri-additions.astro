@@ -6,7 +6,7 @@ import ArticlePage from "../../components/ArticlePage.astro";
 <Base section="behind" page="behind-jmri" title={"How JMRI runs the layout — HART"} description={"JMRI (Java Model Railroad Interface) is the free program that runs the layout. As a train approaches a signal, who sets the color of the lamps? And what happens if JMRI crashes?"}>
   <ArticlePage title="How JMRI runs the layout" trail={[{ href: "behind/index.html", label: "Backshop" }, { href: "behind/index.html#reference", label: "Reference" }]} label="How JMRI runs the layout" class="software" sheets={["backshop", "reference", "software"]} root="../" headDiv reference guideTitle="Layout control">
       <Fragment slot="head">
-        <p>JMRI (Java Model Railroad Interface) is the free program that runs the layout. Who sets the signal lamps, and what happens if JMRI crashes?</p>
+        <p>The free software behind the panels and signals.</p>
       </Fragment>
       <figure slot="cover" class="cover">
         <div class="still"><img src="../assets/share/behind-jmri-additions.jpg" width="1200" height="630" alt="The Layout Editor panel from Brick to East End, with the LCOS, Turnouts, Signals and Track Power lamps." data-webp-widths="480,768,1200" data-sizes="(max-width: 43rem) 100vw, 52vw" fetchpriority="high"></div>
@@ -85,7 +85,7 @@ import ArticlePage from "../../components/ArticlePage.astro";
       </Fragment>
         <section aria-labelledby="features">
           <h2 id="features" tabindex="-1">From the track to the panel</h2>
-          <p>When a train enters a block (a stretch of track), an occupancy sensor reports it. JMRI can find that stretch of track because the block on the diagram names the sensor.</p>
+          <p>When a train enters a block (a stretch of track), an occupancy sensor reports it. JMRI (Java Model Railroad Interface) can find that stretch of track because the block on the diagram names the sensor.</p>
           <p>JMRI keeps that diagram and the sensor names in <a href="tables-file.html">the tables file</a>. The <a href="../library/repository-guide.html#tables-source">repository guide</a> shows how we build the file. When JMRI loads the file, it works out from the Layout Editor drawing which way a train can go at each turnout, or track switch. You can <a href="tables-file.html#links">follow the two paths at Switch 13</a>.</p>
           <p>JMRI’s Signal Mast Logic (SML) uses the track ahead to choose the color of a signal. A mast stands at the boundary between blocks. Each light unit on it is a head. JMRI has a virtual head for each lamp it controls.</p>
           <p>The dispatcher uses CATS (Crandic Automated Traffic System), an open-source Centralized Traffic Control (CTC) desk that runs on top of JMRI. The dispatcher can hold or release a mast. The desk never sends the color.</p>

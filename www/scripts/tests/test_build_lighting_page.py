@@ -27,7 +27,7 @@ class Lighting(unittest.TestCase):
         self.assertIn('<h2 id="1-summary" tabindex="-1">1. Summary</h2>', got["body"])
         self.assertIn(("1-summary", "Summary"), got["contents"])
         self.assertIn("<td>1</td>", got["body"])
-        self.assertEqual(got["note"], "Rev. 3, 21 Dec 2026. Planned, not yet built.")
+        self.assertEqual(got["note"], "Rev. 3, 21 Dec 2026")
 
     def test_a_plan_without_a_numbered_section_stops_the_build(self) -> None:
         with self.assertRaises(lighting.LightingPageError):
