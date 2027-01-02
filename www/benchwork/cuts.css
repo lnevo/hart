@@ -12,7 +12,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 [hidden]{display:none!important}
 button,.filelink,.textlink{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .icon{flex-shrink:0}
-h1,h2,h3,p{margin:0}h1,h2{letter-spacing:-.035em;color:#122f31;line-height:1.15}
+h1,h2,h3,p{margin:0}h1,h2{letter-spacing:.01em;color:#122f31;line-height:1.15}
 h1{font-size:clamp(28px,2.33vw,38px)}h2{font-size:20px}
 #top{height:var(--h);background:#103e38;color:#fff;display:flex;align-items:center;gap:clamp(24px,5vw,100px);padding:0 2.3vw 0 25px;position:sticky;top:0;z-index:10}
 .branding,.branding a,.tools,nav,nav a,.rails{display:flex;align-items:center}
@@ -242,7 +242,7 @@ td,th{padding:11px 12px}
 .kicker{font-size:14px;gap:9px}
 .kicker b,.kicker a{font-size:13px}
  .headline{display:block;position:relative;margin-bottom:14px}
-.heading h1{font-size:25px;letter-spacing:-.035em}
+.heading h1{font-size:25px;letter-spacing:.01em}
 .head-actions{position:absolute;right:0;top:-49px;gap:8px}
  .head-actions .btn{height:36px;font-size:14px;padding:0 11px;gap:6px}
  .print span{display:none}
