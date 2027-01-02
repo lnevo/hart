@@ -1,6 +1,6 @@
 # OPSIG C&E study pages
 
-Rules for the C&E study deck (`www/exam/index.html`), the Extra East game (`www/exam/run.html`) and the `/play` runs. Public facts only. C&E is Conductor & Engineer, one of the OPSIG achievements (OPSIG's study guide and exam, not Certification and Evaluation). The exam has not been taken; the pages are for practice.
+Rules for the C&E study deck (`www/astro/src/pages/exam/index.astro`), the Extra East game (`www/astro/src/pages/exam/run.astro`) and the `/play` runs. Public facts only. C&E is Conductor & Engineer, one of the OPSIG achievements (OPSIG's study guide and exam, not Certification and Evaluation). The exam has not been taken; the pages are for practice.
 
 ## Sources
 

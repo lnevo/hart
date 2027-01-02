@@ -14,10 +14,12 @@ interface Props {
   // ids a page's links and scripts use
   titleId?: string;
   introId?: string;
+  // the intro was written by the build: a script that fails to load its data keeps it
+  introStatic?: boolean;
   // "header" keeps the banner words out of the search index's page text
   tag?: "div" | "header";
 }
-const { kicker, title, intro, pub, size = "title", image, class: cls, titleId, introId, tag: Tag = "div" } = Astro.props;
+const { kicker, title, intro, pub, size = "title", image, class: cls, titleId, introId, introStatic, tag: Tag = "div" } = Astro.props;
 const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280", "data-sizes": image.sizes ?? "(max-width: 640px) 100vw, 61vw" };
 ---
 
@@ -28,7 +30,7 @@ const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280",
       <slot name="trail"><p class="hero-kicker">{kicker}</p></slot>
       <h1 id={titleId} class:list={["mt-0 mb-4 font-display leading-none font-bold text-balance max-sm:mb-2", size === "title" ? "text-title" : "text-headline"]}>{title}</h1>
       {pub && <p class="sheet-pub mt-0 mb-2">{pub}</p>}
-      <p id={introId} class="intro m-0 text-lg leading-detail text-pretty max-sm:text-base">{intro}</p>
+      <p id={introId} data-static={introStatic ? "" : undefined} class="intro m-0 text-lg leading-detail text-pretty max-sm:text-base">{intro}</p>
     </div>
   </div>
 </Tag>

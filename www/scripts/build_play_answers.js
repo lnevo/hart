@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Builds www/play/answers.html, the answer key for Extra East: HART Railroad, from the island shifts in www/play/runs.js
+/* Writes the data of play/answers.html, the answer key for Extra East: HART Railroad, from the island shifts in www/play/runs.js
    and the road runs in www/play/road.js, passenger.js, pcy.js and pir.js (with the shared road-engine.js and warrant.js).
    Each run's build() runs DRAWS times, each time with its own seeded random stream and a stand-in for the game's
    helpers, so every branch a draw can take is seen. Each run lists
@@ -7,7 +7,7 @@
    after() or info callback are not seen; none are today. A road run lists the questions that depend on the path
    through H.key(question), which the game ignores.
    A run with a `warrants` list (the PIR run) gets a Warrants block: each warrant it can give, a box to a line.
-   `--check` exits 1 when answers.html is out of date. */
+   The page is www/astro/src/pages/play/answers.astro. `--check` exits 1 when the data is out of date. */
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -18,7 +18,7 @@ const RUNS = path.join(PLAY, "runs.js");
 const EXAM = path.join(PLAY, "..", "exam");
 /* The road runs' scripts, in load order: the Standard Code signals, the shared engine and track warrant form, then the runs. */
 const ROAD = [path.join(EXAM, "signals.js"), path.join(PLAY, "road-engine.js"), path.join(PLAY, "..", "js", "track-warrant.js"), path.join(PLAY, "warrant.js"), path.join(PLAY, "road.js"), path.join(PLAY, "passenger.js"), path.join(PLAY, "pcy.js"), path.join(PLAY, "pir.js")];
-const OUT = path.join(PLAY, "answers.html");
+const OUT = path.join(PLAY, "..", "astro", "src", "data", "play-answers.json");
 const TUMBLR = "https://www.tumblr.com/pittsburghohiovalleyrailroad/";
 /* The section and source names, and the labels, the game shows (js/game-engine.js). */
 const ENGINE = require(path.join(PLAY, "..", "js", "game-engine.js"));
@@ -82,116 +82,50 @@ function extract(src) {
 }
 
 /* The warrants a run can give, each box as the dispatcher reads it, so a player can check a copy. */
-function warrantsHtml(s) {
-  if (!s.def.warrants) return "";
-  const lines = (w) => Object.keys(w.boxes).map(Number).sort((a, b) => a - b).map((b) => `<li>Box ${b}. ${esc(s.say[b](w.boxes[b]))}.</li>`).join("");
-  const one = (x) => `<div class="xa-w"><p class="xa-meta">Warrant ${esc(x.no)} · read at ${esc(x.at)}${x.note ? " · " + esc(x.note) : ""}</p>${x.forms.map((f) => `${f.label ? `<p class="xa-meta">${esc(f.label)}</p>` : ""}<ul class="xa-wl">${lines(f.w)}</ul>`).join("")}</div>`;
-  return `<div class="xa-q xa-warrants" data-s="warrants track warrant boxes copy"><h4>Warrants</h4><p>The dispatcher reads each warrant to PIR Local 1. Check the boxes below and fill in their blanks to match your copy.</p>${s.def.warrants.map(one).join("")}</div>\n`;
+function warrantsData(s) {
+  if (!s.def.warrants) return null;
+  const lines = (w) => Object.keys(w.boxes).map(Number).sort((a, b) => a - b).map((b) => `Box ${b}. ${s.say[b](w.boxes[b])}.`);
+  return s.def.warrants.map((x) => ({ no: x.no, at: x.at, note: x.note || "", forms: x.forms.map((f) => ({ label: f.label || "", lines: lines(f.w) })) }));
 }
 
+/* The answer key's data: the start screen's groups, each shift and its questions. Fields set as HTML by the page
+   (body, extra, why) hold the game's own markup; plain words put in them are escaped here. */
 function render(shifts) {
   const total = shifts.reduce((n, s) => n + s.qs.length, 0);
   let n = 0;
-  const inGroup = (g) => shifts.filter((s) => s.group === g);
-  const toc = Object.keys(GROUPS).map((g) => `<strong>${esc(GROUPS[g][0])}</strong>: ` + inGroup(g).map((s) => `<a href="#${s.id}">${esc(s.def.code)} ${esc(s.def.name)}</a>`).join(" · ")).join("<br>");
-  const runHtml = (s) => {
-    const items = s.qs.map((o) => {
-      n++;
-      const opts = [{ t: o.right, ok: true }, ...o.wrong.map((w) => ({ t: w[0], ok: false, why: w[2] }))].sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)); // code-point order: the same on every host
-      const link = o.url ? `<a href="${o.url.startsWith("http") ? o.url : TUMBLR + o.url}" rel="noopener">${esc(srcLabel(o.src))}</a>` : esc(srcLabel(o.src));
-      const ow = opts.filter((x) => !x.ok && x.why).map((x) => `<p class="xa-ow">${esc(x.t)}: ${esc(x.why)}</p>`).join("");
-      const search = [o.title, text(o.body), o.right, ...o.wrong.map((w) => w[0]), o.why, srcLabel(o.src)].join(" ").toLowerCase();
-      return `<article class="xa-q" data-s="${esc(search)}">
-  <p class="xa-meta">${n} · ${esc(srcLabel(o.src))} · ${esc(SEC[o.sec] || o.sec)}</p>
-  <h4>${esc(o.title)}</h4>
-  <p>${o.body}</p>${o.extra || ""}
-  <ul class="xa-opts">${opts.map((x) => `<li${x.ok ? ' class="ok"' : ""}>${esc(x.t)}</li>`).join("")}</ul>
-  <p class="xa-why">${esc(o.why)}</p>${ow}
-  <p class="xa-meta">${link}</p>
-</article>`;
-    }).join("\n");
-    return `<section class="xa-sec" id="${s.id}"><h3>${esc(s.def.code)}, ${esc(s.def.name)} <small>${esc(s.def.dateLine)} · ${s.qs.length} questions</small></h3>\n${warrantsHtml(s)}${items}\n<p class="xa-top"><a href="#top">Back to top</a></p>\n</section>`;
+  const question = (o) => {
+    n++;
+    const opts = [{ t: o.right, ok: true }, ...o.wrong.map((w) => ({ t: w[0], ok: false, why: w[2] }))].sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)); // code-point order: the same on every host
+    return {
+      search: [o.title, text(o.body), o.right, ...o.wrong.map((w) => w[0]), o.why, srcLabel(o.src)].join(" ").toLowerCase(),
+      meta: `${n} · ${srcLabel(o.src)} · ${SEC[o.sec] || o.sec}`,
+      title: o.title,
+      body: o.body,
+      extra: o.extra || "",
+      options: opts.map((x) => ({ t: x.t, ok: x.ok })),
+      why: esc(o.why),
+      wrong: opts.filter((x) => !x.ok && x.why).map((x) => ({ t: x.t, why: x.why })),
+      source: { label: srcLabel(o.src), href: o.url ? (o.url.startsWith("http") ? o.url : TUMBLR + o.url) : "" },
+    };
   };
-  const secs = Object.keys(GROUPS).map((g) => `<section class="xa-grp"><h2>${esc(GROUPS[g][0])} <small>${esc(GROUPS[g][1])}</small></h2>\n${inGroup(g).map(runHtml).join("\n")}\n</section>`).join("\n");
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Extra East: HART Railroad answer key</title>
-  <meta name="description" content="Every question in Extra East: HART Railroad with its answer, the wrong choices and the rule behind it, by shift on the island and by run up the Chartiers.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <!-- Generated by www/scripts/build_play_answers.js from runs.js. Do not edit by hand. -->
-  <style>
-:root{--xa-muted:#545b67;--xa-input-line:#a9b0bc;--xa-line:#c9ced7;--xa-accent:#e8913a;--xa-sheet:#f5f6f8;--xa-ok:#2f6b3f}
-:root[data-theme="dark"]{--xa-muted:var(--text-muted);--xa-input-line:var(--border-ui);--xa-line:var(--border);--xa-accent:var(--accent);--xa-sheet:var(--surface-raised);--xa-ok:var(--status-ok-text)}
-@media screen and (prefers-color-scheme:dark){:root[data-theme="device"]{--xa-muted:var(--text-muted);--xa-input-line:var(--border-ui);--xa-line:var(--border);--xa-accent:var(--accent);--xa-sheet:var(--surface-raised);--xa-ok:var(--status-ok-text)}}
-.xa-tools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;position:sticky;top:var(--header-h,0px);background:var(--paper);padding:8px 0;z-index:2}
-.xa-sec,.xa-grp,.xa-q{scroll-margin-top:calc(var(--header-h,0px) + 84px)}
-.xa-count{font-size:var(--text-sm);color:var(--xa-muted)}
-.xa-back{margin:0 0 6px;font-weight:600}
-.xa-varies{font-size:var(--text-sm);color:var(--xa-muted);margin:4px 0}
-.xa-tools input[type=search]{flex:1 1 240px;font:inherit;padding:8px 10px;border:1px solid var(--xa-input-line);border-radius:var(--radius-sm)}
-.xa-toc{font-size:var(--text-sm);line-height:1.8}
-.xa-top{margin:6px 0 0;text-align:right;font-size:var(--text-sm)}
-.xa-q{border:1px solid var(--xa-line);border-left:3px solid var(--xa-accent);border-radius:var(--radius-md);padding:10px 14px;margin:10px 0;background:var(--xa-sheet)}
-.xa-q h4{margin:2px 0 6px;font-size:var(--text-base)}
-.xa-meta{margin:0;font-size:var(--text-xs);color:var(--xa-muted);font-family:var(--font-mono)}
-.xa-opts{margin:6px 0;padding-left:22px}
-.xa-opts li{margin:2px 0}
-.xa-opts li.ok{font-weight:600;color:var(--xa-ok);list-style:"✓  "}
-.xa-wl{margin:2px 0 8px;padding-left:22px;font-family:var(--font-mono);font-size:var(--text-sm)}
-.xa-ow,.xa-why{color:var(--xa-muted);font-size:var(--text-sm)}
-.xa-sec h3 small,.xa-grp h2 small{font-weight:400;color:var(--xa-muted)}
-body.xa-hide .xa-opts li.ok{font-weight:inherit;color:inherit;list-style:disc}
-body.xa-hide .xa-why,body.xa-hide .xa-ow{display:none}
-  </style>
-</head>
-<body>
-  <header class="site-header" data-ops-header></header>
-  <main class="ap-wrap">
-    <div class="page-head">
-      <p class="xa-back"><a href="index.html">&larr; Back to the game</a></p>
-      <h1>Extra East: HART Railroad answer key</h1>
-      <p class="section-note">Every question in <a href="index.html">Extra East: HART Railroad</a>, by shift and run: ${total} in all, with a rule that comes up on several runs listed under each. Each shows its choices in alphabetical order with the right one ticked, and the rule behind it. Some questions come up only on some draws. The rules are in the <a href="../exam/index.html">Conductor &amp; Engineer (C&amp;E) study deck</a>, from the 1949 Standard Code and the General Code of Operating Rules (GCOR). The PC&amp;Y Transfer is the Pittsburgh, Chartiers &amp; Youghiogheny (PC&amp;Y) ore transfer.</p>
-    </div>
-    <div class="xa-tools">
-      <input type="search" id="xaFilter" placeholder="Filter by rule, word or answer" aria-label="Filter questions">
-      <label><input type="checkbox" id="xaHide"> Hide answers</label>
-      <span class="xa-count" id="xaCount" role="status" aria-live="polite">${total} questions</span>
-    </div>
-    <p class="xa-varies">[varies] stands for a word that changes from draw to draw, such as a time or a count.</p>
-    <p class="xa-toc">${toc}</p>
-${secs}
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script>
-  (function(){
-    var f=document.getElementById("xaFilter"),h=document.getElementById("xaHide"),c=document.getElementById("xaCount"),all=document.querySelectorAll(".xa-q").length;
-    f.addEventListener("input",function(){var v=f.value.trim().toLowerCase();
-      document.querySelectorAll(".xa-q").forEach(function(a){a.hidden=!!v&&a.dataset.s.indexOf(v)<0});
-      document.querySelectorAll(".xa-sec,.xa-grp").forEach(function(s){s.hidden=!s.querySelector(".xa-q:not([hidden])")});
-      var n=document.querySelectorAll(".xa-q:not([hidden])").length;
-      c.textContent=!v?all+" questions":n?n+" of "+all+" questions match":"No matches";});
-    h.addEventListener("change",function(){document.body.classList.toggle("xa-hide",h.checked)});
-  })();
-  document.addEventListener("DOMContentLoaded", function () { HARTOps.mountChrome("play").catch(function (err) { console.error(err); }); });
-  </script>
-</body>
-</html>
-`;
+  const groups = Object.keys(GROUPS).map((g) => ({
+    title: GROUPS[g][0],
+    span: GROUPS[g][1],
+    runs: shifts.filter((s) => s.group === g).map((s) => ({
+      id: s.id, code: s.def.code, name: s.def.name, dateLine: s.def.dateLine, warrants: warrantsData(s), questions: s.qs.map(question),
+    })),
+  }));
+  return { total, groups };
 }
 
 if (require.main === module) {
-  const html = render(extract(fs.readFileSync(RUNS, "utf8")));
+  const json = JSON.stringify(render(extract(fs.readFileSync(RUNS, "utf8"))), null, 1) + "\n";
   if (process.argv.includes("--check")) {
     const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8") : "";
-    if (cur !== html) { console.error("play/answers.html is out of date: run node www/scripts/build_play_answers.js"); process.exit(1); }
-    console.log("play/answers.html is current");
+    if (cur !== json) { console.error(`${path.basename(OUT)} is out of date: run node www/scripts/build_play_answers.js`); process.exit(1); }
+    console.log(`${path.basename(OUT)} is current`);
   } else {
-    fs.writeFileSync(OUT, html);
+    fs.writeFileSync(OUT, json);
     console.log("Wrote " + OUT);
   }
 }
