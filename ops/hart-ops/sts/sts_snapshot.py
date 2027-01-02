@@ -48,7 +48,6 @@ LOCATIONS_MASTER = OPS_DATA / "sts_locations.csv"
 SHIPMENTS_MASTER = OPS_DATA / "sts_shipments.csv"
 STATIONS_MASTER = OPS_DATA / "sts_stations.csv"
 JOBS_MASTER = OPS_DATA / "sts_jobs.csv"
-CARD_PIPELINE = HART_ROOT / "ops/hart-ops/card_pipeline"
 READ_TIMEOUT = 20
 # Keys left out wherever they appear: a personal name, credentials.
 DROPPED_KEYS = frozenset({"owner", "owner_id", "owner_name", "owners", "token", "api_token", "password"})

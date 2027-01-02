@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""The passed-tree record: ADR-042, amendment of 2026-12-22 (lane L3 of wiki/projects/ci-trim.md)."""
+"""The passed-tree record: ADR-042, amendment of 2026-12-22 (lane L3 of archive/history/wiki/projects/ci-trim.md)."""
 
 from __future__ import annotations
 

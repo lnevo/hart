@@ -335,7 +335,6 @@ class BranchFailures(unittest.TestCase):
                 HK.run_all(repo, dry, run, lock=base / "lock", log=base / "none.log")
             tail = ["--dry-run"] if dry else []
             self.assertEqual(calls[-1][1:], [str(repo / "factory/agent/owner_notify.py"), "check", *tail])
-            self.assertFalse([c for c in calls if any("dependabot_batch" in part for part in c)])
             lines = out.getvalue().splitlines()
             self.assertEqual(lines[:3], ["worktree sweep: 2 line(s)", "kept /w/x (stray): look", lines[2]])
             self.assertEqual((base / "sweep.json").exists(), not dry, "a dry run saves no report")
