@@ -2,8 +2,8 @@
 /* The hero is the tallest section and has the largest type on the site. The four layers below share one height. */
 .hero-bleed {
   position: relative;
-  min-height: clamp(32rem, 88vh, 64rem);
-  min-height: clamp(32rem, 88svh, 64rem);
+  min-height: clamp(32rem, 85vh, 64rem);
+  min-height: clamp(32rem, 85svh, 64rem);
   display: grid;
   align-items: end;
   color: var(--on-hero);
@@ -421,8 +421,8 @@ main + .site-footer a {
 main.holds-signal::after {
   content: "";
   display: block;
-  height: 65vh;
-  height: 65svh;
+  height: 130vh;
+  height: 130svh;
 }
 
 .holds-signal :is(.layer-helix, .layer-signal) {
