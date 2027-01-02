@@ -1,36 +1,17 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>How the signals work — HART</title>
-  <meta name="description" content="How HART's signals work: where the signals stand, how JMRI works out routes, and how control passes between the radio nodes and JMRI.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/backshop.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="behind"></header>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <header class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="../behind/index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="../behind/index.html#today">Today</a></nav>
-        <h1>How the signals work</h1>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+---
+
+<Base section="behind" page="behind-signals" title="How the signals work — HART" description="How HART's signals work: where the signals stand, how JMRI works out routes, and how control passes between the radio nodes and JMRI.">
+  <ArticlePage title="How the signals work" trail={[{ href: "behind/index.html", label: "Backshop" }, { href: "behind/index.html#today", label: "Today" }]} label="How the signals work" sheets={["backshop"]} root="../" reference>
+      <Fragment slot="head">
         <p>Two controllers share HART's signals: the LCOS (Layout Control Operating System) radio nodes under the layout, and JMRI (Java Model Railroad Interface) on the computer. This page covers how they work together.</p>
-      </div>
-      <figure class="cover signal-head">
+      </Fragment>
+      <figure slot="cover" class="cover signal-head">
         <div class="still"><img fetchpriority="high" src="../assets/share/behind-signals.jpg" width="1200" height="630" alt="A test signal head glowing green beside a touch-toggle translator board on the layout benchwork." data-webp-widths="320,480,640,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw"></div>
       </figure>
-    </header>
-    <div class="reader reference">
-      <nav class="guide" id="page-jump" aria-label="On this page">
-        <p class="guide-title">On this page</p>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#two-signal-systems">Two signal systems</a>
           <a href="#lcos-signals-on-the-nodes" data-short="LCOS signals" aria-label="LCOS signals on the nodes"><span>LCOS signals on the nodes</span></a>
           <a href="#jmri-signals">JMRI signals</a>
@@ -38,10 +19,7 @@
           <a href="#discovering-the-routes" data-short="Finding routes" aria-label="How JMRI finds the routes"><span>How JMRI finds the routes</span></a>
           <a href="#the-hand-off-between-lcos-and-jmri" data-short="Passing control" aria-label="Passing control between LCOS and JMRI"><span>Passing control between LCOS and JMRI</span></a>
           <a href="#dispatching-on-top" data-short="Dispatcher panels" aria-label="The dispatcher's panels"><span>The dispatcher's panels</span></a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story" aria-label="How the signals work">
+      </Fragment>
         <section aria-labelledby="two-signal-systems">
           <h2 id="two-signal-systems" tabindex="-1">Two signal systems</h2>
           <p class="lede">
@@ -184,18 +162,6 @@
             <a href="https://github.com/lnevo/LCOS_ESP32_MQTT_Client">LCOS bridge (GitHub)</a>
           </p>
         </section>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("behind-signals").catch(function (err) {
-        console.error(err);
-      });
-    });
-  </script>
-</body>
-</html>
+  </ArticlePage>
+  <script is:inline slot="scripts" src="../js/article-history.js"></script>
+</Base>

@@ -3,7 +3,8 @@
 // old article sheets', taken at build time while other article pages are still on them.
 // Slots: "head" (lines under the title), "cover" (the banner's own figure, with class "cover"; with neither it nor
 // "cover" the banner has no picture), "lookup" (a search or finder above the contents), "contents" (the links,
-// written out) and "guide-end" (in place of Back to top). A page's own scripts go in Base's "scripts" slot.
+// written out) and "guide-end" (in place of Back to top). "trail" replaces the breadcrumb, "styles" follows the
+// linked sheets and "below-head" sits under the banner. A page's own scripts go in Base's "scripts" slot.
 import "../styles/gen/article.css";
 
 // a contents entry: { href, label, short } or [anchor, label, short]; "short" is the word on a phone's contents bar
@@ -20,7 +21,7 @@ interface Props {
   contentsLabel?: string;
   root: string;
   // hrefs from the site root
-  trail: { href: string; label: string }[];
+  trail?: { href: string; label: string }[];
   // the banner picture, when the "cover" slot is not used
   cover?: string;
   contents?: Entry[];
@@ -35,6 +36,14 @@ interface Props {
   // the text at site width, with no contents list beside it (css/route-article.css .route-wide)
   wide?: boolean;
   storyClass?: string;
+  // more classes for the text and contents row ("films")
+  readerClass?: string;
+  // no contents list: the slot is the row itself, for a page its own script draws
+  bare?: boolean;
+  // more attributes for the contents list, its title and its links (id: undefined drops "page-jump")
+  guideAttrs?: Record<string, unknown>;
+  guideTitleClass?: string;
+  sectionsAttrs?: Record<string, unknown>;
   // more classes and an id for the banner ("reference-head", "top")
   headClass?: string;
   headId?: string;
@@ -44,21 +53,25 @@ interface Props {
   sheets?: string[];
   class?: string;
 }
-const { title, titleId = "page-title", note, feature = !!note, contentsLabel = "Contents", root, trail, cover, contents = [], guideTitle = "On this page", label, manual, reference, wide, storyClass, headClass, headId, headDiv, sheets = [], class: cls } = Astro.props;
+const { title, titleId = "page-title", note, feature = !!note, contentsLabel = "Contents", root, trail = [], cover, contents = [], guideTitle = "On this page", label, manual, reference, wide, storyClass, readerClass, bare, guideAttrs = {}, guideTitleClass, sectionsAttrs, headClass, headId, headDiv, sheets = [], class: cls } = Astro.props;
 const Head = headDiv ? "div" : "header";
+const { class: guideClass, ...guideRest } = guideAttrs;
 const entries = contents.map((c) => (Array.isArray(c) ? { href: `#${c[0]}`, label: c[1], short: c[2] } : c));
 ---
 
 {/* feature pages also take the operations sheet, as those pages on the old sheets do */}
 {[...(feature ? ["operations-pages"] : []), ...sheets].map((name) => <link rel="stylesheet" href={`${root}css/${name}.css`} />)}
+<slot name="styles" />
 <main id="main" class:list={["full-bleed", cls]} tabindex="-1">
   <Head class:list={["article-head", headClass]} id={headId} tabindex={headId ? "-1" : undefined}>
     <div class:list={["headline", feature && "feature-head"]}>
-      {feature ? (
-        <nav class="crumb" aria-label="Breadcrumb"><ol>{trail.map((c) => <li><a href={root + c.href}>{c.label}</a></li>)}</ol></nav>
-      ) : (
-        <nav aria-label="Breadcrumb">{trail.map((c, i) => <>{i > 0 && <> <span aria-hidden="true">/</span> </>}<a href={root + c.href}>{c.label}</a></>)}</nav>
-      )}
+      <slot name="trail">
+        {feature ? (
+          <nav class="crumb" aria-label="Breadcrumb"><ol>{trail.map((c) => <li><a href={root + c.href}>{c.label}</a></li>)}</ol></nav>
+        ) : (
+          <nav aria-label="Breadcrumb">{trail.map((c, i) => <>{i > 0 && <> <span aria-hidden="true">/</span> </>}<a href={root + c.href}>{c.label}</a></>)}</nav>
+        )}
+      </slot>
       <h1 id={titleId}>{title}</h1>
       {note && <p class="section-note">{note}</p>}
       <slot name="head" />
@@ -67,14 +80,15 @@ const entries = contents.map((c) => (Array.isArray(c) ? { href: `#${c[0]}`, labe
       {cover && <figure class="cover"><div class="still"><img width="1200" height="630" fetchpriority="high" src={root + cover} alt="" data-webp-widths="320,480,640,960" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw" /></div></figure>}
     </slot>
   </Head>
-  {wide ? <article class="route-wide" aria-labelledby={titleId}><slot /></article> : <div class:list={["reader", manual && "manual", reference && "reference"]}>
-    <nav class="guide" id="page-jump" aria-label={guideTitle}>
-      <div class="guide-title">{guideTitle}</div>
+  <slot name="below-head" />
+  {wide ? <article class="route-wide" aria-labelledby={titleId}><slot /></article> : bare ? <div class:list={["reader", readerClass]}><slot /></div> : <div class:list={["reader", manual && "manual", reference && "reference", readerClass]}>
+    <nav class:list={["guide", guideClass]} aria-label={guideTitle} {...{ id: "page-jump", ...guideRest }}>
+      <div class:list={["guide-title", guideTitleClass]}>{guideTitle}</div>
       <button hidden class="contents" type="button" aria-expanded="false" aria-controls="sections">
         <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16" /></svg> {contentsLabel}
       </button>
       <slot name="lookup" />
-      <div id="sections">
+      <div id="sections" {...sectionsAttrs}>
         <slot name="contents">{entries.map((l) => (l.short ? <a href={l.href} data-short={l.short} aria-label={l.label}><span set:html={l.label} /></a> : <a href={l.href} set:html={l.label} />))}</slot>
       </div>
       <slot name="guide-end"><a class="return" href="#main">Back to top ↑</a></slot>

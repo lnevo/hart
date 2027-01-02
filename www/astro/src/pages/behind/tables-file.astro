@@ -1,39 +1,19 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>The JMRI tables file — HART</title>
-  <meta name="description" content="Every switch, sensor, block, signal and route JMRI knows about is in one file, tables.xml.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/backshop.css">
-  <link rel="stylesheet" href="../css/reference.css">
-  <link rel="stylesheet" href="../css/software.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="behind"></header>
-  <main id="main" class="full-bleed software" tabindex="-1">
-    <div class="article-head reference-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="../behind/index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="index.html#reference">Reference</a></nav>
-        <h1>The JMRI tables file</h1>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+import "../../styles/gen/pages.css";
+---
+
+<Base section="behind" page="behind-tables" title={"The JMRI tables file — HART"} description={"Every switch, sensor, block, signal and route JMRI knows about is in one file, tables.xml."}>
+  <ArticlePage title="The JMRI tables file" trail={[{ href: "behind/index.html", label: "Backshop" }, { href: "behind/index.html#reference", label: "Reference" }]} label="The JMRI tables file" class="software" sheets={["backshop", "reference", "software"]} root="../" headDiv headClass="reference-head" reference guideTitle="Tables and panels">
+      <Fragment slot="head">
         <p>Every switch, sensor, block, signal and route JMRI knows about is in one file, <code>tables.xml</code>. <a href="#contents">How does JMRI match them to the track diagram?</a></p>
-      </div>
-      <figure class="cover tinted in-color"><div class="still"><img width="1800" height="800" src="../assets/banners/tables.jpg" alt="Lines of tables.xml that define switches, with their system names, user names and comments." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>
-    </div>
-    <nav class="companions" aria-label="Related software guides">
+      </Fragment>
+      <figure slot="cover" class="cover tinted in-color"><div class="still"><img width="1800" height="800" src="../assets/banners/tables.jpg" alt="Lines of tables.xml that define switches, with their system names, user names and comments." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>
+      <nav slot="below-head" class="companions" aria-label="Related software guides">
       <div><a href="jmri-additions.html">How JMRI runs the layout</a><a href="../library/repository-guide.html">Inside the repository</a></div>
     </nav>
-    <div class="reader reference">
-      <nav class="guide" id="page-jump" aria-label="Tables and panels">
-        <p class="guide-title">Tables and panels</p>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <details class="lookup">
+      <details slot="lookup" class="lookup">
           <summary><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><span>Index<span class="long-label"> of all three guides</span></span></summary>
           <div class="directory">
             <input hidden type="search" aria-label="Filter the index of all three guides" placeholder="Topic or file name" autocomplete="off">
@@ -93,17 +73,14 @@
             <div role="status"></div>
           </div>
         </details>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#browse">Browse the tables</a>
           <a href="#what">Names and panels</a>
           <a href="#links">Blocks and routes</a>
           <a href="#layout">File order and sizes</a>
           <a href="#logixng">Startup rules</a>
           <a href="#writers">Tools and checks</a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story" aria-label="The JMRI tables file">
+      </Fragment>
         <section aria-labelledby="browse">
       <h2 id="browse" tabindex="-1">Browse the tables</h2>
       <p class="browser-help">Choose a table and type part of a name or comment. The filter checks every column. Try “Switch 13” and <a href="#links">follow its detector through the file</a>.</p>
@@ -353,20 +330,9 @@ userName    BS K-1<!--/tf--></code></pre>
         <a href="https://www.jmri.org/" rel="noopener">jmri.org</a>
       </p>
         </section>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script src="../js/a11y.js"></script>
-  <script src="../js/tables-browser.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("behind-tables").catch(function (err) {
-        console.error(err);
-      });
-    });
-  </script>
-</body>
-</html>
+  </ArticlePage>
+  <Fragment slot="scripts">
+  <script is:inline src="../js/article-history.js"></script>
+  <script is:inline src="../js/tables-browser.js"></script>
+  </Fragment>
+</Base>

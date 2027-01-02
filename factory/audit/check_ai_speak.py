@@ -32,12 +32,12 @@ from hartlib.core import paths  # noqa: E402
 ROOT = paths.REPO_ROOT
 DEFAULT_GLOBS = (
     "www/library/*.html",
-    "www/behind/*.html",
+    "www/astro/src/pages/behind/*.astro",
+    "www/astro/src/pages/library/*.astro",
     "www/ap/*.html",
     "www/astro/src/pages/exam/index.astro",
     "www/astro/src/pages/exam/run.astro",
     "www/astro/src/pages/ai/*.astro",
-    "www/astro/src/pages/library/*.astro",
 )
 
 # (pattern, why it is flagged). Case-insensitive, matched on the text with tags removed,

@@ -5,6 +5,7 @@
 //   src/styles/gen/pages.css   the rest of css/ops.css, for the quiz, deck and game pages
 //   src/styles/gen/video.css   css/video.css, for the players js/video.js draws
 //   src/styles/gen/article.css css/article-history.css and ops.css's article parts, for the article layout
+//   src/styles/gen/hub.css     theme.css's parts of the build page
 //   src/styles/gen/finder.css  css/finder.css, with the rules of ops.css and theme.css for the parts on those pages
 import fs from "node:fs";
 import path from "node:path";
@@ -39,6 +40,13 @@ const article = (selector) => {
 
 // ops.css's own .card, for the boxes the clinic slides and the speed-run viewer draw. Only those two pages import it.
 const plainCard = (selector) => /^\.card(?![\w-])[^.#]*$/.test(selector);
+
+// theme.css's rules for the build page's picture banner, level tabs and panel (build/index.astro, gen/hub.css).
+const HUB = /^(room|intro|workbench|atlas|views|plans|deck|plane|track|faint|line-icon)$/;
+const hub = (selector) => {
+  const names = classesOf(selector);
+  return !selector.includes("#") && names.some((n) => HUB.test(n)) && names.every((n) => HUB.test(n) || CLASSES.test(n));
+};
 
 function rules(name, wanted = shared) {
   const root = postcss.parse(css(name));
@@ -98,6 +106,7 @@ export function writeShared() {
   for (const name of PAGE_SHEETS) write(name, css(name));
   // why: in the layer of the shared rules, under the sheets a page links
   write("card.css", `@layer base {\n${rules("ops.css", plainCard)}\n}\n`);
+  write("hub.css", `@layer base {\n${rules("theme.css", hub)}\n}\n`);
   write("article.css", rules("ops.css", article) + "\n" + css("article-history.css"));
 }
 

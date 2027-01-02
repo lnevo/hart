@@ -9,6 +9,7 @@ helix/build-status.html (the build status, rendered from Markdown). Needs markdo
 from __future__ import annotations
 
 import html
+import json
 import re
 import sys
 from pathlib import Path
@@ -23,6 +24,7 @@ from hartlib.root import REPO_ROOT  # noqa: E402
 
 PORTAL = REPO_ROOT / "www"
 OUT = PORTAL / "helix"
+DATA = PORTAL / "astro/src/data/helix.json"
 HELIX = REPO_ROOT / "docs" / "benchwork" / "helix"
 SRC = HELIX / "stl"
 DOCS = HELIX
@@ -292,7 +294,6 @@ def article_page(
     content: str,
 ) -> str:
     links = "\n".join(f'          <a href="#{anchor}">{label}</a>' for anchor, label in jumps)
-    finder = '  <script src="../js/build-plans.js"></script>\n' if page == "helix" else ""
     return (
         head.replace("{{DESC}}", description)
         .replace("{{TITLE}}", title)
@@ -300,7 +301,6 @@ def article_page(
         .replace("{{BANNER}}", banner)
         .replace("{{JUMPS}}", links)
         .replace("{{BODY}}", content)
-        .replace("{{FINDER}}", finder)
     )
 
 
@@ -355,77 +355,22 @@ def status_page(head: str, published: dict[str, str]) -> str:
     )
 
 
-def index_page(head: str, rows_html: list[str], n_files: int) -> str:
-    """The helix index: the instruction documents and the STL index."""
-    plan_kb = size((DOCS / PLAN).stat().st_size)
-    drawings_kb = size((DOCS / DRAWINGS).stat().st_size)
-    tmpl_kb = size((DOCS / "lap_screw_template.pdf").stat().st_size)
-    obs = ", ".join(f"<code>{f}</code>" for f in OBSOLETE)
-    jumps = [
-        ("viewer", "3D view"),
-        ("instructions", "Instructions"),
-        ("fixtures", "Printed fixtures"),
-        *((group_id(group), group) for group, _ in PARTS),
-    ]
-    return article_page(
-        head,
-        "Neville Island helix",
-        "Neville Island helix construction drawings and printed fixtures: the 5.6M drawings, the 3D view, the original 13-page plan and the half-lap screw template.",
-        "helix",
-        """      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="../build/index.html#helix">The Build</a></nav>
-        <h1>Neville Island helix</h1>
-        <p>Construction drawings and the printed fixtures for the two-track helix, track radii 28½ and 31 in · updated 31 December 2026</p>
-      </div>
-      <div class="cover">
-        <div class="still"><img width="1000" height="750" data-webp-widths="480,800,1000" data-sizes="(max-width: 43rem) 100vw, 52vw" src="../assets/build/tile-helix.jpg" alt="" fetchpriority="high"></div>
-      </div>""",
-        jumps,
-        f"""        <section id="viewer" tabindex="-1" aria-label="3D view">
-          <p class="helix-3d">
-            <a href="../benchwork/index.html#helix"><img width="1600" height="800" data-webp-widths="640,960" data-sizes="(max-width: 30rem) calc(100vw - 2.5rem), 22rem" src="../assets/build/benchwork-helix.jpg" alt="3D drawing of the helix: its frame, the three and a half turns of two-track roadbed and the exit ramp." decoding="async"></a>
-            <a class="btn" href="../benchwork/index.html#helix">Explore the helix in 3D</a>
-            <span class="muted">The 5.6M helix in the benchwork viewer. It draws the outer plywood edge at 32.136 in, as the drawings do.</span>
-          </p>
-        </section>
-        <section aria-labelledby="instructions">
-          <h2 id="instructions" tabindex="-1">Instructions</h2>
-          <p>As built, the track radii are 28½ and 31 in and the frame has no diagonal bracing. The rails rise 15 in: 3½ turns at 4 in each, and the rest in the entry and the last 30°. The easing through the last 30° is a proposal.</p>
-          <p>The 5.6M drawings are current for the track radii and the bracket stations. The September plan is the original construction plan, with the frame, roadbed cut sheets and build sequence.</p>
-          <div class="documents">
-            <a href="files/{DRAWINGS}"><h3>Construction drawings, 5.6M (PDF)</h3>
-              <p>2 pages, {drawings_kb}. Helix layout and track centers, then every bracket station and height.</p></a>
-            <a href="files/{PLAN}"><h3>Original construction plan (PDF)</h3>
-              <p>13 pages, {plan_kb}, September 2026. Frames, bracket elevations, roadbed cut sheets, build sequence. Its track radii of 28 and 30½ in are superseded, and the diagonal bracing was not used. <strong>Page 13: half-lap screw template.</strong></p></a>
-            <a href="files/lap_screw_template.pdf"><h3>Half-lap screw template (PDF)</h3>
-              <p>US Letter, {tmpl_kb}. Print at 100% / Actual size, then check the 2 in and 50 mm bars. Six #6 × 5/8 screws per lap.</p></a>
-            <a href="files/{HANDOFF}"><h3>Design handoff (Markdown)</h3>
-              <p>Design rationale, alternatives considered, and formulas behind the locked plan.</p></a>
-          </div>
-
-        </section>
-        <section aria-labelledby="fixtures">
-          <h2 id="fixtures" tabindex="-1">Printed fixtures (STL index)</h2>
-          <p>{n_files} files, all modelled in millimetres and checked as watertight single bodies. Extents are the bounding box as exported (X × Y × Z). Unless a part is marked <em>tested</em>, it has only been verified in software.</p>
-          <p>Printing: Creality Print 7.3, 260 mm bed. Templates print router face down, 2–3 walls, 10–15% infill, no supports. For the 3MF files, if the modifier doesn't come in, import the body and its <code>_CORE100</code> STL together as one object, set the core to Modifier, and give it 100% infill.</p>
-          <div class="finder" role="search" aria-label="Printed fixtures" hidden>
-            <input type="search" aria-label="Find file" placeholder="Find file" autocomplete="off">
-            <output aria-live="polite"></output>
-            <button type="button" aria-label="Previous match" disabled>↑</button>
-            <button type="button" aria-label="Next match" disabled>↓</button>
-          </div>
-          <div class="table-scroll files" role="region" aria-label="STL index" tabindex="0">
-            <table class="roster stl-index">
-              <thead><tr><th>File</th><th>Size</th><th>Extents</th><th>Script</th><th>Notes</th></tr></thead>
-              <tbody>
-{chr(10).join(rows_html)}
-              </tbody>
-            </table>
-          </div>
-          <p class="muted">Obsolete, not published: {obs}.</p>
-          <p class="muted">The scripts that made these files are kept in the repository's archive, not published.</p>
-        </section>""",
-    )
+def index_data(rows_html: list[str], n_files: int) -> dict:
+    """What astro/src/pages/helix/index.astro takes from the files."""
+    return {
+        "contents": [
+            ("viewer", "3D view"),
+            ("instructions", "Instructions"),
+            ("fixtures", "Printed fixtures"),
+            *((group_id(group), group) for group, _ in PARTS),
+        ],
+        "files": n_files,
+        "drawings": size((DOCS / DRAWINGS).stat().st_size),
+        "plan": size((DOCS / PLAN).stat().st_size),
+        "template": size((DOCS / "lap_screw_template.pdf").stat().st_size),
+        "obsolete": ", ".join(f"<code>{f}</code>" for f in OBSOLETE),
+        "rows": "\n".join(rows_html),
+    }
 
 
 def main() -> None:
@@ -440,7 +385,7 @@ def main() -> None:
     head = HEAD.read_text(encoding="utf-8")
     (OUT / "build-status.html").write_text(status_page(head, published), encoding="utf-8")
     n_files = sum(len(row.files) for _, rows in PARTS for row in rows)
-    (OUT / "index.html").write_text(index_page(head, stl_rows(), n_files), encoding="utf-8")
+    DATA.write_text(json.dumps(index_data(stl_rows(), n_files), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     scripts = {row.script for _, rows in PARTS for row in rows if row.script} | set(EXTRA_SCRIPTS)
     print("files", n_files, "scripts", len(scripts))
 

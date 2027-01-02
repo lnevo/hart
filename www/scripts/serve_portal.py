@@ -142,7 +142,7 @@ class PortalHandler(SimpleHTTPRequestHandler):
         route = unquote(urlsplit(self.path).path)
         if route.startswith("/www/"):
             rel = Path(route.removeprefix("/www/") + ("index.html" if route.endswith("/") else ""))
-            if rel.as_posix() in astro_site.pages():
+            if rel.as_posix() in astro_site.pages() and not (site_package.FOLDER / rel).is_file():
                 try:
                     content = astro_site.built_page(astro_site.build(tree=site_package.FOLDER), rel.as_posix()).encode(
                         "utf-8"
@@ -445,7 +445,10 @@ def _fill_guide() -> list[str]:
         out = site_package.FOLDER / rel
         try:
             out.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / "www" / rel, out)
+            if rel in astro_site.pages():
+                out.write_text(astro_site.built_page(astro_site.build(tree=site_package.FOLDER), rel), encoding="utf-8")
+            else:
+                shutil.copyfile(ROOT / "www" / rel, out)
             write()
         except (
             repo_guide_page.PageError,

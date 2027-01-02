@@ -1,0 +1,20 @@
+---
+// The text is docs/benchwork/lighting's plan, rendered by www/scripts/build_lighting_page.py.
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+import lighting from "../../data/lighting.json";
+---
+
+<Base section="build" page="build" title="Lower level lighting plan — HART" description={"The lower level lighting plan: two WLED controllers, four fused runs of color-tunable LED tape, the parts list, wiring, scenes, MQTT topics and commissioning. Planned, not yet built."}>
+  <ArticlePage headDiv root="../" title="Lower level lighting plan" trail={[{ href: "build/index.html", label: "The Build" }]} label="Lower level lighting plan" class="build-plan build" sheets={["build-plans"]} contents={lighting.contents}>
+      <Fragment slot="head">
+        <p>Dimmable, color-tunable lighting for the lower level: 49 ft of LED tape on four fused runs. {lighting.note}</p>
+        <p><a href="index.html#lower-level">Back to the lower level</a></p>
+      </Fragment>
+      <figure slot="cover" class="cover"><div class="still"><img width="1800" height="800" src="../assets/banners/lighting.jpg" alt="Lights and a black valance over the benchwork." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>
+  <Fragment set:html={lighting.body} />
+  </ArticlePage>
+  <Fragment slot="scripts">
+    <script is:inline src="../js/article-history.js"></script>
+  </Fragment>
+</Base>

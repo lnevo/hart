@@ -20,7 +20,6 @@ from pathlib import Path
 
 import portal_nojs_library
 import portal_nojs_pages
-import portal_nojs_wiring
 from portal_nojs_shared import NAV_SRC, draw, esc
 
 _MAIN = re.compile(r"<main\b([^>]*)>")
@@ -124,8 +123,8 @@ def main_target(text: str) -> tuple[str, str]:
 
 
 def nojs_stage(dest: Path) -> None:
-    """Stage 7b: the static header and footer on every page, and the content of History,
-    the library pages and the wiring viewer's zone table."""
+    """Stage 7b: the static header and footer on every page, and the content of History
+    and the library pages."""
     n = add_static_chrome(dest)
     # One node run draws every page whose static copy is what the browser's own scripts write.
     own = (
@@ -138,9 +137,5 @@ def nojs_stage(dest: Path) -> None:
         [p.as_posix() for p in own if (dest / p).is_file()],
         guide,
     )
-    pages = (
-        portal_nojs_pages.add_pages(dest, drawn)
-        + portal_nojs_library.add_pages(dest, drawn)
-        + portal_nojs_wiring.add_pages(dest)
-    )
+    pages = portal_nojs_pages.add_pages(dest, drawn) + portal_nojs_library.add_pages(dest, drawn)
     print(f"No-JS fallbacks: header and footer on {n} pages" + (f", content on {', '.join(pages)}" if pages else ""))

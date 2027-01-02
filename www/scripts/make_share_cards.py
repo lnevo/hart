@@ -55,6 +55,7 @@ hartlib.root.use("www/scripts")
 import site_views  # noqa: E402  (the files the site build makes instead of committing, ADR-036)
 import astro_site  # noqa: E402  (the pages in www/astro)
 import site_sources  # noqa: E402  (the documents and logos, ADR-010)
+from portal_common import page_source  # noqa: E402
 
 PUBLISHED = site_sources.documents(REPO)
 
@@ -186,7 +187,7 @@ def _published(rel: str) -> Path:
 
 
 def _svg(page: str, cls: str) -> str:
-    text = (PORTAL / page).read_text(encoding="utf-8")
+    text = page_source(page).read_text(encoding="utf-8")
     # why: cls is one class among the svg's classes (a figure can carry more than one)
     found = re.search(rf'<svg class="(?:[^"]* )?{re.escape(cls)}(?: [^"]*)?".*?</svg>', text, re.S)
     if not found:

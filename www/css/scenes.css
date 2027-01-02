@@ -10,12 +10,10 @@
 .scene > h2 {
   font-family: var(--font-display);
   color: var(--brand);
-  margin: 0 0 0.4rem;
 }
 
 .scene > p {
   max-width: 68ch;
-  margin: 0 0 1rem;
   color: var(--text-soft);
 }
 
@@ -118,13 +116,8 @@
 
 .scene-steps {
   max-width: 68ch;
-  margin: 0;
   padding-left: 1.2rem;
   color: var(--text-soft);
-}
-
-.scene-steps li {
-  margin: 0 0 0.5rem;
 }
 
 /* A stack: each photo full width, one under the other. */

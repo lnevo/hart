@@ -50,11 +50,13 @@ DATA = (
     "industries.json",
     "layout-index-cats.json",
     "layout-index.json",
+    "lcos-sheets.json",
     "plants-lineage.json",
     "prototype-sources.json",
     "publications.json",
     "site.json",
     "videos.json",
+    "wiring-inventory.json",
 )
 KEEP = 4  # builds and installs kept, so checkouts on different branches do not rebuild each other's
 _ASSET = re.compile(r'((?:href|src)=")/_astro/')

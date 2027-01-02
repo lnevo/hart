@@ -19,7 +19,7 @@ import repo_guide_page as rg  # noqa: E402
 class RepoGuide(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.page = (rg.ROOT / "www" / rg.PAGE_REL).read_text(encoding="utf-8")
+        cls.page = rg.page_source(rg.PAGE_REL, rg.ROOT / "www").read_text(encoding="utf-8")
         cls.facts = rg.facts()
 
     def test_unknown_region_stops(self):

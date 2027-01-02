@@ -1,0 +1,83 @@
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+import "../../styles/gen/pages.css";
+import inv from "@data/wiring-inventory.json";
+// Without JavaScript: every node by zone, then level, with its devices.
+const rows = inv.nodes
+  .map((node) => {
+    const [zone = "", level = ""] = (node.location || "").split(" - ");
+    return { zone, level, node };
+  })
+  .sort((a, b) => (a.zone < b.zone ? -1 : a.zone > b.zone ? 1 : inv.levels.indexOf(a.level) - inv.levels.indexOf(b.level)));
+const devices = (node) => [
+  ["Switches", (node.turnouts || []).map((t) => t.replace(/^Switch /, ""))],
+  ["Signals", node.signals || []],
+  ["Blocks", node.blockNames || []],
+];
+---
+
+<Base section="behind" page="behind-wiring" title={"Wiring viewer — HART"} description={"Wiring viewer listing every radio node under the layout pin by pin; search for a signal, switch, block or pin to find its wires."} selfMounted>
+  <ArticlePage title="Wiring viewer" trail={[{ href: "behind/index.html", label: "Backshop" }, { href: "behind/index.html#reference", label: "Reference" }]} sheets={["backshop", "reference", "wiring"]} root="../" headDiv headClass="reference-head" readerClass="reference-wide wiring-page" bare>
+      <Fragment slot="head">
+        <p>
+          Every radio node under the layout, pin by pin. For JMRI (Java Model Railroad Interface) names and control points, see the <a href="../roster/index.html">device viewer</a>.
+        </p>
+      </Fragment>
+      <figure slot="cover" class="cover tinted"><div class="still"><img width="1800" height="800" src="../assets/banners/wiring.jpg" alt="Circuit breakers and the command station, wired up on a board under the layout." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>
+      <noscript>
+        <style is:inline>.wr-controls, .wr-source { display: none; }</style>
+        <section class="panel" id="wr-static">
+          <h2>Zones and devices</h2>
+          <p>
+            Each radio node by zone and level, with the switches, signals and blocks wired to it. The pin by pin port
+            maps and the search are in the viewer when scripts run.
+          </p>
+          <div class="wr-table-wrap" role="region" aria-label="Zones and devices" tabindex="0"><table class="wr-table wr-stack"><thead><tr>{["Zone", "Level", "Node", "Switches", "Signals", "Blocks"].map((c) => <th>{c}</th>)}</tr></thead><tbody>{rows.map((r) => <tr><th scope="row" data-label="Zone">{r.zone}</th><td data-label="Level">{r.level}</td><td data-label="Node">{r.node.id}</td>{devices(r.node).map(([label, items]) => <td data-label={label}>{items.length ? items.join(", ") : <span class="muted">none</span>}</td>)}</tr>)}</tbody></table></div>
+          <p>Other pages carry the same layout data:</p>
+          <ul>
+            <li><a href="../layout/index.html">Layout Explorer</a>: the board with its switches and masts</li>
+            <li><a href="../roster/index.html">Device viewer</a>: JMRI names and control points</li>
+            <li><a href="../library/lcos-sheets.html">LCOS mast sheets</a>: one sheet per signal mast</li>
+            <li><a href="index.html">Backshop</a>: how the layout works</li>
+          </ul>
+        </section>
+      </noscript>
+
+      <div class="wr-controls">
+        <label class="wr-search">
+          <span class="visually-hidden">Search the wiring</span>
+          <input type="search" id="wr-q" inputmode="search" autocomplete="off"
+                 placeholder="Search: 6LB, Switch 35, C4-OU2-7…">
+        </label>
+        <div class="wr-filters" id="wr-filters" role="group" aria-label="Filter by zones, levels or nodes"></div>
+        <div class="album-bar wr-tabs" id="wr-tabs" role="tablist" aria-label="Views" data-tabpanel="wr-view"></div>
+      </div>
+      <p class="muted wr-source" id="wr-source"></p>
+
+      <div id="wr-view" class="wr-view" aria-live="polite"></div>
+  </ArticlePage>
+
+  <dialog class="wr-dialog" id="wr-dialog" aria-labelledby="wr-dialog-title">
+    <div class="wr-dialog-head">
+      <h2 id="wr-dialog-title"></h2>
+      <button type="button" class="btn btn-ghost wr-close" id="wr-close">Close</button>
+    </div>
+    <div id="wr-dialog-body"></div>
+  </dialog>
+  <Fragment slot="scripts">
+  <script is:inline src="../js/wiring-dropdown.js"></script>
+  <script is:inline src="../js/wiring.js"></script>
+  <script is:inline>
+    document.addEventListener("DOMContentLoaded", async function () {
+      try {
+        await HARTOps.mountChrome("behind-wiring");
+        await HARTWiring.mount();
+      } catch (err) {
+        console.error(err);
+        HARTOps.renderError(document.getElementById("wr-view"), { what: "the wiring data", err: err });
+      }
+    });
+  </script>
+  </Fragment>
+</Base>

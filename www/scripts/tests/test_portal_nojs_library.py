@@ -12,6 +12,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts")
 import portal_nojs_shared  # noqa: E402
 import portal_nojs_library as lib  # noqa: E402
+from portal_common import page_source  # noqa: E402
 
 HEAD = {
     "id": "1L",
@@ -49,7 +50,8 @@ class LcosPages(unittest.TestCase):
     def test_differences_list_only_the_lamps_that_differ(self) -> None:
         rel = lib.DIFF_REL.as_posix()
         data = {"snapshot": {"date": "1 May"}, "nodes": [{"level": 1, "level_name": "Lower"}], "heads": [HEAD]}
-        page = (hartlib.root.REPO_ROOT / "www" / rel).read_text(encoding="utf-8")
+        # the Astro layout adds nav.js to the built page, ahead of the page's own scripts
+        page = '<script src="../js/nav.js"></script>' + page_source(rel).read_text(encoding="utf-8")
         out = lib.render_differences(page, drawn({rel: page, lib.DATA_REL: json.dumps(data)}, [rel])[rel]) or ""
         static = out[out.index("<noscript><style>.lcd-js") : out.index('<div class="lcd-js">')]
         self.assertIn("<b>To 6R</b>", static)
@@ -59,7 +61,6 @@ class LcosPages(unittest.TestCase):
 
     def test_a_page_whose_skeleton_moved_is_left_alone(self) -> None:
         self.assertIsNone(lib.render_differences("<main></main>", {}))
-        self.assertIsNone(lib.render_sheets("<main></main>", {}))
         self.assertIsNone(lib.render_guide("<main></main>", "# T"))
 
     def test_guide_markdown_has_no_h1_and_prefixed_ids(self) -> None:

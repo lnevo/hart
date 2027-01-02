@@ -23,7 +23,7 @@ frames are large). With no media/ (a fresh clone without the mirror) it stops wi
 --site also makes the copy the website shows, after the frames are up to date: schematic-evolution.mp4 (H.264,
 yuv420p, faststart, 0.4 s a version and the last frame held 2 s, the pace of all four site films: hartlib.film_pace) and schematic-poster.jpg (the last frame) in
 www/assets/behind/panel-evolution/, and it sets the version count and dates in the caption and aria-label of
-www/behind/panel-evolution.html (the spans marked data-film, and the count in words). It needs ffmpeg and stops
+www/astro/src/pages/behind/panel-evolution.astro (the spans marked data-film, and the count in words). It needs ffmpeg and stops
 with a message without it.
 
 Both count the history of the checked-out branch (git log from HEAD), so run them on main or a branch up to date
@@ -71,7 +71,7 @@ STEP_MS, HOLD_MS = 1600, 5000  # the GIF: each version's time on screen, and the
 FPS = 25
 # why: this script writes these itself: ffmpeg's film is not byte-stable, so site_package cannot rebuild it, and the folder and page also hold the site's other films
 SITE = REPO / "www/assets/behind/panel-evolution"
-PAGE = REPO / "www/behind/panel-evolution.html"
+PAGE = REPO / "www/astro/src/pages/behind/panel-evolution.astro"
 MP4, POSTER = "schematic-evolution.mp4", "schematic-poster.jpg"
 
 

@@ -34,7 +34,7 @@ LAST = "last-message.md"
 CODEX += ["--output-last-message", LAST, PROMPT]
 # why: the code folders only; the whole repo is over 200 MB
 CODE = [".claude", ".github", ".githooks", ".gitmodules", "AGENTS.md", "Makefile", "ruff.toml", "factory", "tools"]
-CODE += ["wiki", "jmri/scripts", "ops/hart-ops/bin", "www/behind/agents.html"]
+CODE += ["wiki", "jmri/scripts", "ops/hart-ops/bin", "www/astro/src/pages/behind/agents.astro"]
 
 
 class ReviewError(RuntimeError):

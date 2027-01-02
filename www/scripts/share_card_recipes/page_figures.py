@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 import make_share_cards as kit
 import repo_guide_page
+from portal_common import page_source
 from make_share_cards import H, PAPER, PORTAL, REPO, SOURCES, W
 from share_card_recipes import CardError
 
@@ -22,7 +23,7 @@ if TYPE_CHECKING:  # Pillow is imported inside each recipe, so --list runs witho
 
 def _page_style(page: str) -> str:
     """The text of every <style> block in PAGE (a path under www/), joined, so a card draws a figure as the page does."""
-    styles = re.findall(r"<style>(.*?)</style>", (PORTAL / page).read_text(encoding="utf-8"), re.S)
+    styles = re.findall(r"<style[^>]*>(.*?)</style>", page_source(page).read_text(encoding="utf-8"), re.S)
     if not styles:
         raise CardError(f"{page} has no <style> block, so its figure would be drawn unstyled")
     return "".join(styles)
@@ -124,7 +125,7 @@ def coraopolis_record() -> Image.Image:
 def agents_job() -> Image.Image:
     """behind-agents: the track drawing of the page's Follow one job link, large, under the page's title."""
     page = "behind/agents.html"
-    found = re.search(r'<a class="ag-job".*?(<svg.*?</svg>)', (PORTAL / page).read_text(encoding="utf-8"), re.S)
+    found = re.search(r'<a class="ag-job".*?(<svg.*?</svg>)', page_source(page).read_text(encoding="utf-8"), re.S)
     if found is None:
         raise CardError(f"{page}: no drawing in the Follow one job link")
     style = (

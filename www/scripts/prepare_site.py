@@ -331,7 +331,12 @@ def _pages_from_package(dest: Path, package: Path) -> bool:
     would be committed again, or named in the manifest), or when a written view does not read back as built: a build
     never publishes a stale or missing page in its place."""
     packed = {rel: make for rel, make in BUILT_PAGES.items() if rel in site_package.VIEWS}
-    pages = [name for name, (page, _) in page_values.PAGES.items() if (dest / page).is_file() or page in BUILT_PAGES]
+    pages = [
+        name
+        for name, (page, _) in page_values.PAGES.items()
+        # why: an Astro page is not in the tree yet, and its values are filled in after it is placed
+        if (dest / page).is_file() or page in BUILT_PAGES or portal_common.page_source(page).suffix == ".astro"
+    ]
     made, failed = site_package.build_folder(package, packed, FILLED_PAGES, sources=False, pages=pages)
     if failed:
         print("\n".join(failed), file=sys.stderr)
@@ -601,8 +606,6 @@ def _prepare_stages(args: argparse.Namespace, dest: Path, package: Path) -> int:
             return 1
     with part("sessions"):
         portal_sessions.sessions_stage(dest, PORTAL.parent, strict=args.require_mirrors)
-    with part("tables-page"):
-        _refresh_tables_page(dest, package)
     _scrub_site_json(dest)
     with part("photo-early", always=True):
         early_stamp, early_files, reused = _photo_early(dest, args.full)
@@ -612,6 +615,9 @@ def _prepare_stages(args: argparse.Namespace, dest: Path, package: Path) -> int:
     # why: sizes, missing pictures dropped); the stages below treat them as any page
     with part("astro", always=True):
         astro_site.place(dest, PORTAL, skip=SKIP_DIRS)
+    # why: after the Astro pages are placed, since the tables page and the repository guide are filled in the built copy
+    with part("tables-page"):
+        _refresh_tables_page(dest, package)
     # the web server must point error_page 404 at 404.html
     # (nginx; .htaccess is ignored).
     _strip_local_only_pages(dest)

@@ -1,40 +1,19 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Inside the repository — HART</title>
-  <meta name="description" content="We keep the software for the railroad in one public git repository, a folder that keeps every version of its files. Find the source of a change and follow it to the layout or the website.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/backshop.css">
-  <link rel="stylesheet" href="../css/reference.css">
-  <link rel="stylesheet" href="../css/software.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="behind"></header>
-  <main id="main" class="full-bleed software" tabindex="-1">
-    <header class="article-head reference-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="../behind/index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="../behind/index.html#reference">Reference</a></nav>
-        <h1>Inside the repository</h1>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+---
+
+<Base section="behind" page="behind-repo" title={"Inside the repository — HART"} description={"We keep the software for the railroad in one public git repository, a folder that keeps every version of its files. Find the source of a change and follow it to the layout or the website."}>
+  <ArticlePage title="Inside the repository" trail={[{ href: "behind/index.html", label: "Backshop" }, { href: "behind/index.html#reference", label: "Reference" }]} label="Inside the repository" class="software" sheets={["backshop", "reference", "software"]} root="../" headClass="reference-head" manual reference guideTitle="Repository guide" guideAttrs={{ id: undefined }}>
+      <Fragment slot="head">
         <p>We keep the software for the railroad in one public git repository, a folder that keeps every version of its files. Find the source of a change and follow it to the layout or the website.</p>
         <p class="byline">Backshop · December 2026</p>
-      </div>
-      <figure class="cover tinted in-color washed"><div class="still"><img width="1800" height="800" src="../assets/banners/repository.jpg" alt="Part of a ring chart of the code in the repository, one color for each area." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>
-    </header>
-    <nav class="companions" aria-label="Related software guides">
+      </Fragment>
+      <figure slot="cover" class="cover tinted in-color washed"><div class="still"><img width="1800" height="800" src="../assets/banners/repository.jpg" alt="Part of a ring chart of the code in the repository, one color for each area." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>
+      <nav slot="below-head" class="companions" aria-label="Related software guides">
       <div><a href="../behind/jmri-additions.html">How JMRI runs the layout</a><a href="../behind/tables-file.html">The JMRI tables file</a></div>
     </nav>
-    <div class="reader reference manual">
-      <nav class="guide" aria-label="Repository guide">
-        <p class="guide-title">Repository guide</p>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <details class="lookup">
+      <details slot="lookup" class="lookup">
           <summary><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><span>Index<span class="long-label"> of all three guides</span></span></summary>
           <div class="directory">
             <input hidden type="search" aria-label="Filter the index of all three guides" placeholder="Topic or file name" autocomplete="off">
@@ -94,7 +73,7 @@
             <div role="status"></div>
           </div>
         </details>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#overview">How files reach the layout</a>
           <a href="#folders">Top-level folders</a>
           <a href="#owners">Where each fact lives</a>
@@ -106,11 +85,7 @@
           <a href="#changes">Making a change</a>
           <a href="#records">Decisions and documents</a>
           <a href="#references">References</a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-
-      <article class="story" aria-label="Inside the repository">
+      </Fragment>
         <section id="intro" aria-label="Introduction">
           <p class="lede">The <a href="#ref-1">hart repository</a> holds the files for <a href="../behind/jmri-additions.html">JMRI and the CATS dispatcher desks</a>, car records, wiring documents, decisions, this website and the scripts that build and check the files. <!--rg:submodule-count-cap-->Several<!--/rg--> smaller repositories are attached as <a href="#submodules">submodules</a>.</p>
         </section>
@@ -334,19 +309,8 @@
           </ol>
           <p class="link-line"><a href="../behind/tables-file.html">The JMRI tables file</a> · <a href="../ai/workshop.html">The workshop</a> · <a href="how-it-was-built-article.html">Bringing the Railroad Together</a> · <a href="../behind/index.html">Backshop</a></p>
         </section>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("behind-repo").catch(function (err) {
-        console.error(err);
-      });
-
-    });
-  </script>
-</body>
-</html>
+  </ArticlePage>
+  <Fragment slot="scripts">
+  <script is:inline src="../js/article-history.js"></script>
+  </Fragment>
+</Base>

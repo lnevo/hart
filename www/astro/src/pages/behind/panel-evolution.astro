@@ -1,45 +1,23 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>How the dispatcher panels grew — HART</title>
-  <meta name="description" content="Screenshots of how the track drawing, the two dispatcher panels and the system schematic grew, step by step.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/backshop.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="behind"></header>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <header class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="../behind/index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="../behind/index.html#build">Build</a></nav>
-        <h1>How the dispatcher panels grew</h1>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+---
+
+<Base section="behind" page="behind-panels" title="How the dispatcher panels grew — HART" description="Screenshots of how the track drawing, the two dispatcher panels and the system schematic grew, step by step.">
+  <ArticlePage title="How the dispatcher panels grew" trail={[{ href: "behind/index.html", label: "Backshop" }, { href: "behind/index.html#build", label: "Build" }]} label="How the dispatcher panels grew" sheets={["backshop"]} root="../" readerClass="films" guideAttrs={{ "data-horizontal": true }}>
+      <Fragment slot="head">
         <p>Four short films of the track drawing in JMRI, the two dispatcher panels built on it, and the system schematic, each shown a step at a time.</p>
-      </div>
-      <figure class="cover">
+      </Fragment>
+      <figure slot="cover" class="cover">
         <div class="still"><img fetchpriority="high" src="../assets/share/behind-panel-evolution.jpg" width="1200" height="630" alt="Three diagonal slices side by side: the light-blue Layout Editor panel, the black CATS dispatcher panel and the olive USS lever machine." data-webp-widths="320,480,640,800,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw"></div>
       </figure>
-    </header>
-    <div class="reader films">
-      <nav class="guide" id="page-jump" aria-label="On this page" data-horizontal>
-        <p class="guide-title">On this page</p>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#opening">Introduction</a>
           <a href="#the-layout-editor-panel" data-short="Layout Editor" aria-label="The Layout Editor panel"><span>The Layout Editor panel</span></a>
           <a href="#the-cats-digicon-panel" data-short="CATS Digicon" aria-label="The CATS Digicon panel"><span>The CATS Digicon panel</span></a>
           <a href="#the-jmri-lever-machine" data-short="Lever machine" aria-label="The JMRI lever machine"><span>The JMRI lever machine</span></a>
           <a href="#the-system-schematic" data-short="Schematic" aria-label="The system schematic"><span>The system schematic</span></a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story" aria-label="How the dispatcher panels grew">
+      </Fragment>
         <section id="opening" tabindex="-1">
           <p>
             HART has had two dispatcher panels over the same railroad (see <a href="signals.html">How the signals work</a>).
@@ -213,18 +191,6 @@
             </div>
           </div>
         </section>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("behind-panels").catch(function (err) {
-        console.error(err);
-      });
-    });
-  </script>
-</body>
-</html>
+  </ArticlePage>
+  <script is:inline slot="scripts" src="../js/article-history.js"></script>
+</Base>
