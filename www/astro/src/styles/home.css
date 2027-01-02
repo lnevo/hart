@@ -482,8 +482,11 @@ main.holds-signal::after {
 
   /* Keep the key features inside the narrower crops. */
   .layer-island .layer-scene {
-    position: relative;
-    left: max(0px, (58rem - 100%) * 0.1);
+    /* From the bridge on the left to the two tall stacks. */
+    width: max(100%, 42rem);
+    justify-self: start;
+    left: min(0px, (100% - 42rem) * 0.12);
+    margin-top: 1.75rem;
   }
 
   .layer-signal .layer-scene {
