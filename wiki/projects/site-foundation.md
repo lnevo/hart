@@ -3,7 +3,7 @@
 Status: active (started 2027-01-01)
 Goal: the public site does not look like one site. Its style sheets hold about 146 different font sizes, and each page writes its own cards, headings and banners, so a new page drifts from the others. The owner's brother, a web developer, pointed it out.
 
-Done when every public page and every admin page is built from the shared parts and the old style sheets are gone.
+Done when every public page and every admin page is built from the shared parts and the old style sheets are gone, and `/status/` holds the front page and the network page, built from the shared parts, and nothing about the work.
 
 ## Decisions (owner, 2027-01-01)
 
@@ -11,7 +11,7 @@ Done when every public page and every admin page is built from the shared parts 
 - The order is font sizes on today's site, then Astro and Tailwind together, so each page is rebuilt and checked once.
 - The admin pages move too, as the last stage. They keep their own softer look (Georgia titles) as a theme of the same system, with a smaller set of sizes for dense tables and panels. Their scripts keep working as they do and move out of the pages into files.
 - The 404 page keeps its typed train order font.
-- The status portal (`/status/`, `factory/status/site/`) is not part of this. The owner means to cut it down to a network dashboard, as a separate project after this one. The two share files: its front page loads `admin-tokens.css` and `admin-shell.css`, and the admin home and signals pages load `portal.js` and `mesh.js` from `/status/`. L6 keeps those working.
+- The status portal (`/status/`, `factory/status/site/`) is the last stage (owner, 2027-01-02): everything about running the work is in `/admin/`, and `/status/` is for the house: a front page, with the network in `/status/net/`, and room for home automation or lighting pages later. An admin page may read network details from `/status/`. Until L7, L6 keeps the files the two share working.
 - No automatic check of the count or the sizes.
 
 Picked by the lead, for the owner's review:
@@ -31,6 +31,7 @@ Picked by the lead, for the owner's review:
 | L4 | The other pages in groups, each live when ready; the scripts that write pages give data to Astro | done, all live 2027-01-02: crew (#4004), lists (#4007), articles (#4009), Plants and Railroads (#4016), photos, sources and 404 (#4015), operator guides (#4017), Layout Explorer, game and exam (#4019), Backshop and build (#4008) |
 | L5 | The last public pages (document viewer, layout documents, track plan, cut lists), then remove the old public style sheets | done (#4026, #4029), live 2027-01-02 |
 | L6 | The admin pages, on the same setup with their own theme; then their old style sheets go | first stage in review: the shared admin frame, with the System Map, Transportation and Code Size on it; then the other five |
+| L7 | `/status/` keeps its front page and `/status/net/`, on the shared frame with a menu of its own; the front page shows the network only. Its Projects pages, project timeline, news and events move to the admin pages that lack them, then the old pages go. `/status/net/` keeps its address; only the `/status/work/` addresses redirect. The data stays JSON files, split by owner: `/admin/data/` for the work, `/status/data/` for the network; admin pages read the network's file. Shared drawings (`portal.js`, `mesh.js`, `work/gantt.js`) become shared files of the site | after L6 |
 
 A page lands when it matches the live one in words, links, heights and print; a change of look goes to the owner (owner, 2027-01-02).
 
