@@ -2,6 +2,7 @@
 // value or a header rule is written once. Goes away with the sheets (wiki/projects/site-foundation.md, L5).
 //   src/styles/gen/shared.css  colours, type scale and the other tokens; element rules; header, menu, search, footer
 //   src/styles/gen/theme.css   the same tokens under Tailwind's names (bg-surface, text-xl, font-display)
+//   src/styles/gen/pages.css   the rest of css/ops.css, for the quiz, deck and game pages
 //   src/styles/gen/video.css   css/video.css, for the players js/video.js draws
 //   src/styles/gen/article.css css/article-history.css and css/operations-pages.css, for the article layout
 //   src/styles/gen/finder.css  css/finder.css, with the rules of ops.css and theme.css for the parts on those pages
@@ -78,6 +79,8 @@ export function writeShared() {
   const write = (name, text) => fs.writeFileSync(path.join(out, name), text);
   write("shared.css", rules("ops.css") + "\n" + rules("theme.css") + "\n");
   write("theme.css", theme());
+  // ops.css's own page rules, for the pages that lay a game, a deck or an answer key out on them
+  write("pages.css", rules("ops.css", (selector) => !shared(selector)));
   write("video.css", css("video.css"));
   write("finder.css", [rules("ops.css", finder), rules("theme.css", finder), css("finder.css")].join("\n"));
   // sheets one or two pages share with pages still on the old sheets

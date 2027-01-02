@@ -13,6 +13,7 @@ interface Props {
   root?: string;
   section: string;
   page?: string;
+  mount?: boolean;
   // the classes of <main>
   class?: string;
   // the banner: SectionHero's, with the trail back (paths from the site root) or a kicker in its place
@@ -21,10 +22,10 @@ interface Props {
   // the rail's links; [] hides an empty list that a script fills
   jump?: { href: string; label: string }[];
 }
-const { title, description, root = "../", section, page, class: cls = "finder", banner, trail, jump } = Astro.props;
+const { title, description, root = "../", section, page, mount, class: cls = "finder", banner, trail, jump } = Astro.props;
 ---
 
-<Base title={title} description={description} root={root} section={section} page={page}>
+<Base title={title} description={description} root={root} section={section} page={page} mount={mount}>
   <main id="main" class={cls} tabindex="-1">
     <SectionHero size="headline" tag="header" {...banner}>
       <Fragment slot="trail">

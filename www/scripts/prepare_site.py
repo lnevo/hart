@@ -606,7 +606,8 @@ def _prepare_stages(args: argparse.Namespace, dest: Path, package: Path) -> int:
         _copy_published(dest, package)
         print(build_times_last.place(dest, PORTAL))  # why: the feed is gitignored (wiki/projects/timings.md)
     with part("astro", always=True):
-        astro_site.place(dest, PORTAL)  # the pages in www/astro; the stages below treat them as any page
+        # the pages in www/astro; the stages below treat them as any page
+        astro_site.place(dest, PORTAL, skip=SKIP_DIRS)
     with part("build-pages", always=True) as stage:
         if not stage.ok(_build_pages(dest, package)):
             return 1

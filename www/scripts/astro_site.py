@@ -38,7 +38,15 @@ SHEETS = (
     "css/achievements.css",
 )
 # the files under data/ the pages import as @data/<name>
-DATA = ("about.json", "articles.json", "crew.json", "layout-index.json", "publications.json", "site.json")
+DATA = (
+    "about.json",
+    "articles.json",
+    "crew.json",
+    "layout-index-cats.json",
+    "layout-index.json",
+    "publications.json",
+    "site.json",
+)
 KEEP = 4  # builds and installs kept, so checkouts on different branches do not rebuild each other's
 _ASSET = re.compile(r'((?:href|src)=")/_astro/')
 
@@ -198,8 +206,8 @@ def built_page(out: Path, rel: str) -> str:
     return _ASSET.sub(lambda m: f"{m.group(1)}{up}_astro/", (out / rel).read_text(encoding="utf-8"))
 
 
-def place(dest: Path, portal: Path = PORTAL) -> None:
-    """Put the Astro pages and their files into the built tree."""
+def place(dest: Path, portal: Path = PORTAL, skip: frozenset[Path] | set[Path] = frozenset()) -> None:
+    """Put the Astro pages and their files into the built tree, but none under a folder of `skip`."""
     sources = [r for r in _tracked(portal / "astro") if r.is_relative_to("src/pages") and r.suffix == ".astro"]
     if not sources:
         return
@@ -209,6 +217,8 @@ def place(dest: Path, portal: Path = PORTAL) -> None:
     if missing := sorted({p for p in named if "[" not in p} - set(built)):
         raise PortalBuildError(f"the Astro build made no {', '.join(missing)}")
     for rel in built:
+        if skip.intersection(Path(rel).parents):
+            continue
         target = dest / rel
         if target.exists():
             raise PortalBuildError(f"{rel} is built from www/astro, but www/ also holds it; remove one of the two")

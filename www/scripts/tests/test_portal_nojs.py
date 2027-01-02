@@ -209,7 +209,7 @@ class Primer(unittest.TestCase):
 
 
 class Pages(unittest.TestCase):
-    """portal_nojs_pages.py: the sitemap, the lineage charts and the Layout Explorer."""
+    """portal_nojs_pages.py: the sitemap and the lineage charts."""
 
     def real(self, rel: Path) -> str:
         return (WWW / rel).read_text(encoding="utf-8")
@@ -257,9 +257,6 @@ class Pages(unittest.TestCase):
         data = json.loads((WWW / "data" / "articles.json").read_text(encoding="utf-8"))
         real = built(portal_nojs_pages.HISTORY_REL, "data/articles.json", data, portal_nojs_pages.render_history)
         self.assertIn('<a class="entry" href="../library/', real)
-        layout = self.real(portal_nojs_pages.LAYOUT_REL)
-        self.assertRegex(layout, portal_nojs_pages._LAYOUT_META)
-        self.assertRegex(layout, portal_nojs_pages._LAYOUT_NOTE)
 
 
 class Photos(unittest.TestCase):

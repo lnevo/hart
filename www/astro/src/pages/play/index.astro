@@ -1,16 +1,15 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Extra East: HART Railroad</title>
-  <meta name="description" content="Work a shift on the Pittsburgh &amp; Ohio Valley, the railroad that switched the east end of Neville Island: the ore job, the furnace job, the second trick, the midnight job, the relief job, an extra, or the yardmaster's desk at South Yard; or work a freight extra or the first-class passenger train up the Chartiers Branch in 1949, the PC&amp;Y ore transfer from Scully Yard in 1981, or a Pittsburgh Industrial Railroad local under track warrants in 1997. Jobs and moves from Mark Connolly's P&amp;OV blog; rules from the C&amp;E study deck.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="play.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header></header>
+---
+// Extra East: HART Railroad. play.js and the run files draw into this; play.css is its own sheet.
+import Base from "../../layouts/Base.astro";
+import "../../styles/gen/pages.css";
+---
+
+<Base
+  title="Extra East: HART Railroad"
+  description="Work a shift on the Pittsburgh & Ohio Valley, the railroad that switched the east end of Neville Island: the ore job, the furnace job, the second trick, the midnight job, the relief job, an extra, or the yardmaster's desk at South Yard; or work a freight extra or the first-class passenger train up the Chartiers Branch in 1949, the PC&Y ore transfer from Scully Yard in 1981, or a Pittsburgh Industrial Railroad local under track warrants in 1997. Jobs and moves from Mark Connolly's P&OV blog; rules from the C&E study deck."
+  page="play"
+>
+  <link is:inline rel="stylesheet" href="play.css" />
   <main class="ap-wrap">
     <div class="page-head">
       <div class="xw-headrow"><img src="neville.svg" alt="" aria-hidden="true" width="40" height="40"><h1>Extra East: HART Railroad</h1></div>
@@ -204,22 +203,18 @@
     </div>
   </div>
   </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js" defer></script>
-  <script src="../js/game-engine.js" defer></script>
-  <script src="../js/track-warrant.js" defer></script>
-  <script src="runs.js" defer></script>
-  <script src="../exam/signals.js" defer></script>
-  <script src="road-engine.js" defer></script>
-  <script src="warrant.js" defer></script>
-  <script src="road.js" defer></script>
-  <script src="passenger.js" defer></script>
-  <script src="pcy.js" defer></script>
-  <script src="pir.js" defer></script>
-  <script src="title-art.js" defer></script>
-  <script src="play.js" defer></script>
-<script>
-  document.addEventListener("DOMContentLoaded", function () { HARTOps.mountChrome("play").catch(function (err) { console.error(err); }); });
-</script>
-</body>
-</html>
+  <Fragment slot="scripts">
+    <script is:inline src="../js/game-engine.js" defer></script>
+    <script is:inline src="../js/track-warrant.js" defer></script>
+    <script is:inline src="runs.js" defer></script>
+    <script is:inline src="../exam/signals.js" defer></script>
+    <script is:inline src="road-engine.js" defer></script>
+    <script is:inline src="warrant.js" defer></script>
+    <script is:inline src="road.js" defer></script>
+    <script is:inline src="passenger.js" defer></script>
+    <script is:inline src="pcy.js" defer></script>
+    <script is:inline src="pir.js" defer></script>
+    <script is:inline src="title-art.js" defer></script>
+    <script is:inline src="play.js" defer></script>
+  </Fragment>
+</Base>

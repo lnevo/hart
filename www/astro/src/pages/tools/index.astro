@@ -1,0 +1,53 @@
+---
+// Links to the live tools. On the local preview only (prepare_site.py SKIP_DIRS).
+import Base from "../../layouts/Base.astro";
+import PageHead from "../../components/PageHead.astro";
+import CardGrid from "../../components/CardGrid.astro";
+import Heading from "../../components/Heading.astro";
+
+const services = [
+  { id: "tool-sts", href: "http://RPi-JMRI.local:8980/sts/", title: "STS", detail: "Shipper-driven Traffic Simulator on the Pi." },
+  { id: "tool-mimic", href: "http://localhost:8765/", title: "MQTT Mimic", detail: "LCOS / Digicon field QA board." },
+  { id: "tool-jmri", href: "http://localhost:12080/", title: "JMRI web", detail: "PanelPro / Digicon web home (local for now)." },
+];
+---
+
+<Base
+  title="Live tools — HART"
+  description="Links to the live tools: STS (the Shipper-driven Traffic Simulator) on the Pi, the MQTT mimic field QA board, JMRI web, and the repo package pages."
+  page="tools"
+  mount={false}
+>
+  <main>
+    <PageHead root="../" title="Live tools" introId="tools-lede">STS runs on the Pi; the other links are local to the Mac for now. URLs live in <code>data/site.json</code>.</PageHead>
+    <section class="hub-group" aria-labelledby="services-title">
+      <Heading id="services-title" size="group">Services</Heading>
+      <CardGrid cards={services} />
+    </section>
+    <div class="panel" id="inside-consol" data-local-only>
+      <h2>Inside the repo</h2>
+      <ul>
+        <li><a href="../wiki/pipelines/mqtt-mimic.md">wiki/pipelines/mqtt-mimic.md</a></li>
+        <li><a href="../wiki/pipelines/sts.md">wiki/pipelines/sts.md</a></li>
+      </ul>
+    </div>
+
+  </main>
+  <Fragment slot="scripts">
+    <script is:inline>
+    document.addEventListener("DOMContentLoaded", async function () {
+      var site = await HARTOps.mountChrome("tools");
+      var t = site.tools || {};
+      if (t.sts) document.getElementById("tool-sts").href = t.sts;
+      if (t.mimic) document.getElementById("tool-mimic").href = t.mimic;
+      if (t.jmri) document.getElementById("tool-jmri").href = t.jmri;
+      if (site.public) {
+        document.getElementById("tools-lede").textContent =
+          "These links open services running on the layout's own computers, so they only work from the layout's network.";
+        var panel = document.getElementById("inside-consol");
+        if (panel) panel.hidden = true;
+      }
+    });
+    </script>
+  </Fragment>
+</Base>
