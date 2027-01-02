@@ -68,3 +68,9 @@ if (data.more_title) jump.push({ href: "#more-title", label: data.more_title });
     </section>
   </div>
 </Finder>
+
+<style is:global>
+  .panorama.about-banner { --banner-focus: 78% 50%; }
+  /* A light drawing on black: its black becomes the teal behind it. */
+  @media screen { .about-banner > :is(picture, img), .about-banner > picture > img { mix-blend-mode: screen; } }
+</style>
