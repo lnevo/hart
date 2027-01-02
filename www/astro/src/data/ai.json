@@ -1,0 +1,224 @@
+{
+  "tabs": [
+    {
+      "id": "view-start",
+      "href": "#start",
+      "icon": "tab-getting-started",
+      "title": "Getting started",
+      "detail": "Habits & first tries"
+    },
+    {
+      "id": "view-examples",
+      "href": "#examples",
+      "icon": "tab-examples",
+      "title": "Examples",
+      "detail": "What I’ve done"
+    },
+    {
+      "id": "view-articles",
+      "href": "#articles",
+      "icon": "tab-articles",
+      "title": "Articles",
+      "detail": "Longer reads"
+    }
+  ],
+  "habits": [
+    {
+      "title": "Start with something you already know",
+      "text": "Ask about a locomotive, a railroad or a technique you know well. See how the answer holds up against a photo, a manual or your own experience."
+    },
+    {
+      "title": "Give it the whole picture",
+      "text": "Tell it your scale, your era, what you model and what you already have. Then say what you want back, such as a list, a table or a plan. Good background helps more than clever wording."
+    },
+    {
+      "title": "Make it show its sources",
+      "text": "Ask where a fact came from, then go look. It can sound sure and still have the wrong date, road number or part number. Check anything that matters against a photo, a manual, a tape measure or a test run."
+    },
+    {
+      "title": "Work in small steps",
+      "text": "Ask for one thing, look it over, then ask for the next. Let it suggest, and you decide. Small steps are easy to check and undo."
+    },
+    {
+      "title": "Hand it the dull parts",
+      "text": "It saves me the most time on lists, paperwork, renaming files, tidying data, first drafts and small scripts. Keep the fun parts, like building and running trains, for yourself."
+    },
+    {
+      "title": "Write down what you decide",
+      "text": "A new chat may not know what you settled in the last one. Keep a short note of what you chose and why, and paste it in when you start again."
+    },
+    {
+      "title": "Keep a master copy",
+      "text": "Save your files before it changes anything, and keep the working copies apart from the finished ones. That way you can go back."
+    },
+    {
+      "title": "Keep the credit",
+      "text": "When it finds you history, photos or quotes, keep the source with them. It&rsquo;s hard to trust a picture or a fact later without one."
+    }
+  ],
+  "firstThings": [
+    "Ask about something you never quite understood, such as how a passing siding works. Then have it quiz you.",
+    "Paste in a long article or forum thread and ask for the five main points.",
+    "Describe the switch list or waybill you want (the paperwork that tells crews where cars go) and ask for one you can print.",
+    "Paste in an error message from your layout software and ask what it means and what to try.",
+    "Give it a photo and ask for a caption. Then fix the details it gets wrong.",
+    "Ask it to compare two ways to build something, with the good and bad of each."
+  ],
+  "topics": [
+    {
+      "href": "research.html",
+      "title": "Prototype research",
+      "icon": "prototype-research",
+      "text": "Getting the real island right, with a source for every fact and picture.",
+      "tags": [
+        "Place & era",
+        "Histories",
+        "Archive",
+        "Stories & paperwork"
+      ]
+    },
+    {
+      "href": "construction.html",
+      "title": "Construction",
+      "icon": "construction",
+      "text": "From drawings to benchwork (the wooden frame under the layout), with everything planned, cut or printed before track went down.",
+      "tags": [
+        "Helix plan",
+        "Helix fixtures",
+        "Framing plans",
+        "Station maps"
+      ]
+    },
+    {
+      "href": "electronics.html",
+      "title": "Electronics",
+      "icon": "electronics",
+      "text": "Letting the computer know what happens at the track, and keeping a record of every wire.",
+      "tags": [
+        "First client",
+        "LCOS (Layout Control Operating System) bridge",
+        "Wiring inventory"
+      ]
+    },
+    {
+      "href": "control.html",
+      "title": "Control & signals",
+      "icon": "how-the-signals-work",
+      "text": "How the computer knows where the trains are, and how the dispatcher lines routes and clears signals.",
+      "tags": [
+        "Panels",
+        "Dispatcher desks",
+        "Signals",
+        "Tables file"
+      ]
+    },
+    {
+      "href": "operations.html",
+      "title": "Operations",
+      "icon": "scale-instructions",
+      "text": "Giving every car a reason to move, and keeping the paperwork and the software in step.",
+      "tags": [
+        "Car cards",
+        "Traffic simulator",
+        "Ops Pro plugin",
+        "Ops Pro setup",
+        "STS–JMRI (Java Model Railroad Interface) sync",
+        "Stock intake"
+      ]
+    },
+    {
+      "href": "locomotives.html",
+      "title": "Locomotives",
+      "icon": "locomotives",
+      "text": "Getting each locomotive ready for a session, alone or as a pair.",
+      "tags": [
+        "Throttle roster",
+        "Roster photos",
+        "Speed matching"
+      ]
+    },
+    {
+      "href": "workshop.html",
+      "title": "The workshop",
+      "icon": "the-workshop",
+      "text": "Keeping the work organized, correct and easy to find, and sharing what other modelers can use.",
+      "tags": [
+        "One repository",
+        "One source",
+        "Agents & skills",
+        "Website",
+        "Shared tools"
+      ]
+    },
+    {
+      "href": "mmr.html",
+      "title": "Master Model Railroader",
+      "icon": "nmra-achievement-program",
+      "text": "Working toward the top award of the National Model Railroad Association (NMRA). AI keeps score and gets the paperwork ready.",
+      "tags": [
+        "Keeping score",
+        "Operations log",
+        "Electrical SOQ",
+        "Applications"
+      ]
+    }
+  ],
+  "articles": [
+    {
+      "href": "../library/how-it-was-built-article.html",
+      "title": "Bringing the railroad together",
+      "detail": "How AI helped me pick an era, write code and build a helix.",
+      "datetime": "2026-10",
+      "date": "October 2026",
+      "credit": null
+    },
+    {
+      "href": "../library/sts-operations-article.html",
+      "title": "Setting up car movement on the HART Railroad",
+      "detail": "From Post-it flags to hundreds of simulated sessions in STS.",
+      "datetime": "2026-07",
+      "date": "July 2026",
+      "credit": "<cite>The Cannon Ball</cite>, Summer 2026"
+    },
+    {
+      "href": "speed-runs.html",
+      "title": "Speed matching CSX 2121 and 2738",
+      "detail": "AI timed both locomotives and adjusted one decoder so they run as a pair.",
+      "datetime": "2026-11",
+      "date": "November 2026",
+      "credit": null
+    },
+    {
+      "href": "../library/operations-pro-article.html",
+      "title": "The Operations Pro plugin",
+      "detail": "How Claude Code checks a JMRI railroad and explains why a car won&rsquo;t move.",
+      "datetime": "2026-11",
+      "date": "November 2026",
+      "credit": null
+    },
+    {
+      "href": "../library/car-cards-article.html",
+      "title": "The car-cards plugin",
+      "detail": "Phone photos of cars and locomotives become printed cards, nine to a sheet.",
+      "datetime": "2026-11",
+      "date": "November 2026",
+      "credit": null
+    },
+    {
+      "href": "../library/schematic-maps-article.html",
+      "title": "The schematic-maps plugin",
+      "detail": "One track plan becomes a schematic, a JMRI panel and a CATS dispatcher desk.",
+      "datetime": "2026-11",
+      "date": "November 2026",
+      "credit": null
+    },
+    {
+      "href": "../library/stl-studio-article.html",
+      "title": "STL Studio: Tower&nbsp;LCC+Q logic with blocks",
+      "detail": "Snap blocks together and the editor writes the text the node needs.",
+      "datetime": "2026-10",
+      "date": "October 2026",
+      "credit": null
+    }
+  ]
+}

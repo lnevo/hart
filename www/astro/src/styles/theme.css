@@ -1,0 +1,48 @@
+/* Names these pages add to Tailwind's theme. Colours, fonts, type sizes and the page width come from www/css/ops.css
+   (gen/theme.css). */
+@theme {
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --leading-*: initial;
+  --leading-none: 1;
+  --leading-tight: 1.1;
+  --leading-snug: 1.2;
+  --leading-detail: 1.4; /* the lines under a card or row title */
+  --leading-body: 1.5; /* running text */
+
+  --tracking-*: initial;
+  --tracking-title: 0.02em;
+  --tracking-brand: 0.06em;
+  --tracking-label: 0.08em;
+  --tracking-kind: 0.1em;
+  --tracking-kicker: 0.18em;
+
+  /* Spacing: multiples of 0.25rem (p-3.5 = 0.875rem), and the fluid sizes by name. */
+  --spacing: 0.25rem;
+  --spacing-tile-phone: clamp(11rem, 48vw, 15rem);
+  --spacing-tile-stack: clamp(14rem, 44vw, 21rem);
+  --spacing-thumb: clamp(5rem, 8vw, 7rem); /* the picture or drawing beside a card row */
+  --container-banner: min(25rem, 35vw); /* the words on a section banner */
+
+  /* Breakpoints. max-sm: is "640px and under"; a <style> block says max-width: 640px, 760px, 880px or 1000px. */
+  --breakpoint-*: initial;
+  --breakpoint-sm: 641px;
+  --breakpoint-md: 761px;
+  --breakpoint-lg: 881px;
+  --breakpoint-xl: 1001px;
+}
+
+@theme inline {
+  /* Set by the section pages on .workbench; inline, so they resolve where used. */
+  --spacing-panel: var(--space);
+  --spacing-gutter: var(--gap);
+
+  --shadow-*: initial;
+  --shadow-panel: var(--shadow);
+  --shadow-tab: inset 0 4px var(--accent);
+  --shadow-tab-stacked: inset 3px 0 var(--accent);
+}

@@ -1,0 +1,16 @@
+---
+// The home page's opening picture with the railroad's name (src/styles/home.css).
+const { title, kicker, lede } = Astro.props;
+---
+
+<section class="hero-bleed">
+  <picture>
+    <source srcset="assets/media/birdseye-neville-island-1200.webp 1200w, assets/media/birdseye-neville-island-1844.webp 1844w" sizes="max(100vw, 115vh)" type="image/webp" />
+    <img class="hero-media" src="assets/media/birdseye-neville-island-1200.jpg" width="1200" height="1046" alt="Neville Island from above" />
+  </picture>
+  <div class="hero-inner">
+    <h1>{title}</h1>
+    <p class="hero-kicker">{kicker}</p>
+    <p class="lede">{lede}</p>
+  </div>
+</section>

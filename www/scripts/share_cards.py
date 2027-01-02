@@ -30,6 +30,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT  # noqa: E402
+import astro_site  # noqa: E402
 
 PORTAL = REPO_ROOT / "www"
 CARDS = PORTAL / "scripts" / "share-cards.json"
@@ -41,7 +42,8 @@ SECTIONS = ("operators", "behind", "ai")
 FOLDER_SECTION = {"crew": "operators", "layout": "operators", "roster": "behind"}
 # Pages the owner has said keep the site card.
 NO_CARD_PAGES: set[str] = set()
-_PAGE_ID = re.compile(r'data-page="([^"]+)"|mountChrome\("([^"{]+)"\)')
+# the last form is an Astro source, whose layout writes the mountChrome call
+_PAGE_ID = re.compile(r'data-page="([^"]+)"|mountChrome\("([^"{]+)"\)|^<Base [^\n]*?\bsection="([^"]+)"', re.M)
 _TITLE = re.compile(r"<title>(.*?)</title>", re.S)
 
 
@@ -69,7 +71,7 @@ def card_for(rel: Path | str, cards: dict[str, dict] | None = None) -> dict:
 def section_of(rel: Path, text: str, site: dict) -> str | None:
     """The nav section id a page belongs to, from its page id or, failing that, its folder."""
     m = _PAGE_ID.search(text)
-    page_id = (m.group(1) or m.group(2)) if m else None
+    page_id = next(filter(None, m.groups()), None) if m else None
     for item in site.get("nav") or []:
         if page_id in (item.get("pages") or [item["id"]]):
             return item["id"]
@@ -94,17 +96,21 @@ def expected_pages(pages: list[Path], portal: Path = PORTAL) -> list[Path]:
             or rel.as_posix() in NO_CARD_PAGES
         ):
             continue
-        text = (portal / rel).read_text(encoding="utf-8", errors="replace")
-        if not _is_stub(text) and section_of(rel, text, site) in SECTIONS:
+        # an Astro page (www/astro) is read from its source, which holds its page id and no <title> to test
+        source = astro_site.pages(portal).get(rel.as_posix())
+        text = (source or portal / rel).read_text(encoding="utf-8", errors="replace")
+        if (source or not _is_stub(text)) and section_of(rel, text, site) in SECTIONS:
             out.append(rel)
     return out
 
 
 THUMB_DIR = "assets/share/thumbs"
-THUMB_PX = 560  # long side; the card shows it at about 260 px wide, so this covers 2x screens
+THUMB_PX = (
+    560  # long side; the card shows it at about 260 px wide, so this covers 2x screens; a tile uses the full picture
+)
 _GRID = re.compile(r"<div\b[^>]*\bdata-card-thumbs\b[^>]*>")
 _DIV = re.compile(r"<(/?)div\b[^>]*>")
-_CARD = re.compile(r'<a class="card"( href="([^"]*)"[^>]*)>')
+_CARD = re.compile(r'<a class="card((?: [^"]*)?)"( href="([^"]*)"[^>]*)>')
 
 
 def card_target(page: Path | str, href: str) -> str | None:
@@ -145,7 +151,8 @@ def add_card_thumbs(
 
     A card marked data-card-icon holds its own drawn icon and gets no picture.
 
-    Returns (new text, {thumb path: share image path}) so the build can write the small copies.
+    Returns (new text, {thumb path: share image path}) so the build can write the small copies. A tile shows
+    the share picture itself, so its two paths are the same.
     Cards with no picture, and cards whose picture would
     appear twice in the grid (pages marked "shared" in share-cards.json), get class no-thumb: the
     stylesheet gives them a plain band so the row still lines up.
@@ -165,19 +172,21 @@ def add_card_thumbs(
                 break
 
         body = text[grid.end() : end]
-        images = {m.start(): _picture(page, m.group(2), cards, links) for m in _CARD.finditer(body)}
+        images = {m.start(): _picture(page, m.group(3), cards, links) for m in _CARD.finditer(body)}
         repeated = {i for i in images.values() if i and list(images.values()).count(i) > 1}
 
         def add(m: re.Match) -> str:
-            if "data-card-icon" in m.group(1):  # the card draws its own icon
+            more, rest = m.group(1), m.group(2)
+            if "data-card-icon" in rest:  # the card draws its own icon
                 return m.group(0)
             image = images.get(m.start())
             if not image or image in repeated:
-                return f'<a class="card no-thumb"{m.group(1)}>'
-            thumb = f"{THUMB_DIR}/{Path(image).stem}.jpg"
+                return f'<a class="card no-thumb{more}"{rest}>'
+            tile = 'data-card-style="tile"' in rest  # shown large: the small copy would be soft
+            thumb = image if tile else f"{THUMB_DIR}/{Path(image).stem}.jpg"
             thumbs[thumb] = image
             up = "../" * (len(Path(page).parts) - 1)
-            return f'<a class="card has-thumb"{m.group(1)}><img class="card-thumb" src="{up}{thumb}" alt="" loading="lazy">'
+            return f'<a class="card has-thumb{more}"{rest}><img class="card-thumb" src="{up}{thumb}" alt="" loading="lazy">'
 
         out.append(text[pos : grid.end()])
         out.append(_CARD.sub(add, body))
@@ -214,7 +223,12 @@ def published_files() -> frozenset[str]:
 
 
 def _is_page(page: str, portal: Path) -> bool:
-    return (portal / page).is_file() or page in built_pages() or page in published_files()
+    return (
+        (portal / page).is_file()
+        or page in astro_site.pages(portal)
+        or page in built_pages()
+        or page in published_files()
+    )
 
 
 def review(pages: list[Path], cards: dict[str, dict], portal: Path = PORTAL) -> tuple[list[str], list[str]]:
@@ -248,7 +262,8 @@ def tracked_pages(portal: Path = PORTAL) -> list[Path]:
     import prepare_site as build  # the build's own list of what stays off the site
 
     pages = [Path(n) for n in filter(None, out.split("\0"))]
-    return [p for p in pages if p not in build.SKIP_FILES and not any(d in p.parents for d in build.SKIP_DIRS)]
+    pages = [p for p in pages if p not in build.SKIP_FILES and not any(d in p.parents for d in build.SKIP_DIRS)]
+    return pages + [Path(n) for n in astro_site.pages(portal)]
 
 
 def review_links(links: dict[str, dict], portal: Path = PORTAL) -> list[str]:

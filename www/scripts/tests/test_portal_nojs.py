@@ -17,6 +17,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts", "ops/hart-ops/publications")
+import astro_site  # noqa: E402
 import build_crew_json  # noqa: E402
 import portal_nojs  # noqa: E402
 import portal_nojs_crew  # noqa: E402
@@ -49,14 +50,21 @@ def page(nav_src: str, body: str = "") -> str:
     )
 
 
+def page_text(rel: Path) -> str:
+    """A page as the build takes it: from www/, or built from www/astro."""
+    if rel.as_posix() in astro_site.pages():
+        return astro_site.built_page(astro_site.build(), rel.as_posix())
+    return (WWW / rel).read_text(encoding="utf-8")
+
+
 def built(rel: Path, data_rel: str, data: dict, render) -> str:
     """The built page for this data file, as the page's own script draws it."""
     with tempfile.TemporaryDirectory() as tmp:
-        for name, text in ((rel, (WWW / rel).read_text(encoding="utf-8")), (data_rel, json.dumps(data))):
+        for name, text in ((rel, page_text(rel)), (data_rel, json.dumps(data))):
             (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
             (Path(tmp) / name).write_text(text, encoding="utf-8")
         drawn = portal_nojs_shared.draw(Path(tmp), [rel.as_posix()])[rel.as_posix()]
-        return render((WWW / rel).read_text(encoding="utf-8"), drawn) or ""
+        return render(page_text(rel), drawn) or ""
 
 
 def articles(data: dict) -> str:

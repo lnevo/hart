@@ -1,0 +1,10 @@
+{
+  "opening": "I started by asking where I should model my railroad. AI has had a hand in almost every job since. It helped plan the benchwork and the helix between levels. It turned pictures into car cards. It keeps the wiring and our software in sync. Our first operating session ran on Post-it flags. Now the computer works out which cars need to move.",
+  "start": "You don&rsquo;t need to know how AI works to use it well. These are the habits that helped me most, roughly in the order I&rsquo;d try them. You can see them at work in the <a href=\"#examples\">examples</a>.",
+  "examples": "These are jobs I&rsquo;ve done with AI on this railroad, grouped by craft. Each one says what I asked for,\n              what came out and how well it went. I add more as I try new things.\n              Four of the projects are also in the <a href=\"clinic.html\">AI in Model Railroading clinic</a>, a talk for the\n              Sunrise Trails Division, with the slides and speaker notes.",
+  "further": [
+    "Once you&rsquo;re comfortable with chat, try an agent such as Claude Code, Cursor or Codex. It can work on a folder of your own files, such as your scripts or your layout&rsquo;s JMRI profile (the settings of the layout control program). It reads the files, makes changes you can review and runs checks.",
+    "Agents read a short instructions file in the folder, usually called AGENTS.md or CLAUDE.md. Use it to say what the project is, how it&rsquo;s laid out, what not to touch and how to check the work. You write it once, and each session starts from there. The <a href=\"https://agents.md\" rel=\"noopener\">AGENTS.md guide</a> shows how to write the one Codex and Cursor read. For Claude Code, see Anthropic&rsquo;s <a href=\"https://code.claude.com/docs/en/best-practices\" rel=\"noopener\">best practices</a>.",
+    "Keep a backup, or use version control such as Git, so you can undo any change. Have the agent suggest its changes for you to approve."
+  ]
+}

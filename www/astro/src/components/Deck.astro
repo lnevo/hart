@@ -1,0 +1,24 @@
+---
+// A drawn line icon. The drawings are in src/data/icons.json.
+import icons from "../data/icons.json";
+const { name } = Astro.props;
+---
+
+<svg class="deck icon-line" viewBox="0 0 56 52" aria-hidden="true" set:html={icons[name]} />
+
+<style is:global>
+  .icon-line { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+  .deck { width: clamp(2.25rem, 4vw, 3.25rem); stroke: var(--brand); }
+  .deck .plane { fill: var(--status-info-bg); }
+  .deck .track { stroke: var(--accent-text); }
+  .card-icon .deck { width: clamp(3.25rem, 5vw, 4.25rem); }
+  .card-icon .deck :is(circle, rect), .card-icon .deck .plane ~ .plane { fill: color-mix(in srgb, #e3b766 55%, var(--surface-raised)); }
+  .card-icon .deck .plane { fill: color-mix(in srgb, #3f9186 48%, var(--surface-raised)); }
+  .card-icon .deck .track { stroke: color-mix(in srgb, #c8501a 82%, var(--text)); stroke-width: 2.3; }
+  .card-icon .deck :is(circle, rect).track { fill: #e9a93a; }
+  @media (max-width: 640px) {
+    .deck { width: 2rem; }
+    .card-icon .deck { width: 2.5rem; }
+  }
+  @media (max-width: 640px) { .views .deck { width: 1.75rem; } }
+</style>

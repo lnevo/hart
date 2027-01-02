@@ -160,3 +160,9 @@ docs/ap/operations.log
 
 # logs that retired hooks left in a checkout; nothing writes here now
 /.claude/logs/
+
+# The Astro pages (www/astro/README.md): a local install, a dev build, and style sheets copied from www/css
+/www/astro/node_modules/
+/www/astro/dist/
+/www/astro/.astro/
+/www/astro/src/styles/gen/

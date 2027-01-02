@@ -1,7 +1,7 @@
 #!/usr/bin/env hart-python
 """Draw the home page's still pictures: scripts/home_art/*.svg to assets/home/*.webp, and the steam puff.
 
-It also tones the banner of history/index.html, a 2001 photograph of the PC&Y bridge, in sepia; css/theme.css shows every banner in greyscale.
+It also tones the banner of the Prototype page (www/astro/src/pages/history/), a 2001 photograph of the PC&Y bridge, in sepia; the page shows it in greyscale.
 
 The drawings hold thousands of shapes, slow for a browser to redraw while the page scrolls, so the page gets images.
 Run it after editing a drawing: hart-python www/scripts/home_art/render.py (needs Google Chrome).
@@ -29,7 +29,7 @@ PICTURES = {
     "bridge-light": ((1600, 520), (2000,)),
     "bridge-dark": ((1600, 520), (2000,)),
 }
-# the sepia of the photograph on operators/index.html, by brightness
+# the sepia of the photograph on the Operations page, by brightness
 SEPIA = (
     (0, 30, 74, 108, 143, 175, 212, 255),
     (

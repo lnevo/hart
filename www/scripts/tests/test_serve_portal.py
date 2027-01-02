@@ -21,6 +21,7 @@ import serve_portal  # noqa: E402
 class PortalRoutes(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        serve_portal.astro_site.build()  # a first build installs packages, which outlasts the request timeout below
         serve_portal.PortalHandler.log_message = lambda *a, **k: None
         cls.server = HTTPServer(("127.0.0.1", 0), serve_portal.PortalHandler)
         cls.port = cls.server.server_address[1]
