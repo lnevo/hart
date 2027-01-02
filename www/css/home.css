@@ -7,17 +7,13 @@
 
 .hero-bleed h1 {
   max-width: none;
-  font-size: clamp(4rem, 11vw, 9rem);
-}
-
-.hero-bleed .hero-kicker {
-  font-size: clamp(0.95rem, 1.5vw, 1.35rem);
+  font-size: clamp(4rem, 7.7vw, 6.3rem);
 }
 
 /* One line at every width, phones included. */
 .hero-bleed .lede {
   max-width: none;
-  font-size: clamp(0.8rem, 3.5vw, 1.5rem);
+  font-size: clamp(0.8rem, 3.5vw, 1.05rem);
 }
 
 /* Shared typography and sky behind the illustrations. */
@@ -42,7 +38,7 @@
   background: linear-gradient(var(--sky) 36%, var(--horizon) 85%);
   color: var(--brand);
   text-align: center;
-  font: 500 clamp(1.125rem, 1.6vw, 1.625rem)/1.4 var(--font-body);
+  font: 500 clamp(1rem, 1.12vw, 1.14rem)/1.4 var(--font-body);
 }
 
 .layer .layer-copy {
@@ -52,7 +48,7 @@
 }
 
 .layer h2 {
-  font: 700 clamp(3.5rem, 6.5vw, 6rem)/1 var(--font-display);
+  font: 700 clamp(2.45rem, 4.55vw, 4.2rem)/1 var(--font-display);
   letter-spacing: 0.02em;
   margin: 0;
 }
@@ -71,7 +67,7 @@
   color: var(--on-action);
   padding: 0.75em 1.35em;
   border-radius: 2em;
-  font-size: clamp(1rem, 1.2vw, 1.1875rem);
+  font-size: 1rem;
   line-height: 1.25;
   font-weight: 600;
   text-decoration: none;
@@ -123,8 +119,9 @@
   color: var(--on-media-quote);
 }
 
+/* Tall enough to leave only a little sky over the signal. */
 .layer-signal .layer-scene {
-  width: max(100%, 48rem);
+  width: max(100%, 48rem, (var(--layer-h) - 5.5rem) * 16 / 7);
   margin-top: max(-19vw, -18rem);
 }
 
@@ -325,22 +322,18 @@ main + .site-footer a {
   opacity: 1;
 }
 
-/* The switch points, as drawn, lie for the diverging track. They pivot at the heel, x = 1345. */
+/* The switch points, as drawn, lie for the diverging track. They pivot at the heel, x = 1345. js/home.js sets --thrown
+   from the scroll: 0 is lined for the main, 1 for the diverging track. */
 .points {
   transform-origin: 1345px 600px;
-  transition: transform 1s ease-in-out;
 }
 
 .points.straight {
-  transform: skewY(2deg);
+  transform: skewY(calc(2deg * var(--thrown, 1)));
 }
 
-.lamps[data-points="normal"] .straight {
-  transform: none;
-}
-
-.lamps[data-points="normal"] .curved {
-  transform: skewY(-2deg);
+.points.curved {
+  transform: skewY(calc(2deg * (var(--thrown, 1) - 1)));
 }
 
 /* The switch stand turns with the points. The red target faces the train when they lie for the diverging track, so
@@ -348,27 +341,32 @@ main + .site-footer a {
 .vane,
 .lever {
   transform-origin: 1219px 614px;
-  transition: transform 1s ease-in-out;
 }
 
 .vane.red {
-  transform: scaleX(0.2);
+  transform: scaleX(calc(1 - 0.8 * var(--thrown, 1)));
+}
+
+.vane.white {
+  transform: scaleX(calc(0.2 + 0.8 * var(--thrown, 1)));
 }
 
 .lever {
-  transform: rotate(62deg);
+  transform: rotate(calc(124deg * var(--thrown, 1) - 62deg));
 }
 
-.lamps[data-points="normal"] .red {
-  transform: none;
+/* At the foot of the page the last two scenes hold still while the page scrolls on, for the switch and then the signal.
+   js/home.js sets --hold-top on both. */
+main.holds-signal::after {
+  content: "";
+  display: block;
+  height: 140vh;
+  height: 140svh;
 }
 
-.lamps[data-points="normal"] .white {
-  transform: scaleX(0.2);
-}
-
-.lamps[data-points="normal"] .lever {
-  transform: rotate(-62deg);
+.holds-signal :is(.layer-helix, .layer-signal) {
+  position: sticky;
+  top: var(--hold-top);
 }
 
 .layer.is-away .steam i {
@@ -380,10 +378,7 @@ main + .site-footer a {
     animation-play-state: paused;
   }
 
-  .lamp,
-  .points,
-  .vane,
-  .lever {
+  .lamp {
     transition: none;
   }
 }
@@ -397,7 +392,8 @@ main + .site-footer a {
 
 @media (max-width: 850px) {
   .hero-bleed h1 {
-    font-size: clamp(3rem, 16vw, 5.5rem);
+    /* Above the other pages' phone titles, which are 12vw. */
+    font-size: clamp(2.75rem, 13vw, 3.85rem);
   }
 
   .layer {
@@ -407,7 +403,7 @@ main + .site-footer a {
   }
 
   .layer h2 {
-    font-size: clamp(2.75rem, 12vw, 3.5rem);
+    font-size: clamp(1.925rem, 8.4vw, 2.45rem);
   }
 
   .layer .layer-copy {
