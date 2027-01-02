@@ -68,5 +68,8 @@ const tabGrid = "max-sm:col-span-2 max-sm:[&:nth-child(n+4)]:col-span-3 max-sm:[
   .behind-banner { --banner-focus: 50% 40%; }
   /* The wiring diagram on the same sepia paper as the Operations plan. */
   .behind-banner img { filter: brightness(0.86) sepia(0.45); }
+  /* The Build: the track panel in the fascia shows above the caption. */
+  #build .feature-tile .tile::after { background: linear-gradient(transparent 58%, var(--scrim)); }
+  @media (max-width: 640px) { #build .feature-tile .tile { min-height: 17rem; } }
   @media (max-width: 640px) { .backshop .views { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 </style>
