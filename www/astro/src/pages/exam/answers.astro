@@ -84,8 +84,15 @@ const some = "Rows marked <i>some runs</i> are on the warrant in only some runs.
     <script is:inline>
   (function(){
     var f=document.getElementById("xaFilter"),h=document.getElementById("xaHide");
+    // a question is also found by the words of the panel it opens, its heading aside
+    var words={};
+    document.querySelectorAll(".xa-dlg").forEach(function(d){var w=document.createTreeWalker(d,4),t=[],n;
+      while((n=w.nextNode()))if(!n.parentNode.closest(".xa-dlg-head"))t.push(n.data);
+      words[d.id]=t.join(" ").replace(/\s+/g," ").toLowerCase();});
+    var all=[].map.call(document.querySelectorAll(".xa-q"),function(a){var r=a.querySelector(".xa-ref");
+      return [a,a.dataset.s+" "+(r?words["ref-"+r.dataset.ref]||"":"")];});
     f.addEventListener("input",function(){var v=f.value.trim().toLowerCase();
-      document.querySelectorAll(".xa-q").forEach(function(a){a.hidden=!!v&&a.dataset.s.indexOf(v)<0});
+      all.forEach(function(q){q[0].hidden=!!v&&q[1].indexOf(v)<0});
       document.querySelectorAll(".xa-sec").forEach(function(s){s.hidden=!s.querySelector(".xa-q:not([hidden])")});});
     h.addEventListener("change",function(){document.body.classList.toggle("xa-hide",h.checked)});
     document.querySelectorAll(".xa-ref").forEach(function(b){b.addEventListener("click",function(){

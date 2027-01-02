@@ -301,8 +301,7 @@ def add_primer_text(dest: Path) -> bool:
 
 
 def nojs_stage(dest: Path) -> None:
-    """Stage 7b: the static header and footer on every page, the primer's text, and the content of
-    Prototype, Photos, the Device
+    """Stage 7b: the static header and footer on every page, the primer's text, and the content of History,
     the library pages and the wiring viewer's zone table."""
     n = add_static_chrome(dest)
     primer = add_primer_text(dest)

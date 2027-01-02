@@ -530,14 +530,11 @@ function checkQuestions(qs, SEC, REFS) {
 /* Question number n as a card: its text, its reference button, its choices and the rule behind it. */
 function questionCard(q, n, REFS) {
   const ref = q.ref ? REFS[q.ref] : null;
-  const search = plain([q.title, q.body, q.right, q.src, q.why, ...q.wrong.flatMap(w => [w.t, w.why]), ref ? refText(ref) : ""].join(" ")).toLowerCase();
+  const search = plain([q.title, q.body, q.right, q.src, q.why, ...q.wrong.flatMap(w => [w.t, w.why])].join(" ")).toLowerCase();
   // Alphabetical, so the right answer is not always first when answers are hidden.
   const options = [{ t: q.right, ok: true }, ...q.wrong].sort((a, b) => a.t.localeCompare(b.t)).map(o => ({ t: o.t, ok: !!o.ok, why: o.why || "" }));
   return { search, meta: `${n} · ${q.where} · ${q.src}`, title: q.title, body: q.body, fig: q.extra || "", ref: ref ? q.ref : "", options, why: q.why };
 }
-
-/* A reference's words, so that filtering finds the questions that open it. */
-const refText = r => [r.title, r.words, ...(r.stations || []).flat(), ...(r.instructions || []), ...(r.warrant ? [r.warrant.no, r.warrant.at, ...r.warrant.rows.map(x => x.line)] : [])].filter(Boolean).join(" ");
 
 /* The answer key's data: qs grouped by the deck's sections SEC, the reference dialogs REFS, the signals run's tables GEN.
    body, fig and why hold the game's own markup, which the page sets as HTML. */

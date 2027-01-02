@@ -1,5 +1,6 @@
 ---
-// A hub card. variant "tile" is a picture with a caption; "entry" is a row with an icon or a picture.
+// A hub card. variant "tile" is a picture with a caption; "entry" is a row with an icon or a picture; "box" is a
+// title and a line in a box (ops.css's .card, from gen/pages.css, which the page imports).
 // The site build puts each linked page's share picture in a card of a data-card-thumbs grid (share_cards.py),
 // so the tag starts <a class="card and then href. A tile with an image of its own goes outside such a grid (Spread).
 import Arrow from "./Arrow.astro";
@@ -7,7 +8,7 @@ import CardIcon from "./CardIcon.astro";
 
 interface Props {
   card: { href: string; title: string; id?: string; detail?: string; icon?: string; code?: string; localOnly?: boolean; image?: string };
-  variant?: "tile" | "entry";
+  variant?: "tile" | "entry" | "box";
   // tiles
   size?: "photos" | "spread" | "explore" | "desk";
   // entries: "list" is the narrow column beside a large tile
@@ -24,7 +25,9 @@ const heights = {
 ---
 
 {
-  tile ? (
+  variant === "box" ? (
+    <a class="card" href={card.href} id={card.id}><h3>{card.title}</h3><p>{card.detail}</p></a>
+  ) : tile ? (
     <a class={`card tile relative isolate flex items-end overflow-hidden rounded-md bg-media-bg text-on-media-strong no-underline ${heights[size]}`} href={card.href} data-card-style="tile">
       {card.image && <img class="card-thumb" src={card.image} width="1200" height="630" alt="" />}
       <span class="caption flex w-full items-center gap-3.5 px-5 pt-12 pb-5 max-xl:gap-2.5 max-xl:px-4 max-xl:pb-4">
