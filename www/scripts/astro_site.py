@@ -41,10 +41,12 @@ DATA = (
     "about.json",
     "articles.json",
     "briefing.json",
+    "chartiers-lineage.json",
     "crew.json",
     "gallery.json",
     "industries.json",
     "layout-index.json",
+    "plants-lineage.json",
     "publications.json",
     "site.json",
 )

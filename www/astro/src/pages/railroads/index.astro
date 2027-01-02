@@ -1,0 +1,9 @@
+---
+import LineagePage from "../../components/lineage/LineagePage.astro";
+import { railroadYears, rows } from "../../lib/lineage";
+import data from "@data/chartiers-lineage.json";
+---
+
+<LineagePage page="railroads" data={data} heading="The railroads" rows={rows(data)} years={railroadYears(data)} choose
+  description="The railroads of the Chartiers Valley and Neville Island, 1853 to today: the Chartiers Branch, PC&Y, P&LE, P&WV, P&OV, and today's POHC and CSX."
+  image={{ width: 2400, height: 540, src: "../assets/media/pov-property-plan-1961-west-south-yards.jpg", alt: "Part of the 1961 Pittsburgh & Ohio Valley property plan, with the West Yard tracks and the PC&Y main on the left, the interchange track, and the South Yard tracks on the right." }} />

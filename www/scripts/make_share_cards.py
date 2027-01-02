@@ -53,6 +53,7 @@ _site = ""  # http://127.0.0.1:<port>/ while serving()
 _tmp = Path()
 hartlib.root.use("www/scripts")
 import site_views  # noqa: E402  (the files the site build makes instead of committing, ADR-036)
+import astro_site  # noqa: E402  (the pages in www/astro)
 import site_sources  # noqa: E402  (the documents and logos, ADR-010)
 
 PUBLISHED = site_sources.documents(REPO)
@@ -85,6 +86,15 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
         rel = unquote(urlsplit(path).path).removeprefix("/www/")
         if rel in site_views.VIEWS:
             return _view(rel)
+        if rel.startswith("_astro/"):
+            return str(astro_site.build() / rel)
+        if rel in astro_site.pages():
+            page = _tmp / "astro" / rel
+            page.parent.mkdir(parents=True, exist_ok=True)
+            page.write_text(astro_site.built_page(astro_site.build(), rel), encoding="utf-8")
+            return str(page)
+        if rel.startswith("assets/logos/") and not (PORTAL / rel).is_file():
+            return str(REPO / "ops/hart-ops/operator_logos/downloads" / Path(rel).name)
         if rel in PUBLISHED:
             return str(_published(rel))
         if logo := site_sources.held(f"..{rel}", {}):

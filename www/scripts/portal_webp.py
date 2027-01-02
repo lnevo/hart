@@ -191,6 +191,8 @@ def _plain_webp(jpg: Path, made: dict[Path, int]) -> None:
     webp = jpg.with_suffix(".webp")
     if webp.exists():  # a WebP already in the tree is the author's: never overwrite or delete it
         made[jpg] = 0
+        if webp.parent.parts[-2:] == ("assets", "logos"):  # why: the logo stage's own, kept only where it pays
+            made[jpg] = jpg.stat().st_size - webp.stat().st_size
         return
     pic = _Picture(jpg)
     if not pic.width():  # why: an animated or 16-bit PNG gets no WebP

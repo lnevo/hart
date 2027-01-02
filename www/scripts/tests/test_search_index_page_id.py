@@ -30,15 +30,11 @@ class PageId(unittest.TestCase):
         pages = {
             "chrome.html": _page(f'<h1>Crew</h1><p>{INTRO}</p><script>HARTOps.mountChrome("crew");</script>'),
             "body.html": _page(f"<h1>AI</h1><p>{INTRO}</p>", '<body data-page="behind-ai">'),
-            "lineage.html": _page(
-                f"<h1>Plants</h1><p>{INTRO}</p><script>HARTLineage.mount('plants', 'x.json');</script>"
-            ),
+            "ap.html": _page(f"<h1>Achievements</h1><p>{INTRO}</p><script>HARTAchievements.mount('ap');</script>"),
             "none.html": _page(f"<h1>Plain</h1><p>{INTRO}</p>"),
         }
         found = self._found(pages)
-        self.assertEqual(
-            found, {"chrome.html": "crew", "body.html": "behind-ai", "lineage.html": "plants", "none.html": None}
-        )
+        self.assertEqual(found, {"chrome.html": "crew", "body.html": "behind-ai", "ap.html": "ap", "none.html": None})
 
     def test_quoted_calls_are_not_page_ids(self):
         pages = {
