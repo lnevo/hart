@@ -59,7 +59,7 @@ class CheckShGuardsTest(unittest.TestCase):
             "PORTAL_CHECK": "1",
             "CHECK_ONLY": ONLY,
             "GUARD_STAMPS": "0",
-            # why: the sandbox is its own repo; an inherited CHECK_BASE (trim_coverage sets one) names no commit in it and turns the stamps off
+            # why: the sandbox is its own repo; an inherited CHECK_BASE (check.yml sets one) names no commit in it and turns the stamps off
             "CHECK_BASE": "",
         }
         return self.s.check_sh(**{**base, **env})

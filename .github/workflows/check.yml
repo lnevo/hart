@@ -346,8 +346,8 @@ jobs:
   # A push to main saves the installed packages that check and schematic-warm restore, under main's
   # ref, the one scope every pull request can read. It is continue-on-error: a failure here
   # costs the next runs a full pip install, never a red run on main. The key keeps its old name (pyenv-report-cards-mypy-):
-  # a new name would start every cache cold. Report cards are no longer scored (D1224-86e7); the job once also filled
-  # the report cards' per-file cache.
+  # a new name would start every cache cold. The name is from when the job also filled the report
+  # cards' per-file cache.
   pyenv-warm:
     needs: check
     if: ${{ !cancelled() && github.event_name == 'push' && needs.check.outputs.pyenv_hit != 'true' }}
