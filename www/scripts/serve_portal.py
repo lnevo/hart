@@ -40,10 +40,10 @@ import site_sources  # noqa: E402
 import site_views  # noqa: E402
 import build_times_last  # noqa: E402
 import repo_guide_page  # noqa: E402
-import portal_nojs_pages  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
+LOGOS = ROOT / "ops/hart-ops/operator_logos/downloads"
 ARCHIVE_PATH = ROOT / "www/data/archive.json"
 ARCHIVE_LOG = ROOT / "www/review-data/archive_review_log.jsonl"
 CATALOGUE_PATH = archive_catalogue.CATALOGUE
@@ -80,6 +80,8 @@ class PortalHandler(SimpleHTTPRequestHandler):
             built = page in {**site_package.VIEWS, **site_package.FILLED}
             if inside and (built or (page not in PUBLISHED and held.is_file())):
                 return str(held)
+            if page.startswith("assets/logos/") and not (ROOT / "www" / page).is_file():
+                return str(LOGOS / Path(page).name)  # the site build copies the logos in
         elif (logo := site_sources.held(f"..{asked}", {})) and (site_package.FOLDER / logo).is_file():
             return str(site_package.FOLDER / logo)
         source = PUBLISHED.get(rel)
@@ -136,7 +138,7 @@ class PortalHandler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def send_head(self):
-        """Render the lineage pages from source on each preview request."""
+        """Build the Astro pages on each preview request."""
         route = unquote(urlsplit(self.path).path)
         if route.startswith("/www/"):
             rel = Path(route.removeprefix("/www/") + ("index.html" if route.endswith("/") else ""))
@@ -148,23 +150,6 @@ class PortalHandler(SimpleHTTPRequestHandler):
                 except (astro_site.PortalBuildError, OSError) as e:
                     self.send_error(500, "Cannot build the page", str(e))
                     return None
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(content)))
-                self.end_headers()
-                return BytesIO(content)
-            if data_rel := portal_nojs_pages.LINEAGE.get(rel):
-                portal = ROOT / "www"
-                try:
-                    source = (portal / rel).read_text(encoding="utf-8")
-                    data = json.loads((portal / data_rel).read_text(encoding="utf-8"))
-                    page = portal_nojs_pages.render_lineage(source, data)
-                except (OSError, ValueError, KeyError):
-                    page = None
-                if page is None:
-                    self.send_error(500, "Cannot render the lineage page")
-                    return None
-                content = page.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(content)))

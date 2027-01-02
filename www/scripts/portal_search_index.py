@@ -114,7 +114,7 @@ class _PageText(HTMLParser):
 
 
 _BODY_PAGE = re.compile(r'<body[^>]*\sdata-page=["\x27]([\w-]+)')
-_CALL_PAGE = re.compile(r'(?:mountChrome|HARTLineage\.mount|HARTAchievements\.mount)\(\s*["\x27]([\w-]+)["\x27]')
+_CALL_PAGE = re.compile(r'(?:mountChrome|HARTAchievements\.mount)\(\s*["\x27]([\w-]+)["\x27]')
 _SCRIPT = re.compile(r"<script\b([^>]*)>(.*?)</script>", re.S | re.I)
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
 _SCRIPT_TYPE = re.compile(r'\btype=["\x27]?([^"\x27\s>]+)', re.I)

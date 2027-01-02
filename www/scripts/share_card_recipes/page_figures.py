@@ -97,19 +97,19 @@ def wiring_node() -> Image.Image:
 
 
 def _lineage(page: str) -> Image.Image:
-    """The top of a "who became who" chart: the first companies and what they became.
+    """The timeline over the lines of owners, and the first lines.
     The box is the chart's place on a 1440 px wide page; move it if the page's text above it changes length."""
     k = 2
-    return kit.card(kit.shot(f"{kit._site}{page}", (1440, 1400), k).crop((170 * k, 640 * k, 1270 * k, 1217 * k)))
+    return kit.card(kit.shot(f"{kit._site}{page}", (1440, 1400), k).crop((170 * k, 372 * k, 1270 * k, 949 * k)))
 
 
 def plants() -> Image.Image:
-    """plants-index: the Neville Island plant lineage, from American Steel & Wire to the 1960s break-up."""
+    """plants-index: the Neville Island plants on their timeline, from American Steel & Wire on."""
     return _lineage("plants/index.html")
 
 
 def railroads() -> Image.Image:
-    """railroads-index: the Chartiers Valley railroads lineage, line by line."""
+    """railroads-index: the Chartiers Valley railroads on their timeline, line by line."""
     return _lineage("railroads/index.html")
 
 
