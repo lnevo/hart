@@ -133,7 +133,7 @@ class DataScrub(unittest.TestCase):
             self.assertNotIn("JMRI web server", (root / "tools/index.html").read_text())
 
     def test_signals_quick_links_are_the_seven_kept_rows_in_order(self):
-        page = hartlib.root.REPO_ROOT / "www/admin/signals/index.html"
+        page = hartlib.root.REPO_ROOT / "www/astro/src/pages/admin/signals/index.astro"
         block = page.read_text().split('id="quicklinks"')[1].split("</table>")[0]
         names = re.findall(r'<a class="gold" href="[^"]+">([^<]+)</a>', block)
         self.assertEqual(

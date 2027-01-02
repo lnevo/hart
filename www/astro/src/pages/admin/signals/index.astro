@@ -1,0 +1,70 @@
+---
+// Signals: the layout network, its latency and the monitors. Its scripts are in admin/signals/, and load in the order
+// written here.
+import AdminPage from "../../../layouts/AdminPage.astro";
+import "../../../styles/pages/admin/signals.css";
+---
+
+<AdminPage title="Signals · HART Railroad" description="Signals and Communications: the HART Railroad’s layout network and panel links at a glance." path="admin/signals/" current="/admin/signals/" after={["admin-mast", "admin-banner"]} palette={'{box:"#16232e",card:"#121e28",ink:"#faf2de",cap:"#efc376",edge:"#efc376",line:"#30434f"},{loose:true,keepBg:true}'} kicker="Signals & Communications" heading="Signals" record={{ label: "Data taken", id: "data-taken", text: "…", own: true }}>
+  <a slot="bell-extra" class="alert-signals" href="#alerts">Recent alerts</a>
+  <time slot="clock" id="station-clock" class="digital-clock"><span class="hm">--:--</span><span class="ampm">--</span></time>
+  <script is:inline slot="clock-start" src="/admin/signals/clock.js"></script>
+<main id="network">
+<div id="status" hidden></div>
+<div class="stats" id="stats"></div>
+<div id="lamps"><span id="jmri-line">…</span> <span id="lamp-mqtt">● MQTT</span><span id="lamp-bridge">● Bridge</span><span id="lamp-lcos">● LCOS</span><span id="lamp-cs">● CS</span><a href="https://auth.hartrailroad.com/">Pocket ID ↗</a></div><nav id="nav"></nav>
+<div class="console"><div id="meshtab" data-view="mesh" data-view-title="Mesh"><section class="panel" id="meshnet" hidden>
+<div class="head"><h2>Mesh</h2><span class="note" id="meshwhen">…</span></div>
+<figure><div class="meshwrap" id="meshsvg"></div><div class="tree" id="meshlist"></div><figcaption class="chankey" id="meshcap"></figcaption></figure>
+<dialog class="clients" id="clientpop" aria-labelledby="poptitle"><div class="dh"><div><h3 id="poptitle"></h3><span class="note" id="popsub"></span></div><button type="button" id="popclose">Close</button></div><div class="db" id="popbody"></div></dialog>
+</section>
+<section class="panel pad" id="channels"><h2>Wi-Fi channels</h2><p>Blue · Orbi &nbsp; <span class="gold">Gold · MT3000</span> &nbsp; Dashed · inferred backhaul &nbsp; Shaded · radar check (DFS)</p><div id="bands" class="charts"></div><details><summary>Radio table</summary><div class="scroll" id="radios"></div></details></section></div><div class="layout" id="mesh">
+<div class="panel">
+<div class="head"><h2>Mesh</h2><div class="key push"><span><i></i>Healthy</span><span><i class="warned"></i>Warning</span><span><i class="stop"></i>Fault</span><span><i class="unread"></i>No reading</span></div><button>…</button></div>
+<div class="map" id="map"></div>
+<div class="foot"><span>Select a signal for details</span><span>Sample · 2 / 2 satellites good &nbsp; · &nbsp; 24 mesh clients &nbsp; · &nbsp; 4 train clients</span></div>
+</div>
+<aside class="panel" id="detail" aria-live="polite" tabindex="-1"></aside>
+</div>
+<div class="pair">
+<section class="panel" id="alerts"><div class="head"><h2>Recent alerts</h2><small class="push" id="alerts-week">…</small></div><div class="pad" id="alert-rows" style="padding-top:0"><p>…</p></div></section>
+</div>
+</div><div class="reports"><section class="panel pad" id="latency"><h2>Latency and usage</h2><p>Hourly medians of five-ping checks. Red ticks mark an hour with packet loss. Select an hour for readings.</p><div class="charts" id="charts"></div><p id="month"></p></section>
+<section class="panel pad" id="days"><h2>Day by day</h2><p>Median and p95 in milliseconds. Loss counts five-minute checks with dropped packets. Down counts complete losses.</p><div id="daily" class="scroll"></div>
+<p>Sample · Amber / red thresholds in ms · Internet 25 / 60 (p95 35 / 100) · Router 15 / 40 · Pi 35 / 80 (p95 100 / 200)</p></section>
+<section class="panel pad" id="tickets"><h2>Open Tickets</h2><div class="pair">
+<div id="tests"><h3 class="subh">Tests</h3><p>MT3000 · Train Wi-Fi on channel 11</p><div class="track"><i style="width:43%"></i><b style="left:29%"></b></div><p>Sample · Dec 10 · Day 6 of 14 · Review Dec 24</p>Sample · 6 days without a disconnect. Previous best 4 days (gold mark).<p>Sample · Checked Dec 16 at 14:00 ET</p><details><summary>Rollback</summary>Restore the previous 2.4 GHz channel setting (automatic).</details></div>
+<div id="open"><h3 class="subh">Open decisions</h3><p>Sample · Keep channel 11 for the layout?</p>Sample · 4 of 4 train clients connected. The observation period ends Dec 24.<div class="track"><i style="width:100%"></i></div><p>No pending configuration changes applied.</p></div>
+</div></section>
+<section class="panel pad" id="tools"><h2>Tools and monitors</h2>
+<div class="frame" id="quicklinks"><h3 class="subh">Quick links</h3><div class="scroll"><table><thead><tr><th>Link</th><th>Opens</th><th>From</th></tr></thead><tbody>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/">JMRI web server (home)</a></td><td>JMRI home page on the Pi</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/web/mimic/">LCOS Mimic</a></td><td>Fake LCOS feedback with live signal heads</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/web/speedmatch/">Speed-match live</a></td><td>The speed-matching run as it happens</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:8980/sts/">STS</a></td><td>Shipper-driven Traffic Simulator</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://orbilogin.com/">Orbi admin</a></td><td>Orbi router login page</td><td>House network</td></tr>
+<tr data-local-only><td><a class="gold" href="http://console.gl-inet.com/">MT3000 admin</a></td><td>GL.iNet MT3000 login page</td><td>Train Wi-Fi</td></tr>
+<tr><td><a class="gold" href="https://auth.hartrailroad.com/">Pocket ID admin</a></td><td>Sign-in and accounts</td><td>Anywhere</td></tr>
+</tbody></table></div></div>
+<div class="frame"><h3 class="subh">Scripts and monitors</h3><div id="monitors" class="scroll"></div></div></section>
+</div></main>
+  <footer slot="footer">HART Railroad · <span class="push">Sample · 3,912 checks since Dec 3 at 00:05 ET · Built Dec 16 at 14:01 ET</span><a href="#status">JMRI status</a><a href="#status">Back to top ↑</a></footer>
+  <Fragment slot="scripts">
+    <script is:inline src="/status/shared/portal.js"></script>
+    <script is:inline src="/status/shared/mesh.js"></script>
+    <script is:inline src="/admin/expand-popup.js"></script>
+    <script is:inline src="/admin/signals/tabs.js"></script>
+    <script is:inline src="/admin/signals/map.js"></script>
+    <script is:inline src="/admin/signals/channels.js"></script>
+    <script is:inline src="/admin/signals/sample-figures.js"></script>
+    <script is:inline src="/admin/admin-wire.js"></script>
+    <script is:inline src="/admin/signals/feed-figures.js"></script>
+    <script is:inline src="/admin/signals/feed-alerts.js"></script>
+    <script is:inline src="/admin/signals/feed-latency.js"></script>
+    <script is:inline src="/admin/signals/node-info.js"></script>
+    <script is:inline src="/admin/signals/mesh-tab.js"></script>
+    <script is:inline src="/admin/signals/feed-map.js"></script>
+    <script is:inline src="/admin/signals/feed-reports.js"></script>
+    <script is:inline src="/admin/signals/refresh.js"></script>
+  </Fragment>
+</AdminPage>
