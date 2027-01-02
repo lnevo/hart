@@ -1,12 +1,7 @@
-"""Stage 7b, Prototype, lineage charts and the Sitemap as plain HTML.
+"""Stage 7b, Prototype and the Sitemap as plain HTML.
 
 history/ carries what its own page script writes (the node run in portal_nojs_shared.draw).
-plants/ and railroads/ get their charts from data/plants-lineage.json and data/chartiers-lineage.json. The
-lineage script filters the built chart in place. Other page scripts can redraw their content. A failed JSON load
-keeps the static copy instead of the error box.
-
-Left out of the static copy: the controls that need JavaScript (the year picker, the tabs and the line filter on the
-lineage charts). Without JavaScript a lineage chart shows its year-by-year table under the lanes.
+Other page scripts can redraw their content. A failed JSON load keeps the static copy instead of the error box.
 """
 
 from __future__ import annotations
@@ -15,15 +10,10 @@ import json
 import re
 from pathlib import Path
 
-from portal_nojs_shared import esc, page_base, read_json, set_text
+from portal_nojs_shared import esc, page_base, read_json
 
 HISTORY_REL = Path("history/index.html")
 SITEMAP_REL = Path("sitemap/index.html")
-# Lineage pages and the data for their chart and table.
-LINEAGE = {
-    Path("plants/index.html"): "data/plants-lineage.json",
-    Path("railroads/index.html"): "data/chartiers-lineage.json",
-}
 
 _READING = re.compile(r'(<ul\b[^>]*\bid="reading-list"[^>]*>).*?(</ul>)', re.S)
 _SITEMAP_ROOT = re.compile(
@@ -48,209 +38,6 @@ def render_history(text: str, drawn: dict) -> str | None:
         return None
     rows = _written(drawn)[0].get("reading-list")
     return _READING.sub(lambda m: m.group(1) + rows + m.group(2), text, count=1) if rows else text
-
-
-# —— Lineage charts (js/lineage.js) ——
-
-
-class Lineage:
-    def __init__(self, data: dict, base: str):
-        self.d = data
-        self.base = base
-
-    def card(self, c: dict) -> str:
-        name = c["name"]
-        wordmark = c.get("wordmark") or name
-        name_mark = not c.get("logo") and wordmark == name
-        logo_cls = 'class="lin-logo name-mark" aria-hidden="true"' if name_mark else 'class="lin-logo"'
-        if c.get("logo"):
-            size = f' width="{esc(c["logo_w"])}" height="{esc(c["logo_h"])}"' if c.get("logo_w") else ""
-            logo = f'<img src="{esc(self.base + c["logo"])}" alt="{esc(name)} logo"{size} loading="lazy">'
-            if c.get("logo_webp"):
-                logo = f'<picture><source srcset="{esc(self.base + c["logo_webp"])}" type="image/webp">{logo}</picture>'
-        else:
-            logo = f'<span class="wordmark">{esc(wordmark)}</span>'
-        maybe = f' data-maybe="{esc(c["maybe"][0])}-{esc(c["maybe"][1])}"' if c.get("maybe") else ""
-        frm = "" if c.get("from") is None else c["from"]
-        to = 9999 if c.get("to") is None else c["to"]
-        change = f' data-change="{esc(c["change"])}"' if c.get("change") else ""
-        heading = '<h3 class="sr-only">' if name_mark else "<h3>"
-        under = '<p class="under">Under PC&amp;C</p>' if c.get("pcc") else ""
-        note = f'<p class="note">{esc(c["note"])}</p>' if c.get("note") else ""
-        return (
-            f'<article class="lin-card" data-from="{esc(frm)}" data-to="{esc(to)}"{maybe}{change}>'
-            f"<div {logo_cls}>{logo}</div>"
-            f'<div class="lin-body">{heading}{esc(name)}</h3><p class="yrs">{esc(c.get("years"))}</p></div>'
-            f'<div class="details">{under}<p class="made">{esc(c.get("made"))}</p>{note}</div>'
-            "</article>"
-        )
-
-    def steps(self, items: list) -> str:
-        parts = []
-        for step in items:
-            if step.get("handoff"):
-                parts.append(f'<li class="handoff">{esc(step["handoff"])}</li>')
-            else:
-                parts.append(f'<li class="company">{self.card(step)}</li>')
-        return "".join(parts)
-
-    @staticmethod
-    def end_box(end: dict | None) -> str:
-        if not end:
-            return ""
-        is_open = end.get("state") == "open"
-        change = f' data-change="{esc(end["change"])}"' if end.get("change") else ""
-        return (
-            f'<li class="handoff">Today</li><li class="terminus"><div class="lane-end{" is-open" if is_open else ""}">'
-            f'<b>{"Still here" if is_open else "Ended"}</b><span class="end-note"{change}>{esc(end.get("text"))}</span></div></li>'
-        )
-
-    def lane(self, lane: dict, merges: bool) -> str:
-        if lane.get("hart"):
-            link = (
-                f'<a href="{esc(self.base + (lane.get("hartHref") or "briefing/index.html#industries"))}">'
-                f"On HART: {esc(lane['hart'])}</a>"
-            )
-        elif lane.get("link"):
-            link = f'<a href="{esc(self.base + lane["link"]["href"])}">{esc(lane["link"]["label"])}</a>'
-        else:
-            link = ""
-        lid = esc(lane["id"])
-        color = f' style="--lane:{esc(lane["color"])}"' if lane.get("color") else ""
-        tail = '<a class="lane-tail" href="#merge">Continue to the join ↓</a>' if merges else ""
-        return (
-            f'<section class="lane{" merges" if merges else ""}" data-lane="{lid}" aria-labelledby="lane-{lid}"{color}>'
-            f'<div class="lane-head"><h2 id="lane-{lid}" tabindex="-1">{esc(lane["title"])}</h2>{link}{tail}</div>'
-            f'<ol class="lane-steps">{self.steps(lane["steps"])}{self.end_box(lane.get("end"))}</ol>'
-            "</section>"
-        )
-
-    def merge_block(self, merge: dict, inputs: list[dict]) -> str:
-        title = " + ".join(lane["title"] for lane in inputs)
-        return (
-            '<section class="merge" id="merge" aria-labelledby="merge-lines merge-label" tabindex="-1">'
-            f'<div class="lane-head"><h2 id="merge-lines">{esc(title)}</h2>'
-            f'<p id="merge-label">{esc(merge["label"])}</p></div>'
-            f'<ol class="lane-steps">{self.steps(merge["steps"])}{self.end_box(merge.get("end"))}</ol></section>'
-        )
-
-    def groups(self) -> list[dict]:
-        lanes = list(self.d["lanes"])
-        merge = self.d.get("merge")
-        if merge:
-            last = max(i for i, lane in enumerate(lanes) if lane["id"] in merge["lanes"])
-            lanes.insert(last + 1, merge)
-        return lanes
-
-    def lanes(self) -> str:
-        merge = self.d.get("merge")
-        inputs = [lane for lane in self.d["lanes"] if merge and lane["id"] in merge["lanes"]]
-        return "".join(
-            self.merge_block(merge, inputs) if lane is merge else self.lane(lane, lane in inputs)
-            for lane in self.groups()
-        )
-
-    def railroad_table(self, first: int, last: int) -> dict:
-        """Group consecutive years with the same chart marks, including overlaps and possible operators."""
-        groups = self.groups()
-        merge = self.d["merge"]
-        companies = [[s for s in group["steps"] if "name" in s] for group in groups]
-        rows = []
-        for year in range(first, last + 1):
-            cells = []
-            for group in companies:
-                names = []
-                for c in group:
-                    start, end = c.get("from"), c.get("to")
-                    if start is not None and start <= year and (end is None or year <= end):
-                        label = c["name"]
-                        if c is merge["steps"][-1] and c.get("note"):
-                            label += f" ({c['note']})"
-                        names.append(label)
-                    elif c.get("maybe") and c["maybe"][0] <= year <= c["maybe"][1]:
-                        names.append(c["name"] + " ?")
-                cells.append(" / ".join(names) or "—")
-            if rows and rows[-1]["cells"] == cells:
-                rows[-1]["to"] = year
-                rows[-1]["years"] = f"{rows[-1]['from']}–{year}"
-            else:
-                rows.append({"from": year, "to": year, "years": str(year), "cells": cells})
-        return {
-            "headers": [group["label"] if group is merge else group["title"] for group in groups],
-            "separator": groups.index(merge),
-            "rows": rows,
-            "note": (
-                "Each row groups years with the same chart marks. A dash means no mark. "
-                "A question mark means the railroad may have run it that year."
-            ),
-        }
-
-    @staticmethod
-    def table(t: dict) -> str:
-        heads = ["Years"] + list(t.get("headers") or [])
-        sep = -1 if t.get("separator") is None else t["separator"]
-        body, prev = [], None
-        for r in t.get("rows") or []:
-            cells = "".join(
-                f'<td class="{"same" if prev and prev[i] == cell else ""}{" sep" if i == sep else ""}">{esc(cell)}</td>'
-                for i, cell in enumerate(r["cells"])
-            )
-            prev = r["cells"]
-            body.append(
-                f'<tr data-from="{r["from"]}" data-to="{r["to"]}"><th scope="row">{esc(r["years"])}</th>{cells}</tr>'
-            )
-        sep_cls = ' class="sep"'
-        return (
-            "<thead><tr>"
-            + "".join(f'<th scope="col"{sep_cls if i == sep + 1 else ""}>{esc(h)}</th>' for i, h in enumerate(heads))
-            + "</tr></thead><tbody>"
-            + "".join(body)
-            + "</tbody>"
-        )
-
-
-def render_lineage(text: str, data: dict, base: str = "../") -> str | None:
-    """A built lineage page with its chart filled in, or None when the page no longer has the empty chart."""
-    root = '<div class="lanes" id="lanes"></div>'
-    if root not in text:
-        return None
-    lin = Lineage(data, base)
-    new = set_text(text, "lin-title", data["title"])
-    paras = data["lede"] if isinstance(data["lede"], list) else [data["lede"]]
-    lede = f'<p id="lin-lede">{esc(paras[0])}</p>' + "".join(f"<p>{esc(p)}</p>" for p in paras[1:])
-    new = new.replace('<p id="lin-lede"></p>', lede, 1)
-    new = re.sub(
-        r'(<a id="lin-article" href=")[^"]*(")',
-        lambda m: m.group(1) + esc(base + data["article"]) + m.group(2),
-        new,
-        count=1,
-    )
-    new = re.sub(
-        r'(<main\b[^>]*\bclass="[^"]*\blineage-page\b[^"]*")>',
-        lambda m: f'{m.group(1)} style="--trunk:{esc(data["trunkColor"])}">',
-        new,
-        count=1,
-    )
-    if data.get("trunk"):
-        new = new.replace(
-            '<ol class="lane-steps" id="trunk"></ol>',
-            f'<ol class="lane-steps" id="trunk">{lin.steps(data["trunk"])}</ol>',
-            1,
-        )
-        new = set_text(new, "split-label", data["split"])
-        new = new.replace('id="split-label"', f'id="split-label" data-change="{esc(data["splitChange"])}"', 1)
-    new = new.replace(root, f'<div class="lanes" id="lanes">{lin.lanes()}</div>', 1)
-    table = data.get("table")
-    if table is None:
-        bounds = re.search(r'id="year" min="(\d+)" max="(\d+)"', new)
-        if bounds is None:
-            return None
-        table = lin.railroad_table(int(bounds[1]), int(bounds[2]))
-    new = new.replace('id="year-table"></table>', f'id="year-table">{lin.table(table)}</table>', 1)
-    return set_text(new, "table-note", table["note"])
-
-
-# —— Layout Explorer ——
 
 
 def sitemap_groups(site: dict, index: dict) -> list[dict]:
@@ -324,7 +111,6 @@ def add_pages(dest: Path, drawn: dict[str, dict]) -> list[str]:
     jobs = [
         (HISTORY_REL, "data/articles.json", lambda text, *_: render_history(text, drawn[HISTORY_REL.as_posix()])),
     ]
-    jobs += [(rel, data, render_lineage) for rel, data in LINEAGE.items()]
     done = []
     for rel, data_rel, render in jobs:
         page = dest / rel

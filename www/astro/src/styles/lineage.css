@@ -1,0 +1,181 @@
+/* The Plants and Railroads pages: banner, one timeline, then a line for each business or railroad. */
+
+/* Banner: the picture is full width, behind the words. */
+.lineage-page .panorama { --banner-edge: 0%; --focus: 50% 44%; }
+.lineage-page.railroads .panorama { --focus: 70% 50%; }
+.lineage-page .panorama > picture > img, .lineage-page .panorama > img { height: 100%; object-position: var(--focus); }
+.lineage-page .panorama::after { background: linear-gradient(90deg, var(--banner-bg), color-mix(in srgb, var(--banner-bg) 80%, transparent) 36%, color-mix(in srgb, var(--banner-bg) 48%, transparent) 56%, transparent 88%); }
+.lineage-page .panorama .hero-inner { padding-top: 0; }
+.lineage-page .panorama .banner-copy { max-width: none; }
+.lineage-page .panorama h1 { margin-bottom: .5rem; }
+
+/* The links above the title. */
+.lineage-page .panorama .prototype-nav { --focus-ring: var(--accent-on-dark); flex-wrap: wrap; gap: 0 .65rem; margin: 0; font: 600 var(--text-base)/1.2 var(--font-body); letter-spacing: normal; text-transform: none; color: var(--on-media-strong); }
+.lineage-page .panorama .prototype-nav::before { content: none; }
+.prototype-nav a { display: inline-flex; align-items: center; min-height: 2.65rem; padding-inline: .35rem; margin-inline: -.35rem; color: var(--accent-on-dark); text-underline-offset: .22em; }
+.prototype-nav a:first-child { font: 600 var(--text-sm)/1.2 var(--font-display); letter-spacing: .12em; text-transform: uppercase; }
+.prototype-nav a:is(:hover, :focus-visible) { color: var(--on-media-strong); text-decoration-thickness: 2px; outline-offset: -2px; }
+.prototype-nav .forward { flex: none; width: 1.13rem; height: 1.13rem; margin-inline: -.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.prototype-nav .divider { height: 1em; border-left: 1px solid var(--on-media-line); }
+
+/* With few rows showing, the height keeps the timeline at the top of the screen. */
+.lineage-body { --gold: var(--accent-on-dark); display: grid; align-content: start; gap: 1.25rem; max-width: var(--max); margin: 0 auto; padding: 1.75rem 1.25rem 2.5rem; }
+.lineage-body:has(.dated) { min-height: 100vh; }
+.lineage-body > * { min-width: 0; }
+.lineage-body h2 { margin: 0; font: 700 var(--text-2xl)/1.15 var(--font-display); color: var(--brand); }
+.lineage-body button { font: 600 var(--text-base)/1.2 var(--font-body); cursor: pointer; }
+.box { background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius-lg); }
+
+/* Timeline */
+.tl { overflow: clip; }
+.tl-bar { padding: 1rem 1.5rem 1.1rem; background: var(--brand-bg); color: var(--on-brand); --focus-ring: var(--gold); }
+.tl-controls { display: flex; align-items: center; gap: .6rem; }
+.go-buttons { display: flex; gap: .5rem; }
+.tl-controls button { min-height: 2.75rem; padding: .4rem 1rem; border: 1px solid var(--on-media-line); border-radius: var(--radius-sm); background: transparent; color: inherit; }
+.tl-controls button:hover:not(:disabled) { background: var(--on-media-tint); }
+.tl-controls button:disabled { opacity: .45; cursor: default; }
+.tl-controls #all-years { margin-left: auto; }
+.tl-controls #later { min-width: 5rem; background: var(--gold); border-color: var(--gold); color: var(--on-accent); }
+.tl-controls #later:hover:not(:disabled) { background: var(--accent-hover); }
+.track { position: relative; margin-top: .9rem; }
+.track input { --line: linear-gradient(90deg, var(--gold) var(--at, 0%), var(--on-media-line-2) var(--at, 0%)); position: relative; z-index: 1; display: block; width: 100%; height: 1.75rem; margin: 0; appearance: none; background: transparent; cursor: pointer; }
+.track input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--line); }
+.track input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line); }
+.track input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border: 3px solid var(--on-media-strong); border-radius: 50%; background: var(--accent); }
+.track input::-moz-range-thumb { box-sizing: border-box; width: 20px; height: 20px; border: 3px solid var(--on-media-strong); border-radius: 50%; background: var(--accent); }
+.dots i { position: absolute; top: .875rem; left: calc(10px + var(--p) * (100% - 20px)); width: 8px; height: 8px; translate: -50% -50%; border-radius: 50%; background: var(--on-media-strong); }
+.miles { position: relative; height: 3.4rem; }
+.miles button { position: absolute; top: 0; left: calc(10px + var(--p) * (100% - 20px)); translate: -50% 0; width: max-content; max-width: 7.2rem; padding: .2rem .4rem; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; line-height: 1.15; }
+.miles .first { translate: -10px 0; text-align: left; }
+.miles .last { translate: calc(-100% + 14px) 0; text-align: right; }
+.miles strong { display: block; font: 700 var(--text-xl)/1.1 var(--font-display); color: var(--gold); }
+.miles span { font-size: var(--text-sm); font-weight: 400; }
+.miles button:is(:hover, [aria-pressed="true"]) { background: var(--on-media-tint); }
+
+/* The opening text, and what changed in the chosen year: every year's text shares one cell, so the panel keeps its height. */
+.stories { display: grid; }
+.story { grid-area: 1 / 1; display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1.5rem; padding: 1rem 1.5rem .9rem; visibility: hidden; }
+.story.now { visibility: visible; }
+.story .when { font: 700 var(--text-headline)/1 var(--font-display); color: var(--brand); }
+.story .when small { display: block; margin-bottom: .2rem; font: 600 var(--text-sm)/1.2 var(--font-body); color: var(--text-muted); }
+.story ul { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1.75rem; margin: 0; padding: 0; list-style: none; }
+.story li b { display: block; font: 700 var(--text-xl)/1.2 var(--font-display); color: var(--brand); }
+.story li small { display: block; font-size: var(--text-sm); color: var(--text-muted); }
+.story li p { margin: .2rem 0 0; line-height: 1.4; }
+.story li p + p { color: var(--text-soft); font-size: var(--text-sm); }
+.story.rest p { margin: 0; line-height: 1.5; }
+.story.rest .when { font-size: var(--text-2xl); line-height: 1.15; white-space: nowrap; }
+.story.rest h2 { margin-bottom: .2rem; font-size: var(--text-xl); }
+
+/* The lines */
+.lines-head { display: flex; align-items: center; gap: .5rem 1.25rem; flex-wrap: wrap; padding: .6rem 1.5rem; }
+.lines-head h2 { margin-right: auto; }
+.lines-head > button, .lines-head summary { border: 0; padding: .35rem 0; background: none; color: var(--link); font-weight: 600; cursor: pointer; }
+.pick { position: relative; }
+.pick > div { position: absolute; right: 0; z-index: 5; width: 13rem; padding: .6rem .9rem; background: var(--card); border: 1px solid var(--border-ui); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); }
+.pick label { display: flex; gap: .5rem; padding: .3rem 0; }
+.line { --ink: color-mix(in srgb, var(--lane) 72%, var(--text)); display: grid; grid-template-columns: 11rem minmax(0, 1fr); border-top: 1px solid var(--rule); }
+.lane-head { padding: .6rem .75rem .5rem 1.5rem; }
+.lane-head h2 { font-size: var(--text-xl); }
+.lane-head :is(a, p) { display: block; margin: .05rem 0 0; font-size: var(--text-sm); line-height: 1.25; color: var(--text-soft); }
+.line.changed .lane-head { box-shadow: inset 4px 0 var(--accent); }
+.steps { display: flex; margin: 0; padding: 0 1rem 0 0; list-style: none; }
+.steps li { position: relative; flex: 1 1 0; min-width: 0; }
+.steps li:not(.end) { container-type: inline-size; }
+.steps li::before { content: ""; position: absolute; top: calc(1.4rem - 2px); left: 0; right: 0; height: 4px; background: var(--ink); z-index: 1; pointer-events: none; }
+.steps li:first-child::before { left: .85rem; }
+.steps .end { flex: 0 0 5.4rem; }
+.steps .end::before { right: auto; width: .9rem; }
+
+/* An owner: the logo, or a dot, sits on the line with the years beside it, and the name is below. */
+.own { --tint: transparent; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 2rem auto auto; align-content: start; align-items: center; height: 100%; padding: .4rem .5rem .55rem .4rem; border-radius: var(--radius-md); background: var(--tint); }
+.own:has(.open:hover) { --tint: var(--hover-tint); }
+.own:is(.on, .maybe) { --tint: var(--row-on); }
+.own::before { content: ""; position: relative; z-index: 2; grid-area: 1 / 1; box-sizing: border-box; width: 14px; height: 14px; border: 3px solid var(--ink); border-radius: 50%; background: var(--card); }
+.own:has(.mark)::before { display: none; }
+.own :is(.mark, .yrs) { position: relative; z-index: 2; background: linear-gradient(var(--tint), var(--tint)), var(--card); }
+.own .mark { grid-area: 1 / 1; display: flex; align-items: center; padding: 0 .1rem; border-radius: var(--radius-sm); }
+.own .mark img { display: block; box-sizing: border-box; width: auto; height: auto; max-width: 4.25rem; max-height: 1.9rem; }
+.own .yrs { grid-area: 1 / 2; justify-self: start; margin: 0; padding: 0 .3rem 0 .4rem; font-size: var(--text-sm); line-height: 1.3; white-space: nowrap; color: var(--text-muted); }
+.own :is(h3, b) { grid-area: 2 / 1 / auto / -1; }
+.own h3 { margin: 0; font: 700 var(--text-lg)/1.12 var(--font-display); color: var(--brand); overflow-wrap: break-word; }
+.own b { font-size: var(--text-sm); line-height: 1.2; }
+.own .open { position: absolute; z-index: 3; inset: 0; border: 0; border-radius: inherit; background: none; }
+.own .info { grid-area: 3 / 1 / auto / -1; margin-top: .5rem; padding-top: .45rem; border-top: 1px solid var(--rule); font-size: var(--text-sm); line-height: 1.35; }
+.own .open[aria-expanded="false"] + .info { display: none; }
+.own .info p { margin: 0 0 .25rem; }
+.own .info a { position: relative; z-index: 4; }
+.own.on::before { width: 20px; height: 20px; border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 3px var(--card); }
+.own.maybe::before { border-style: dashed; border-color: var(--accent); }
+.own.on .mark { box-shadow: 0 0 0 2px var(--accent); }
+.own.maybe .mark { outline: 2px dashed var(--accent); }
+.dated .own:not(.on, .maybe) :is(h3, .info) { opacity: .5; }
+.dated .own:not(.on, .maybe) .mark img { opacity: .4; }
+/* A logo's white ground drops out on the light page. On the dark page, and when lit, it keeps a white mat. */
+.own:not(.on, .maybe) .mark img { mix-blend-mode: multiply; }
+:root[data-theme="dark"] .own .mark img, .own:is(.on, .maybe) .mark img { mix-blend-mode: normal; padding: 3px 5px; border-radius: var(--radius-sm); background: var(--matte); }
+@media screen and (prefers-color-scheme: dark) { :root:not([data-theme]) .own .mark img { mix-blend-mode: normal; padding: 3px 5px; border-radius: var(--radius-sm); background: var(--matte); } }
+.end .own::before { border-radius: 2px; background: var(--ink); }
+.end .own.open-end::before { border-radius: 50%; border-color: var(--status-ok); background: var(--status-ok); }
+.end .own.closed::before { border-color: var(--status-danger); background: var(--status-danger); }
+/* A narrow column with a logo: the years go under the line. */
+@container (max-width: 9.9rem) {
+  .own:has(.mark) { grid-template-rows: 2rem auto auto auto; }
+  .own:has(.mark) .yrs { grid-area: 2 / 1 / auto / -1; padding-left: 0; background: none; }
+  .own:has(.mark) h3 { grid-row: 3; }
+  .own:has(.mark) .info { grid-row: 4; }
+}
+.broke, .key { margin: 0; padding: .35rem 1.5rem; border-top: 1px solid var(--rule); font-size: var(--text-sm); color: var(--text-soft); }
+.broke { background: var(--surface); font-weight: 600; }
+.key { padding-block: .6rem; }
+
+/* The table */
+.years > summary { padding: .9rem 1.5rem; cursor: pointer; color: var(--link); font-weight: 600; }
+.years .table-wrap { max-height: 32rem; overflow: auto; border-top: 1px solid var(--rule); }
+.years table { min-width: 66rem; margin: 0; font-size: var(--text-sm); }
+.years tr.on :is(th, td) { background: var(--row-on); }
+.years td.same { color: var(--text-muted); }
+.years .table-note { margin: 0; padding: .7rem 1.5rem; font-size: var(--text-sm); color: var(--text-soft); }
+
+/* Wide: the buttons share a row with the year line. */
+@media (min-width: 1100px) {
+  .tl-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 1.25rem; align-items: center; padding-block: .8rem .5rem; }
+  .tl-controls { display: contents; }
+  .track { grid-column: 2; grid-row: 1; margin: 0; }
+  .miles { grid-column: 2; }
+}
+/* Narrow: the controls come first and stay put, the text below takes only the room it needs, and each line scrolls sideways. */
+@media (max-width: 860px) {
+  .lineage-body { padding-inline: .75rem; gap: .9rem; }
+  .tl { display: flex; flex-direction: column; }
+  .tl-bar { order: -1; padding: .85rem 1rem; }
+  .tl-controls, .go-buttons { gap: .4rem; }
+  .tl-controls button { padding-inline: .7rem; }
+  .story { display: block; padding: .9rem 1rem 1rem; }
+  .story:not(.now) { display: none; }
+  .story ul { margin-top: .45rem; display: block; }
+  .story li + li { margin-top: .7rem; }
+  .lines-head, .broke, .key, .years > summary { padding-inline: 1rem; }
+  .line { display: block; }
+  .lane-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .75rem; padding-inline: 1rem; }
+  .steps { overflow-x: auto; padding: 0 .5rem; scrollbar-width: thin; }
+  .steps li { flex: 1 0 8.6rem; }
+}
+@media (max-width: 760px) {
+  .lineage-page .panorama .hero-inner { padding-top: .65rem; }
+  .lineage-page .panorama::after { background: linear-gradient(0deg, var(--banner-bg), color-mix(in srgb, var(--banner-bg) 82%, transparent) 55%, color-mix(in srgb, var(--banner-bg) 55%, transparent)); }
+  .story .when { display: flex; align-items: baseline; gap: .5rem; font-size: var(--text-2xl); }
+  .story .when small { margin: 0; }
+  .miles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; height: auto; align-items: start; }
+  .miles :is(button, .first, .last) { position: static; translate: none; width: auto; max-width: none; padding: .25rem 0; text-align: center; }
+  .miles span { font-size: var(--text-xs); }
+}
+@media (max-width: 640px) { .lineage-body { padding-top: 1.1rem; } }
+@media print {
+  .lineage-page .panorama .prototype-nav, .tl-bar, .pick, .lines-head > button, .own .open, .years:not([open]) { display: none; }
+  .lineage-body { padding: 0; }
+  .line { break-inside: avoid; }
+  .steps { overflow: visible; }
+  .own h3 { font-size: var(--text-sm); }
+  .steps li:not(.end) { flex: 1 1 0; }
+}

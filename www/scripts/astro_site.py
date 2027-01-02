@@ -33,7 +33,6 @@ SHEETS = (
     "css/theme.css",
     "css/video.css",
     "css/article-history.css",
-    "css/operations-pages.css",
     "css/finder.css",
     "css/achievements.css",
 )
@@ -41,9 +40,11 @@ SHEETS = (
 DATA = (
     "about.json",
     "articles.json",
+    "chartiers-lineage.json",
     "crew.json",
     "layout-index-cats.json",
     "layout-index.json",
+    "plants-lineage.json",
     "publications.json",
     "site.json",
 )

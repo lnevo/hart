@@ -1,0 +1,218 @@
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+
+const trail = [{ href: "history/index.html", label: "Prototype" }, { href: "articles/index.html", label: "All articles" }];
+---
+
+<Base section="history" page="articles" title="Railroads of the Chartiers Valley — HART" description="History of the railroads in the Chartiers Creek valley: the Chartiers Branch, the PC&Y, the P&LE and today's POHC.">
+  <ArticlePage headDiv root="../" title="Railroads of the Chartiers Valley" trail={trail} label="Railroads of the Chartiers Valley" sheets={["prototype-sources"]}>
+      <Fragment slot="head">
+        <p>Chartiers Branch, Pittsburgh, Chartiers &amp; Youghiogheny (PC&amp;Y), Pittsburgh &amp; Lake Erie (P&amp;LE), and Pittsburgh &amp; Ohio Central (POHC) · September 2026</p>
+      </Fragment>
+      <figure class="cover" slot="cover">
+        <a href="../photos/index.html#historical/pcy-back-channel-bridge-2001"><img fetchpriority="high" src="../assets/archive/pcy-back-channel-bridge-2001.jpg" width="1161" height="300" alt="PC&amp;Y bridge over the back channel (2001)" data-webp-widths="320,480,640,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw"></a>
+        <figcaption>The PC&amp;Y bridge from Fleming Park to Neville Island. <span>© 2001 Bruce S. Cridlebaugh, Bridges and Tunnels of Allegheny County, PA</span></figcaption>
+      </figure>
+        <details class="lookup" slot="lookup">
+          <summary><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><span>Lines<span class="long-label"> &amp; junctions</span></span></summary>
+          <div class="directory">
+            <input hidden type="search" aria-label="Railroad or junction" placeholder="Railroad or junction" autocomplete="off">
+            <div class="results">
+              <strong>Railroads</strong>
+              <a href="#b-and-o">Baltimore &amp; Ohio · B&amp;O</a>
+              <a href="#chartiers-valley">Chartiers Valley Railroad · PRR Chartiers Branch</a>
+              <a href="#csx">CSX · P&amp;LE</a>
+              <a href="#branch-connections">Montour Railroad · Hills</a>
+              <a href="#p-le">New York Central · NYC</a>
+              <a href="#pam">PAM · Pittsburgh, Allegheny &amp; McKees Rocks</a>
+              <a href="#pcy">PC&amp;Y · Pittsburgh, Chartiers &amp; Youghiogheny</a>
+              <a href="#event-13">Penn Central · Conrail</a>
+              <a href="#panhandle">Pennsylvania Railroad · Panhandle · PCC&amp;StL</a>
+              <a href="#pir">PIR · Pittsburgh Industrial Railroad</a>
+              <a href="#p-le">P&amp;LE · Pittsburgh &amp; Lake Erie</a>
+              <a href="#ohio-central">POHC · Pittsburgh &amp; Ohio Central</a>
+              <a href="#pov">P&amp;OV · Pittsburgh &amp; Ohio Valley</a>
+              <a href="#pwv">P&amp;WV · Pittsburgh &amp; West Virginia · Wheeling &amp; Lake Erie</a>
+              <strong>Junctions and yards</strong>
+              <a href="#duff-junction">Duff Junction · Duffs–Scully · Norfolk Southern · Scully Yard</a>
+              <a href="#branch-connections">Glenn and Woodville · PC&amp;Y</a>
+              <a href="#pam">McKees Rocks · PAM</a>
+              <a href="#palanka">Palanka · Midland</a>
+              <a href="#pov-junction">POV Junction · CSX · Neville</a>
+              <a href="#pwv">Rook Yard · Carnegie</a>
+              <a href="#b-and-o">Washington · B&amp;O</a>
+            </div>
+            <span role="status"></span>
+          </div>
+        </details>
+      <Fragment slot="contents">
+          <a href="#opening">Introduction</a>
+          <a href="#the-two-chartiers-lines" data-short="Two lines" aria-label="The two Chartiers lines"><span>The two Chartiers lines</span></a>
+          <a href="#chartiers-valley-railroad-prr-chartiers-branch" data-short="PRR Chartiers Branch" aria-label="Chartiers Valley Railroad / PRR Chartiers Branch"><span>Chartiers Valley Railroad / PRR Chartiers Branch</span></a>
+          <a href="#pittsburgh-chartiers-youghiogheny-railway" data-short="PC&amp;Y" aria-label="Pittsburgh, Chartiers &amp; Youghiogheny Railway"><span>Pittsburgh, Chartiers &amp; Youghiogheny Railway</span></a>
+          <a href="#pittsburgh-ohio-valley-railway-island-industrial" data-short="P&amp;OV" aria-label="Pittsburgh &amp; Ohio Valley Railway (Neville Island)"><span>Pittsburgh &amp; Ohio Valley Railway (Neville Island)</span></a>
+          <a href="#baltimore-ohio-in-this-neighborhood" data-short="B&amp;O" aria-label="Baltimore &amp; Ohio nearby"><span>Baltimore &amp; Ohio nearby</span></a>
+          <a href="#short-line-era-pir-then-pohc" data-short="PIR and POHC" aria-label="Short lines: PIR, then POHC"><span>Short lines: PIR, then POHC</span></a>
+          <a href="#junctions-and-yards-duff-and-pov" data-short="Duff and POV" aria-label="Junctions and yards: Duff and POV"><span>Junctions and yards: Duff and POV</span></a>
+          <a href="#other-connecting-railroads" data-short="Other railroads" aria-label="Other railroads nearby"><span>Other railroads nearby</span></a>
+          <a href="#ownership-chronology" data-short="Ownership" aria-label="Ownership by date"><span>Ownership by date</span></a>
+          <a href="#sources">Sources</a>
+      </Fragment>
+        <section id="opening" tabindex="-1">
+          <p>Two railroads ran along Chartiers Creek. The <strong>Chartiers Branch</strong> was the Pennsylvania Railroad (PRR) line from Carnegie (Mansfield) to Washington. The <strong>Pittsburgh, Chartiers &amp; Youghiogheny (PC&amp;Y)</strong> was a shorter industrial line from McKees Rocks toward Woodville, with a branch onto Neville Island. Today’s <strong>Pittsburgh &amp; Ohio Central (POHC)</strong> is a short line, a small local railroad that began in December 1996 as the Pittsburgh Industrial Railroad (PIR). It was made from pieces of the Chartiers Branch and the PC&amp;Y. The Ohio Central system bought PIR in December 2000 and merged it into the POHC in 2001.</p>
+          <p>Related pages: <a href="../railroads/index.html">Railroads chart</a> (this history as a chart) · <a href="neville-island-coke-cement-chemical-history.html">Neville Island coke, cement, and chemical history</a> · <a href="pohc-line-industries.html">POHC line industries, McKees Rocks to Washington</a> · ICC valuation maps of the <a href="../photos/index.html#historical/icc-valuation-map-pcy-railway">PC&amp;Y (1916)</a> and the <a href="../photos/index.html#historical/icc-valuation-map-pa-mckees-rocks-1917">Pittsburgh Allegheny &amp; McKees Rocks Railroad (1917)</a></p>
+        </section>
+        <section>
+          <h2 id="the-two-chartiers-lines" tabindex="-1">The two Chartiers lines</h2>
+          <div class="table-scroll lines" id="list-the-two-chartiers-lines" tabindex="0" role="region" aria-labelledby="the-two-chartiers-lines"><table aria-labelledby="the-two-chartiers-lines" class="roster">
+            <thead>
+              <tr><th scope="col"><span class="sr-only">Item</span></th><th scope="col">Chartiers Valley / PRR Chartiers Branch</th><th scope="col">Pittsburgh, Chartiers &amp; Youghiogheny</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Purpose</td><td>Pittsburgh–Washington through the valley</td><td>McKees Rocks industrial line, Neville Island, and a link to the PRR at Mansfield/Woodville</td></tr>
+              <tr><td>Formed</td><td>7 February 1853</td><td>26 October 1881</td></tr>
+              <tr><td>Owners</td><td>PRR / Panhandle (PC&amp;StL, then PCC&amp;StL); Penn Central; Conrail</td><td>Half P&amp;LE, half the PRR’s PCC&amp;StL from 1892; ran under its own name into the Conrail era</td></tr>
+              <tr><td>Today</td><td>South end of POHC, through Arden</td><td>Neville Island branch and McKees Rocks connections on POHC</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+        <section>
+          <h2 id="chartiers-valley-railroad-prr-chartiers-branch" tabindex="-1">Chartiers Valley Railroad / PRR Chartiers Branch</h2>
+          <p>In <strong>1831</strong> the Washington &amp; Pittsburgh Railroad got a charter and surveyed a route down Chartiers Creek, but its stock did not sell.</p>
+          <p id="chartiers-valley" tabindex="-1">The Chartiers Valley Railroad was formed on 7 February 1853 to build from Pittsburgh through Canonsburg to Washington. Work began, but the money ran out in the Panic of 1857. The company was sold at foreclosure 30 October 1866 to trustees. Pennsylvania Railroad interests took over the assets. The Bridgeville Area Historical Society gives a figure of about $45,100. The Pennsylvania Railroad interests wanted the assets mainly for the route from Mansfield into Pittsburgh.</p>
+          <p id="panhandle" tabindex="-1">A new Chartiers Railway Company, formed on 4 June 1867, finished the line with PRR backing. Regular service to Canonsburg began in December 1870, and the line formally opened to Washington on 18 May 1871. The line ran about 23 miles, crossed the creek many times and had two tunnels. On 8 December 1871 the Pittsburgh, Cincinnati &amp; St. Louis (the Panhandle) leased the line as its <strong>Chartiers Branch</strong>. PCC&amp;StL acquired the company 21 November 1907 (some sources 20).</p>
+          <p id="branch-connections" tabindex="-1">By 1904 the line had two tracks from Carnegie to Houston. Coal branches reached new mines. One ran from Bridgeville toward Cecil in 1890. Others ran to Westland and Palanka from 1901 (built by the Western Washington Railroad) and to Manifold in 1904. The Westland Branch left the main line at Houston, milepost 15.3. The Chartiers Branch met the PC&amp;Y at Glenn and Woodville and the <strong>Montour Railroad</strong> at Hills. It met the <strong>Pittsburgh &amp; West Virginia</strong> near Bridgeville and the Baltimore &amp; Ohio (B&amp;O) at Washington over the Tylerdale Connecting.</p>
+          <figure class="plate">
+            <a href="../photos/index.html#historical/chartiers-track-scheme"><img loading="lazy" src="../assets/archive/chartiers-track-scheme.jpg" width="1600" height="644" alt="Chartiers branch track scheme" data-webp-widths="320,480,640,960,1280" data-sizes="(max-width: 43rem) calc(100vw - 2.3rem), (max-width: 54rem) calc(100vw - 3.2rem), 54rem"></a>
+            <figcaption>Modern schematic of Chartiers Valley stations from Carnegie to Washington, with mileposts. <span>Peter A. Vanvliet, The PRR Chartiers Branch (Peter&#x27;s Model Railroading)</span></figcaption>
+          </figure>
+          <p>Station buildings still stand at Bridgeville, Boyce, Canonsburg and Washington.</p>
+          <p>In 1926 nine passenger round trips a day ran between Pittsburgh and Washington. By 1951 the line was down to one track, and the last scheduled passenger train ran in <strong>July 1952</strong>. Most mine branches were gone by 1972. Conrail abandoned track near Washington in 1982 and 1984 and sold the rest in <strong>1996</strong>. The standard-gauge track next to the Pennsylvania Trolley Museum at Washington is this line.</p>
+          <h3 id="palanka" tabindex="-1">Palanka</h3>
+          <p>Palanka, called Midland by locals, was a coal company town near Houston. The Midland Coal Company laid it out in 1900, built 150 to 200 houses and began its No. 1 mine in 1901. The mine employed 1,180 men in 1936 and closed on 9 March 1949. Wikipedia gives 1955 for the abandonment of the Westland and Palanka branches, a date unconfirmed elsewhere. This account of Midland comes from Daniel Giosta (1970) by way of Coal Camp USA.</p>
+        </section>
+        <section>
+          <h2 id="pittsburgh-chartiers-youghiogheny-railway" tabindex="-1">Pittsburgh, Chartiers &amp; Youghiogheny Railway</h2>
+          <p id="pcy" tabindex="-1">In 1880–81, promoters planned a railroad from McKees Rocks up the Chartiers Valley and east to Latrobe. They chartered two companies and joined them on <strong>26 October 1881</strong> as the <strong>Pittsburgh, Chartiers &amp; Youghiogheny Railway</strong>. Much less was built. The line ran from McKees Rocks to Mansfield (Carnegie), with shared track toward Woodville and branches to Beechmont and Beadling. It never reached the Youghiogheny in its name.</p>
+          <p id="p-le" tabindex="-1">On <strong>26 May 1892</strong> the P&amp;LE bought a half interest. The P&amp;LE was a New York Central (NYC) property. NYC held a 15 percent interest by 1879 and full control by 1889. The PCC&amp;StL held the other half, and the PC&amp;Y kept its own operating organization. Bridgeville local history often dates the joint acquisition “by 1893.”</p>
+        </section>
+        <section>
+          <h2 id="pittsburgh-ohio-valley-railway-island-industrial" tabindex="-1">Pittsburgh &amp; Ohio Valley Railway (Neville Island)</h2>
+          <p id="pov" tabindex="-1">American Steel &amp; Wire formed the Pittsburgh &amp; Ohio Valley Railway on 5 December 1899 and built it from 1900 to 1902. The island railroad moved cars for the plants and exchanged them with the PC&amp;Y, which crossed the back channel to <strong>Neville Island</strong> on the Fleming Park bridge. The Ordnance Department took over the island railroad from 20 September 1918 to 1 July 1919. A 1923 note lists the railroad’s length at about 2.04 miles and identifies U.S. Steel as its owner.</p>
+        </section>
+        <section>
+          <h2 id="baltimore-ohio-in-this-neighborhood" tabindex="-1">Baltimore &amp; Ohio nearby</h2>
+          <p id="b-and-o" tabindex="-1">The B&amp;O met the Chartiers Branch at <strong>Washington</strong>. In <strong>1934</strong> B&amp;O obtained <strong>trackage rights over the P&amp;LE between McKeesport and New Castle</strong>, meaning it could run its own trains on P&amp;LE track. Passenger trains such as the <em>Capitol Limited</em> ran on those P&amp;LE tracks.</p>
+          <p id="csx" tabindex="-1">The CSX main line along the Ohio through McKees Rocks is the former <strong>P&amp;LE</strong>. The Neville Island branch and its bridge were PC&amp;Y. CSX reaches the island on trackage rights.</p>
+        </section>
+        <section>
+          <h2 id="short-line-era-pir-then-pohc" tabindex="-1">Short lines: PIR, then POHC</h2>
+          <p id="pir" tabindex="-1">In December 1996 the <strong>Pittsburgh Industrial Railroad (PIR)</strong>, owned by RailTex, bought about 32.7 miles from Conrail and about 16.0 miles from the PC&amp;Y. The STB notice says the parties intended to close the sale on 6 December.</p>
+          <p id="ohio-central" tabindex="-1">RailAmerica bought RailTex in February 2000. RailAmerica sold PIR in December 2000 to Summit View, the holding company of the Ohio Central system. PIR merged into the <strong>Pittsburgh &amp; Ohio Central Railroad (POHC, also styled P&amp;OHC)</strong> effective 9 February 2001. On 4 August 2008 Genesee &amp; Wyoming (G&amp;W) announced it would buy the Ohio Central system. The STB approved the purchase on 30 December 2008.</p>
+          <p>POHC runs from Neville Island south toward Arden, with its office at McKees Rocks. It carries chemicals, plastics, metals, minerals and petroleum products. On <strong>11 November 2026</strong> G&amp;W announced it will split into three companies. Under the plan, POHC would become part of <strong>Atlantic &amp; Great Lakes Transportation Inc.</strong> of Rochester from 1 January 2027, subject to regulatory approval.</p>
+        </section>
+        <section>
+          <h2 id="junctions-and-yards-duff-and-pov" tabindex="-1">Junctions and yards: Duff and POV</h2>
+          <h3 id="duff-junction" tabindex="-1">Duff Junction (POHC ↔ Norfolk Southern)</h3>
+          <p>Duff Junction appears on maps as <strong>Duffs–Scully Junction</strong>. At the junction, the Chartiers / PC&amp;Y track meets the former PRR <strong>Panhandle</strong>, now Norfolk Southern (NS). POHC crews run from McKees Rocks and exchange cars with the <strong>local NS train</strong>. They sort the cars at <strong>Scully Yard</strong>, a former Panhandle yard. There is no separate “Duff Yard.”</p>
+          <p>The Panhandle was leased to the PRR in 1921. In July 1995 the ICC authorized Conrail to abandon the line between Walkers Mill and Burgettstown (<a href="https://www.govinfo.gov/content/pkg/FR-1995-07-14/pdf/95-17332.pdf"><em>Federal Register</em></a>). Sources give 1995 or 1996 for the removal of the track. That stretch is now the Panhandle Trail. NS took the track east from Duff in 1999 (<a href="https://en.wikipedia.org/wiki/Panhandle_Route">Wikipedia: Panhandle Route</a>; <a href="https://en.wikipedia.org/wiki/Conrail">Conrail</a>).</p>
+          <h3 id="pov-junction" tabindex="-1">POV Junction (POHC ↔ CSX)</h3>
+          <p>Pov Junction is CSX’s Neville interlocking, a signal-controlled junction at about <strong>milepost PLE 5.7</strong>. Here POHC joins CSX to cross the shared bridge onto Neville Island. The CSX local train <strong>D749</strong> comes from Demmler Yard in McKeesport and serves the east end of Neville Island. POHC serves the island’s west and north end and follows the CSX dispatcher’s directions on the bridge.</p>
+          <figure class="plate">
+            <a href="../photos/index.html#historical/pcy-track-chart-neville-island"><img loading="lazy" src="../assets/archive/pcy-track-chart-neville-island.jpg" width="1600" height="523" alt="PC&amp;Y track chart, Neville Island end" data-webp-widths="320,480,640,960,1280" data-sizes="(max-width: 43rem) calc(100vw - 2.3rem), (max-width: 54rem) calc(100vw - 3.2rem), 54rem"></a>
+            <figcaption>Pittsburgh, Chartiers &amp; Youghiogheny track chart from the Main Line onto the Neville Island Branch. <span>Via Steve Raque</span></figcaption>
+          </figure>
+          <h3 id="pam" tabindex="-1">McKees Rocks and PAM</h3>
+          <p>The <strong>Pittsburgh, Allegheny &amp; McKees Rocks Railroad (PAM)</strong> moves cars inside the Pressed Steel / industrial complex. The land later went to McKees Rocks Industrial Enterprises (MRIE), and PAM kept the track. A 2023 STB notice records the sale of about 3.36 miles of PAM track to McKees Rocks Railroad LLC. Pressed Steel Car’s sternwheel boat <em>Steel Queen</em> (built 1901) worked on the Ohio here until she burned at Woods Run on 16 October 1926.</p>
+        </section>
+        <section>
+          <h2 id="other-connecting-railroads" tabindex="-1">Other railroads nearby</h2>
+          <p id="pwv" tabindex="-1">The <strong>Pittsburgh &amp; West Virginia</strong> began as the Wabash Pittsburgh Terminal. The Wabash Pittsburgh Terminal was sold at foreclosure in August 1916 and reorganized as the P&amp;WV in 1917. <strong>Rook Yard</strong> is the P&amp;WV’s yard near Carnegie. Bridgeville local history says the Nickel Plate leased the railroad in 1950. The N&amp;W took over the P&amp;WV under a direct lease dated 12 July 1962, effective 16 October 1964. The N&amp;W absorbed the Nickel Plate that same day. The N&amp;W became part of Norfolk Southern (NS) in 1982. In 1990 NS passed the P&amp;WV lease to the newly formed <strong>Wheeling &amp; Lake Erie</strong>, which runs the P&amp;WV today (<a href="https://en.wikipedia.org/wiki/Pittsburgh_and_West_Virginia_Railroad">Wikipedia</a>).</p>
+        </section>
+        <section>
+          <h2 id="ownership-chronology" tabindex="-1">Ownership by date</h2>
+          <p>The <a href="../railroads/index.html">Railroads chart</a> shows the same ownership changes for each line, with railroad emblems.</p>
+          <nav class="years" aria-label="Jump to year">
+            <a href="#event-1">1831</a>
+            <a href="#event-7">1881</a>
+            <a href="#event-10">1907</a>
+            <a href="#event-14">1991</a>
+            <a href="#event-16">2000</a>
+            <a href="#event-18">2027</a>
+          </nav>
+          <div class="table-scroll dates long-reference" id="list-ownership-chronology" tabindex="0" role="region" aria-labelledby="ownership-chronology"><table aria-labelledby="ownership-chronology" class="roster">
+            <thead>
+              <tr><th scope="col">Date</th><th scope="col">Event</th></tr>
+            </thead>
+            <tbody>
+              <tr id="event-1" tabindex="-1"><td>1831</td><td>Survey / Washington &amp; Pittsburgh charter; not built</td></tr>
+              <tr id="event-2" tabindex="-1"><td>7 Feb 1853</td><td>Chartiers Valley Railroad incorporated</td></tr>
+              <tr id="event-3" tabindex="-1"><td>1856–57</td><td>Construction stalls; bankruptcy</td></tr>
+              <tr id="event-4" tabindex="-1"><td>30 Oct 1866</td><td>Foreclosure; PRR interests take over the assets</td></tr>
+              <tr id="event-5" tabindex="-1"><td>1867–18 May 1871</td><td>Chartiers Railway completes Mansfield–Washington</td></tr>
+              <tr id="event-6" tabindex="-1"><td>8 Dec 1871</td><td>Leased to PC&amp;StL as Chartiers Branch</td></tr>
+              <tr id="event-7" tabindex="-1"><td>26 Oct 1881</td><td>PC&amp;Y incorporated</td></tr>
+              <tr id="event-8" tabindex="-1"><td>26 May 1892</td><td>P&amp;LE and PCC&amp;StL each 50% of PC&amp;Y</td></tr>
+              <tr id="event-9" tabindex="-1"><td>5 Dec 1899</td><td>Pittsburgh &amp; Ohio Valley Railway (Neville Island)</td></tr>
+              <tr id="event-10" tabindex="-1"><td>1907</td><td>Chartiers Railway consolidated into PCC&amp;StL</td></tr>
+              <tr id="event-11" tabindex="-1"><td>1934</td><td>B&amp;O trackage rights on P&amp;LE McKeesport–New Castle</td></tr>
+              <tr id="event-12" tabindex="-1"><td>Jul 1952</td><td>Last Chartiers Branch passenger train</td></tr>
+              <tr id="event-13" tabindex="-1"><td>1968 / 1976</td><td>Penn Central, then Conrail</td></tr>
+              <tr id="event-14" tabindex="-1"><td>1991–92</td><td>CSX acquires P&amp;LE: part of the system in 1991, the rest through CSX’s Three Rivers Railway in September 1992 (some sources say 1993)</td></tr>
+              <tr id="event-15" tabindex="-1"><td>Dec 1996</td><td>PIR (RailTex) buys Conrail Chartiers track + PC&amp;Y mileage</td></tr>
+              <tr id="event-16" tabindex="-1"><td>Feb–Dec 2000</td><td>RailAmerica buys RailTex, sells PIR to Summit View (Ohio Central); POHC from February 2001</td></tr>
+              <tr id="event-17" tabindex="-1"><td>30 Dec 2008</td><td>G&amp;W control of Ohio Central / POHC approved</td></tr>
+              <tr id="event-18" tabindex="-1"><td>1 Jan 2027</td><td>POHC to Atlantic &amp; Great Lakes Transportation in the G&amp;W split (announced 11 Nov 2026)</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+        <section>
+          <h2 id="sources" tabindex="-1">Sources</h2>
+          <a class="source-entry" href="prototype-sources.html">All history sources</a>
+          <div class="long-reference bibliography" tabindex="0" id="source-list" role="region" aria-labelledby="sources">
+            <ol class="src wrap-anywhere">
+              <li>ICC valuation summary, Pittsburgh, Chartiers &amp; Youghiogheny Railway (incorporation 26 Oct 1881; 50% P&amp;LE / 50% PCC&amp;StL; self-operated).   <a href="https://en.wikipedia.org/wiki/Wikipedia:WikiProject_Trains/ICC_valuations/Pittsburgh,_Chartiers_and_Youghiogheny_Railway">https://en.wikipedia.org/wiki/Wikipedia:WikiProject_Trains/ICC_valuations/Pittsburgh,_Chartiers_and_Youghiogheny_Railway</a></li>
+              <li>New York Central Railroad System, 1913 Annual Report, P&amp;LE history (transcribed on TrainWeb): half interest in PC&amp;Y purchased 26 May 1892; contract with PCC&amp;StL.   <a href="https://trainweb.us/pt/ple.html">https://trainweb.us/pt/ple.html</a></li>
+              <li>ICC / Panhandle succession: Chartiers Valley RR 7 Feb 1853; foreclosure 30 Oct 1866; Chartiers Railway 1867; Carnegie–Washington 1871; into PCC&amp;StL 21 Nov 1907; Westland and Palanka branches built 1901 by the Western Washington Railroad.   <a href="http://www.div11-mcr-nmra.info/PRRhist/pcc_stl.htm">http://www.div11-mcr-nmra.info/PRRhist/pcc_stl.htm</a></li>
+              <li>William Metzger, “A Short History of the Chartiers Valley RR Line,” Pennsylvania Trolley Museum, 6 Sep 2023.   <a href="https://pa-trolley.org/a-short-history-of-the-chartiers-valley-rr-line/">https://pa-trolley.org/a-short-history-of-the-chartiers-valley-rr-line/</a></li>
+              <li>Bridgeville Area Historical Society, “Bridgeville Railroads One Century Ago” (CVRR, PC&amp;Y, P&amp;WV).   <a href="https://bridgevillehistory.org/bridgeville-railroads-one-century-ago/">https://bridgevillehistory.org/bridgeville-railroads-one-century-ago/</a></li>
+              <li>STB Finance Docket 33308 / 33309, <em>Federal Register</em> 27 Dec 1996 (PIR acquisition of Conrail and PC&amp;Y lines).   <a href="https://www.govinfo.gov/content/pkg/FR-1996-12-27/html/96-32962.htm">https://www.govinfo.gov/content/pkg/FR-1996-12-27/html/96-32962.htm</a></li>
+              <li>RailAmerica 2000 annual report (Pittsburgh Industrial Railroad disposed of December 2000). G&amp;W–Ohio Central 8-K 4 Aug 2008; STB control exemption 30 Dec 2008.   <a href="https://www.sec.gov/Archives/edgar/data/887637/000095014401004642/g68096ke10-k405.txt">https://www.sec.gov/Archives/edgar/data/887637/000095014401004642/g68096ke10-k405.txt</a>   <a href="https://www.sec.gov/Archives/edgar/data/1012620/000119312508172133/d8k.htm">https://www.sec.gov/Archives/edgar/data/1012620/000119312508172133/d8k.htm</a>   <a href="https://www.govinfo.gov/content/pkg/FR-2008-12-30/html/E8-30973.htm">https://www.govinfo.gov/content/pkg/FR-2008-12-30/html/E8-30973.htm</a></li>
+              <li>NYCSHS, Pittsburgh &amp; Lake Erie (NYC 15 percent interest by 1879, full control 1889; 1934 B&amp;O trackage rights).   <a href="https://www.nycshs.org/pittsburgh-and-lake-erie">https://www.nycshs.org/pittsburgh-and-lake-erie</a></li>
+              <li>ICC valuation, Pittsburgh &amp; Ohio Valley Railway.   <a href="http://div11-mcr-nmra.info/PRRhist/p_ov.htm">http://div11-mcr-nmra.info/PRRhist/p_ov.htm</a></li>
+              <li>Wikipedia, “Chartiers Branch” (mileposts; Westland Branch from Houston, MP 15.3; the Palanka spurs; abandonment 1955).   <a href="https://en.wikipedia.org/wiki/Chartiers_Branch">https://en.wikipedia.org/wiki/Chartiers_Branch</a></li>
+              <li>Coal Camp USA, “Palanka, PA (Midland)”, after Daniel Giosta, 1970.   <a href="https://coalcampusa.com/westpa/pittsburgh/palanka/palanka.htm">https://coalcampusa.com/westpa/pittsburgh/palanka/palanka.htm</a></li>
+              <li>Preben Lundsten, Pittsburgh &amp; Ohio Central (NS at Duff Jct; sort at junction and Scully; CSX on Neville Island; PAM at McKees Rocks; small north-end island yard).   <a href="http://www.lundsten.dk/railfan_pa/poc/index.html">http://www.lundsten.dk/railfan_pa/poc/index.html</a></li>
+              <li>USGS / TopoQuest, Duffs–Scully Junction Station (Crafton / Thornburg area).   <a href="https://topoquest.com/place/pennsylvania/building/duffs-scully-junction-station/1196606">https://topoquest.com/place/pennsylvania/building/duffs-scully-junction-station/1196606</a></li>
+              <li>Genesee &amp; Wyoming, Pittsburgh &amp; Ohio Central: interchanges CSX at Pov Junction, NS at Duffs Junction, PAM at McKees Rocks.   <a href="https://www.gwrr.com/railroads/pittsburgh-and-ohio-central-railroad">https://www.gwrr.com/railroads/pittsburgh-and-ohio-central-railroad</a></li>
+              <li>RadioReference, CSX Pittsburgh Sub: McKees Rocks ~PLE 3.6; POHC crossing ~PLE 3.75; Neville (POHC connection) ~PLE 5.7; Demmler Yard ~PLY 13.0.   <a href="https://wiki.radioreference.com/index.php/PI-Pittsburgh_Sub">https://wiki.radioreference.com/index.php/PI-Pittsburgh_Sub</a></li>
+              <li>Railroad.net / railfan notes: CSX D749 Demmler–Neville Island; POHC from McKees Rocks waits for the island bridge.   <a href="https://railroad.net/neville-island-industrial-railroads-t95416.html">https://railroad.net/neville-island-industrial-railroads-t95416.html</a></li>
+              <li><em>Federal Register</em>, 17 Feb 2023, McKees Rocks Railroad LLC (PAM trackage; MRIE land).   <a href="https://www.govinfo.gov/content/pkg/FR-2023-02-17/html/2023-03471.htm">https://www.govinfo.gov/content/pkg/FR-2023-02-17/html/2023-03471.htm</a></li>
+              <li>UW-Madison / Howard Shipyards: <em>Steel Queen</em> (Pressed Steel Car), burned Woods Run 16 Oct 1926.   <a href="https://search.library.wisc.edu/digital/ASGERY3JZAGEPC8D">https://search.library.wisc.edu/digital/ASGERY3JZAGEPC8D</a></li>
+              <li>Wikipedia, Pittsburgh and West Virginia Railway (N&amp;W lease and NKP merger, 16 Oct 1964); List of CSX Transportation predecessor railroads (P&amp;LE: part sold to CSX 1991, remainder via Three Rivers Railway 1992).   <a href="https://en.wikipedia.org/wiki/Pittsburgh_and_West_Virginia_Railway">https://en.wikipedia.org/wiki/Pittsburgh_and_West_Virginia_Railway</a></li>
+              <li>Genesee &amp; Wyoming, “Genesee &amp; Wyoming Announces Plan to Separate into Three Geographically Focused Companies,” 11 Nov 2026 (Appendix A lists POHC under Atlantic &amp; Great Lakes).   <a href="https://www.gwrr.com/about/news/Genesee--Wyoming-Announces-Plan-to-Separate-into-Three-Geographically-Focused-Companies">https://www.gwrr.com/about/news/Genesee--Wyoming-Announces-Plan-to-Separate-into-Three-Geographically-Focused-Companies</a></li>
+              <li>Railroad Retirement Board B.C.D. 01-47 (PIR merged into Pittsburgh &amp; Ohio Central, 9 February 2001).   <a href="https://webarchive.library.unt.edu/eot2008/20090511165453mp_/http://www.rrb.gov/blaw/bcd/bcd01-47.html">https://webarchive.library.unt.edu/eot2008/20090511165453mp_/http://www.rrb.gov/blaw/bcd/bcd01-47.html</a></li>
+              <li>ICC Finance Docket 32055, Three Rivers Railway acquisition of the P&amp;LE (decided 24 September 1992), as described in the Railroad Retirement Board’s ruling on the company.   <a href="https://www.govinfo.gov/content/pkg/GOVPUB-RR-90b747ecc96f30f9771c9e1faa1781da/pdf/GOVPUB-RR-90b747ecc96f30f9771c9e1faa1781da.pdf">https://www.govinfo.gov/content/pkg/GOVPUB-RR-90b747ecc96f30f9771c9e1faa1781da/pdf/GOVPUB-RR-90b747ecc96f30f9771c9e1faa1781da.pdf</a></li>
+              <li>ICC valuation reports, vol. 36, Pittsburgh &amp; West Virginia Railway (Wabash Pittsburgh Terminal foreclosure 15 Aug 1916; P&amp;WV formed April 1917, took the property 1 Apr 1917).   <a href="https://en.wikipedia.org/wiki/Wikipedia:WikiProject_Trains/ICC_valuations/Pittsburgh_and_West_Virginia_Railway">https://en.wikipedia.org/wiki/Wikipedia:WikiProject_Trains/ICC_valuations/Pittsburgh_and_West_Virginia_Railway</a></li>
+              <li>ICC valuation, Pittsburgh, Chartiers &amp; Youghiogheny Railway (primary cite for the PC&amp;Y dates).   <a href="http://www.div11-mcr-nmra.info/PRRhist/pc_y.htm">http://www.div11-mcr-nmra.info/PRRhist/pc_y.htm</a></li>
+              <li>History of Washington County (Crumrine, 1882): service to Canonsburg December 1870, formal opening to Washington 18 May 1871, lease 8 Dec 1871.   <a href="https://pghbridges.org/articles/railroads/RRhistory_washington5.htm">https://pghbridges.org/articles/railroads/RRhistory_washington5.htm</a></li>
+              <li>American-Rails.com, Pittsburgh &amp; West Virginia Railway; thepwvhiline.com, P&amp;WV history (N&amp;W lease dated 12 July 1962, effective 16 October 1964).   <a href="https://american-rails.com/pwv.html">https://american-rails.com/pwv.html</a></li>
+              <li>Pittsburgh &amp; West Virginia Railroad, Form 10-K for 2006 (same lease dates; sublease to the Wheeling &amp; Lake Erie).   <a href="https://www.sec.gov/Archives/edgar/data/0000078838/000007883807000001/k2006.txt">https://www.sec.gov/Archives/edgar/data/0000078838/000007883807000001/k2006.txt</a></li>
+              <li>“NS sells some Ohio track,” <em>Roanoke Times</em>, 18 May 1990 (NS to sublease the P&amp;WV to the new railroad).   <a href="https://web.archive.org/web/20191116043632/https://scholar.lib.vt.edu/VA-news/ROA-Times/issues/1990/rt9005/900518/05180855.htm">archived copy</a></li>
+              <li>ICC Docket AB-167 (Sub-No. 1148), <em>Federal Register</em>, 14 July 1995, 60 FR 36307 (Conrail abandonment, Walkers Mill to Burgettstown, 15.7 miles).   <a href="https://www.govinfo.gov/content/pkg/FR-1995-07-14/pdf/95-17332.pdf">https://www.govinfo.gov/content/pkg/FR-1995-07-14/pdf/95-17332.pdf</a></li>
+              <li>RailAmerica 10-K405 for 2000 (RailTex bought 4 Feb 2000; PIR sold December 2000); <em>Federal Register</em>, 11 Jan 2001, 66 FR 2478 (Summit View acquires PIR).   <a href="https://www.govinfo.gov/content/pkg/FR-2001-01-11/html/01-735.htm">https://www.govinfo.gov/content/pkg/FR-2001-01-11/html/01-735.htm</a></li>
+              <li>American-Rails.com, Pittsburgh &amp; Lake Erie (CSX bought the lines it wanted in July 1991); Railroad Retirement Board record of Three Rivers Railway, ICC FD 32055. Wikipedia and NYCSHS give 1993.   <a href="https://american-rails.com/ple.html">https://american-rails.com/ple.html</a></li>
+              <li>Wikipedia, Panhandle Route (Panhandle leased to the PRR 1921); Wikipedia, Panhandle Trail, and Rails-to-Trails Conservancy (Conrail removal west of Walkers Mill, sources give 1995 or 1996).   <a href="https://en.wikipedia.org/wiki/Panhandle_Route">https://en.wikipedia.org/wiki/Panhandle_Route</a></li>
+            </ol>
+          </div>
+        </section>
+        <nav class="onward" aria-label="More articles">
+          <a rel="next" href="kirwan-heights-industrial-district.html#main"><span>Next article</span><strong>The Kirwan Heights Industrial District</strong>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h19m-8-8 8 8-8 8"/></svg>
+          </a>
+          <a href="#main">Back to top ↑</a>
+        </nav>
+  </ArticlePage>
+  <Fragment slot="scripts"><script is:inline src="../js/article-history.js"></script></Fragment>
+</Base>

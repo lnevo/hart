@@ -31,7 +31,6 @@ from hartlib.core import paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 DEFAULT_GLOBS = (
-    "www/ai/*.html",
     "www/library/*.html",
     "www/behind/*.html",
     "www/ap/*.html",

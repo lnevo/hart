@@ -9,7 +9,7 @@ interface Props {
   pub?: string;
   // "headline" is the smaller title of a page under a section
   size?: "title" | "headline";
-  image: { src: string; width: number; height: number; alt: string; webp?: boolean };
+  image: { src: string; width: number; height: number; alt: string; webp?: boolean; sizes?: string };
   class?: string;
   // ids a page's links and scripts use
   titleId?: string;
@@ -20,7 +20,7 @@ interface Props {
   tag?: "div" | "header";
 }
 const { kicker, title, intro, pub, size = "title", image, class: cls, titleId, introId, introStatic, tag: Tag = "div" } = Astro.props;
-const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280", "data-sizes": "(max-width: 640px) 100vw, 61vw" };
+const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280", "data-sizes": image.sizes ?? "(max-width: 640px) 100vw, 61vw" };
 ---
 
 <Tag class:list={["panorama relative isolate grid items-center bg-media-bg text-on-media-strong", size === "headline" && "under-section", cls]}>

@@ -19,7 +19,7 @@ Picked by the lead, for the owner's review:
 - The font sizes take Tailwind's names and values, so they carry over to its theme.
 - The measure is the number of pages built from the shared parts, counted by the lead after each PR.
 - Pages that draw with a script (Layout Explorer, lineage charts, the exam, the games, Benchwork 3D) get the shared header and styles; their scripts stay. The owner agreed on 2027-01-01, and wants the lineage charts and the Layout Explorer moved further where Astro helps.
-- Lineage charts (`plants/`, `railroads/`): the build already writes each chart once, as HTML inside Python (`www/scripts/portal_nojs_pages.py`), and `js/lineage.js` only filters it. That HTML becomes Astro components in L4. The Layout Explorer repeats only its intro line, picture and a no-JavaScript list in Python, so less moves there.
+- Plants and Railroads (`plants/`, `railroads/`): rebuilt in Astro as one timeline over the lines (`components/lineage/`, the owner approved the look on 2027-01-02); `js/lineage.js` runs the timeline. The Layout Explorer repeats only its intro line, picture and a no-JavaScript list in Python, so less moves there.
 
 ## Lanes
 

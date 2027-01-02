@@ -242,7 +242,10 @@ class SharedMarkup(unittest.TestCase):
         ids -= {i for i in ids if i == "replaybar" or i.startswith("rp-")}  # the replay bar app.js builds itself
         self.assertTrue(ids)
         repo = hartlib.root.REPO_ROOT
-        for page in (DASH / "static" / "index.html", repo / "www" / "ai" / "speed-runs.html"):
+        for page in (
+            DASH / "static" / "index.html",
+            repo / "www" / "astro" / "src" / "pages" / "ai" / "speed-runs.astro",
+        ):
             html = page.read_text()
             have = set(re.findall(r'id="([\w-]+)"', html))
             self.assertEqual(sorted(ids - have), [], page.name)

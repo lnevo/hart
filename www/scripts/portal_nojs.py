@@ -8,8 +8,7 @@ the same chrome and no second set of links. A page's <main> with no id gets id="
 
 The primer (briefing/index.html) is drawn from data/briefing.json in the browser; its built copy also carries the
 primer's text as plain HTML, in a layout of its own, in a <noscript> inside #briefing-body.
-Prototype, the LCOS differences page and the walkthrough carry what their own scripts write, run once under node (build_static.js). The lineage charts are drawn
-by portal_nojs_pages.py; the lineage script operates on the chart and table this stage writes.
+Prototype, the LCOS differences page and the walkthrough carry what their own scripts write, run once under node (build_static.js).
 
 Reads the built tree only (data/site.json after the scrub stage, so engDesk and the localhost tools are gone).
 """
@@ -303,7 +302,7 @@ def add_primer_text(dest: Path) -> bool:
 
 def nojs_stage(dest: Path) -> None:
     """Stage 7b: the static header and footer on every page, the primer's text, and the content of
-    Prototype, the lineage charts, Photos, the Device
+    Prototype, Photos, the Device
     the library pages and the wiring viewer's zone table."""
     n = add_static_chrome(dest)
     primer = add_primer_text(dest)
