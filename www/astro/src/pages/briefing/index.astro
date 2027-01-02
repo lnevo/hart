@@ -1,0 +1,134 @@
+---
+// The New Operator Primer (HB-01). Its words are data/briefing.json; the placards take the industries' logos and
+// colors, and the arrival pictures are the layout photos the data names.
+import "../../styles/pages/phone-links.css";
+import "../../styles/pages/primer.css";
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+import briefing from "@data/briefing.json";
+import industries from "@data/industries.json";
+import gallery from "@data/gallery.json";
+import { colorById } from "../../lib/crew";
+
+const data: any = briefing;
+const root = "../";
+const { firstNight, arrive, deeper, signoff } = data;
+// web links and ../ paths as written, the rest from the site root
+const href = (rel: string) => (/^https?:/i.test(rel) || rel.startsWith("../") ? rel : root + rel);
+
+// A layout photo as the site build publishes it: its grid thumbnail (portal_photos.py). A match with no photo is left out.
+const photos = (arrive.photos as any[]).flatMap((photo) => {
+  const item: any = (gallery as any).items.find((g: any) => g.src.includes(photo.match));
+  if (!item) return [];
+  return [{ src: root + (item.thumb || item.src), alt: item.title, caption: photo.caption }];
+});
+
+// One placard for each customer. The Interchange entry is traffic, not a customer. The operator sheet prints a deeper
+// yellow, since pure #FFFF00 washes out as a thin rule. A logo is published as assets/logos/<its name>.
+const PRINT_HEX: Record<string, string> = { yellow: "#FFD400" };
+const title = (label: string) => label.charAt(0) + label.slice(1).toLowerCase();
+const placards = (exclude: string[] = []) =>
+  (industries as any).industries
+    .filter((i: any) => i.category !== "interchange" && !exclude.includes(i.spot))
+    .map((i: any) => {
+      const colors = (i.stripes || []).map(colorById).filter(Boolean);
+      const goods: string[] = i.commodities || [];
+      return {
+        href: `${root}crew/industries/#${i.spot}`,
+        name: i.name,
+        logo: i.logo && `${root}assets/logos/${i.logo.split("/").pop()}`,
+        stripes: colors.map((c: any) => PRINT_HEX[c.id] || c.hex),
+        block: colors.map((c: any) => title(c.label)).join(" & ") + (colors.length > 1 ? " blocks" : " block"),
+        goods: goods.slice(0, 3).join(", ") + (goods.length > 3 ? ` +${goods.length - 3}` : ""),
+      };
+    });
+
+const contents = [
+  ["first-night", "Your first night"],
+  ...data.sections.flatMap((s: any) => [[s.id, s.heading], ...(photos.length && arrive.after === s.id ? [["arrive", "When you arrive"]] : [])]),
+  ["deeper", "Dig deeper"],
+];
+---
+
+<Base section="operators" page="briefing" title="New Operator Primer (HB-01) — HART" description="New Operator Primer HB-01: the story behind HART Railroad and how an operating session runs, for crew members on a first Neville Island session.">
+  <ArticlePage feature root={root} class="primer" title={data.title} titleId="briefing-title" trail={[{ href: "operators/index.html", label: "Operations" }]} contents={contents}>
+    {/* the Word file is on the local preview only; the public build removes the link */}
+    <p class="sheet-pub" slot="head"><span id="briefing-pub">{data.pub}</span> <span id="briefing-dl">{data.source && <a href={encodeURI(root + data.source)} data-local-only>Download docx</a>}</span></p>
+    <figure class="cover" slot="cover"><div class="still"><img fetchpriority="high" width="1800" height="720" data-webp-widths="320,480,640,800,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw" src="../assets/briefing/engine-house-banner.jpg" alt="Diesel locomotives lined up outside the engine house, ready to be assigned to trains." decoding="async"></div></figure>
+    <p id="briefing-lede">{data.lede}</p>
+    <div id="briefing-body">
+      <section class="first-night" id="first-night" tabindex="-1">
+        <p class="box-kicker">{firstNight.kicker}</p>
+        <h2>{firstNight.heading}</h2>
+        {firstNight.paragraphs.map((p: string) => <p>{p}</p>)}
+        <ul>{firstNight.bullets.map((b: any) => <li><strong>{b.label}.</strong> {b.text}</li>)}</ul>
+        <p class="small link-line">Before you come: {firstNight.links.map((l: any, n: number) => <>{n > 0 && " · "}<a href={href(l.href)}>{l.label}</a></>)}</p>
+      </section>
+      {data.sections.map((sec: any) => (
+        <>
+          <section id={sec.id} tabindex="-1">
+            <h2>{sec.heading}</h2>
+            {sec.intro && <p class="muted">{sec.intro}</p>}
+            {sec.paragraphs?.map((p: string) => <p>{p}</p>)}
+            {sec.bullets && <ul>{sec.bullets.map((b: string) => <li>{b}</li>)}</ul>}
+            {sec.placards && (
+              <>
+                <ul class="placard-grid">
+                  {placards(sec.exclude).map((p: any) => (
+                    <li><a class="placard" href={p.href}>
+                      <span class="placard-logo">{p.logo && <img src={p.logo} alt="" loading="lazy" data-webp-beside />}</span>
+                      <span class="placard-body"><strong>{p.name}</strong><span class="placard-color">{p.block}</span><span class="placard-goods">{p.goods}</span></span>
+                      <span class="placard-stripe" aria-hidden="true">{p.stripes.map((hex: string) => <span style={`background:${hex}`}></span>)}</span>
+                    </a></li>
+                  ))}
+                </ul>
+                <p class="lone-link"><a href={href("crew/industries/")}>All spot sheets</a></p>
+              </>
+            )}
+            {sec.jobs && (
+              <div class="job-grid">
+                {sec.jobs.map((j: any) => (
+                  <article class="job-card"><p class="code">{j.href ? <a class="code" href={href(j.href)}>{j.code}</a> : j.code}</p><h3>{j.name}</h3><p>{j.blurb}</p></article>
+                ))}
+              </div>
+            )}
+            {sec.blocks && (
+              <div class="swatch-row">
+                {sec.blocks.map((b: any) => (
+                  <div class="swatch"><div class="chip" style={`background:${b.hex};color:${b.text}`}>{b.color}</div><div>{b.dest}</div><div class="train">{b.train}</div></div>
+                ))}
+              </div>
+            )}
+            {sec.figure && (
+              <figure class="primer-figure">
+                <a href={href("crew/maps/")}><img src={href(sec.figure.src)} alt={sec.figure.alt} width={sec.figure.width} height={sec.figure.height} loading="lazy" /></a>
+                <figcaption class="small">{sec.figure.caption} <a href={href(sec.figure.pdf)}>PDF to print</a> · <a href={href("crew/maps/")}>All station maps</a></figcaption>
+              </figure>
+            )}
+            {sec.link && <p class="lone-link"><a href={href(sec.link.href)}>{sec.link.label}</a></p>}
+          </section>
+          {photos.length > 0 && arrive.after === sec.id && (
+            <section id="arrive" tabindex="-1">
+              <h2>{arrive.heading}</h2>
+              <ul class="arrive-strip">
+                {photos.map((p) => <li><figure><img src={p.src} alt={p.alt} loading="lazy" decoding="async" data-webp-beside /><figcaption>{p.caption}</figcaption></figure></li>)}
+              </ul>
+              <p class="small"><a href={href(arrive.more)}>More photos of the room</a></p>
+            </section>
+          )}
+        </>
+      ))}
+      <section id="deeper" tabindex="-1">
+        <h2>{deeper.heading}</h2>
+        {deeper.paragraphs.map((p: string) => <p>{p}</p>)}
+        <ul>{deeper.refs.map((r: any) => <li><a href={href(r.href)}>{r.label}</a></li>)}</ul>
+        <p>{deeper.linksIntro}</p>
+        <ul>{data.links.map((l: any) => <li><a href={l.href} target="_blank" rel="noopener">{l.label}</a></li>)}</ul>
+        <div class="signoff"><p>{signoff.text}</p><p><strong>{signoff.name}</strong></p><p>{signoff.title}</p><p class="muted">{signoff.org}</p></div>
+      </section>
+    </div>
+  </ArticlePage>
+  <Fragment slot="scripts">
+    <script is:inline src="../js/article-history.js"></script>
+  </Fragment>
+</Base>
