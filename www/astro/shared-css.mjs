@@ -84,10 +84,9 @@ export function writeShared() {
   write("shared.css", rules("ops.css") + "\n" + rules("theme.css") + "\n");
   write("theme.css", theme());
   write("video.css", css("video.css"));
-  // why: in the layer of the shared rules, so selectors rank against each other as they do inside ops.css
-  const base = (text) => `@layer base {\n${text}\n}\n`;
-  write("card.css", base(rules("ops.css", plainCard)));
-  write("article.css", base(rules("ops.css", article) + "\n" + css("article-history.css")));
+  // why: in the layer of the shared rules, under the sheets a page links
+  write("card.css", `@layer base {\n${rules("ops.css", plainCard)}\n}\n`);
+  write("article.css", rules("ops.css", article) + "\n" + css("article-history.css"));
 }
 
 // The fonts ops.css imports, for the <head> of these pages.

@@ -1,9 +1,13 @@
 ---
 // The article layout: a titled banner, a contents list beside the text, and the text (the slot). Its styles are the
 // old article sheets', taken at build time while other article pages are still on them.
-// Slots: "head" (lines under the title), "cover" (the banner's own figure, with class "cover"), "lookup" (a search
-// above the contents), "contents" (the links, written out) and "guide-end" (in place of Back to top).
+// Slots: "head" (lines under the title), "cover" (the banner's own figure, with class "cover"; with neither it nor
+// "cover" the banner has no picture), "lookup" (a search or finder above the contents), "contents" (the links,
+// written out) and "guide-end" (in place of Back to top). A page's own scripts go in Base's "scripts" slot.
 import "../styles/gen/article.css";
+
+// a contents entry: { href, label, short } or [anchor, label, short]; "short" is the word on a phone's contents bar
+type Entry = { href: string; label: string; short?: string } | string[];
 
 interface Props {
   title: string;
@@ -15,25 +19,36 @@ interface Props {
   trail: { href: string; label: string }[];
   // the banner picture, when the "cover" slot is not used
   cover?: string;
-  contents?: { href: string; label: string }[];
+  contents?: Entry[];
+  // the contents list's heading and name
+  guideTitle?: string;
   // the text's accessible name; without one the title names it
   label?: string;
   // a numbered how-to (css/backshop.css .manual)
   manual?: boolean;
+  // a wide reference body beside the contents (.reference)
+  reference?: boolean;
   // the text at site width, with no contents list beside it (css/route-article.css .route-wide)
   wide?: boolean;
   storyClass?: string;
+  // more classes and an id for the banner ("reference-head", "top")
+  headClass?: string;
+  headId?: string;
+  // the banner as a div, whose lines the search index reads (it passes over a header)
+  headDiv?: boolean;
   // more sheets in www/css, by name
   sheets?: string[];
   class?: string;
 }
-const { title, titleId = "page-title", note, root, trail, cover, contents = [], label, manual, wide, storyClass, sheets = [], class: cls } = Astro.props;
+const { title, titleId = "page-title", note, root, trail, cover, contents = [], guideTitle = "On this page", label, manual, reference, wide, storyClass, headClass, headId, headDiv, sheets = [], class: cls } = Astro.props;
+const Head = headDiv ? "div" : "header";
+const entries = contents.map((c) => (Array.isArray(c) ? { href: `#${c[0]}`, label: c[1], short: c[2] } : c));
 ---
 
 {/* feature pages (a note) also take the operations sheet, as those pages on the old sheets do */}
-{[...(note ? ["operations-pages"] : []), ...sheets].map((name) =><link rel="stylesheet" href={`${root}css/${name}.css`} />)}
+{[...(note ? ["operations-pages"] : []), ...sheets].map((name) => <link rel="stylesheet" href={`${root}css/${name}.css`} />)}
 <main id="main" class:list={["full-bleed", cls]} tabindex="-1">
-  <header class="article-head">
+  <Head class:list={["article-head", headClass]} id={headId} tabindex={headId ? "-1" : undefined}>
     <div class:list={["headline", note && "feature-head"]}>
       {note ? (
         <nav class="crumb" aria-label="Breadcrumb"><ol>{trail.map((c) => <li><a href={root + c.href}>{c.label}</a></li>)}</ol></nav>
@@ -45,18 +60,18 @@ const { title, titleId = "page-title", note, root, trail, cover, contents = [], 
       <slot name="head" />
     </div>
     <slot name="cover">
-      <figure class="cover"><div class="still"><img width="1200" height="630" fetchpriority="high" src={root + cover} alt="" data-webp-widths="320,480,640,960" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw" /></div></figure>
+      {cover && <figure class="cover"><div class="still"><img width="1200" height="630" fetchpriority="high" src={root + cover} alt="" data-webp-widths="320,480,640,960" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw" /></div></figure>}
     </slot>
-  </header>
-  {wide ? <article class="route-wide" aria-labelledby={titleId}><slot /></article> : <div class:list={["reader", manual && "manual"]}>
-    <nav class="guide" id="page-jump" aria-label="On this page">
-      <div class="guide-title">On this page</div>
+  </Head>
+  {wide ? <article class="route-wide" aria-labelledby={titleId}><slot /></article> : <div class:list={["reader", manual && "manual", reference && "reference"]}>
+    <nav class="guide" id="page-jump" aria-label={guideTitle}>
+      <div class="guide-title">{guideTitle}</div>
       <button hidden class="contents" type="button" aria-expanded="false" aria-controls="sections">
         <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16" /></svg> Contents
       </button>
       <slot name="lookup" />
       <div id="sections">
-        <slot name="contents">{contents.map((l) => <a href={l.href}>{l.label}</a>)}</slot>
+        <slot name="contents">{entries.map((l) => (l.short ? <a href={l.href} data-short={l.short} aria-label={l.label}><span set:html={l.label} /></a> : <a href={l.href} set:html={l.label} />))}</slot>
       </div>
       <slot name="guide-end"><a class="return" href="#main">Back to top ↑</a></slot>
     </nav>
