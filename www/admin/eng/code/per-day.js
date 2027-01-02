@@ -160,7 +160,7 @@ function renderCodeSize() {
   const has = all.length > 1 && (!inFiles || all.every(r => r.files)) && (whole || all.every(r => r.parts));
   const part = [area, topic, only ? kindName(only) : ""].filter(Boolean).join(" › ");
   $("code-title").textContent = whole ? `Code and test ${unit} per day` : `${part}: ${unit} per day`;
-  $("code-what").textContent = `${inFiles ? "Number" : "Lines"} of Python, shell, JavaScript, PHP and make files in the main copy at the end of each day${inFiles || !whole ? "" : ", to the nearest 100"}.${whole ? "" : ` Only ${part}, as picked above.`}${place.length > 2 ? " Folders and files are not kept by day, so this is their whole topic." : ""}`;
+  $("code-what").textContent = `${inFiles ? "Number" : "Lines"} of code, pages and styles in the main copy at the end of each day${inFiles || !whole ? "" : ", to the nearest 100"}.${whole ? "" : ` Only ${part}, as picked above.`}${place.length > 2 ? " Folders and files are not kept by day, so this is their whole topic." : ""}`;
   codePlot.setAttribute("aria-label", `${whole ? "Stacked" : part + ","} ${unit} per day. Pick a day`);
   document.getElementById("code-none").hidden = has;
   document.getElementById("code-report").hidden = !has;

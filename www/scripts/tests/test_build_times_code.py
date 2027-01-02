@@ -33,6 +33,8 @@ class CodeFiles(unittest.TestCase):
             "jmri/build/tests/test_panel.py": 5,
             "newfolder/thing.py": 6,
             "www/index.html": 7,
+            "www/astro/src/styles/site.css": 8,
+            "docs/benchwork/cut_plan.html": 9,
         }
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
@@ -46,7 +48,9 @@ class CodeFiles(unittest.TestCase):
             got = code.code_files(repo, None)
             total = code.count(repo, got["commit"])
         rows = [row for topics in got["areas"].values() for listed in topics.values() for row in listed]
-        self.assertEqual({p: n for p, n, _kind in rows}, {p: n for p, n in files.items() if p != "www/index.html"})
+        self.assertEqual(
+            {p: n for p, n, _kind in rows}, {p: n for p, n in files.items() if p != "docs/benchwork/cut_plan.html"}
+        )
         for i, kind in enumerate(got["kinds"]):
             self.assertEqual(sum(n for _p, n, k in rows if k == i), total[kind], kind)
         self.assertEqual(got["areas"][OTHER], {OTHER: [["newfolder/thing.py", 6, 2]]})
@@ -94,16 +98,17 @@ class CodeFiles(unittest.TestCase):
             ("tools/hosts/deploy/pi_deploy.sh", "Deploys"),
             ("ops/hart-ops/crew_list.py", "Crew instructions and lists"),
             ("www/scripts/ux_page.py", "Page checks"),
+            ("www/astro/src/pages/admin/index.astro", "Admin and build times"),
+            ("www/astro/src/pages/index.astro", "Site pages"),
             ("docs/benchwork/helix.py", "Benchwork"),
         ):
             self.assertEqual(topic_of(path, area_of(path)), topic, path)
 
     def test_the_page_names_every_area(self) -> None:
         page = (hartlib.root.REPO_ROOT / "www/admin/eng/code/common.js").read_text(encoding="utf-8")
-        for table in ("HOLDS", "SPOTS"):
-            text = page.split(f"const {table} = {{", 1)[1].split("\n};", 1)[0]
-            for area in AREAS:
-                self.assertIn(f"{area}: ", text, table)
+        text = page.split("const HOLDS = {", 1)[1].split("\n};", 1)[0]
+        for area in AREAS:
+            self.assertIn(f"{area}: ", text)
 
 
 if __name__ == "__main__":

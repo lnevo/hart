@@ -16,8 +16,12 @@ from build_times_topics import area_of, topic_of
 FIRST_DAY = date(2026, 12, 23)
 REF = "origin/main"  # why: the main checkout can be behind it; the feed does not fetch
 CACHE_NAME = "code-size.json"  # why: counts by commit, so a finished day is counted once
-CODE = re.compile(r"\.(py|sh|js|php|mk)$|(^|/)Makefile$")
-LEFT_OUT = re.compile(r"^(archive|external|private)/|/vendor/|node_modules|\.min\.js$")
+CODE = re.compile(r"\.(py|sh|js|mjs|ts|php|mk|html|css|astro)$|(^|/)Makefile$")
+# why: the HTML under docs/, build/files/ and sheets/ is printed documents, mostly written by a script
+LEFT_OUT = re.compile(
+    r"^(archive|external|private)/|/vendor/|node_modules|\.min\.js$"
+    r"|^(docs|www/docs|www/build/files|www/scripts/sheets)/.*\.html$"
+)
 FACTORY = re.compile(r"factory/|\.claude/|\.github/|Makefile$")
 TESTS = re.compile(r"/tests/|/test_|_test\.js$|_test\.py$|/fixtures/")
 

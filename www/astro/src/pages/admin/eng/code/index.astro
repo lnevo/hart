@@ -13,7 +13,7 @@ import "../../../../styles/pages/admin/code-size.css";
   <section class="title-block">
     <div>
       <p class="tb-kicker">Engineering &amp; Backshop</p>
-      <p class="tb-lede">How much code runs the railroad, and where it is. Pick a part to open it. Only Python, shell, JavaScript, PHP and make files count, not pages, styles, data or documents.</p>
+      <p class="tb-lede">How much code runs the railroad, and where it is. Pick a part to open it. Scripts, web pages (HTML, Astro) and their styles count; data and documents do not.</p>
     </div>
     <div class="cx-mode" role="group" aria-label="Measure by"><button type="button" data-unit="lines" aria-pressed="true">Lines</button><button type="button" data-unit="files" aria-pressed="false">Files</button></div>
   </section>
@@ -35,7 +35,7 @@ import "../../../../styles/pages/admin/code-size.css";
     <div class="pane-bar">
       <div>
         <h2 class="pane-title" id="code-title">Code and test lines per day</h2>
-        <p class="pane-sub"><span id="code-what">Lines of Python, shell, JavaScript, PHP and make files in the main copy at the end of each day, to the nearest 100.</span> Factory is the tooling that builds and checks changes; Railroad is everything else. Current is the main copy at the time of the figures.</p>
+        <p class="pane-sub"><span id="code-what">Lines of code, pages and styles in the main copy at the end of each day, to the nearest 100.</span> Factory is the tooling that builds and checks changes; Railroad is everything else. Current is the main copy at the time of the figures.</p>
       </div>
     </div>
     <p class="cs-none" id="code-none" hidden>not recorded</p>
