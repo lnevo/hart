@@ -327,7 +327,7 @@ class RealList(unittest.TestCase):
         region = region.replace('"$sm', f'"$ROOT/{sm}')
         tokens = set(re.findall(r"(?:\$ROOT/|\s)((?:jmri|cats|tools|docs)/[A-Za-z0-9_./-]+)", region))
         tokens |= {"cats/panels/" + p for p in re.findall(r"^\s+(HART_[A-Z]+\.xml)$", region, re.M)}
-        # bare-name patterns (lamp_*.png) end at the folder; the regex stops at "*"
+        # bare-name patterns (triangle_*.png) end at the folder; the regex stops at "*"
         found = {t.rstrip("/") for t in tokens if not t.endswith("/") or t.count("/") > 2}
         self.assertGreater(len(found), 25, found)
         self.assertIn("jmri/scripts/sml_beans.py", found)  # the jython list's rows are read

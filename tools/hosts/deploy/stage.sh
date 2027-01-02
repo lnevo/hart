@@ -55,8 +55,7 @@ stage_dirs() {
 # stage_resources STAGE: the panel images, the JMRI web override and the mimic page, under cats/resources.
 stage_resources() {
   local stage="$1" f
-  for f in "$ROOT/jmri/resources/buttons/"lamp_*.png \
-           "$ROOT/jmri/resources/buttons/"triangle_*.png; do
+  for f in "$ROOT/jmri/resources/buttons/"triangle_*.png; do
     [[ -f "$f" ]] && cp -f "$f" "$stage/cats/resources/buttons/"
   done
   if [[ -d "$ROOT/jmri/resources/icons/USS/sensor" ]]; then

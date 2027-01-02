@@ -163,7 +163,6 @@ if (Test-Path $btnSrc) {
   [void]$roots.Add($UserFiles)
   $pngs = @()
   $pngs += Get-ChildItem $btnSrc -Filter 'triangle_*.png' -ErrorAction SilentlyContinue
-  $pngs += Get-ChildItem $btnSrc -Filter 'lamp_*.png' -ErrorAction SilentlyContinue
   foreach ($r in ($roots | Select-Object -Unique)) {
     if (-not (Test-Path $r)) { continue }
     $dest = Join-Path $r 'resources\buttons'
