@@ -1,0 +1,10 @@
+/* ops.css's 40px link box for a lone link in a list (phone). shared.css holds it in a layer, where these pages'
+   own .crumb and .placard rules would beat it; on the old sheets it beat them. */
+@media screen and (max-width: 640px) {
+  main li > a:only-child {
+    display: inline-block;
+    box-sizing: border-box;
+    min-height: 2.5rem;
+    padding-block: 0.5rem;
+  }
+}

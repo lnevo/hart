@@ -17,7 +17,7 @@ The photo stages are reused from the last full run when their inputs are unchang
 
 This file is the entry point: the CLI, the copy, scrub and check stages, and the order main() runs them in. The
 other stages are in portal_photos.py (logos, photos, card thumbs, WebP and the photo cache), portal_head.py (head
-tags and provenance), astro_site.py (the pages in www/astro), portal_nojs.py (the no-JavaScript header, footer and primer text) and portal_search_index.py
+tags and provenance), astro_site.py (the pages in www/astro), portal_nojs.py (the no-JavaScript header and footer) and portal_search_index.py
 (the search index); portal_common.py holds what they share.
 """
 
@@ -622,7 +622,7 @@ def _prepare_stages(args: argparse.Namespace, dest: Path, package: Path) -> int:
     # (nginx; .htaccess is ignored).
     _strip_local_only_pages(dest)
     with part("nojs"):
-        portal_nojs.nojs_stage(dest)  # static header, footer and primer text for visitors without JavaScript
+        portal_nojs.nojs_stage(dest)  # static header and footer for visitors without JavaScript
     with part("head-tags"):
         _add_head_tags(dest)
     with part("provenance") as stage:

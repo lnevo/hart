@@ -13,8 +13,12 @@ type Entry = { href: string; label: string; short?: string } | string[];
 interface Props {
   title: string;
   titleId?: string;
-  // a feature page's line under the title; it also gives the trail the .crumb look
+  // a feature page's line under the title
   note?: string;
+  // the feature pages' banner (the .crumb trail and css/operations-pages.css); a note implies it
+  feature?: boolean;
+  // the word on the button that opens the contents on a narrow screen
+  contentsLabel?: string;
   root: string;
   // hrefs from the site root
   trail?: { href: string; label: string }[];
@@ -49,20 +53,20 @@ interface Props {
   sheets?: string[];
   class?: string;
 }
-const { title, titleId = "page-title", note, root, trail = [], cover, contents = [], guideTitle = "On this page", label, manual, reference, wide, storyClass, readerClass, bare, guideAttrs = {}, guideTitleClass, sectionsAttrs, headClass, headId, headDiv, sheets = [], class: cls } = Astro.props;
+const { title, titleId = "page-title", note, feature = !!note, contentsLabel = "Contents", root, trail = [], cover, contents = [], guideTitle = "On this page", label, manual, reference, wide, storyClass, readerClass, bare, guideAttrs = {}, guideTitleClass, sectionsAttrs, headClass, headId, headDiv, sheets = [], class: cls } = Astro.props;
 const Head = headDiv ? "div" : "header";
 const { class: guideClass, ...guideRest } = guideAttrs;
 const entries = contents.map((c) => (Array.isArray(c) ? { href: `#${c[0]}`, label: c[1], short: c[2] } : c));
 ---
 
-{/* feature pages (a note) also take the operations sheet, as those pages on the old sheets do */}
-{[...(note ? ["operations-pages"] : []), ...sheets].map((name) => <link rel="stylesheet" href={`${root}css/${name}.css`} />)}
+{/* feature pages also take the operations sheet, as those pages on the old sheets do */}
+{[...(feature ? ["operations-pages"] : []), ...sheets].map((name) => <link rel="stylesheet" href={`${root}css/${name}.css`} />)}
 <slot name="styles" />
 <main id="main" class:list={["full-bleed", cls]} tabindex="-1">
   <Head class:list={["article-head", headClass]} id={headId} tabindex={headId ? "-1" : undefined}>
-    <div class:list={["headline", note && "feature-head"]}>
+    <div class:list={["headline", feature && "feature-head"]}>
       <slot name="trail">
-        {note ? (
+        {feature ? (
           <nav class="crumb" aria-label="Breadcrumb"><ol>{trail.map((c) => <li><a href={root + c.href}>{c.label}</a></li>)}</ol></nav>
         ) : (
           <nav aria-label="Breadcrumb">{trail.map((c, i) => <>{i > 0 && <> <span aria-hidden="true">/</span> </>}<a href={root + c.href}>{c.label}</a></>)}</nav>
@@ -81,7 +85,7 @@ const entries = contents.map((c) => (Array.isArray(c) ? { href: `#${c[0]}`, labe
     <nav class:list={["guide", guideClass]} aria-label={guideTitle} {...{ id: "page-jump", ...guideRest }}>
       <div class:list={["guide-title", guideTitleClass]}>{guideTitle}</div>
       <button hidden class="contents" type="button" aria-expanded="false" aria-controls="sections">
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16" /></svg> Contents
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16" /></svg> {contentsLabel}
       </button>
       <slot name="lookup" />
       <div id="sections" {...sectionsAttrs}>
