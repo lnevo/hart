@@ -23,7 +23,7 @@ function hartPaintRunning(running, now) {
   const rows = document.getElementById("running-rows");
   if (!running.length) { rows.replaceChildren(hartEl("p", "No active projects", { class: "sub" })); return; }
   rows.replaceChildren(...running.map(project => {
-    const row = hartEl("a", null, { class: "row", href: "/admin/super/#projects" });
+    const row = hartEl("a", null, { class: "row", href: "/admin/super/project.html?id=" + encodeURIComponent(project.id) });
     const lanes = Array.isArray(project.lanes) ? project.lanes.filter(l => l && !["done", "merged"].includes(l.status)).length : null;
     const due = hartProjectDue(project, now, "overdue");
     row.append(hartEl("span", hartField(project, "title"), { class: "ttl" }), hartEl("span", [lanes == null ? "Missing lanes" : hartNword(lanes, "open lane", "open lanes"), due].filter(Boolean).join(" · "), { class: "mark" }));

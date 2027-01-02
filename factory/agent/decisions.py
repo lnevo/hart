@@ -284,7 +284,6 @@ def after(at: str, since: datetime) -> bool:
 
 
 def block(did: str, project: str, lane: str, letter: str, option: str) -> str:
-    # why: work/index.html builds the same two lines in answerBlock
     where = " ".join(x for x in (project, lane) if x)
     return f"Owner decision {did} ({where}): {letter}. {option}\nmake answer ID={did} PICK={letter}"
 

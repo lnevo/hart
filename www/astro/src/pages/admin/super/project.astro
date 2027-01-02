@@ -1,0 +1,30 @@
+---
+// One project, at project.html?id=<project>: its goal and state, the open lanes and what each waits on, its numbers,
+// timeline, host load, updates and every lane. Its script is admin/super/project-page.js.
+import AdminPage from "../../../layouts/AdminPage.astro";
+import "../../../styles/pages/admin/superintendent.css";
+import "../../../styles/pages/admin/work.css";
+---
+
+<AdminPage title="Project · HART Railroad" description="One project of the Superintendent’s Office: its lanes, timeline and updates." path="admin/super/project.html" current="/admin/super/" currentAs="true" sheets={["admin-office", "admin-department"]} after={["admin-mast"]} kicker="Superintendent · Project" heading="Project" record={{ label: "Data taken", id: "data-taken", text: "…", own: true }}>
+<main class="wk project-page"><noscript><p>This page needs JavaScript to load the project.</p></noscript>
+<p><a href="/admin/super/#projects">← All projects</a></p>
+<section class="box full"><h2>Summary</h2><p class="sub" id="meta">…</p><p id="summary"></p><p id="statusline"></p></section>
+<section class="box full"><h2>Open now</h2><p class="sub" id="opennote"></p><div id="opentable"></div></section>
+<div class="ribbon full" id="tiles"></div>
+<section class="box full"><h2>Timeline</h2><p class="sub">Hover a dot for the lane.</p><div id="chron"></div></section>
+<div class="wcharts">
+<section class="box"><h2>Host load</h2><p class="sub">1-minute load average, % of cores</p><div class="chart" id="c-load"></div></section>
+<section class="box"><h2>Claude</h2><p class="sub">Sessions and subagents running</p><div class="chart" id="c-claude"></div></section>
+</div>
+<section class="box full"><h2>Updates</h2><p class="sub">Newest first</p><ul class="feed" id="feed"></ul></section>
+<section class="box full"><h2>Lanes</h2><p class="sub" id="lanenote"></p><div id="lanetable"></div></section>
+</main>
+  <Fragment slot="scripts">
+    <script is:inline src="/admin/admin-wire.js"></script>
+    <script is:inline src="/admin/portal-helpers.js"></script>
+    <script is:inline src="/admin/super/office.js"></script>
+    <script is:inline src="/admin/super/timeline.js"></script>
+    <script is:inline src="/admin/super/project-page.js"></script>
+  </Fragment>
+</AdminPage>

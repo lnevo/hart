@@ -1,6 +1,6 @@
 # ADR-040 — Website deploys are recorded, current and one at a time
 
-- **Status:** Accepted, amended 2026-11-30 (the status portal)
+- **Status:** Accepted, amended 2026-11-30 (the status portal) and 2027-01-02 (work pages on admin)
 - **Date:** 2026-11-25
 - **Deciders:** lnevo
 - **Related:** [ADR-036](ADR-036-generated-views-not-committed.md) (generated views are built, not committed)
@@ -75,3 +75,12 @@ This replaces "Portal cron = data only, pages with deploys (2026-12-18)" above. 
 - **Order:** the pages go up before the data, so a page that reads a new data field is live before the data that has it. The login check comes before both.
 - **When it fails:** it is tried again at the next eligible run if the page is still changed. If the page stays old, read the cron log and fix the cause it names (the login check, the host key file or the copy).
 - **By hand:** `--portal-pages` sends the pages alone, with the same checks. Nothing starts it. It is for when cron is stopped, or the live pages are wrong though the log shows no error. Agents leave it to the owner, at all times, because its build reads the Pi over ssh (and sometimes the Windows box); an agent that finds either case reads the cron log and tells the owner.
+
+## Amendment 2027-01-02: the work pages are the admin's; `/status/` is the house's
+
+This replaces `/status/work/` in point 1 of the 2026-11-30 amendment.
+
+- **Work:** projects, lanes, pull requests, deploys, host load, news and report cards are on `/admin/super/`, one project at `/admin/super/project.html?id=`. The old `/status/work/` addresses redirect there.
+- **House:** `/status/` is the network's front page and `/status/net/`, with a menu of its own. Pages for the house (home automation, lighting) go beside them.
+- **On its own:** `/status/` loads nothing from outside its folder but web fonts and holds no work data, so a second site can serve the same folder. The build copies into it the files it shares with the site.
+- **Data:** `status/data/` holds `netdata.json` only; the work files go to `admin/data/`.

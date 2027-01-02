@@ -1,7 +1,7 @@
 function hartActiveRow(project, now, built) {
   const row = document.createElement("tr");
   const name = document.createElement("td");
-  const link = hartEl("a", hartField(project, "title"), { href: "#projects" });
+  const link = hartEl("a", hartField(project, "title"), { href: "/admin/super/project.html?id=" + encodeURIComponent(project.id) });
   name.append(link, hartEl("small", hartField(project, "id")));
   const status = document.createElement("td");
   const statusWord = hartField(project, "status");
@@ -24,7 +24,7 @@ function hartActiveRow(project, now, built) {
 function hartNextRow(project, now, built, state) {
   const row = hartEl("div", null, { class: "row" });
   const span = document.createElement("span");
-  span.append(hartEl("a", hartField(project, "title"), { href: "#projects" }));
+  span.append(hartEl("a", hartField(project, "title"), { href: "/admin/super/project.html?id=" + encodeURIComponent(project.id) }));
   const lanes = Array.isArray(project.lanes) ? project.lanes : null;
   const bits = [hartField(project, "id")];
   if (typeof built !== "string" || !built) bits.push("Missing built");

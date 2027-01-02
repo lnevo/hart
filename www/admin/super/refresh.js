@@ -25,6 +25,7 @@ function hartRefresh() {
       hqPaintOffice(work, news);
       hqPaintContext(work, now);
       hqPaintCards(cardsFeed, cardsDetail);
+      hartPaintWorkBoxes(work, summary, news, cardsFeed);
     }
     hartPaintTaken(isos, !summary.ok || !work.ok || !news.ok);
   });

@@ -1,20 +1,27 @@
 <!doctype html>
 <html lang="en">
-<title>HART Network Manager</title>
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
+<title>HART Network Manager</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../shared/tokens.css">
+<script src="../shared/theme.js"></script>
+<script>(function(){var d=HARTTheme.effective()==='dark',r=document.documentElement;r.classList.toggle('night',d);r.setAttribute('data-theme',d?'dark':'light')})()</script>
+<link rel="stylesheet" href="../shared/frame.css">
+<link rel="stylesheet" href="../shared/mast.css">
+<link rel="stylesheet" href="../shared/banner.css">
+<link rel="stylesheet" href="../shared/shell.css">
 <link rel="stylesheet" href="../shared/portal.css">
 <style>
 /* Network Manager: status board, mesh, tests, open decisions, charts, then the record. Tokens and shared parts are in portal.css.
    To add a section: add its <section id> below, a render function, and one line in SECTIONS at the bottom. */
-header.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;padding-block:20px 14px;border-bottom:1px solid var(--line)}
-header.top p{margin:4px 0 0;color:var(--mute);max-width:75ch}
-header.top .side{display:grid;gap:10px;justify-items:end}
+.subbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin-top:18px}
+#fresh{margin:0;color:var(--mute);max-width:75ch}
 nav.jump{display:flex;gap:4px;flex-wrap:wrap}
-nav.jump a{font-family:var(--f-head);font-weight:600;font-size:.98rem;text-decoration:none;color:var(--mute);padding:6px 12px;border:1px solid var(--line);border-radius:4px}
+nav.jump a{font-family:var(--f-head);font-weight:600;font-size:var(--text-base);text-decoration:none;color:var(--mute);padding:6px 12px;border:1px solid var(--line);border-radius:4px}
 nav.jump a:hover{color:var(--fg);border-color:var(--accent)}
 main{display:grid;gap:22px;margin-top:22px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:18px}
@@ -24,10 +31,10 @@ main{display:grid;gap:22px;margin-top:22px}
 .st{display:grid;gap:4px;align-content:start;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:6px;padding:12px 14px;min-width:0}
 .st.good{border-left-color:var(--good)} .st.warn{border-left-color:var(--warn)} .st.bad{border-left-color:var(--bad)}
 .st .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
-.st .v{font-family:var(--f-head);font-size:1.9rem;font-weight:700;line-height:1.05}
-.st .v small{font-size:.95rem;color:var(--mute);font-weight:500;margin-left:4px}
-.st .sub{font-size:.82rem;color:var(--mute)}
-.pill{display:inline-flex;align-items:center;gap:5px;font-family:var(--f-mono);font-size:.72rem;padding:1px 8px;border-radius:10px;border:1px solid var(--line);white-space:nowrap;width:max-content;color:var(--mute)}
+.st .v{font-family:var(--f-head);font-size:var(--text-3xl);font-weight:700;line-height:1.05}
+.st .v small{font-size:var(--text-base);color:var(--mute);font-weight:500;margin-left:4px}
+.st .sub{font-size:var(--text-dense);color:var(--mute)}
+.pill{display:inline-flex;align-items:center;gap:5px;font-family:var(--f-mono);font-size:var(--text-xs);padding:1px 8px;border-radius:10px;border:1px solid var(--line);white-space:nowrap;width:max-content;color:var(--mute)}
 .pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .pill.good{color:var(--good);border-color:var(--good)} .pill.warn{color:var(--warn);border-color:var(--warn)} .pill.bad{color:var(--bad);border-color:var(--bad)}
 
@@ -40,9 +47,9 @@ main{display:grid;gap:22px;margin-top:22px}
 .track .rail{position:absolute;left:0;right:0;top:9px;height:8px;border-radius:2px;background:var(--panel2)}
 .track .fill{position:absolute;left:0;top:9px;height:8px;border-radius:2px;background:var(--accent)}
 .track .mark{position:absolute;top:2px;width:2px;height:22px;background:var(--mute)}
-.scale{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:.74rem;color:var(--mute)}
-details{font-size:.85rem;color:var(--mute)}
-details code{font-family:var(--f-mono);font-size:.8rem;color:var(--fg);word-break:break-word}
+.scale{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:var(--text-xs);color:var(--mute)}
+details{font-size:var(--text-sm);color:var(--mute)}
+details code{font-family:var(--f-mono);font-size:var(--text-dense);color:var(--fg);word-break:break-word}
 
 /* charts */
 .charts{display:grid;gap:18px}
@@ -51,9 +58,9 @@ details code{font-family:var(--f-mono);font-size:.8rem;color:var(--fg);word-brea
 
 /* day by day */
 .tablewrap{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:.88rem}
+table{border-collapse:collapse;width:100%;font-size:var(--text-sm)}
 th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid var(--line)}
-th{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:500}
+th{font-family:var(--f-mono);font-size:var(--text-2xs);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:500}
 td.num,th.num{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 th:first-child,td:first-child{position:sticky;left:0;background:var(--panel);white-space:nowrap}
 td.hot{color:var(--warn)} td.bad{color:var(--bad)}
@@ -76,8 +83,8 @@ tr.partial td{color:var(--mute)}
 .node{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline;background:var(--panel2);border-radius:4px;padding:8px 12px;border-left:4px solid var(--line)}
 .node.good{border-left-color:var(--good)} .node.warn{border-left-color:var(--warn)} .node.bad{border-left-color:var(--bad)}
 .node .n{font-weight:600}
-.node .m{font-family:var(--f-mono);font-size:.8rem;color:var(--mute);grid-column:1/-1}
-.node .r{font-family:var(--f-mono);font-size:.85rem;text-align:right}
+.node .m{font-family:var(--f-mono);font-size:var(--text-dense);color:var(--mute);grid-column:1/-1}
+.node .r{font-family:var(--f-mono);font-size:var(--text-sm);text-align:right}
 .hop1{margin-left:14px} .hop2{margin-left:28px}
 @media (max-width:620px){.meshwrap{display:none}.tree{display:grid}}
 .mesh [data-pop]{cursor:pointer} .mesh [data-pop]:hover .box,.mesh [data-pop]:focus-visible .box{stroke:var(--accent)} .mesh [data-pop]:focus{outline:none}
@@ -102,45 +109,38 @@ dialog.clients td:first-child{position:static}
 .chan .bar{stroke:var(--panel);stroke-width:2}
 .chan .assumed{fill:none;stroke-width:2;stroke-dasharray:5 4}
 .chan g.r:hover .bar,.chan g.r:hover .assumed{stroke:var(--fg)}
-.chankey{display:flex;gap:16px;flex-wrap:wrap;font-size:.85rem;color:var(--mute);margin:6px 0 2px}
+.chankey{display:flex;gap:16px;flex-wrap:wrap;font-size:var(--text-sm);color:var(--mute);margin:6px 0 2px}
 .chankey i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 
 /* milestones, tools, open decisions, alerts */
 .entry{padding:4px 0}
 .entry b{font-weight:600}
-.entry p{margin:2px 0 0;color:var(--mute);font-size:.88rem}
+.entry p{margin:2px 0 0;color:var(--mute);font-size:var(--text-sm)}
 .chip[data-area="trains"]{color:var(--accent)} .chip[data-area="minipc"]{color:var(--warn)} .chip[data-area="security"]{color:var(--good)}
 .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
 .tool{display:grid;gap:6px;align-content:start;background:var(--panel2);border-radius:4px;padding:12px 14px}
 .tool .top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.tool h3{font-family:var(--f-mono);font-size:1rem}
-.tool p{margin:0;font-size:.88rem}
-.tool code{font-family:var(--f-mono);font-size:.78rem;color:var(--fg);background:var(--panel);padding:2px 6px;border-radius:3px;word-break:break-word}
+.tool h3{font-family:var(--f-mono);font-size:var(--text-base)}
+.tool p{margin:0;font-size:var(--text-sm)}
+.tool code{font-family:var(--f-mono);font-size:var(--text-xs);color:var(--fg);background:var(--panel);padding:2px 6px;border-radius:3px;word-break:break-word}
 .open{display:grid;gap:10px}
 .open div{display:grid;gap:4px}
-.open p{margin:0;color:var(--mute);font-size:.88rem}
+.open p{margin:0;color:var(--mute);font-size:var(--text-sm)}
 .progress{height:6px;border-radius:2px;background:var(--panel2);position:relative;max-width:260px}
 .progress i{position:absolute;inset:0 auto 0 0;background:var(--blue);border-radius:2px}
 .alerts{list-style:none;margin:0;padding:0;max-height:420px;overflow-y:auto}
 #mlog{max-height:420px;overflow-y:auto}  /* milestones scroll like the alerts, so the two panels end level */
-.alerts li{display:grid;grid-template-columns:7.4rem 1fr;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-size:.86rem}
-.alerts .t{font-family:var(--f-mono);font-size:.78rem;color:var(--mute)}
+.alerts li{display:grid;grid-template-columns:7.4rem 1fr;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-size:var(--text-sm)}
+.alerts .t{font-family:var(--f-mono);font-size:var(--text-xs);color:var(--mute)}
 </style>
 
+</head>
+<body>
+<nav class="mast" id="portal"></nav>
+<header><div><div class="cap" id="eyebrow"></div><h1>HART Network Manager</h1></div><div></div></header>
 <div class="wrap">
-  <nav class="portal" aria-label="Portal" id="portal"></nav>
-
-  <header class="top">
-    <div>
-      <div class="eyebrow" id="eyebrow"></div>
-      <h1>HART Network Manager</h1>
-      <p id="fresh">The house network, the train network and the railroad's machines, from the netmon logs.</p>
-    </div>
-    <div class="side">
-      <div class="btns" id="hdrlinks"></div>
-      <nav class="jump" aria-label="Sections" id="jump"></nav>
-    </div>
-  </header>
+  <div class="subbar"><p id="fresh">The house network, the train network and the railroad's machines, from the netmon logs.</p><div class="btns" id="hdrlinks"></div></div>
+  <div class="subbar"><nav class="jump" aria-label="Sections" id="jump"></nav></div>
 
   <main>
     <section id="status" aria-label="Status now"><div class="board" id="board"><p class="note">Loading the latest netmon sample…</p></div></section>
@@ -202,11 +202,11 @@ dialog.clients td:first-child{position:static}
 
 <script src="../shared/portal.js"></script>
 <script src="../shared/mesh.js"></script>
+<script src="../shared/alert-bell.js"></script>
 <script>
 const {$,esc,short,dayLabel,hm,ms,when,f1,mb}=Portal;
 // Day-by-day cell colors: [warn, bad] in ms. The table note prints them, so change them here only.
 const LIMITS={inet:[25,60],inet95:[35,100],orbi:[15,40],pi:[35,80],pi95:[100,200]};
-const JMRI='http://RPi-JMRI.local:12080/';  // JMRI web on the train Pi; LAN only, and only while JMRI runs
 const SCHEMA=1;  // the netdata.json schema this page reads (~/dev/net, tools/netdata.py)
 let WAN='Internet';  // the WAN box's label, from the data (the repo is public)
 let ST;  // live status per check, greyed out when the data is old: ST('pi') -> 'good' | 'warn' | 'bad' | 'idle'
@@ -215,7 +215,7 @@ function header(D){
   Portal.freshness($('#fresh'),D.now.ts,'Last sample');
   $('#fresh').insertAdjacentHTML('beforeend',` <span class="mute">${D.samples.toLocaleString()} samples since ${short(D.first)}; page data built ${esc(when(D.generated))}.</span>`);
   const L=D.links||{};
-  $('#hdrlinks').innerHTML=[['Orbi admin',L.orbi],['MT3000 admin',L.mt3000],['JMRI',JMRI]].filter(x=>x[1]).map(([t,h])=>`<a class="btn" href="${esc(h)}"${Portal.out(h)}>${t}</a>`).join('');
+  $('#hdrlinks').innerHTML=[['Orbi admin',L.orbi],['MT3000 admin',L.mt3000]].filter(x=>x[1]).map(([t,h])=>`<a class="btn" href="${esc(h)}"${Portal.out(h)}>${t}</a>`).join('');
 }
 
 function board(D){
@@ -288,7 +288,7 @@ function tests(D){
       <p class="note">${esc(x.change)}</p>
       <div><div class="track" role="img" aria-label="day ${Math.floor(days)} of ${total}"><div class="rail"></div><div class="fill" style="width:${fill}%"></div><div class="mark" style="left:calc(${base}% - 1px)" title="old record"></div></div>
       <div class="scale"><span>${short(x.start)}</span><span>day ${Math.floor(days)} of ${total}</span><span>judge ${short(x.judge)}</span></div></div>
-      <p style="font-size:.9rem">${esc(x.last_result)} <span class="mute">Checked ${esc(when(x.last_check))}.</span></p>
+      <p style="font-size:var(--text-sm)">${esc(x.last_result)} <span class="mute">Checked ${esc(when(x.last_check))}.</span></p>
       <p class="note">${esc(x.baseline)}</p>
       <details><summary>Rollback</summary><code>${esc(x.rollback)}</code></details></article>`}).join('');
 }
@@ -371,3 +371,5 @@ Portal.every(async()=>{
   Portal.sections(SECTIONS,D,jumped?null:$('#jump')); jumped=true;
 },e=>Portal.fail($('#board'),'The network data',e));
 </script>
+</body>
+</html>

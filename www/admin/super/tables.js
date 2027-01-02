@@ -67,10 +67,18 @@ function hartChecksLabel(pr) {
   return parts.join(" · ");
 }
 
+// A cell whose words lead to that page of the repo on GitHub, when there is one.
+function hartGithubCell(text, path) {
+  if (!path) return hartEl("td", text);
+  const cell = hartEl("td", null);
+  cell.append(hartEl("a", text, { href: "https://github.com/lnevo/hart/" + path, target: "_blank", rel: "noopener" }));
+  return cell;
+}
+
 function hartPrRow(pr) {
   const row = document.createElement("tr");
   const num = pr && typeof pr.number === "number" && Number.isFinite(pr.number) ? "#" + pr.number : "Missing number";
-  row.append(hartEl("td", num), hartEl("td", hartField(pr, "title")), hartEl("td", hartChecksLabel(pr)), hartEl("td", hartAt(pr && pr.at)));
+  row.append(hartGithubCell(num, num.startsWith("#") ? "pull/" + pr.number : ""), hartEl("td", hartField(pr, "title")), hartEl("td", hartChecksLabel(pr)), hartEl("td", hartAt(pr && pr.at)));
   return row;
 }
 
@@ -80,7 +88,7 @@ function hartDeployRow(item) {
     hartEl("td", hartAt(item && item.at)),
     hartEl("td", hartHostLabel(item && item.host)),
     hartEl("td", item && typeof item === "object" && "exit" in item ? hartExitLabel(item.exit) : "Missing exit"),
-    hartEl("td", hartCommitLabel(item && item.commit))
+    hartGithubCell(hartCommitLabel(item && item.commit), hartCommitLabel(item && item.commit) ? "commit/" + item.commit : "")
   );
   return row;
 }

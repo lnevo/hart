@@ -1,8 +1,9 @@
 #!/usr/bin/env hart-python
 """Build the status portal (ADR-040 amendment of 2026-11-30) into one folder, ready for `deploy_hartrailroad.sh --portal` to copy to status/.
 
-  OUT/index.html, work/, net/, shared/   the pages, from factory/status/site/ beside the code that runs, and the files
-                                         of www/admin/ they share with the admin pages (SHARED)
+  OUT/index.html, net/, shared/          the network pages, from factory/status/site/ beside the code that runs, and the
+                                         files of www/ they share with the site and its admin pages (SHARED)
+  OUT/work/                              redirects to the admin pages that took its place
   OUT/data/work.json                     factory/status/work.py: projects, lanes, PRs, deploys, host load
   OUT/data/cards.json                    scores.json on origin/main and the nightly results, with the cutoffs; cards-detail.json: cards_read.py
   OUT/data/netdata.json                  the network project's file, as it wrote it ($HART_NETDATA, default below)
@@ -65,13 +66,19 @@ FETCH_TIMEOUT = 20  # why: a fetch that hangs must not take the cron's whole min
 FETCHED_ENV = "HART_STATUS_FETCHED"  # why: set for the re-run from origin/main's code, which then does not fetch again
 GH_DOWN_ENV = "HART_STATUS_GH_DOWN"  # why: the outer run's GitHub verdict, so the re-run does not probe again
 SITE = "factory/status/site"
-# why: used by the admin pages too, so the one copy is the site's (www/admin/), and the portal gets its own at build
+# why: used by the admin pages too, so the one copy is the site's (www/), and the portal gets its own at build: it
+# loads nothing from outside its folder, so another site can serve it
 # why: the helpers go at the head of the portal's portal.js, so that one file stays complete on its own
 HELPERS = "www/admin/portal-helpers.js"
 SHARED = {
     "www/admin/mesh.js": "shared/mesh.js",
     "www/admin/schematic-bg.jpg": "shared/schematic-bg.jpg",
-    "www/admin/gantt.js": "work/gantt.js",
+    "www/admin/alert-bell.js": "shared/alert-bell.js",
+    "www/admin/hq-emblem.webp": "shared/emblem.webp",
+    "www/js/theme.js": "shared/theme.js",
+    **{
+        f"www/astro/src/styles/admin/{n}.css": f"shared/{n}.css" for n in ("tokens", "frame", "mast", "banner", "shell")
+    },
 }
 LESSONS = "wiki/lessons.md"
 SCORES = "docs/report-cards/scores.json"

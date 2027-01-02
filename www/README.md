@@ -123,12 +123,12 @@ Sentence and heading shapes also read as AI-written:
 
 ## Admin page styles
 
-The admin pages keep their own softer look (Georgia titles) as a theme of the site. Its sheets are in `astro/src/styles/admin/`, so a change is made once, and the site build publishes them under `admin/` (`ADMIN_SHEETS` in `scripts/astro_site.py`) for the admin pages and `/status/`. Font sizes come from the type scale in `tokens.css`: the site's steps with three smaller ones for dense tables and panels, except em sizes, fluid chart labels and SVG text.
+The admin pages keep their own softer look (Georgia titles) as a theme of the site. Its sheets are in `astro/src/styles/admin/`, so a change is made once, and the site build publishes them under `admin/` (`ADMIN_SHEETS` in `scripts/astro_site.py`) for the admin pages; the status portal's build takes its own copies of the tokens, frame, masthead, banner and shell sheets. Font sizes come from the type scale in `tokens.css`: the site's steps with three smaller ones for dense tables and panels, except em sizes, fluid chart labels and SVG text.
 
 | Published | Source | Holds | Pages |
 |---|---|---|---|
-| `admin/admin-tokens.css` | `tokens.css` | Colors, fonts, corners, type scale | all, `/status/` |
-| `admin/admin-shell.css` | `shell.css` | Masthead name, site menu, alert bell | all, `/status/` |
+| `admin/admin-tokens.css` | `tokens.css` | Colors, fonts, corners, type scale | all |
+| `admin/admin-shell.css` | `shell.css` | Masthead name, site menu, alert bell | all |
 | `admin/admin-frame.css` | `frame.css` | Masthead, emblem, clock, page gutters | all |
 | `admin/admin-mast.css` | `mast.css` | The masthead's place and links | System Map, Headquarters, Superintendent, Transportation, Rules, Signals |
 | `admin/admin-banner.css` | `banner.css` | The page banner with the bridge | System Map, Rules, Signals |
@@ -136,7 +136,7 @@ The admin pages keep their own softer look (Georgia titles) as a theme of the si
 | `admin/admin-department.css` | `department.css` | Tables, tiles, organisation tree | Superintendent, Transportation |
 | `admin/eng/eng.css` | `engineering.css`, `mast.css`, `banner.css` | The Engineering pages | Build Times, Code Size |
 
-The admin pages read the work data (`work.json`, `summary.json` and the rest of `WORK_DATA` in the deploy script) from `/admin/data/`, and `netdata.json` from `/status/data/`; `deploy_hartrailroad.sh --portal` copies both. `admin/portal-helpers.js`, `mesh.js`, `gantt.js` and `schematic-bg.jpg` are also the status portal's: its build takes its copies from here (`factory/status/build.py`).
+The admin pages read the work data (`work.json`, `summary.json` and the rest of `WORK_DATA` in the deploy script) from `/admin/data/`, and `netdata.json` from `/status/data/`; `deploy_hartrailroad.sh --portal` copies both. `/status/` holds the network pages only and loads nothing from outside its folder but web fonts, so another site can serve it: its build takes its own copies of `admin/portal-helpers.js`, `mesh.js`, `alert-bell.js`, `hq-emblem.webp`, `schematic-bg.jpg`, `js/theme.js` and the sheets above (`factory/status/build.py`). The work pages are the Superintendent's: its views and `admin/super/project.html`.
 
 The admin pages are Astro pages on `astro/src/layouts/AdminPage.astro` (head, masthead, menu, bell, page header, clock, footer; its header comment lists the slots). A page's own rules are in `astro/src/styles/pages/admin/`, its scripts in files under `admin/<page>/`, and Headquarters' are in `admin/hq/`. The layout links `admin-shell.css` and `admin-mast.css` in the body, after the page's own sheet.
 
