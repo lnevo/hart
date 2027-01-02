@@ -15,6 +15,7 @@ interface Props {
   page?: string;
   bodyClass?: string;
   noindex?: boolean;
+  selfMounted?: boolean;
   // the classes of <main>
   class?: string;
   // the banner: SectionHero's, with the trail back (paths from the site root) or a kicker in its place
@@ -23,10 +24,10 @@ interface Props {
   // the rail's links; [] hides an empty list that a script fills
   jump?: { href: string; label: string }[];
 }
-const { title, description, root = "../", section, page, bodyClass, noindex, class: cls = "finder", banner, trail, jump } = Astro.props;
+const { title, description, root = "../", section, page, bodyClass, noindex, selfMounted, class: cls = "finder", banner, trail, jump } = Astro.props;
 ---
 
-<Base title={title} description={description} root={root} section={section} page={page} bodyClass={bodyClass} noindex={noindex}>
+<Base title={title} description={description} root={root} section={section} page={page} bodyClass={bodyClass} noindex={noindex} selfMounted={selfMounted}>
   <main id="main" class={cls} tabindex="-1">
     <SectionHero size="headline" tag="header" {...banner}>
       <Fragment slot="trail">

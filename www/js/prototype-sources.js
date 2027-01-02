@@ -89,3 +89,4 @@
   });
 })();
 
+if (window.HARTOps) window.HARTOps.mountChrome("articles");

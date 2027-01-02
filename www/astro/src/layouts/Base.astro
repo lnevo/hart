@@ -15,8 +15,10 @@ interface Props {
   verification?: string;
   bodyClass?: string;
   noindex?: boolean;
+  // the page's own script mounts the header, so the search index reads no page id for it
+  selfMounted?: boolean;
 }
-const { title, description, root = "../", section, page, verification, bodyClass, noindex } = Astro.props;
+const { title, description, root = "../", section, page, verification, bodyClass, noindex, selfMounted } = Astro.props;
 const id = page ?? section ?? "home";
 // Written out, not bundled: the search index and the share cards read the page id from this call.
 const mount = `document.addEventListener("DOMContentLoaded", function () {
@@ -47,7 +49,7 @@ const mount = `document.addEventListener("DOMContentLoaded", function () {
   <footer class="site-footer" data-ops-footer></footer>
   <script is:inline src={`${root}js/a11y.js`}></script>
   <script is:inline src={`${root}js/nav.js`}></script>
-  <script is:inline set:html={mount} />
+  {!selfMounted && <script is:inline set:html={mount} />}
   {/* a page's own scripts */}
   <slot name="scripts" />
 </body>

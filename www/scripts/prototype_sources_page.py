@@ -313,7 +313,12 @@ class Renderer:
             {"fold": self.fold(name, rows, len(rows), "sources", "place")} for name, rows in offline.items()
         ]
         return [
-            {"id": g, "title": titles[g], "editorial": self.words["offlineNote"] if g == OTHER else "", "places": places}
+            {
+                "id": g,
+                "title": titles[g],
+                "editorial": self.words["offlineNote"] if g == OTHER else "",
+                "places": places,
+            }
             for g, places in groups.items()
             if places or g == OTHER
         ]
