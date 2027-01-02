@@ -1,0 +1,10 @@
+---
+// A list of readings in an admin box, one row each: the label, and the figure the page's script writes into `id`.
+// A row with an href wraps the figure in a link, which then takes the id.
+interface Props {
+  rows: [label: string, id: string, href?: string][];
+}
+const { rows } = Astro.props;
+---
+
+{rows.map(([label, id, href]) => <div class="row"><span>{label}</span>{href ? <b><a id={id} href={href}>not recorded</a></b> : <b id={id}>not recorded</b>}</div>)}

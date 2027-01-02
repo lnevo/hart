@@ -465,12 +465,13 @@ class Pull(unittest.TestCase):
 class PageStore(unittest.TestCase):
     @staticmethod
     def script() -> str:
-        html = (WWW / "admin/index.html").read_text()
-        a = html.index("const HART_PICKS_KEY")
-        b = html.index("function hartShowPick")
-        c = html.index("function hartTicketState")
-        d = html.index("async function hartSaveTicket")
-        return (WWW / "admin/tickets.js").read_text() + html[a:b] + html[c:d]
+        picks = (WWW / "admin/hq/gm-answers.js").read_text()
+        box = (WWW / "admin/hq/tickets-box.js").read_text()
+        a = picks.index("const HART_PICKS_KEY")
+        b = picks.index("function hartShowPick")
+        c = box.index("function hartTicketState")
+        d = box.index("async function hartSaveTicket")
+        return (WWW / "admin/tickets.js").read_text() + picks[a:b] + box[c:d]
 
     def run_js(self, driver: str) -> object:
         out = subprocess.run(

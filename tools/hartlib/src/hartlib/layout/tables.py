@@ -55,10 +55,6 @@ from ..core.errors import HartlibError
 
 MAIN_PANEL_NAMES = ("HART Railroad", "HART", "My Layout")  # names the main Layout Editor panel has had
 MAIN_PANEL_NAME = MAIN_PANEL_NAMES[0]  # the live one
-DISPATCHER_PANEL_NAME = "Dispatcher System"
-
-# jmri.Turnout constants, as Layout Editor stores continuingSense in ``continuing``.
-UNKNOWN, CLOSED, THROWN = 1, 2, 4
 
 MAST_TAGS = ("signalmast", "virtualsignalmast")
 
@@ -369,16 +365,6 @@ def user_name(el: ET.Element) -> str:
     return text(el, "userName")
 
 
-def by_system_name(beans: Iterable[ET.Element]) -> dict[str, ET.Element]:
-    """Map system name -> bean. Later duplicates win, as JMRI's managers do on load."""
-    return {sn: el for el in beans if (sn := system_name(el))}
-
-
-def by_user_name(beans: Iterable[ET.Element]) -> dict[str, ET.Element]:
-    """Map user name -> bean, for beans that have one."""
-    return {un: el for el in beans if (un := user_name(el))}
-
-
 def by_any_name(beans: Iterable[ET.Element]) -> dict[str, ET.Element]:
     """Map both system and user names -> bean, as JMRI resolves a name typed in a table."""
     out: dict[str, ET.Element] = {}
@@ -635,33 +621,12 @@ def layout_turnouts(panel: ET.Element) -> list[ET.Element]:
     return panel.findall("layoutturnout")
 
 
-def continuing_sense(layout_turnout: ET.Element) -> int:
-    """CLOSED (2), THROWN (4) or UNKNOWN (1): which table state is the straight-through leg.
-
-    Missing means CLOSED, JMRI's default. UNKNOWN draws both legs and ignores the turnout.
-    """
-    raw = (layout_turnout.get("continuing") or "").strip()
-    try:
-        return int(raw) if raw else CLOSED
-    except ValueError:
-        return UNKNOWN
-
-
 # ---------------------------------------------------------------- signal mast logic
 
 
 def mast_logics(root: ET.Element) -> list[ET.Element]:
     """``<signalmastlogic>`` elements, one per source mast."""
     return section(root, "signalmastlogics", "signalmastlogic")
-
-
-def mast_logic_sources(root: ET.Element) -> dict[str, ET.Element]:
-    """Source mast name -> its ``<signalmastlogic>``."""
-    return {
-        src: logic
-        for logic in mast_logics(root)
-        if (src := text(logic, "sourceSignalMast") or (logic.get("source") or "").strip())
-    }
 
 
 def mast_logic_pairs(root: ET.Element) -> list[tuple[str, str, ET.Element]]:

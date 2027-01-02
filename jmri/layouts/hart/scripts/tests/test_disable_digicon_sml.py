@@ -78,8 +78,8 @@ class DisableDigiconSmlTest(unittest.TestCase):
         self.assertEqual([("Mast 6LB", "Mast 6LA")], sml.enabled_digicon(root, {"Mast 6LB"}))
         self.assertEqual((1, 1), sml.disable_digicon(root, {"Mast 6LB"}))
         self.assertEqual([], sml.enabled_digicon(root, {"Mast 6LB"}))
-        other = tables.mast_logic_sources(root)["Mast 6LA"]
-        self.assertEqual("yes", other.find("destinationMast/enabled").text)
+        enabled = "signalmastlogics/signalmastlogic[@source='Mast 6LA']/destinationMast/enabled"
+        self.assertEqual("yes", root.findtext(enabled))
 
     def test_a_destination_with_no_enabled_stops(self) -> None:
         root = tables.loads(SAMPLE.replace(b"<enabled>no</enabled>", b"")).root

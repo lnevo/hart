@@ -1,0 +1,120 @@
+---
+// Superintendent's Office: the projects, report cards, news, pull requests, sessions, lanes and deploys, one view at
+// a time. Its scripts are in admin/super/, and load in the order written here.
+import AdminPage from "../../../layouts/AdminPage.astro";
+import "../../../styles/pages/admin/superintendent.css";
+
+const views = [["projects", "Projects"], ["cards", "Report cards"], ["news", "News"], ["activity", "Activity"], ["prs", "Pull requests"], ["sessions", "Sessions"], ["lanes", "Lanes"], ["hostload", "Host load"], ["deploys", "Deploys"], ["events", "Events"]];
+const reportCards = [["overall", "Overall"], ["agent", "Agent experience"], ["code", "Code quality"], ["data", "Data"], ["ux", "Website UX"]];
+---
+
+<AdminPage title="Superintendent’s Office · HART Railroad" description="Superintendent’s Office: the HART Railroad’s lane, project and news overview for the superintendent." path="admin/super/" current="/admin/super/" sheets={["admin-office", "admin-department"]} after={["admin-mast"]} kicker="HART Railroad · Headquarters" heading="Superintendent’s Office" record={{ label: "Data taken", id: "data-taken", text: "…", own: true }}>
+  <script is:inline slot="head-scripts" src="/admin/filters.js"></script>
+<main><noscript><p class="noscript-lede">This is the Superintendent’s Office, the overview of the HART Railroad’s projects, lanes and news. It needs JavaScript to load the live status data into its boards: the up-next list, the lanes by project, the news strip and the clock. With scripts off you get the page’s frame and menu only. The same data is also built into the status portal under /status/, which you can open from the menu on a device that runs scripts.</p></noscript>
+<div class=switch role="navigation" aria-label="Office reports">{views.map(([id, label]) => <a href={`#${id}`}>{label}</a>)}</div>
+<div hidden data-view data-parent="" id="projects" class=spread><div class="ribbon full"><b>Executive summary</b><a id="ribbon-main" href="/admin/eng/#builds">…</a><span id="ribbon-active">…</span><a class="rtile" id="ribbon-merges" href="#activity">…</a><a id="ribbon-lanes" href="#lanes">…</a><a id="ribbon-prs" href="#prs">…</a><a id="ribbon-handoff" href="#sessions">…</a><strong class="count" id="ribbon-wait">…</strong></div>
+<div class="band busy full" id="owner-wait" hidden></div>
+<div class="full cards" id="report-cards"><span class=cap>Report cards</span>
+{reportCards.map(([slug, label]) => <><a href={`#card-${slug}`}>{label} <b>…</b></a>{"\n"}</>)}</div>
+<section class="full box" id="ctx-box"><h2>Session context <small id="ctx-sub"></small></h2><div id="ctx-rows"><p>…</p></div>
+<div class=legend id="ctx-legend"></div></section>
+<section class="box "><h2>Active projects</h2><div class="scroll">
+<table><thead>
+<tr><th>Project</th><th>Status</th><th>Lanes</th><th>Lead context</th><th>Next / end</th></tr></thead><tbody id="active-body">
+<tr><td colspan="5">…</td></tr></tbody></table></div></section>
+<section class="box "><h2 id="next-heading">Next up</h2>
+<div id="next-filters"></div><div id="next-rows">
+<p>…</p>
+</div><p><a href="#upnext">View every up-next lane →</a> · <a href="#lanes">View lanes by project →</a></p></section></div>
+<div hidden data-view data-parent="" id="cards" class=spread><p id="cards-wait">…</p></div>
+{reportCards.map(([slug]) => <div hidden data-view data-parent="cards" id={`card-${slug}`} class="spread"></div>)}
+<div hidden data-view data-parent="" id="hostload" class=spread><div class="ribbon full"><b>Claude now</b><span id="hl-claude">…</span><span id="hl-hosts">…</span><a id="hl-ctx" href="#sessions">…</a></div>
+<section class="box "><h2>Sample · Host load</h2>
+<figure><figcaption><b>Mac · % of cores</b><span>Sample · Peak 58% · Latest 12%</span></figcaption><svg data-readings="Dec 15 · 12:00 · 42%%|Dec 15 · 15:26 · 55%%|Dec 15 · 18:51 · 44%%|Dec 15 · 22:17 · 58%%|Dec 16 · 01:43 · 42%%|Dec 16 · 05:09 · 29%%|Dec 16 · 08:34 · 22%%|Dec 16 · 12:00 · 12%%" tabindex="0" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Mac · % of cores · 42, 55, 44, 58, 42, 29, 22, 12 %"><polyline fill="none" stroke="var(--ok)" stroke-width="3" vector-effect="non-scaling-stroke" points="2,29.827586206896555 15.714285714285714,9.65517241379311 29.428571428571427,26.724137931034477 43.142857142857146,5 56.857142857142854,29.827586206896555 70.57142857142857,50 84.28571428571429,60.86206896551724 98,76.37931034482759"/><rect x="1.55" y="26.827586206896555" width=".9" height="6" fill="var(--brand)"><title>42%</title></rect><rect x="15.264285714285714" y="6.65517241379311" width=".9" height="6" fill="var(--brand)"><title>55%</title></rect><rect x="28.978571428571428" y="23.724137931034477" width=".9" height="6" fill="var(--brand)"><title>44%</title></rect><rect x="42.69285714285714" y="2" width=".9" height="6" fill="var(--brand)"><title>58%</title></rect><rect x="56.40714285714285" y="26.827586206896555" width=".9" height="6" fill="var(--brand)"><title>42%</title></rect><rect x="70.12142857142857" y="47" width=".9" height="6" fill="var(--brand)"><title>29%</title></rect><rect x="83.83571428571429" y="57.86206896551724" width=".9" height="6" fill="var(--brand)"><title>22%</title></rect><rect x="97.55" y="73.37931034482759" width=".9" height="6" fill="var(--brand)"><title>12%</title></rect></svg><div class=scale><span>Yesterday · noon</span><output>Dec 16 · 12:00 · 12%%</output><span>Today · noon</span></div></figure>
+<figure><figcaption><b>Windows · % of cores</b><span>Sample · Peak 46% · Latest 18%</span></figcaption><svg data-readings="Dec 15 · 12:00 · 35%%|Dec 15 · 16:00 · 46%%|Dec 15 · 20:00 · 38%%|Dec 16 · 00:00 · 29%%|Dec 16 · 04:00 · 21%%|Dec 16 · 08:00 · 28%%|Dec 16 · 12:00 · 18%%" tabindex="0" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Windows · % of cores · 35, 46, 38, 29, 21, 28, 18 %"><polyline fill="none" stroke="var(--ok)" stroke-width="3" vector-effect="non-scaling-stroke" points="2,26.52173913043478 18,5 34,20.652173913043484 50,38.26086956521739 66,53.91304347826087 82,40.21739130434783 98,59.78260869565217"/><rect x="1.55" y="23.52173913043478" width=".9" height="6" fill="var(--brand)"><title>35%</title></rect><rect x="17.55" y="2" width=".9" height="6" fill="var(--brand)"><title>46%</title></rect><rect x="33.55" y="17.652173913043484" width=".9" height="6" fill="var(--brand)"><title>38%</title></rect><rect x="49.55" y="35.26086956521739" width=".9" height="6" fill="var(--brand)"><title>29%</title></rect><rect x="65.55" y="50.91304347826087" width=".9" height="6" fill="var(--brand)"><title>21%</title></rect><rect x="81.55" y="37.21739130434783" width=".9" height="6" fill="var(--brand)"><title>28%</title></rect><rect x="97.55" y="56.78260869565217" width=".9" height="6" fill="var(--brand)"><title>18%</title></rect></svg><div class=scale><span>Yesterday · noon</span><output>Dec 16 · 12:00 · 18%%</output><span>Today · noon</span></div></figure></section>
+<section class="box "><h2>Sample · Claude</h2>
+<figure><figcaption><b>Sessions</b><span>Sample · Peak 4 · Latest 4</span></figcaption><svg data-readings="Dec 15 · 12:00 · 1|Dec 15 · 16:00 · 2|Dec 15 · 20:00 · 2|Dec 16 · 00:00 · 1|Dec 16 · 04:00 · 2|Dec 16 · 08:00 · 1|Dec 16 · 12:00 · 4" tabindex="0" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Sessions · 1, 2, 2, 1, 2, 1, 4 "><polyline fill="none" stroke="var(--ok)" stroke-width="3" vector-effect="non-scaling-stroke" points="2,72.5 18,50 34,50 50,72.5 66,50 82,72.5 98,5"/><rect x="1.55" y="69.5" width=".9" height="6" fill="var(--brand)"><title>1</title></rect><rect x="17.55" y="47" width=".9" height="6" fill="var(--brand)"><title>2</title></rect><rect x="33.55" y="47" width=".9" height="6" fill="var(--brand)"><title>2</title></rect><rect x="49.55" y="69.5" width=".9" height="6" fill="var(--brand)"><title>1</title></rect><rect x="65.55" y="47" width=".9" height="6" fill="var(--brand)"><title>2</title></rect><rect x="81.55" y="69.5" width=".9" height="6" fill="var(--brand)"><title>1</title></rect><rect x="97.55" y="2" width=".9" height="6" fill="var(--brand)"><title>4</title></rect></svg><div class=scale><span>Yesterday · noon</span><output>Dec 16 · 12:00 · 4</output><span>Today · noon</span></div></figure>
+<figure><figcaption><b>Subagents</b><span>Sample · Peak 5 · Latest 5</span></figcaption><svg data-readings="Dec 15 · 12:00 · 0|Dec 15 · 16:00 · 1|Dec 15 · 20:00 · 2|Dec 16 · 00:00 · 1|Dec 16 · 04:00 · 5|Dec 16 · 08:00 · 2|Dec 16 · 12:00 · 5" tabindex="0" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Subagents · 0, 1, 2, 1, 5, 2, 5 "><polyline fill="none" stroke="var(--ok)" stroke-width="3" vector-effect="non-scaling-stroke" points="2,95 18,77 34,59 50,77 66,5 82,59 98,5"/><rect x="1.55" y="92" width=".9" height="6" fill="var(--brand)"><title>0</title></rect><rect x="17.55" y="74" width=".9" height="6" fill="var(--brand)"><title>1</title></rect><rect x="33.55" y="56" width=".9" height="6" fill="var(--brand)"><title>2</title></rect><rect x="49.55" y="74" width=".9" height="6" fill="var(--brand)"><title>1</title></rect><rect x="65.55" y="2" width=".9" height="6" fill="var(--brand)"><title>5</title></rect><rect x="81.55" y="56" width=".9" height="6" fill="var(--brand)"><title>2</title></rect><rect x="97.55" y="2" width=".9" height="6" fill="var(--brand)"><title>5</title></rect></svg><div class=scale><span>Yesterday · noon</span><output>Dec 16 · 12:00 · 5</output><span>Today · noon</span></div></figure></section>
+<section class="box full"><h2>Sample · Updates · all projects</h2><div class="scroll">
+<table><thead>
+<tr><th>ET</th><th>Project</th><th>Update</th></tr></thead><tbody>
+<tr><td>11:59</td><td>Golden V3</td><td>Fixture inventory reduced by 12 files</td></tr>
+<tr><td>11:54</td><td>Roster log</td><td>Log writer captured three failed runs</td></tr>
+<tr><td>11:51</td><td>Signal mast audit</td><td>Route replay paused for panel review</td></tr>
+<tr><td>08:30</td><td>Site index</td><td>Station index published</td></tr></tbody></table></div></section></div>
+<div hidden data-view data-parent="" id="sessions" class=spread>
+<section class="full box" id="who-box"><h2>Who is doing what</h2><p class="note">The sessions on the Mac with the helpers they launched. Hand off near 70% context.</p><div id="who-rows"><p>…</p></div></section></div>
+<div hidden data-view data-parent="" id="lanes" class=spread>
+<section class="box full"><h2>Sample · Lanes by project</h2><p>Start to ETA or merge · dashed line at noon ET · amber indicates a block.</p><div class="scroll">
+<table><thead>
+<tr><th>Project</th><th>Lane</th><th><div class=scale><span>06</span><span>08</span><span>10</span><span>12</span><span>14</span><span>16</span><span>18</span></div></th><th>State</th><th>PR</th><th>Waits on</th><th>ETA / end</th></tr></thead><tbody>
+<tr><td>Signal mast audit</td><td>Mast names<small>Check north ladder labels</small></td><td><div class=trackway title="Check north ladder labels"><i style="left:25%;width:22.916666666666668%;"></i></div></td><td>Review</td><td>2144</td><td>Owner review</td><td>11:45</td></tr>
+<tr><td>Signal mast audit</td><td>Indications<small>Replay route aspects</small></td><td><div class=trackway title="Replay route aspects"><i style="left:41.666666666666664%;width:13.888888888888884%;background:var(--rust)"></i></div></td><td>Blocked</td><td>—</td><td>Mast names</td><td>12:40</td></tr>
+<tr><td>Golden V3</td><td>Baseline<small>Record cold build</small></td><td><div class=trackway title="Record cold build"><i style="left:25%;width:2.7777777777777826%;"></i></div></td><td>Merged</td><td>2139</td><td>—</td><td>09:20</td></tr>
+<tr><td>Golden V3</td><td>Cache<small>Compare warm runs</small></td><td><div class=trackway title="Compare warm runs"><i style="left:33.333333333333336%;width:37.5%;"></i></div></td><td>CI</td><td>2145</td><td>—</td><td>14:30</td></tr>
+<tr><td>Golden V3</td><td>Fixtures<small>Trim duplicate inputs</small></td><td><div class=trackway title="Trim duplicate inputs"><i style="left:41.666666666666664%;width:31.25%;"></i></div></td><td>Running</td><td>—</td><td>—</td><td>14:45</td></tr>
+<tr><td>Golden V3</td><td>Gate<small>Verify full comparison</small></td><td><div class=trackway title="Verify full comparison"><i style="left:70.83333333333333%;width:6.25%;"></i></div></td><td>Queued</td><td>—</td><td>Cache</td><td>15:15</td></tr>
+<tr><td>Roster log</td><td>Log writer<small>Record last run</small></td><td><div class=trackway title="Record last run"><i style="left:33.333333333333336%;width:43.75%;"></i></div></td><td>Running</td><td>2146</td><td>—</td><td>15:15</td></tr>
+<tr><td>Roster log</td><td>Join<small>Match roster numbers</small></td><td><div class=trackway title="Match roster numbers"><i style="left:77.08333333333333%;width:6.25%;"></i></div></td><td>Queued</td><td>—</td><td>Log writer</td><td>16:00</td></tr></tbody></table></div></section></div>
+<div hidden data-view data-parent="" id="prs" class=spread>
+<section class="box full"><h2 id="pr-heading">Pull requests</h2><div class="scroll">
+<table><thead>
+<tr><th>PR</th><th>Work</th><th>Checks</th><th>Opened</th></tr></thead><tbody id="pr-body">
+<tr><td colspan="4">…</td></tr></tbody></table></div></section></div>
+<div hidden data-view data-parent="" id="deploys" class=spread>
+<section class="box "><h2>Deploys</h2><div class="scroll">
+<table><thead>
+<tr><th>ET</th><th>Target</th><th>Result</th><th>Commit</th></tr></thead><tbody id="deploy-body">
+<tr><td colspan="4">…</td></tr></tbody></table></div></section>
+<section class="box "><h2>Hook blocks · last 24 hours</h2>
+<div id="block-rows"><p>…</p></div></section></div>
+<div hidden data-view data-parent="" id="events" class=spread>
+<section class="box full"><h2>Sample · Events · excluding merges</h2><div class="scroll">
+<table><thead>
+<tr><th>Time ET</th><th>Source</th><th>Event</th></tr></thead><tbody>
+<tr><td>11:59</td><td>Fixtures</td><td>Fixture inventory reduced by 12 files</td></tr>
+<tr><td>11:54</td><td>Roster</td><td>Log writer captured three failed runs</td></tr>
+<tr><td>11:51</td><td>Signals</td><td>Route replay paused for panel review</td></tr>
+<tr><td>11:48</td><td>CI</td><td>Cache retry started</td></tr>
+<tr><td>11:45</td><td>Cards</td><td>Five scores recorded</td></tr>
+<tr><td>11:18</td><td>Review</td><td>Panel hook blocked</td></tr>
+<tr><td>10:02</td><td>Deploy</td><td>Pi update verified</td></tr>
+<tr><td>09:00</td><td>Sessions</td><td>Conductors started</td></tr></tbody></table></div></section></div>
+<div hidden data-view data-parent="" id="activity" class=spread>
+<section class="box "><h2>Sample · Latest work</h2><div class="scroll">
+<table><thead>
+<tr><th>ET</th><th>Project</th><th>Update</th></tr></thead><tbody>
+<tr><td>11:59</td><td>Golden V3</td><td>Fixture inventory reduced by 12 files</td></tr>
+<tr><td>11:54</td><td>Roster log</td><td>Log writer captured three failed runs</td></tr>
+<tr><td>11:51</td><td>Signal mast audit</td><td>Route replay paused for panel review</td></tr>
+<tr><td>08:30</td><td>Site index</td><td>Station index published</td></tr></tbody></table></div><p><a href="#events">Event feed →</a></p></section></div>
+<div hidden data-view data-parent="" id="news" class=spread>
+<section class="box"><h2>News</h2>
+<div id="news-feed">
+<p>…</p>
+<div id="news-lessons"><h3>Sample · Decisions and lessons</h3>
+<p>Dec 15 · #2136 · Restoring the fixture resolved a repeated check failure after 23 minutes.</p>
+<p>Dec 13 · #2128 · The panel was corrected after review reopened.</p>
+<p>Dec 11 · #2120 · Rebuilding the cache resolved a repeated check failure.</p>
+</div>
+</div></section>
+<section class="box" id="upnext"><h2 id="upnext-heading">Up next</h2><p>Every open lane by project, in the project page's order.</p>
+<div id="upnext-filters"></div><div id="upnext-rows"><p>…</p></div></section></div>
+</main>
+  <Fragment slot="scripts">
+    <script is:inline src="/admin/admin-wire.js"></script>
+    <script is:inline src="/admin/super/lane-words.js"></script>
+    <script is:inline src="/admin/super/letters.js"></script>
+    <script is:inline src="/admin/super/projects.js"></script>
+    <script is:inline src="/admin/super/who.js"></script>
+    <script is:inline src="/admin/super/summary.js"></script>
+    <script is:inline src="/admin/super/context.js"></script>
+    <script is:inline src="/admin/super/tables.js"></script>
+    <script is:inline src="/admin/super/office.js"></script>
+    <script is:inline src="/admin/super/report-cards.js"></script>
+    <script is:inline src="/admin/super/lanes-table.js"></script>
+    <script is:inline src="/admin/super/refresh.js"></script>
+    <script is:inline src="/admin/super/chart-reader.js"></script>
+    <script is:inline src="/admin/super/views.js"></script>
+  </Fragment>
+</AdminPage>

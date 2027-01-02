@@ -40,8 +40,8 @@ or upper switch), named and bound as the main and upper device map gives it (Tra
 Track Helix Inner: its virtual sensor), the lower level device map naming the same block for the lower level piece.
 Anything else without a JMRI block, an ambiguous track, or a fact that disagrees with the drawing stops the run.
 The sheet is built once and tables.xml read once; bindings and panels come from the same plugin code.
-The IOSPEC, STATION and SECSIGNAL conventions are the hand-wired desks' (cats_turnout_io.py, digicon_lib.py,
-hartlib.layout.cats). The header (fonts, counters, signal templates, train, job and crew stores, colours,
+The IOSPEC, STATION and SECSIGNAL conventions are the hand-wired desks' (the plugin's
+schematic.cats_devices, hartlib.layout.cats). The header (fonts, counters, signal templates, train, job and crew stores, colours,
 OPERATIONS, JMRI names) and the publication plate come from cats/data/generated_desk_header.xml, frozen from the
 live desk; the ABS twin turns every CTC block ABS and says DS-ABS / ABS DIGICON on its plate, as the
 hand-wired ABS desk did. Inputs and plugin are the same as jmri/build/schematic/publish_draft.py (SCHEMATIC_PLUGIN for

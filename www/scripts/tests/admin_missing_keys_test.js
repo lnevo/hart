@@ -14,7 +14,7 @@ const grab = (html, name) => {
 const ctx = {};
 vm.createContext(ctx);
 vm.runInContext(admin("admin-wire.js"), ctx);
-const home = admin("index.html");
+const home = admin("hq/readings.js");
 vm.runInContext(["hqHeadquarters", "hqApiInfo"].map(n => grab(home, n)).join(""), ctx);
 
 // work.json: the project's ETA is the soonest lane's, or due_at with the count of lanes that have none.

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import os
 import shutil
 import subprocess
 import sys
@@ -15,7 +14,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
-root.use("factory/audit/tests")
+root.use("factory/audit/tests", "tools/hosts/tests")
+from git_env import git_env  # noqa: E402
 from repo_template import shared  # noqa: E402
 from stand_in import stand_in  # noqa: E402
 
@@ -63,19 +63,6 @@ SHIP_MAC = '#!/bin/bash\necho ran >>"$FAKE_STATE/ship_mac.log"\n'
 
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def git_env() -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(
-        GIT_CONFIG_GLOBAL=os.devnull,
-        GIT_CONFIG_NOSYSTEM="1",
-        GIT_AUTHOR_NAME="t",
-        GIT_AUTHOR_EMAIL="t@example.invalid",
-        GIT_COMMITTER_NAME="t",
-        GIT_COMMITTER_EMAIL="t@example.invalid",
-    )
-    return env
 
 
 def git(cwd: Path, *args: str) -> str:

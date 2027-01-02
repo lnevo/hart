@@ -279,19 +279,6 @@ class Pure(unittest.TestCase):
         ]
         self.assertEqual(cdm.check_rows(numbered(rows), set()), [])
 
-    def test_the_blocks_column_is_read_and_never_the_notes(self):
-        r = row(
-            "occupancy",
-            "BS S-1",
-            "M2S206",
-            "M2S206",
-            notes="blocks Track X",
-            blocks="Track S-1;Track S-1 West",
-            detector="wired",
-        )
-        self.assertEqual(sdm.occupancy_blocks(r), ["Track S-1", "Track S-1 West"])
-        self.assertEqual(sdm.occupancy_blocks(dict(r, blocks="")), [])
-
     def test_fact_columns_are_checked(self):
         facts = sdm.railroad.device_facts
         self.assertEqual(
@@ -458,7 +445,7 @@ class Files(unittest.TestCase):
         self.assertEqual(self.names["blocks"][sid], ["Track 35-37"])
         both = next(s for s, (p, _r) in sk.piece_refs(self.band).items() if p == "1B-3A")
         self.assertEqual(self.names["blocks"][both], ["Track 1-3 at 1", "Track 1-3 at 3"])
-        parts = sdm.lower_level_parts()
+        parts = {r["user_name"]: r["part_of"] for _n, r in sdm.part_lines()}
         self.assertEqual(len(parts), 14)  # the halves of 35-39 stay inside their OS blocks (inside yes)
         layer = sdm.os_layer(self.names, parts)
         self.assertEqual(

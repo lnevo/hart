@@ -1,0 +1,108 @@
+---
+// Headquarters, the general manager's desk: the signature tray, the morning wire, the duty board and the department
+// directory. Its scripts are in admin/hq/ and beside it in admin/, and load in the order written here.
+import AdminPage from "../../layouts/AdminPage.astro";
+import AdminReadings from "../../components/AdminReadings.astro";
+import "../../styles/pages/admin/headquarters.css";
+
+// [card page, its key in summary.json, its name]
+const reportCards = [["overall", "project", "Overall"], ["agent", "ax", "Agent experience"], ["code", "code", "Code quality"], ["data", "data", "Data"], ["ux", "ux", "Website UX"]];
+const pools = [["claude", "Claude"], ["grok", "Grok"], ["codex", "Codex"], ["api", "API"]];
+---
+
+<AdminPage title="Headquarters · HART Railroad" description="General Office: the general manager’s desk for the HART Railroad, with decisions, lanes, deploys and alerts in one view." path="admin/" current="/admin/" sheets={["admin-office"]} after={["admin-mast"]} palette={'{box:"#3a2418",card:"#4a3022",ink:"#f6efe2",cap:"#e6c48a",edge:"#c99212",line:"#6a4834"}'} kicker="Headquarters · General manager" heading="General Office" record={{ label: "Data taken", id: "data-taken", text: "…", own: true }} bell={false} menuWrap>
+  <!-- the clock starts inside the desk grid: the palette colors the desk boxes by their place, the script counted -->
+  <Fragment slot="clock-start" />
+  <Fragment slot="head-scripts">
+    <script is:inline src="/admin/build-times.js"></script>
+    <script is:inline src="/admin/filters.js"></script>
+    <script is:inline src="/admin/hq/board-pop.js"></script>
+  </Fragment>
+<main><noscript><p class="noscript-lede">This is the general manager’s desk. It needs JavaScript to load the live board of decisions, lanes, deploys and alerts from the status data; with scripts off you get this page’s frame only.</p></noscript>
+<section class="box strip" aria-label="News"><b>News</b><span id="news-preview">…</span><a href="/admin/super/#news">see all →</a></section>
+<div class="grid desk">
+<script is:inline>window.HARTHqFrame.clock();</script>
+
+<section id="decisions" class="box tray" data-expand="/admin/?view=decisions" data-expand-title="Signature tray" data-view="decisions" data-view-fill data-view-title="Signature tray"><div class=cap>On your desk · Signature tray</div><h2 id="decision-count">…</h2>
+<small id="decision-age">…</small>
+<div id="decision-items">
+<p>…</p>
+</div>
+<div id="tray-history"><h3>Recently answered</h3><div id="tray-history-list" tabindex="0" role="region" aria-label="Recently answered, last 3 days"><p class="none">…</p></div></div>
+<div id="ticket-box" class="sub"><h3>Send a ticket</h3>
+<div id="ticket-list"></div>
+<div class="ticket-row"><input type="text" id="ticket-text" maxlength="1000" autocomplete="off" placeholder="A message to the crew, not tied to a decision" aria-label="Ticket text">
+<button type="button" id="ticket-save">Send</button></div><output id="ticket-out"></output></div>
+</section>
+<section class="box running"><div class=cap id="lane-total">Superintendent · …</div><h2><a href="/admin/super/#projects">Running today</a></h2>
+<div id="running-rows">
+<p>…</p>
+</div>
+<p class=sub><a id="merges-today" href="/admin/super/#activity">…</a> · <a id="handoff-running" href="/admin/super/#sessions">…</a></p><a href="/admin/super/#upnext">View every up-next lane ↗</a></section>
+<section class=box><div class=cap>Today</div><h2><a href="/admin/signals/#status">Morning wire</a></h2><div class="wire"><a href="/admin/eng/#builds">Main · CI<b id="wire-main">…</b></a><a href="/admin/signals/#latency">Internet · WAN<b id="wire-wan">…</b></a><a href="/admin/signals/#status">Plant · JMRI<b id="wire-jmri">…</b></a><a href="/admin/super/#deploys">Deploys<b id="wire-deploys">…</b></a></div><small id="wire-lamps">…</small>
+<small id="wire-ages">…</small><a class=row href="/admin/super/#sessions">Highest context<span id="wire-handoff">…</span></a>
+</section><section class="box grade"><div class=cap>Road foreman</div><h2><a href="/admin/super/#cards">Report cards</a></h2>{reportCards.map(([slug, key, label]) => <a class="row" href={`/admin/super/#card-${slug}`}><span>{label}</span><b data-card={key}>…</b></a>)}<p class=sub>Change since last score</p><a href="/admin/super/#cards">Score history ↗</a></section>
+</div>
+<section id="duty-board" class="station-led" aria-label="Headquarters duty board">
+  <div class="led-head">
+    <div class="led-head-l">
+      <span class="led-title"><i class="led-beacon" aria-hidden="true"></i>Duty board</span>
+      <span class="led-badge" id="led-sample" hidden>Sample</span>
+      <span class="led-state" id="led-state" role="status" aria-live="polite">…</span>
+      <span class="led-asof" id="led-asof">As of …</span>
+    </div>
+    <div class="led-head-r">
+      <label class="led-ctl">Sort <select id="led-sort" aria-label="Sort the board"><option value="priority">By priority</option><option value="time">By time</option></select></label>
+      <label class="led-ctl">Type <select id="led-type" aria-label="Show one type of row"></select></label>
+      <label class="led-ctl">Age <select id="led-age" aria-label="Hide past rows older than"></select></label>
+      <button type="button" class="led-page-btn" id="led-all" aria-pressed="false">Show all</button>
+      <button type="button" class="led-page-btn" id="led-pop" aria-label="Open the duty board in its own window">Pop out ↗</button>
+      <button type="button" class="led-page-btn" id="led-page-btn" aria-label="Show next board page">1 / 2 ▸</button>
+    </div>
+  </div>
+  <div class="led-stale-bar" id="led-stale-bar" role="alert">
+    <span id="led-stale-msg">Feed stopped · Showing last known state</span>
+    <span>Check telemetry feed</span>
+  </div>
+  <div class="led-bezel">
+    <div class="led-screen">
+      <div class="led-cols" id="led-cols" aria-hidden="true"></div>
+      <div class="led-rows" id="led-rows"></div>
+    </div>
+  </div>
+  <div class="led-tip" id="led-tip" aria-hidden="true" hidden></div>
+</section>
+<div id="sig-pair"><section class="box" id="sig-sup" aria-label="Signal supervisor timetable" data-expand="/admin/signals/?view=mesh" data-expand-title="Mesh"><div class=cap>Signal supervisor</div><h2><a href="/admin/signals/#mesh">Network timetable</a></h2><div id="sig-sup-body"><p>…</p></div></section>
+<section class="box" id="gm-gantt" aria-label="Lanes by project" data-expand="/admin/?view=lanes" data-expand-title="Lanes by project" data-view="lanes" data-view-title="Lanes by project"><div class=cap>Superintendent</div><h2><a href="/admin/super/#lanes">Lanes by project</a></h2><div id="gm-gantt-filters"></div><div class="tl" id="gm-gantt-chart"><p>…</p></div><div class="key" id="gm-gantt-key"></div><p class="sub"><a href="/admin/super/#lanes">Full chart on the Superintendent page</a></p></section></div>
+<div class="flex tools"><h2>Department directory</h2></div>
+<div class="grid wings"><details class=wing open><summary><svg width=55 height=50 viewBox="0 0 60 50" fill=none stroke="#efc577" stroke-width="1.6"><path d="M5 45V5H55V45ZM12 45V12H48V45M30 12V45M16 16H26V31H16ZM34 16H44V31H34ZM22 36H26M34 36H38M1 48H59"/></svg><span>General Office<small>Superintendent · Comptroller · Transportation</small></span></summary><div class="grid pair"><section class=box><div class=cap><a href="/admin/super/#projects">Superintendent</a></div><h2><a href="/admin/super/#projects">Work &amp; operations</a></h2><a class=row href="/admin/super/#projects">Dashboard <span>↗</span></a><a class=row href="/admin/super/#projects">Projects <span>↗</span></a><p class=cap><a href="/admin/ops/#remote">Transportation →</a></p><a class=row href="https://www.hartrailroad.com/sessions/admin/">Sessions <span>↗</span></a><a class=row href="/admin/ops/#remote">VPN invites <span>↗</span></a></section>
+<section class=box><div class=cap id="pools">Comptroller</div><h2>Pools</h2>{pools.map(([key, label]) => <><div class="row"><span id={`pl-${key}-l`}>{label}</span><b id={`pl-${key}`}>not recorded</b></div><div class="meter"><i id={`pl-${key}-m`} style="width:0"></i></div></>)}</section><section class=box><div class=cap>Trainmaster</div><h2><a href="/admin/ops/#remote">Ready to run?</a></h2><AdminReadings rows={[["Next session", "tm-next"], ["Crew replies", "tm-replies"], ["Operating flag", "tm-flag"], ["Unsaved on Pi", "tm-unsaved"]]} /></section><section class=box><div class=cap>Dispatcher</div><h2><a href="/admin/signals/#alerts">Backup ages</a></h2><AdminReadings rows={[["Pi tables, last changed Store", "ba-pi"], ["Roster", "ba-roster"], ["Operations", "ba-ops"], ["STS", "ba-sts", "/admin/signals/#alerts"]]} /></section></div></details><details class=wing open><summary><svg width=55 height=50 viewBox="0 0 60 50" fill=none stroke="#efc577" stroke-width="1.6"><path d="M4 40V14Q30 -5 56 14V40ZM12 40V18Q30 4 48 18V40M16 48L26 27H34L44 48M23 34H37M13 44H47M19 39H41M12 22H48M30 11V22"/></svg><span>Roundhouse<small>Mechanical · Signals · Rules & operating practices</small></span></summary><div class="grid pair"><section class=box><div class=cap id="locos">Mechanical</div><h2>Locomotive health</h2><AdminReadings rows={[["Speed matched", "loco-matched"], ["Not matched", "loco-unmatched"], ["Latest run", "loco-latest"]]} /></section><section class=box><div class=cap><a href="/admin/signals/">Signals &amp; communications</a></div><h2><a href="/admin/signals/">Network &amp; access</a></h2><a class=row href="/admin/signals/">Signals · Network <span>→</span></a><a class=row href="https://auth.hartrailroad.com/">Pocket ID <span>↗</span></a><p class=cap><a href="/admin/rules/#enforcement">Rules examiner</a></p><a href="/admin/rules/">Browse the rule book →</a><div><small id="idx-rules">Rules without an enforcer · not recorded</small><a href="/admin/rules/#enforcement">Check enforcement coverage →</a></div></section>
+<section class=box><div class=cap>Engineering</div><h2><a href="/admin/eng/#builds">Build times</a></h2><div id="wall-rows"><p class=sub>not recorded</p></div><p class=sub id="wall-note"></p><a href="/admin/eng/#builds">Step timings ↗</a></section><section class=box><div class=cap>Department notes</div><p>Drafting and Public Relations reviews go to the signature tray. Traffic reports through <a href="/admin/super/#card-data">Data</a>, and Corporate History through <a href="/admin/super/#card-ux">Website UX</a>.</p><small>Secretary’s office · Headquarters &amp; grades</small></section></div></details></div>
+</main>
+  <footer slot="footer">HART Railroad &nbsp; · &nbsp; Neville Island, PA<a href="/admin/">Back to top ↑</a><a href="https://www.hartrailroad.com/oauth2/sign_out?rd=/admin/">Sign out ↗</a></footer>
+  <Fragment slot="scripts">
+    <script is:inline src="/admin/board-window.js"></script>
+    <script is:inline src="/admin/alert-bell.js"></script>
+    <script is:inline src="/admin/timetable-layout.js"></script>
+    <script is:inline src="/admin/tray-history.js"></script>
+    <script is:inline src="/admin/tickets.js"></script>
+    <script is:inline src="/admin/crew-call.js"></script>
+    <script is:inline src="/admin/expand-popup.js"></script>
+    <script is:inline src="/admin/hq/expand-repaint.js"></script>
+    <script is:inline src="/admin/hq/board.js"></script>
+    <script is:inline src="/status/shared/portal.js"></script>
+    <script is:inline src="/status/work/gantt.js"></script>
+    <script is:inline src="/admin/admin-wire.js"></script>
+    <script is:inline src="/admin/hq/wire-data.js"></script>
+    <script is:inline src="/admin/hq/gm-answers.js"></script>
+    <script is:inline src="/admin/hq/tickets-box.js"></script>
+    <script is:inline src="/admin/hq/decisions.js"></script>
+    <script is:inline src="/admin/hq/office-cards.js"></script>
+    <script is:inline src="/admin/hq/build-times-card.js"></script>
+    <script is:inline src="/admin/hq/board-rows.js"></script>
+    <script is:inline src="/admin/hq/readings.js"></script>
+    <script is:inline src="/admin/hq/timetable-draw.js"></script>
+    <script is:inline src="/admin/hq/lanes-chart.js"></script>
+    <script is:inline src="/admin/hq/refresh.js"></script>
+  </Fragment>
+</AdminPage>
