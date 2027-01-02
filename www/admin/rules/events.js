@@ -264,7 +264,7 @@ document.addEventListener("keydown", e => {
 const blankRules=RAW_DATA.ruling.filter(r=>!r.enforcer?.some(e=>e.trim()))
 document.getElementById('coverage').textContent='Rules without an enforcer · '+blankRules.length
 document.getElementById('missing').textContent=blankRules.map(r=>r.id).join(', ')||'All standing rules name an enforcer.'
-fetch("/status/data/headquarters.json", { cache: "no-store", credentials: "same-origin" }).then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(d => {
+fetch("/admin/data/headquarters.json", { cache: "no-store", credentials: "same-origin" }).then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(d => {
   const r = d && d.rules_without_enforcer;
   if (!r || typeof r.count !== "number" || !Array.isArray(r.ids)) return;
   document.getElementById("coverage").textContent = "Rules without an enforcer · " + r.count;

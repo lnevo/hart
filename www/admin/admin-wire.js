@@ -204,7 +204,7 @@ function hartLamp(value) {
 
 async function hartLoad(file) {
   try {
-    const response = await fetch("/status/data/" + file, { cache: "no-store", credentials: "same-origin" });
+    const response = await fetch((file === "netdata.json" ? "/status/data/" : "/admin/data/") + file, { cache: "no-store", credentials: "same-origin" });
     const type = response.headers && response.headers.get ? (response.headers.get("content-type") || "") : "";
     if (response.type === "opaqueredirect" || /text\/html/i.test(type)) {
       return { ok: false, data: null, error: "Sign in to read " + file };

@@ -326,7 +326,7 @@
   }
 
   function load(file) {
-    return fetch("/status/data/" + file, { cache: "no-cache", credentials: "same-origin" }).then(function (r) {
+    return fetch((file === "netdata.json" ? "/status/data/" : "/admin/data/") + file, { cache: "no-cache", credentials: "same-origin" }).then(function (r) {
       if (!r.ok) throw new Error(String(r.status));
       return r.json();
     }).then(function (data) {

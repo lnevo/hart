@@ -80,12 +80,12 @@ class Php(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.tmp = Path(tempfile.mkdtemp(prefix="gm-answers-"))
         site = cls.tmp / "public_html"
-        for rel in ("admin/api", "admin-feed", "status/data"):
+        for rel in ("admin/api", "admin-feed", "admin/data"):
             (site / rel).mkdir(parents=True)
         shutil.copy(WWW / "admin/api/decisions.php", site / "admin/api")
         shutil.copy(WWW / "admin/api/decisions_lib.php", site / "admin/api")
         shutil.copy(WWW / "admin-feed/decisions.php", site / "admin-feed")
-        (site / "status/data/summary.json").write_text(json.dumps({"decisions": WAITING}))
+        (site / "admin/data/summary.json").write_text(json.dumps({"decisions": WAITING}))
         cls.private = cls.tmp / "private" / "decisions"
         cls.private.mkdir(parents=True)
         (cls.private / "config.php").write_text(f"<?php return ['feed_secret' => '{FEED_SEED}'];\n")

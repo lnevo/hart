@@ -241,7 +241,7 @@ html:not(.night):not([data-theme=dark]) #duty-board a.led-row.sev-alert-ack{back
 /* Signal supervisor timetable and the compressed lane Gantt: side by side, only on a wide page (min-width 1331px); JS also skips drawing below that. */
 #sig-pair{display:none}
 @media(min-width:1331px){#sig-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap);margin-top:var(--gap);align-items:stretch}#sig-pair>.box{margin:0;min-width:0}}
-/* The Gantt is drawn by /status/work/gantt.js (compact mode); its colours come from this page's tokens. */
+/* The Gantt is drawn by /admin/gantt.js (compact mode); its colours come from this page's tokens. */
 #gm-gantt{--fg:var(--ink);--panel:var(--cell);--good:var(--ok);--accent:var(--gold,var(--rust));--blue:var(--link);--bad:var(--hq-b3261e);--f-mono:var(--font-mono);--f-head:inherit}
 /* why: the taller of the two boxes sets the row height and the other stretches to match; the chart keeps its full height, with a cap so a very long list scrolls inside */
 #gm-gantt{display:flex;flex-direction:column}
