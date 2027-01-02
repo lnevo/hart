@@ -1,4 +1,4 @@
-"""The pace of the four panel films on www/behind/panel-evolution.html.
+"""The pace of the four panel films on www/astro/src/pages/behind/panel-evolution.astro.
 
 Every film shows each version for STEP_S seconds and holds the last one for FINAL_HOLD_S, so a film grows
 as versions are added. The schematic film (jmri/build/schematic/evolution.py) and the three stop-motion films
