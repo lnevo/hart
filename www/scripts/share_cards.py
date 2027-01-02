@@ -105,7 +105,9 @@ def expected_pages(pages: list[Path], portal: Path = PORTAL) -> list[Path]:
 
 
 THUMB_DIR = "assets/share/thumbs"
-THUMB_PX = 560  # long side; the card shows it at about 260 px wide, so this covers 2x screens
+THUMB_PX = (
+    560  # long side; the card shows it at about 260 px wide, so this covers 2x screens; a tile uses the full picture
+)
 _GRID = re.compile(r"<div\b[^>]*\bdata-card-thumbs\b[^>]*>")
 _DIV = re.compile(r"<(/?)div\b[^>]*>")
 _CARD = re.compile(r'<a class="card((?: [^"]*)?)"( href="([^"]*)"[^>]*)>')
@@ -149,7 +151,8 @@ def add_card_thumbs(
 
     A card marked data-card-icon holds its own drawn icon and gets no picture.
 
-    Returns (new text, {thumb path: share image path}) so the build can write the small copies.
+    Returns (new text, {thumb path: share image path}) so the build can write the small copies. A tile shows
+    the share picture itself, so its two paths are the same.
     Cards with no picture, and cards whose picture would
     appear twice in the grid (pages marked "shared" in share-cards.json), get class no-thumb: the
     stylesheet gives them a plain band so the row still lines up.
@@ -179,7 +182,8 @@ def add_card_thumbs(
             image = images.get(m.start())
             if not image or image in repeated:
                 return f'<a class="card no-thumb{more}"{rest}>'
-            thumb = f"{THUMB_DIR}/{Path(image).stem}.jpg"
+            tile = 'data-card-style="tile"' in rest  # shown large: the small copy would be soft
+            thumb = image if tile else f"{THUMB_DIR}/{Path(image).stem}.jpg"
             thumbs[thumb] = image
             up = "../" * (len(Path(page).parts) - 1)
             return f'<a class="card has-thumb{more}"{rest}><img class="card-thumb" src="{up}{thumb}" alt="" loading="lazy">'
