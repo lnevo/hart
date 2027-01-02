@@ -1,51 +1,31 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI and the workshop — HART</title>
-  <meta name="description" content="How the HART Railroad keeps its AI work in order: one repository, written rules, helpers with one job each, this website, and tools shared with other modelers.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/route-article.css">
-</head>
-<body data-page="behind-ai-workshop">
-  <header class="site-header" data-ops-header data-section-nav="behind-ai"></header>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <header class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="index.html">Rerouted</a> <span aria-hidden="true">/</span> <a href="index.html#examples">Examples</a></nav>
-        <h1 id="topic-title">The workshop</h1>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+
+const trail = [{ href: "ai/index.html", label: "Rerouted" }, { href: "ai/index.html#examples", label: "Examples" }];
+---
+
+<Base section="behind-ai" page="behind-ai-workshop" title="AI and the workshop — HART" description="How the HART Railroad keeps its AI work in order: one repository, written rules, helpers with one job each, this website, and tools shared with other modelers.">
+  <ArticlePage root="../" title="The workshop" titleId="topic-title" trail={trail} sheets={["route-article"]}>
+      <Fragment slot="head">
         <p class="standfirst">The setup behind every other AI job: where the work lives, how each fact is kept in one place, the agents and skills, and what is shared.</p>
         <p class="byline">How it is organized · updated November 2026</p>
-      </div>
-      <div class="cover diagram">
+      </Fragment>
+      <div class="cover diagram" slot="cover">
         <div class="still"><img src="../assets/share/library-repository-guide.jpg" width="1200" height="630" fetchpriority="high" alt="Diagram: seven submodules feed the hart repository, which deploys to the layout Pi, a second computer and the website." data-webp-widths="320,480,640,960,1200" data-sizes="(max-width: 43rem) calc(100vw - 2.3rem), 46vw"></div>
       </div>
-    </header>
-
-    <div class="reader">
-      <nav class="guide" aria-label="On this page">
-        <div class="guide-title">On this page</div>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#intro">Introduction</a>
           <a href="#repo">One repository</a>
           <a href="#sources" data-short="One source" aria-label="One source for each fact"><span>One source for each fact</span></a>
           <a href="#agents">Agents and skills</a>
           <a href="#site">This website</a>
           <a href="#shared" data-short="Shared tools" aria-label="Tools shared with others"><span>Tools shared with others</span></a>
-        </div>
-        <div class="guide-end">
+      </Fragment>
+        <div class="guide-end" slot="guide-end">
           <a class="return" href="#main">Back to top ↑</a>
           <a href="#examples">More examples ↓</a>
         </div>
-      </nav>
-      <article class="story" aria-labelledby="topic-title">
         <section tabindex="-1" id="intro" aria-label="Introduction">
           <p class="lede">At first I asked AI for documents. Now it has a place to work, one owner for each fact, and helpers that know how the railroad&rsquo;s software behaves. Every other example in this section depends on that.</p>
         </section>
@@ -204,12 +184,6 @@
             <li><a href="mmr.html" rel="next">Master Model Railroader &rarr;</a></li>
           </ol>
         </nav>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js" defer></script>
-  <script src="../js/ai-topic.js" defer></script>
-  <script src="../js/article-history.js" defer></script>
-</body>
-</html>
+  </ArticlePage>
+  <Fragment slot="scripts"><script is:inline src="../js/article-history.js"></script></Fragment>
+</Base>

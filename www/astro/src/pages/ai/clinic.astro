@@ -1,32 +1,20 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI in Model Railroading clinic — HART</title>
-  <meta name="description" content="Slides and speaker notes for a talk on AI in model railroading for the Sunrise Trails Division. It covers what AI is, four habits and four projects from this layout.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/route-article.css">
-  <link rel="stylesheet" href="../css/clinic.css">
-</head>
-<body data-page="behind-ai-clinic">
-  <header class="site-header" data-ops-header data-section-nav="behind-ai"></header>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <header class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="index.html">Rerouted</a></nav>
-        <h1 id="topic-title">AI in Model Railroading clinic</h1>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+import "../../styles/gen/card.css";
+
+const trail = [{ href: "ai/index.html", label: "Rerouted" }];
+---
+
+<Base section="behind-ai" page="behind-ai-clinic" title="AI in Model Railroading clinic — HART" description="Slides and speaker notes for a talk on AI in model railroading for the Sunrise Trails Division. It covers what AI is, four habits and four projects from this layout.">
+  <ArticlePage root="../" title="AI in Model Railroading clinic" titleId="topic-title" trail={trail} sheets={["route-article", "clinic"]} wide>
+      <Fragment slot="head">
         <p class="standfirst">A 45-minute talk for the Sunrise Trails Division on using AI on a model railroad. Each slide below has its speaker notes.</p>
         <p class="byline">Lee Nevo · Clinic · November 2026</p>
-      </div>
-      <div class="cover">
+      </Fragment>
+      <div class="cover" slot="cover">
         <div class="still"><img src="../assets/gallery/layout/IMG_8953.jpg" width="640" height="480" fetchpriority="high" alt="The layout room: two peninsulas and the wall benchwork in front of the painted hills and city backdrop." data-webp-widths="320,480,640,960,1200" data-sizes="(max-width: 43rem) 100vw, 52vw"></div>
       </div>
-    </header>
-    <article class="route-wide" aria-labelledby="topic-title">
       <div class="clinic-intro">
         <p>Each of the four projects has a full write-up in <a href="index.html#examples">the examples</a>.</p>
         <nav class="route-index" aria-label="On this page">
@@ -414,13 +402,10 @@
         </div>
       </div>
       <a class="to-top" href="#main">Back to top ↑</a>
-    </article>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script>
+  </ArticlePage>
+  <Fragment slot="scripts">
+  <script is:inline>
     document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("behind-ai-clinic").catch(function (err) { console.error(err); });
       var deck = document.getElementById("clinic-deck");
       var items = Array.prototype.slice.call(deck.querySelectorAll(".clinic-item"));
       var current = 0;
@@ -510,5 +495,5 @@
       fit();
     });
   </script>
-</body>
-</html>
+  </Fragment>
+</Base>

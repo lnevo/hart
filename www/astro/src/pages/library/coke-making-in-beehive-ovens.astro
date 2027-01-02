@@ -1,46 +1,27 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Coke Making in Beehive Ovens — HART</title>
-  <meta name="description" content="A 1973 National Park Service film shot at Bretz, West Virginia, of beehive coke ovens worked much as they were in 1906.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="history"></header>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <div class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="../history/index.html">Prototype</a> <span aria-hidden="true">/</span> <a href="../articles/index.html">All articles</a></nav>
-        <h1>Coke Making in Beehive Ovens</h1>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+
+const trail = [{ href: "history/index.html", label: "Prototype" }, { href: "articles/index.html", label: "All articles" }];
+---
+
+<Base section="history" page="articles" title="Coke Making in Beehive Ovens — HART" description="A 1973 National Park Service film shot at Bretz, West Virginia, of beehive coke ovens worked much as they were in 1906.">
+  <ArticlePage headDiv root="../" title="Coke Making in Beehive Ovens" trail={trail} label="Coke Making in Beehive Ovens">
+      <Fragment slot="head">
         <p>A National Park Service film, shot at Bretz, West Virginia, in 1973</p>
-      </div>
-      <figure class="cover">
+      </Fragment>
+      <figure class="cover" slot="cover">
         <div class="still"><img src="../assets/history/beehive-film/oven-row.jpg" alt="A bank of beehive ovens with arched doors, beside a track" width="614" height="472" fetchpriority="high" data-webp-widths="320,480,640,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw"></div>
         <figcaption>The ovens at Bretz. Stills on this page are from the film, taken from a videotape copy.</figcaption>
       </figure>
-    </div>
-    <div class="reader">
-      <nav class="guide" id="page-jump" aria-label="On this page">
-        <div class="guide-title">On this page</div>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#opening">Introduction</a>
           <a href="#why-here">Why it is here</a>
           <a href="#what-oven-does" data-short="The oven" aria-label="What an oven does"><span>What an oven does</span></a>
           <a href="#work-in-order">The work</a>
           <a href="#the-men">The men</a>
           <a href="#about-film">About the film</a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story" aria-label="Coke Making in Beehive Ovens">
+      </Fragment>
         <section id="opening" tabindex="-1">
           <p>In 1973 a National Park Service film crew visited a working coke yard at Bretz, West Virginia, in Preston County. The film runs about 18 minutes. It shows beehive ovens in use much as they had been since 1906, the year the film gives for the plant's start. The men working in the yard do most of the talking.</p>
 
@@ -155,16 +136,6 @@
           </a>
           <a href="#main">Back to top ↑</a>
         </nav>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("articles");
-    });
-  </script>
-</body>
-</html>
+  </ArticlePage>
+  <Fragment slot="scripts"><script is:inline src="../js/article-history.js"></script></Fragment>
+</Base>

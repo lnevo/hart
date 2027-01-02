@@ -1,45 +1,25 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>The Kirwan Heights Industrial District — HART</title>
-  <meta name="description" content="History of the Kirwan Heights industrial district beside the PRR Chartiers Branch: brick, staybolts, vanadium, glass and specialty steel, 1910 to the 1950s.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/prototype-sources.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="history"></header>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <div class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="../history/index.html">Prototype</a> <span aria-hidden="true">/</span> <a href="../articles/index.html">All articles</a></nav>
-        <h1>The Kirwan Heights Industrial District</h1>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+
+const trail = [{ href: "history/index.html", label: "Prototype" }, { href: "articles/index.html", label: "All articles" }];
+---
+
+<Base section="history" page="articles" title="The Kirwan Heights Industrial District — HART" description="History of the Kirwan Heights industrial district beside the PRR Chartiers Branch: brick, staybolts, vanadium, glass and specialty steel, 1910 to the 1950s.">
+  <ArticlePage headDiv root="../" title="The Kirwan Heights Industrial District" trail={trail} label="The Kirwan Heights Industrial District" sheets={["prototype-sources"]}>
+      <Fragment slot="head">
         <p>Brick, staybolts, vanadium, glass, and specialty steel on the Pennsylvania Railroad’s Chartiers Branch · October 2026</p>
-      </div>
-      <figure class="cover">
+      </Fragment>
+      <figure class="cover" slot="cover">
         <a href="../photos/index.html#historical/flannery-railway-age-1940"><img fetchpriority="high" src="../assets/archive/flannery-railway-age-1940.jpg" width="1136" height="800" alt="Flannery Bolt Co.: “From the Pacific to the Atlantic”" data-webp-widths="320,480,640,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw"></a>
         <figcaption>Railway Age advertisement for Flannery hollow flexible staybolts, made in Bridgeville, Pa. <span>Railway Age, 16 November 1940; scan from martynbane.co.uk</span></figcaption>
       </figure>
-    </div>
-    <div class="reader">
-      <nav class="guide" id="page-jump" aria-label="On this page">
-        <div class="guide-title">On this page</div>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#opening">Introduction</a>
           <a href="#c-p-mayer-s-hillside" data-short="Mayer’s hillside" aria-label="C. P. Mayer’s hillside"><span>C. P. Mayer’s hillside</span></a>
           <a href="#the-plants">The plants</a>
           <a href="#sources">Sources</a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story" aria-label="The Kirwan Heights Industrial District">
+      </Fragment>
         <section id="opening" tabindex="-1">
           <p>Kirwan Heights is across Chartiers Creek from Bridgeville, in southern Collier Township. One man, Casper Peter Mayer, bought a hillside there beside the Pennsylvania Railroad (PRR). From about 1910 into the 1950s, the plants on the property employed several thousand people from nearby towns. Every plant shipped and received goods by rail on the PRR’s Chartiers Branch.</p>
           <p>This page retells John F. Oyler’s November 2018 column, “Kirwan Heights Industrial District explored.” The column grew out of a talk he gave to the Collier Township Historical Society. The Bridgeville Area Historical Society publishes a longer version. Both are listed under Sources.</p>
@@ -97,16 +77,6 @@
           </a>
           <a href="#main">Back to top ↑</a>
         </nav>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("articles");
-    });
-  </script>
-</body>
-</html>
+  </ArticlePage>
+  <Fragment slot="scripts"><script is:inline src="../js/article-history.js"></script></Fragment>
+</Base>

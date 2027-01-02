@@ -1,37 +1,20 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Setting up car movement on the HART Railroad — HART</title>
-  <meta name="description" content="How traffic for an operating session is made with STS on a Pittsburgh-area layout: car cards and waybills, a track scale for the coke hoppers, a saved session recipe, and hundreds of simulated sessions to tune the traffic.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/backshop.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="behind"></header>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <header class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="../behind/index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="../behind/index.html#today">Today</a></nav>
-        <h1>Setting up car movement on the HART Railroad</h1>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+
+const trail = [{ href: "behind/index.html", label: "Backshop" }, { href: "behind/index.html#today", label: "Today" }];
+---
+
+<Base section="behind" page="behind-sts" title="Setting up car movement on the HART Railroad — HART" description="How traffic for an operating session is made with STS on a Pittsburgh-area layout: car cards and waybills, a track scale for the coke hoppers, a saved session recipe, and hundreds of simulated sessions to tune the traffic.">
+  <ArticlePage root="../" title="Setting up car movement on the HART Railroad" trail={trail} label="Setting up car movement on the HART Railroad" manual sheets={["backshop"]}>
+      <Fragment slot="head">
         <p>How I set up repeatable traffic with STS on a Pittsburgh-area layout. It grew from Post-it flags and paper cards to hundreds of simulated sessions.</p>
         <p class="byline">Operations · July 2026 · Published in <a href="https://sunrisetraildiv.org/CannonBalls/5602Summer2026.pdf"><cite>The Cannon Ball</cite>, Summer 2026</a><sup><a href="#ref-5" aria-label="Reference 5">5</a></sup></p>
-      </div>
-      <figure class="cover">
+      </Fragment>
+      <figure class="cover" slot="cover">
         <div class="still"><img fetchpriority="high" src="../assets/share/library-sts-operations-article.jpg" width="1200" height="630" alt="The STS main menu for the HART Railroad at operating session 5, with Operations, Reports and database tiles." data-webp-widths="320,480,640,800,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw"></div>
       </figure>
-    </header>
-    <div class="reader manual">
-      <nav class="guide" id="page-jump" aria-label="On this page">
-        <div class="guide-title">On this page</div>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#intro">Introduction</a>
           <a href="#post-its">From Post-its to STS</a>
           <a href="#ops-desk" data-short="Ops desk" aria-label="An ops desk you can read"><span>An ops desk you can read</span></a>
@@ -41,10 +24,7 @@
           <a href="#simulate" data-short="Simulation" aria-label="Simulate, score, adjust"><span>Simulate, score, adjust</span></a>
           <a href="#where-we-stand">Where we stand</a>
           <a href="#references">References</a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story" aria-label="Setting up car movement on the HART Railroad">
+      </Fragment>
         <section tabindex="-1" id="intro" aria-label="Introduction">
           <p class="lede">My layout is the HART Railroad, Pittsburgh &amp; Chartiers Valley Division. It is a Pittsburgh-area shortline centered on Neville Island. It connects with CSX and the Pittsburgh &amp; Ohio Central (POHC). It works mainland staging and yards at Scully, Demmler, McKees Rocks, and McKeesport.</p>
           <p>Crews switch these industries on the island: Aristech Chemical, Calgon Carbon, A. Stucki Company, Ferrellgas, and Kosmos Cement. South Yard handles classification and interchange. Nearby, Shenango Coke Works loads coke for steel customers such as U.S. Steel.</p>
@@ -233,18 +213,6 @@
             <a href="../behind/index.html">Backshop</a>
           </p>
         </section>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("behind-sts").catch(function (err) {
-        console.error(err);
-      });
-    });
-  </script>
-</body>
-</html>
+  </ArticlePage>
+  <Fragment slot="scripts"><script is:inline src="../js/article-history.js"></script></Fragment>
+</Base>
