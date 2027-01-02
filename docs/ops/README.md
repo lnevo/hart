@@ -69,11 +69,7 @@ Detail schematics with track numbers, switch numbers, and spur names:
 | SM-05 | Shenango | `Neville_Island_Station_Map_Shenango.docx` |
 | SM-06 | Barn (Switch 7 / 9 / 11 / 13) | `Neville_Island_Station_Map_Barn.docx` |
 
-Sources: dispatcher panel labels, SM-01 topology, seed industry spot names.
-
-```bash
-cd ops/hart-ops && .venv/bin/python publications/rebuild_local_station_maps.py
-```
+These sheets are an archive and are no longer rebuilt. The current station maps are drawn from the schematic ([`stations/`](stations/)).
 
 ## New Operator Primer (HB-01)
 

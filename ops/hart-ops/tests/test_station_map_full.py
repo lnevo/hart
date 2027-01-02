@@ -1,8 +1,10 @@
 """The whole-railroad station map: where the Barn crossover (switch 7) is drawn."""
 
+import io
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -42,8 +44,6 @@ class EngineLead(unittest.TestCase):
 
 class Fonts(unittest.TestCase):
     def test_fonts_load_on_draw_in_field_order(self):
-        from unittest import mock
-
         calls = []
         with mock.patch.object(full, "_font", lambda path, size: calls.append((path, size)) or size):
             fonts = full.load_fonts()
@@ -75,7 +75,6 @@ class Draw(unittest.TestCase):
             full._industry_parts(master)
 
     def test_brick_lead_off_the_scale_row_is_refused(self):
-        from unittest import mock
         from PIL import ImageDraw, Image
 
         pen = full._Pen(ImageDraw.Draw(Image.new("RGB", (10, 10))), None)
@@ -86,6 +85,33 @@ class Draw(unittest.TestCase):
     def test_ladder_x_interpolates_between_its_ends(self):
         ladder = full._Ladder((0.0, 0.0), (10.0, 100.0))
         self.assertEqual(ladder.x_at(50.0), 5.0)
+
+
+class DrawingPrimitives(unittest.TestCase):
+    """local_station_maps.kit, through the names rebuild_station_map_full imports."""
+
+    def test_zero_length_line_draws_nothing(self):
+        draw = mock.Mock()
+        full._line(draw, (3, 3), (3, 3))
+        self.assertEqual(draw.mock_calls, [])
+
+    def test_badge_sizes_to_the_text(self):
+        draw = mock.Mock()
+        draw.textlength.return_value = 20
+        full._sw_badge(draw, (100, 100), "12", mock.Mock(size=20))
+        # text width 20; box = 20 + 14 wide, 20 + 6 high
+        self.assertEqual(draw.rounded_rectangle.call_args.args[0], [83, 87, 117, 113])
+
+    def test_color_chip_rejects_a_hash_prefixed_colour(self):
+        with self.assertRaises(ValueError):
+            full._color_chip(mock.Mock(), (0, 0), "#ff0000")
+
+    def test_missing_font_falls_back_and_warns_with_the_path(self):
+        err = io.StringIO()
+        with mock.patch.object(sys, "stderr", err):
+            font = full._font("/nowhere/Missing.ttf", 12)
+        self.assertIn("/nowhere/Missing.ttf", err.getvalue())
+        self.assertTrue(hasattr(font, "getbbox"))
 
 
 if __name__ == "__main__":

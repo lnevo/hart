@@ -1,5 +1,5 @@
 ---
-// The archive of hand-drawn station maps, with the old switch numbers.
+// The archive of hand-drawn station maps.
 import Base from "../../../../layouts/Base.astro";
 import PageHead from "../../../../components/PageHead.astro";
 import Heading from "../../../../components/Heading.astro";
@@ -20,9 +20,9 @@ const maps = data.maps.map((m: any) => ({
 }));
 ---
 
-<Base root={root} page="crew-maps" title="Archive: hand-drawn station maps — HART" description="Archive of the earlier hand-drawn station maps, kept for reference with their old switch numbers; current maps are drawn from layout data.">
+<Base root={root} page="crew-maps" title="Archive: hand-drawn station maps — HART" description="Archive of the earlier hand-drawn station maps, kept for reference; current maps are drawn from layout data.">
   <main>
-    <PageHead root={root} section="operators" trail={[{ href: "crew/", label: "Crew sheets" }, { href: "crew/maps/", label: "Station maps" }]} title="Archive: hand-drawn station maps" pub="The earlier hand-drawn maps, with the old switch numbers">Kept for reference. The current station maps are drawn from the layout data and use the current switch numbers.</PageHead>
+    <PageHead root={root} section="operators" trail={[{ href: "crew/", label: "Crew sheets" }, { href: "crew/maps/", label: "Station maps" }]} title="Archive: hand-drawn station maps" pub="The earlier hand-drawn maps">Kept for reference. The current station maps are drawn from the layout data and use the current switch numbers.</PageHead>
     <MapList src={root + o.img} alt={o.alt} label="Open the subdivision diagram full screen">
       <Fragment slot="caption"><strong>{o.title}</strong> · {pubLine(o)}<br />{o.what}<span class="print:hidden!" data-needs-js> Tap to zoom.</span></Fragment>
       <Heading size="group" space="mt-6 mb-2" class="loose tracking-title">Station maps</Heading>

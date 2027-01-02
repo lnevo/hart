@@ -1,9 +1,9 @@
-"""Font paths and the font loader of the drawn publications (station maps SM-01 to SM-05).
+"""Font paths and the font loader of the drawn publications (SM-01 and the whole-railroad station map).
 
 The maps are drawn on the Mac with its system fonts. For SM-01 a missing font raises
 FontMissing: the PIL bitmap default would change every label, so the drawing stops instead.
-The local maps (SM-02 to SM-05) load through local_station_maps.kit._font, which falls back
-to the PIL default with a warning, and hand that loader to the compass too.
+The whole-railroad map loads through local_station_maps.kit._font, which falls back
+to the PIL default with a warning.
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ from PIL import ImageFont
 GEORGIA = "/System/Library/Fonts/Supplemental/Georgia.ttf"
 GEORGIA_BOLD = "/System/Library/Fonts/Supplemental/Georgia Bold.ttf"
 ARIAL_BOLD = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
-ARIAL = "/System/Library/Fonts/Supplemental/Arial.ttf"
 
 
 class FontMissing(RuntimeError):

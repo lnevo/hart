@@ -2,15 +2,17 @@
 
 Source maps (Car Cards docs → extracted under `ops/station_maps/maps/`):
 
+These maps are an archive and are no longer rebuilt; the current station maps are drawn from the schematic (`docs/ops/stations/`).
+
 Switch numbers on every sheet are the CTC numbers (ADR-005); the old 100-series is gone from the maps. Yard tracks are S-R and S-1 to S-4.
 
 | Map | Digicon role |
 |-----|----------------|
 | West Yard | CP Brick 1 / 3, Plane 5, OS Barn 7, Scale |
-| **Barn** | Local sheet for **Switch 7 / 9 / 11 / 13** (LE: TO117 xover, TO10, TO11, TO1). Rebuild: `python3 ops/station_maps/scripts/render_barn_station_map.py`. SM-06 docx in hart-ops. South Yard still shows Barn in context. |
-| South Yard | **Scale** → **Barn** (between 7 and 13) → **EH-1 / EH-2 / EH-3** + **Switch 13** + ladder **15 / 17 / 19 / 21**; **Switch 7** Barn xover. Rebuild: `python3 ops/station_maps/scripts/render_south_yard_station_map.py`. |
+| **Barn** | Local sheet for **Switch 7 / 9 / 11 / 13** (LE: TO117 xover, TO10, TO11, TO1). SM-06 docx in `docs/ops/`. South Yard still shows Barn in context. |
+| South Yard | **Scale** → **Barn** (between 7 and 13) → **EH-1 / EH-2 / EH-3** + **Switch 13** + ladder **15 / 17 / 19 / 21**; **Switch 7** Barn xover. |
 | East End | Ladder 25–31 (S-1 to S-4), 23 x-over, 33, mains → Princess |
-| Shenango (+ rotated) | Princess 35 / 37 / 39, Track Helix Outer / Track Helix Inner (mainline to the helix; shown as McKees Rocks / McKeesport), K-1 / K-2 loop. Rebuild: `python3 ops/station_maps/scripts/render_shenango_station_map.py` |
+| Shenango (+ rotated) | Princess 35 / 37 / 39, Track Helix Outer / Track Helix Inner (mainline to the helix; shown as McKees Rocks / McKeesport), K-1 / K-2 loop. |
 
 Visual SoR for yard body: CATS sample [cats.jpg](https://cats4ctc.wdfiles.com/local--files/home:home/cats.jpg) **FALL RIVER A/D 1–4** — parallel horizontal tracks fed by a diagonal ladder.
 

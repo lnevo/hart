@@ -23,7 +23,7 @@ const trail = [
 ];
 // A current map is drawn from the system schematic, so it carries the schematic's revision and date.
 const pub = pubLine(archive ? m : { pub: m.pub, revision: sc.revision, effective: sc.effective });
-const description = archive ? `Archive, hand-drawn map with old switch numbers. ${m.what}` : m.now || m.what;
+const description = archive ? `Archive, hand-drawn map. ${m.what}` : m.now || m.what;
 const title = `${archive ? "Archive: " : ""}${m.title} station map — HART`;
 // A current map with two drawings gets a jump row.
 const jump = !archive && m.sheets?.length > 1
@@ -39,7 +39,7 @@ const sheets = archive ? [] : m.sheets.map((id: string) => {
   <main>
     <PageHead root={root} section="operators" trail={trail} title={m.title} pub={pub} class="print:hidden!">{mapLede(m, archive)}</PageHead>
     {jump && <JumpList links={jump} />}
-    {archive && <p class="small muted print:hidden!">Earlier hand-drawn map with the old switch numbers. <a href={mapHref(root, m.id)}>Current {m.title} map</a></p>}
+    {archive && <p class="small muted print:hidden!">Earlier hand-drawn map. <a href={mapHref(root, m.id)}>Current {m.title} map</a></p>}
     {m.rotated && (
       <div class="seg print:hidden!" role="group" aria-label="Map orientation" data-needs-js>
         <button type="button" aria-pressed="true" data-src={root + m.img}>Standard</button>

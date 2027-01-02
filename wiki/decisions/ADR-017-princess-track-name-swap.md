@@ -33,5 +33,5 @@ The helix is installed at the Princess (east) end. The former stubs east of Swit
 - Dispatcher System sensors, sections, transits and the 500 traininfo files were renamed in place, so Stage 1 and Stage 2 did not have to be re-run.
 - `public_name_map.csv` identity rows and aliases follow the new names.
 - ADR-005's stub example (`Track K-1`) no longer holds; it now reads `Track W-1`.
-- The Shenango station map was redrawn as SM-05 rev B (`ops/station_maps/scripts/render_shenango_station_map.py`).
+- The Shenango station map was redrawn as SM-05 rev B.
 - The website schematic renderer (`render_le_layout.py`) skips hidden track segments (none are in use today).

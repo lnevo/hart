@@ -17,7 +17,7 @@ their content in their own dicts.
 | `rebuild_yardmaster_sequence.py` | YM-01 Yardmaster Sequence |
 | `rebuild_crew_instructions.py` | CI-D749 / CI-NVL / CI-CK1 (one sheet per job) |
 | `rebuild_station_map.py` | SM-01 Station Map (subdivision schematic) |
-| `rebuild_local_station_maps.py` | SM-02…05 West Yard / South Yard / East End / Shenango (drawers in `local_station_maps/`, one module per station) |
+| `rebuild_station_map_full.py` | The whole-railroad map (`assets/station_map_full.png`) on the primer and the site; its drawing primitives are in `local_station_maps/kit.py` |
 | `rebuild_operator_primer.py` | HB-01 New Operator Primer |
 | `generate_operator_sheet.py` | Operator Sheet (the site's Industry Spot Sheets) |
 | `update_tt23_station_map.py` | Swap SM-01 schematic into TT-23 trifold left panel |
@@ -34,11 +34,13 @@ their content in their own dicts.
 .venv/bin/python publications/rebuild_yardmaster_sequence.py
 .venv/bin/python publications/rebuild_crew_instructions.py
 .venv/bin/python publications/rebuild_station_map.py
-.venv/bin/python publications/rebuild_local_station_maps.py
+.venv/bin/python publications/rebuild_station_map_full.py
 .venv/bin/python publications/rebuild_operator_primer.py
 .venv/bin/python publications/generate_operator_sheet.py
 .venv/bin/python publications/update_tt23_station_map.py
 ```
+
+The local station map sheets SM-02 to SM-06 are an archive and are no longer rebuilt; the current station maps are drawn from the schematic (`docs/ops/stations/`).
 
 **TT-23 station map archives** (under `publications/assets/`):
 

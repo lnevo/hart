@@ -107,14 +107,3 @@ class CompassFontLoader(unittest.TestCase):
                 Image.new("RGB", (300, 300)), station_compass.RosePlace(150, 150, 200), load_font=loader
             )
         self.assertEqual(calls, [pub_fonts.ARIAL_BOLD])
-
-    def test_local_maps_hand_their_fallback_loader_to_the_compass(self):
-        from PIL import Image
-
-        import rebuild_local_station_maps as rlsm
-
-        with (
-            mock.patch.object(rlsm, "_font", default_font),
-            mock.patch.object(station_compass, "font", side_effect=AssertionError("strict loader used")),
-        ):
-            rlsm._hooks().paste_compass(Image.new("RGB", (300, 300)), cx=150, cy=150, size=200, north="up")
