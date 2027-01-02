@@ -244,6 +244,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("--balance must be 0 or more")
             at = budget_forecast._at(args.at, now) if args.at else now
             budget_forecast.save_balance(budget_forecast.balance_path(), Reading(args.balance, at))
+            if now - at <= OLD:
+                owner_notify.resolve("api-balance-old", now)
     except (OSError, ValueError) as exc:
         print(f"api-pace: {exc}", file=sys.stderr)
         return 2

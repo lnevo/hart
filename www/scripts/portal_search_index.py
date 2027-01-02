@@ -360,7 +360,7 @@ def _fleet_records(dest_root: Path) -> list[dict]:
     """One record per rolling-stock photo that survived the build, from the built data/fleet-gallery.json.
 
     Only the public display fields are read (id, title, caption, road, number, type). The url opens the
-    item on the Photos page (js/fleet.js: #rolling-stock/<id>); an item without an id has no link, so it is skipped.
+    item on the Photos page (js/photos.js: #rolling-stock/<id>); an item without an id has no link, so it is skipped.
     """
     path = dest_root / "data" / "fleet-gallery.json"
     if not path.is_file():
@@ -385,10 +385,10 @@ _CONTACT = re.compile(r"@|https?://|www\.|\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}", re
 def _archive_records(dest_root: Path) -> list[dict]:
     """One "archive" record per item the public Curated tab shows, from the built data/archive.json.
 
-    js/archive.js shows a public visitor only bucket "curated" (the build also drops "public": false and
+    js/photos.js shows a public visitor only bucket "curated" (the build also drops "public": false and
     items whose original is missing). Read: title, caption, date, kind label, tags and a credit with no contact
     details. Never read: reason, origin, rights, credit_confidence, src, pdf or source_url. Opens at
-    photos/#historical/<id> (HARTArchive.openItem).
+    photos/#historical/<id> (js/photos.js).
     """
     data = _read_json(dest_root / "data" / "archive.json")
     labels = {k.get("id"): str(k.get("label") or "") for k in data.get("kinds") or []}
@@ -410,7 +410,7 @@ def _archive_records(dest_root: Path) -> list[dict]:
 def _photo_records(dest_root: Path) -> list[dict]:
     """One "photo" record per layout-room photo that survived the build, from the built data/gallery.json.
 
-    Read: title, caption, date, credit and the album's label. Opens at photos/#layout/<id> (HARTGallery.openItem);
+    Read: title, caption, date, credit and the album's label. Opens at photos/#layout/<id> (js/photos.js);
     an item without an id has no link, so it is skipped.
     """
     data = _read_json(dest_root / "data" / "gallery.json")

@@ -1,0 +1,18 @@
+---
+// One question of an answer key (exam/answers, play/answers): the choices with the right one ticked, and the rule.
+// The data is written by the game's builder; body, fig, extra and why hold the game's own markup. "level" is the
+// heading under the page's own; the parts' styles are each key's.
+const { q, level = 3, refs = {} } = Astro.props;
+const Title = `h${level}`;
+---
+
+<article class="xa-q" data-s={q.search}>
+  <p class="xa-meta">{q.meta}</p>
+  <Title>{q.title}</Title>
+  <p set:html={q.body} />{q.fig && <div class="xa-fig" set:html={q.fig} />}<Fragment set:html={q.extra || ""} />
+  {q.ref && <p><button type="button" class="xa-ref" data-ref={q.ref} aria-haspopup="dialog">{refs[q.ref].label}</button></p>}
+  <ul class="xa-opts">{q.options.map((o: any) => <li class={o.ok ? "ok" : undefined}>{o.t}{o.why && <Fragment> <span class="xa-ow" set:html={o.why} /></Fragment>}</li>)}</ul>
+  <p class="xa-why" set:html={q.why} />
+  {(q.wrong || []).map((w: any) => <p class="xa-ow">{w.t}: {w.why}</p>)}
+  {q.source && <p class="xa-meta">{q.source.href ? <a href={q.source.href} rel="noopener">{q.source.label}</a> : q.source.label}</p>}
+</article>

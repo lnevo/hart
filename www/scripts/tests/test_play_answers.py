@@ -1,4 +1,4 @@
-"""Extra East: HART Railroad answer key: play/answers.html is current with runs.js, road.js, passenger.js, pcy.js and pir.js, and every run has questions.
+"""Extra East: HART Railroad answer key: play/answers.html's data is current with runs.js, road.js, passenger.js, pcy.js and pir.js, and every run has questions.
 Runs build_play_answers.js with node; skipped when node is missing."""
 
 import json
@@ -16,7 +16,7 @@ import hartlib.root  # noqa: E402
 WWW = hartlib.root.REPO_ROOT / "www"
 SCRIPT = WWW / "scripts" / "build_play_answers.js"
 RUNS = WWW / "play" / "runs.js"
-INDEX = WWW / "play" / "index.html"
+INDEX = WWW / "astro" / "src" / "pages" / "play" / "index.astro"
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")

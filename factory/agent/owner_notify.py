@@ -190,6 +190,14 @@ def resolved_file(shown: Path | None = None) -> Path:
     return shown_file("x", shown).parent.with_name("resolved")
 
 
+def resolve(trigger: str, now: datetime, folder: Path | None = None, shown: Path | None = None) -> None:
+    """Close every alarm of this kind raised so far, so no later session shows it."""
+    place = resolved_file(shown)
+    keys = {str(e["key"]) for e in recent_events(now, folder) if e.get("trigger") == trigger and e.get("key")}
+    if keys - (done := read_keys(place)):
+        write_keys(place, done | keys)
+
+
 def deployed_since(sha: str, at: datetime | None, main: Path) -> bool:
     """Whether a website deploy that holds commit `sha` finished after `at`, by the deploy's own record."""
     try:
@@ -211,7 +219,7 @@ def still_holds(ev: Mapping[str, Any], stamp: Path, now: datetime) -> bool:
         return now_stamp is None or (now_stamp["built"] == built and stale(now_stamp, now))
     if trigger == SITE_FAILED:
         return not deployed_since(key.rpartition(":")[2], events_at(ev), main_checkout())
-    # why: api-balance-old needs a TOML reader; its text says when it was seen
+    # why: api-balance-old is closed by api_pace.py when a balance is set
     return True
 
 

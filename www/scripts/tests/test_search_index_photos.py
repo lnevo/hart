@@ -371,7 +371,7 @@ class SourceDataIds(unittest.TestCase):
             ids = [i.get("id") for i in items]
             self.assertTrue(all(ids), name)
             self.assertEqual(len(ids), len(set(ids)), name)
-            self.assertTrue(check.tab_slugs(root, tab), name)  # the page's real CATS map was found
+            self.assertTrue(check.tab_slugs(root, tab), name)  # the page's real map was found
             self.assertFalse(set(ids) & check.tab_slugs(root, tab), name)
 
     def test_new_layout_items_get_a_numbered_slug(self):

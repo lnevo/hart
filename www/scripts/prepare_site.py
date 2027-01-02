@@ -611,7 +611,7 @@ def _prepare_stages(args: argparse.Namespace, dest: Path, package: Path) -> int:
     # why: after the photo stage, so the pages in www/astro are laid out from the lists as published (thumbnails,
     # why: sizes, missing pictures dropped); the stages below treat them as any page
     with part("astro", always=True):
-        astro_site.place(dest, PORTAL)
+        astro_site.place(dest, PORTAL, skip=SKIP_DIRS)
     # the web server must point error_page 404 at 404.html
     # (nginx; .htaccess is ignored).
     _strip_local_only_pages(dest)

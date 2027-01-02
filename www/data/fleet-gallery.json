@@ -28,7 +28,8 @@
       "credit": "HART car roster",
       "road": "Ohio Central",
       "number": "2091",
-      "type": "Locomotive"
+      "type": "Locomotive",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-9602",
@@ -39,7 +40,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "9602",
-      "type": "Locomotive"
+      "type": "Locomotive",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-572",
@@ -50,7 +52,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "572",
-      "type": "Locomotive"
+      "type": "Locomotive",
+      "added": "2026-10-31"
     },
     {
       "id": "c-o-8216",
@@ -61,7 +64,8 @@
       "credit": "HART car roster",
       "road": "C&O",
       "number": "8216",
-      "type": "Locomotive"
+      "type": "Locomotive",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-3840",
@@ -72,7 +76,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "3840",
-      "type": "Locomotive"
+      "type": "Locomotive",
+      "added": "2026-10-31"
     },
     {
       "id": "csx-1827",
@@ -83,7 +88,8 @@
       "credit": "HART car roster",
       "road": "CSX",
       "number": "1827",
-      "type": "Locomotive"
+      "type": "Locomotive",
+      "added": "2026-10-31"
     },
     {
       "id": "conrail-1993",
@@ -94,7 +100,8 @@
       "credit": "HART car roster",
       "road": "CR",
       "number": "1993",
-      "type": "Locomotive"
+      "type": "Locomotive",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-3545",
@@ -105,7 +112,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "3545",
-      "type": "Locomotive"
+      "type": "Locomotive",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-2235",
@@ -116,7 +124,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "2235",
-      "type": "Locomotive"
+      "type": "Locomotive",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-6944",
@@ -127,7 +136,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "6944",
-      "type": "Locomotive"
+      "type": "Locomotive",
+      "added": "2026-10-31"
     },
     {
       "id": "n-w-32800",
@@ -138,7 +148,8 @@
       "credit": "HART car roster",
       "road": "N&W",
       "number": "32800",
-      "type": "Flatcar"
+      "type": "Flatcar",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-467439",
@@ -149,7 +160,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "467439",
-      "type": "Boxcar"
+      "type": "Boxcar",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-466063",
@@ -160,7 +172,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "466063",
-      "type": "Boxcar"
+      "type": "Boxcar",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-467071",
@@ -171,7 +184,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "467071",
-      "type": "Boxcar"
+      "type": "Boxcar",
+      "added": "2026-10-31"
     },
     {
       "id": "ksmx-101",
@@ -182,7 +196,8 @@
       "credit": "HART car roster",
       "road": "KSMX",
       "number": "101",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-8451",
@@ -193,7 +208,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "8451",
-      "type": "Flatcar"
+      "type": "Flatcar",
+      "added": "2026-10-31"
     },
     {
       "id": "el-66410",
@@ -204,7 +220,8 @@
       "credit": "HART car roster",
       "road": "EL",
       "number": "66410",
-      "type": "Boxcar"
+      "type": "Boxcar",
+      "added": "2026-10-31"
     },
     {
       "id": "utlx-32642",
@@ -215,7 +232,8 @@
       "credit": "HART car roster",
       "road": "UTLX",
       "number": "32642",
-      "type": "Tank"
+      "type": "Tank",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-600409",
@@ -226,7 +244,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "600409",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-600401",
@@ -237,7 +256,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "600401",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "ksmx-105",
@@ -248,7 +268,8 @@
       "credit": "HART car roster",
       "road": "KSMX",
       "number": "105",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-631140",
@@ -259,7 +280,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "631140",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-600421",
@@ -270,7 +292,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "600421",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "cb-q-171856",
@@ -281,7 +304,8 @@
       "credit": "HART car roster",
       "road": "CB&Q",
       "number": "171856",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "utlx-39042",
@@ -292,7 +316,8 @@
       "credit": "HART car roster",
       "road": "UTLX",
       "number": "39042",
-      "type": "Tank"
+      "type": "Tank",
+      "added": "2026-10-31"
     },
     {
       "id": "c-o-2052",
@@ -303,7 +328,8 @@
       "credit": "HART car roster",
       "road": "C&O",
       "number": "2052",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-628038",
@@ -314,7 +340,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "628038",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "nyc-47516",
@@ -325,7 +352,8 @@
       "credit": "HART car roster",
       "road": "NYC",
       "number": "47516",
-      "type": "Boxcar"
+      "type": "Boxcar",
+      "added": "2026-10-31"
     },
     {
       "id": "rmli-2018",
@@ -336,7 +364,8 @@
       "credit": "HART car roster",
       "road": "RMLI",
       "number": "2018",
-      "type": "Boxcar"
+      "type": "Boxcar",
+      "added": "2026-10-31"
     },
     {
       "id": "prr-371604",
@@ -347,7 +376,8 @@
       "credit": "HART car roster",
       "road": "PRR",
       "number": "371604",
-      "type": "Gondola"
+      "type": "Gondola",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-283057",
@@ -358,7 +388,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "283057",
-      "type": "Boxcar"
+      "type": "Boxcar",
+      "added": "2026-10-31"
     },
     {
       "id": "cr-477935",
@@ -369,7 +400,8 @@
       "credit": "HART car roster",
       "road": "CR",
       "number": "477935",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "rmp-50",
@@ -380,7 +412,8 @@
       "credit": "HART car roster",
       "road": "RMP",
       "number": "50",
-      "type": "Boxcar"
+      "type": "Boxcar",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-8417",
@@ -391,7 +424,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "8417",
-      "type": "Flatcar"
+      "type": "Flatcar",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-8300",
@@ -402,7 +436,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "8300",
-      "type": "Coil"
+      "type": "Coil",
+      "added": "2026-10-31"
     },
     {
       "id": "utlx-36299",
@@ -413,7 +448,8 @@
       "credit": "HART car roster",
       "road": "UTLX",
       "number": "36299",
-      "type": "Tank"
+      "type": "Tank",
+      "added": "2026-10-31"
     },
     {
       "id": "prr-728012",
@@ -424,7 +460,8 @@
       "credit": "HART car roster",
       "road": "PRR",
       "number": "728012",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "prr-702186",
@@ -435,7 +472,8 @@
       "credit": "HART car roster",
       "road": "PRR",
       "number": "702186",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "c-o-306607",
@@ -446,7 +484,8 @@
       "credit": "HART car roster",
       "road": "C&O",
       "number": "306607",
-      "type": "Coil"
+      "type": "Coil",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-73133",
@@ -457,7 +496,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "73133",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-551470",
@@ -468,7 +508,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "551470",
-      "type": "Gondola"
+      "type": "Gondola",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-283069",
@@ -479,7 +520,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "283069",
-      "type": "Boxcar"
+      "type": "Boxcar",
+      "added": "2026-10-31"
     },
     {
       "id": "prr-474563",
@@ -490,7 +532,8 @@
       "credit": "HART car roster",
       "road": "PRR",
       "number": "474563",
-      "type": "Flatcar"
+      "type": "Flatcar",
+      "added": "2026-10-31"
     },
     {
       "id": "shpx-22329",
@@ -501,7 +544,8 @@
       "credit": "HART car roster",
       "road": "SHPX",
       "number": "22329",
-      "type": "Tank"
+      "type": "Tank",
+      "added": "2026-10-31"
     },
     {
       "id": "gatx-31090",
@@ -512,7 +556,8 @@
       "credit": "HART car roster",
       "road": "GATX",
       "number": "31090",
-      "type": "Tank"
+      "type": "Tank",
+      "added": "2026-10-31"
     },
     {
       "id": "el-8063",
@@ -523,7 +568,8 @@
       "credit": "HART car roster",
       "road": "EL",
       "number": "8063",
-      "type": "Flatcar"
+      "type": "Flatcar",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-8476",
@@ -534,7 +580,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "8476",
-      "type": "Flatcar"
+      "type": "Flatcar",
+      "added": "2026-10-31"
     },
     {
       "id": "c-o-2063",
@@ -545,7 +592,8 @@
       "credit": "HART car roster",
       "road": "C&O",
       "number": "2063",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "ksmx-110",
@@ -556,7 +604,8 @@
       "credit": "HART car roster",
       "road": "KSMX",
       "number": "110",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "united-we-stand-patriotic-boxcar",
@@ -567,7 +616,8 @@
       "credit": "HART car roster",
       "road": "",
       "number": "",
-      "type": "Boxcar"
+      "type": "Boxcar",
+      "added": "2026-10-31"
     },
     {
       "id": "prr-498647",
@@ -578,7 +628,8 @@
       "credit": "HART car roster",
       "road": "PRR",
       "number": "498647",
-      "type": "Tank"
+      "type": "Tank",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-8405",
@@ -589,7 +640,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "8405",
-      "type": "Flatcar"
+      "type": "Flatcar",
+      "added": "2026-10-31"
     },
     {
       "id": "rdg-99143",
@@ -600,7 +652,8 @@
       "credit": "HART car roster",
       "road": "RDG",
       "number": "99143",
-      "type": "Coil"
+      "type": "Coil",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-11137",
@@ -611,7 +664,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "11137",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-11027",
@@ -622,7 +676,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "11027",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-10389",
@@ -633,7 +688,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "10389",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-31000",
@@ -644,7 +700,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "31000",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-30963",
@@ -655,7 +712,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "30963",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-30222",
@@ -666,7 +724,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "30222",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-133007",
@@ -677,7 +736,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "133007",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-132315",
@@ -688,7 +748,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "132315",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "n-w-12988",
@@ -699,7 +760,8 @@
       "credit": "HART car roster",
       "road": "N&W",
       "number": "12988",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "n-w-12986",
@@ -710,7 +772,8 @@
       "credit": "HART car roster",
       "road": "N&W",
       "number": "12986",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-625509",
@@ -721,7 +784,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "625509",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-625943",
@@ -732,7 +796,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "625943",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-625238",
@@ -743,7 +808,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "625238",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-625082",
@@ -754,7 +820,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "625082",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "c-o-142374",
@@ -765,7 +832,8 @@
       "credit": "HART car roster",
       "road": "C&O",
       "number": "142374",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "wle-621",
@@ -776,7 +844,8 @@
       "credit": "HART car roster",
       "road": "WLE",
       "number": "621",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "urr-15003",
@@ -787,7 +856,8 @@
       "credit": "HART car roster",
       "road": "URR",
       "number": "15003",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "b-o-132392",
@@ -798,7 +868,8 @@
       "credit": "HART car roster",
       "road": "B&O",
       "number": "132392",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "urr-15044",
@@ -809,7 +880,8 @@
       "credit": "HART car roster",
       "road": "URR",
       "number": "15044",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "urr-15022",
@@ -820,7 +892,8 @@
       "credit": "HART car roster",
       "road": "URR",
       "number": "15022",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-10-31"
     },
     {
       "id": "rdg-107333",
@@ -831,7 +904,8 @@
       "credit": "HART car roster",
       "road": "RDG",
       "number": "107333",
-      "type": "Boxcar"
+      "type": "Boxcar",
+      "added": "2026-10-31"
     },
     {
       "id": "mstl-52673",
@@ -842,7 +916,8 @@
       "credit": "HART car roster",
       "road": "MSTL",
       "number": "52673",
-      "type": "Boxcar"
+      "type": "Boxcar",
+      "added": "2026-10-31"
     },
     {
       "id": "urtx-63627",
@@ -853,7 +928,8 @@
       "credit": "HART car roster",
       "road": "URTX",
       "number": "63627",
-      "type": "Reefer"
+      "type": "Reefer",
+      "added": "2026-10-31"
     },
     {
       "id": "rex-350",
@@ -864,7 +940,8 @@
       "credit": "HART car roster",
       "road": "REX",
       "number": "350",
-      "type": "Reefer"
+      "type": "Reefer",
+      "added": "2026-10-31"
     },
     {
       "id": "mow-0017",
@@ -875,7 +952,8 @@
       "credit": "HART car roster",
       "road": "MOW",
       "number": "0017",
-      "type": "Tank"
+      "type": "Tank",
+      "added": "2026-10-31"
     },
     {
       "id": "c-o-st1",
@@ -886,7 +964,8 @@
       "credit": "HART car roster",
       "road": "C&O",
       "number": "ST1",
-      "type": "MOW"
+      "type": "MOW",
+      "added": "2026-10-31"
     },
     {
       "id": "c-o-377700",
@@ -897,7 +976,8 @@
       "credit": "HART car roster",
       "road": "C&O",
       "number": "377700",
-      "type": "MOW"
+      "type": "MOW",
+      "added": "2026-10-31"
     },
     {
       "id": "c-o-w86",
@@ -908,7 +988,8 @@
       "credit": "HART car roster",
       "road": "C&O",
       "number": "W86",
-      "type": "MOW"
+      "type": "MOW",
+      "added": "2026-10-31"
     },
     {
       "id": "prc-4678",
@@ -919,7 +1000,8 @@
       "credit": "HART car roster",
       "road": "PRC",
       "number": "4678",
-      "type": "Streetcar"
+      "type": "Streetcar",
+      "added": "2026-11-25"
     },
     {
       "id": "csx-379808",
@@ -930,7 +1012,8 @@
       "credit": "HART car roster",
       "road": "CSX",
       "number": "379808",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-11-08"
     },
     {
       "id": "csx-379738",
@@ -941,7 +1024,8 @@
       "credit": "HART car roster",
       "road": "CSX",
       "number": "379738",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-11-08"
     },
     {
       "id": "csx-379824",
@@ -952,7 +1036,8 @@
       "credit": "HART car roster",
       "road": "CSX",
       "number": "379824",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-11-08"
     },
     {
       "id": "csx-379702",
@@ -963,7 +1048,8 @@
       "credit": "HART car roster",
       "road": "CSX",
       "number": "379702",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-11-08"
     },
     {
       "id": "csx-379888",
@@ -974,7 +1060,8 @@
       "credit": "HART car roster",
       "road": "CSX",
       "number": "379888",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-11-08"
     },
     {
       "id": "csx-379869",
@@ -985,7 +1072,8 @@
       "credit": "HART car roster",
       "road": "CSX",
       "number": "379869",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-11-08"
     },
     {
       "id": "csx-379765",
@@ -996,7 +1084,8 @@
       "credit": "HART car roster",
       "road": "CSX",
       "number": "379765",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-11-08"
     },
     {
       "id": "csx-379711",
@@ -1007,7 +1096,8 @@
       "credit": "HART car roster",
       "road": "CSX",
       "number": "379711",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-11-08"
     },
     {
       "id": "csx-379845",
@@ -1018,7 +1108,8 @@
       "credit": "HART car roster",
       "road": "CSX",
       "number": "379845",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-11-08"
     },
     {
       "id": "csx-379733",
@@ -1029,7 +1120,8 @@
       "credit": "HART car roster",
       "road": "CSX",
       "number": "379733",
-      "type": "Hopper"
+      "type": "Hopper",
+      "added": "2026-11-08"
     },
     {
       "id": "csx-2121",
@@ -1040,7 +1132,8 @@
       "credit": "HART car roster",
       "road": "CSX",
       "number": "2121",
-      "type": "Locomotive"
+      "type": "Locomotive",
+      "added": "2026-11-08"
     },
     {
       "id": "csx-2738",
@@ -1051,7 +1144,8 @@
       "credit": "HART car roster",
       "road": "CSX",
       "number": "2738",
-      "type": "Locomotive"
+      "type": "Locomotive",
+      "added": "2026-11-08"
     }
   ]
 }
