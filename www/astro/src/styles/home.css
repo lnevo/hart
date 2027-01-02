@@ -357,7 +357,7 @@ main + .site-footer a {
 }
 
 .lamp {
-  transition: opacity 0.35s;
+  transition: opacity 0.2s;
 }
 
 .lamps .top-green,
@@ -372,9 +372,10 @@ main + .site-footer a {
   opacity: 1;
 }
 
-/* The switch points, as drawn, lie for the diverging track. They pivot at the heel, x = 1345. js/home.js sets --thrown
-   from the scroll: 0 is lined for the main, 1 for the diverging track. */
+/* The switch points, as drawn, lie for the diverging track. They pivot at the heel, x = 1345. js/home.js sets --thrown:
+   0 is lined for the main, 1 for the diverging track. */
 .points {
+  transition: transform 0.28s ease-in-out;
   transform-origin: 1345px 600px;
 }
 
@@ -390,6 +391,7 @@ main + .site-footer a {
    from the side it is nearly edge on; the white one is at right angles to it. */
 .vane,
 .lever {
+  transition: transform 0.28s ease-in-out;
   transform-origin: 1219px 614px;
 }
 
@@ -410,8 +412,8 @@ main + .site-footer a {
 main.holds-signal::after {
   content: "";
   display: block;
-  height: 140vh;
-  height: 140svh;
+  height: 65vh;
+  height: 65svh;
 }
 
 .holds-signal :is(.layer-helix, .layer-signal) {
@@ -428,7 +430,10 @@ main.holds-signal::after {
     animation-play-state: paused;
   }
 
-  .lamp {
+  .lamp,
+  .points,
+  .vane,
+  .lever {
     transition: none;
   }
 }
