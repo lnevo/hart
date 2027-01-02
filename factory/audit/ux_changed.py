@@ -220,16 +220,12 @@ def astro_source(path: str, read: Callable[[str], str | None]) -> str | None:
 
 def git_show(commit: str, path: str) -> str | None:
     done = subprocess.run(["git", "-C", str(ROOT), "show", f"{commit}:{path}"], capture_output=True, check=False)
-    return (
-        done.stdout.decode("utf-8", "replace")
-        if done.returncode == 0
-        else astro_source(path, lambda p: git_show(commit, p))
-    )
+    return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
 
 
 def on_disk(path: str) -> str | None:
     file = ROOT / path
-    return file.read_text(encoding="utf-8", errors="replace") if file.is_file() else astro_source(path, on_disk)
+    return file.read_text(encoding="utf-8", errors="replace") if file.is_file() else None
 
 
 class GitError(Exception):
@@ -320,7 +316,9 @@ def check(
 
     # why: the build writes some link targets (pipeline-map.html, media); a page is read from git only, so a new one has no base
     def target_of(commit: str) -> Callable[[str], str | None]:
-        return lambda f: show(commit, f) or disk(f)
+        return lambda f: (
+            show(commit, f) or disk(f) or astro_source(f, lambda p: show(commit, p) or disk(p))
+        )  # why: a page built from www/astro is a link target, but has no .html to score
 
     www = [p for p in changed if p.startswith(WWW) and not p.startswith((PRIVATE, *HAND_MADE))]
     pages = {p for p in www if PAGE.search(p)}
