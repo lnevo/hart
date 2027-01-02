@@ -1,50 +1,31 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dispatching with CATS — HART</title>
-  <meta name="description" content="How to dispatch the HART Railroad from the CATS board: reading it, lining routes, stacking, fleeting and call-on, with a quick reference.">
-  <link rel="stylesheet" href="../../css/ops.css">
-  <script src="../../js/theme.js"></script>
-  <link rel="stylesheet" href="../../css/theme.css">
-  <link rel="stylesheet" href="../../css/article-history.css">
-  <link rel="stylesheet" href="../../css/operations-pages.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="operators"></header>
-  <main id="main" class="full-bleed dispatching-page" tabindex="-1">
-    <header class="article-head">
-      <div class="headline feature-head">
-        <nav class="crumb" aria-label="Breadcrumb"><ol><li><a href="../../operators/index.html">Operations</a></li></ol></nav>
-        <h1 id="page-title">Dispatching with CATS</h1>
-        <p class="muted">
-          How to read the track diagram on the dispatcher's screen and line trains across it. The program is CATS, the Crandic Automated Traffic System.
-        </p>
-      </div>
-      <figure class="cover"><div class="still"><img fetchpriority="high" src="../../assets/share/operators-dispatching.jpg" width="1200" height="630" data-webp-widths="320,480,640,960" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw" decoding="async"
-             alt="The west end of the CATS board: Brick, Plane and Barn on a black screen, with red, yellow and green signals beside the tracks."></div></figure>
-    </header>
-    <div class="reader">
-      <nav class="guide" id="page-jump" aria-label="On this page">
-        <p class="guide-title">On this page</p>
-        <button hidden class="contents" type="button" aria-expanded="false" aria-controls="sections">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg>Contents
-        </button>
-        <div id="sections">
-          <a href="#board">Reading the board</a>
-          <a href="#route">Lining a route</a>
-          <a href="#choose">Which tool to use</a>
-          <a href="#stack">Stacking routes</a>
-          <a href="#fleet">Fleeting</a>
-          <a href="#callon">Call-on</a>
-          <a href="#other">Other tools</a>
-          <a href="#rules">Rules of thumb</a>
-          <a href="#quick">Quick reference</a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story" aria-labelledby="page-title">
+---
+// How to dispatch from the CATS board.
+import Base from "../../../layouts/Base.astro";
+import ArticlePage from "../../../components/ArticlePage.astro";
+import DataTable from "../../../components/DataTable.astro";
+
+const trail = [{ href: "operators/index.html", label: "Operations" }];
+const contents = [
+  ["board", "Reading the board"],
+  ["route", "Lining a route"],
+  ["choose", "Which tool to use"],
+  ["stack", "Stacking routes"],
+  ["fleet", "Fleeting"],
+  ["callon", "Call-on"],
+  ["other", "Other tools"],
+  ["rules", "Rules of thumb"],
+  ["quick", "Quick reference"],
+];
+---
+
+<Base section="operators" page="dispatching" root="../../" title="Dispatching with CATS — HART" description="How to dispatch the HART Railroad from the CATS board: reading it, lining routes, stacking, fleeting and call-on, with a quick reference.">
+  <ArticlePage feature root="../../" class="dispatching-page" title="Dispatching with CATS" trail={trail} contents={contents}>
+    <p class="muted" slot="head">
+      How to read the track diagram on the dispatcher's screen and line trains across it. The program is CATS, the Crandic Automated Traffic System.
+    </p>
+    <figure class="cover" slot="cover"><div class="still"><img fetchpriority="high" src="../../assets/share/operators-dispatching.jpg" width="1200" height="630" data-webp-widths="320,480,640,960" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw" decoding="async"
+           alt="The west end of the CATS board: Brick, Plane and Barn on a black screen, with red, yellow and green signals beside the tracks."></div></figure>
+
         <section aria-labelledby="board">
           <h2 id="board" tabindex="-1">Reading the board</h2>
           <p>The board is a diagram, not a scale map. West is on the left and east is on the right. The lower level is at the top, with Brick, Plane, Barn, East End and Princess along the main. The main level and the Coke Works are below it.</p>
@@ -52,16 +33,13 @@
             <a href="../../assets/panels/digicon-ctc.png"><img width="1024" height="216" src="../../assets/panels/digicon-ctc.png" alt="The CATS board: a black track diagram of the lower level with two routes lined in green, arrows showing their direction, and one occupied block in red" loading="lazy"></a>
             <figcaption>The lower level in August 2026, with two routes lined in green. The other levels have been added since.</figcaption>
           </figure>
-          <div class="table-wrap" role="region" aria-label="What the board shows" tabindex="0"><table class="data-table">
-            <thead><tr><th scope="col">What you see</th><th scope="col">What it means</th></tr></thead>
-            <tbody>
+          <DataTable head={["What you see", "What it means"]} label="What the board shows">
               <tr><th scope="row">Red track</th><td>A train or car is in that block.</td></tr>
               <tr><th scope="row">Green track with arrows</th><td>A route is lined, in the direction of the arrows.</td></tr>
               <tr><th scope="row">Signal color</th><td>Green is a clear path, yellow is approach, red is stop, and white or gray is idle.</td></tr>
               <tr><th scope="row">White or gray signal</th><td>White means the engineer has a signal there. Gray is on the panel only.</td></tr>
               <tr><th scope="row">Switch position</th><td>Which way the switch is lined, as reported from the layout.</td></tr>
-            </tbody>
-          </table></div>
+          </DataTable>
           <p>You ask for a route, and the signal logic picks the aspect from what is occupied and how the switches lie. Every home signal starts the session at Stop and stays there until you line a route past it.</p>
         </section>
 
@@ -86,17 +64,14 @@
 
         <section aria-labelledby="choose">
           <h2 id="choose" tabindex="-1">Which tool to use</h2>
-          <div class="table-wrap" role="region" aria-label="Which tool to use" tabindex="0"><table class="data-table">
-            <thead><tr><th scope="col">Situation</th><th scope="col">Use</th></tr></thead>
-            <tbody>
+          <DataTable head={["Situation", "Use"]} label="Which tool to use">
               <tr><th scope="row">A short move, switches already set</th><td>Quick route</td></tr>
               <tr><th scope="row">A run past several control points</th><td>Extended (N/X) route</td></tr>
               <tr><th scope="row">The next move, but the path is still blocked</th><td>Stack the route</td></tr>
               <tr><th scope="row">A second train close behind, same direction</th><td>Fleeting, once the first route is active</td></tr>
               <tr><th scope="row">An engine coming back to cars left on the main</th><td>Call-on, or track authority</td></tr>
               <tr><th scope="row">You are not sure what is out there</th><td>Nothing. Leave the signals at Stop and ask the crew.</td></tr>
-            </tbody>
-          </table></div>
+          </DataTable>
           <p>When two trains want the same track, the <a href="../../crew/dispatcher/index.html">Dispatcher train list</a> says which goes first.</p>
         </section>
 
@@ -135,15 +110,12 @@
 
         <section aria-labelledby="other">
           <h2 id="other" tabindex="-1">Other tools</h2>
-          <div class="table-wrap" role="region" aria-label="Other tools" tabindex="0"><table class="data-table">
-            <thead><tr><th scope="col">Tool</th><th scope="col">How</th><th scope="col">What it does</th></tr></thead>
-            <tbody>
+          <DataTable head={["Tool", "How", "What it does"]} label="Other tools">
               <tr><th scope="row">Throw a switch</th><td>Right-click the switch</td><td>Sets one switch when no route has it locked.</td></tr>
               <tr><th scope="row">Track authority</th><td>Right-click the track</td><td>Lets a crew work inside set limits without a signaled route.</td></tr>
               <tr><th scope="row">Out of service</th><td>Right-click the track</td><td>Takes a block off the board.</td></tr>
               <tr><th scope="row">Train label</th><td>Drag it</td><td>Moves a train’s name to the block it is in.</td></tr>
-            </tbody>
-          </table></div>
+          </DataTable>
         </section>
 
         <section aria-labelledby="rules">
@@ -160,9 +132,7 @@
 
         <section aria-labelledby="quick">
           <h2 id="quick" tabindex="-1">Quick reference</h2>
-          <div class="table-wrap" role="region" aria-label="Quick reference" tabindex="0"><table class="data-table">
-            <thead><tr><th scope="col">I want to</th><th scope="col">Do this</th></tr></thead>
-            <tbody>
+          <DataTable head={["I want to", "Do this"]} label="Quick reference">
               <tr><th scope="row">Line one signal, switches set</th><td>Left-click the signal</td></tr>
               <tr><th scope="row">Run Brick to Princess</th><td>Right-click the entry signal, <em>Set N/X Route</em>, left-click the exit</td></tr>
               <tr><th scope="row">Queue the next move</th><td>Right-click the entry signal, <em>Stack Route</em>, left-click the exit</td></tr>
@@ -170,25 +140,14 @@
               <tr><th scope="row">Put an engine back on its cars</th><td>Set the switches, right-click, <em>Call-on</em></td></tr>
               <tr><th scope="row">Take a route back</th><td>Left-click the active signal, or right-click to cancel</td></tr>
               <tr><th scope="row">See what is waiting</th><td>Right-click any signal, <em>View/Change Stacked Routes</em></td></tr>
-            </tbody>
-          </table></div>
+          </DataTable>
           <p class="muted small link-line">Related: <a href="../../crew/dispatcher/index.html">Dispatcher train list</a> ·
             <a href="../../crew/tt23/index.html">Route 23 timetable</a> ·
             <a href="../../layout/index.html">Layout Explorer</a> ·
             <a href="../../behind/signals.html">How the signals work</a></p>
         </section>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../../js/nav.js"></script>
-  <script src="../../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("dispatching").catch(function (err) {
-        console.error(err);
-      });
-    });
-  </script>
-</body>
-</html>
+  </ArticlePage>
+  <Fragment slot="scripts">
+    <script is:inline src="../../js/article-history.js"></script>
+  </Fragment>
+</Base>

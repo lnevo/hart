@@ -1,0 +1,92 @@
+/* The car cards page's own parts. The page imports this ahead of the article layout, whose rules win a tie. */
+.cw-fig {
+  margin: 0;
+}
+
+.cw-fig img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--matte);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius-md);
+}
+
+.cw-card,
+.cw-grid .cw-fig {
+  max-width: 300px;
+}
+
+.cw-card {
+  justify-self: center;
+}
+
+.cw-fig figcaption {
+  margin-top: 0.55rem;
+  font-size: var(--text-base);
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.cw-fig figcaption .cchip {
+  margin-right: 0.3rem;
+  vertical-align: 0.1em;
+}
+
+.cw-grid {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 300px));
+  justify-content: start;
+}
+
+@media (max-width: 520px) {
+  .cw-grid {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+}
+
+.cw-note {
+  max-width: 68ch;
+  margin: 0 0 1rem;
+}
+
+.cw-read,
+.cw-steps {
+  max-width: 68ch;
+  padding-left: 1.4rem;
+  margin: 0 0 1rem;
+}
+
+.cw-read li,
+.cw-steps li {
+  margin-bottom: 0.55rem;
+  line-height: 1.5;
+}
+
+.cw-steps li::marker {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.cw-colors {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 0.6rem;
+  align-items: center;
+  max-width: 34rem;
+  padding: 0.8rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  font-size: var(--text-base);
+  border-radius: var(--radius-md);
+}
+
+.cw-colors .cchip {
+  min-width: 4.6rem;
+}
+@media screen {
+}
