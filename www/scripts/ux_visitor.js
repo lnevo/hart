@@ -56,12 +56,17 @@
       const main = document.querySelector("main") || document.body;
       const got = new Map();
       for (const a of main.querySelectorAll("a[href]")) {
+        // why: a breadcrumb is the way back, not a promise of what is there
+        if (a.closest('.crumb, [aria-label="Breadcrumb"]')) continue;
         const url = new URL(a.href);
         if (url.origin !== location.origin || url.pathname === location.pathname) continue;
         const own = clean(a.innerText || a.textContent) || clean(a.getAttribute("aria-label") || "");
         const box = a.closest("section, article, li, [role=tabpanel]") || main;
         const head = box.querySelector("h1, h2, h3");
-        const near = own.length < 15 ? clean(box.innerText || box.textContent).slice(0, 160) : "";
+        const words = a.closest("p");
+        const near = words
+          ? clean(words.innerText || words.textContent).slice(0, 400)
+          : own.length < 15 ? clean(box.innerText || box.textContent).slice(0, 160) : "";
         const key = url.pathname + url.hash;
         if (!got.has(key)) got.set(key, { path: key, label: own, under: head ? clean(head.textContent) : "", near });
       }
