@@ -37,7 +37,7 @@ const admin = name => fs.readFileSync(path.join(__dirname, "..", "..", "admin", 
   assert.strictEqual(C.weeks("2026-02-10").length, 4, "February 2026 fills four weeks exactly");
 
   // Rules: what is sent, what stays queued, and a retry that keeps its id
-  const html = admin("rules/index.html");
+  const html = admin("rules/state.js") + admin("rules/notes.js");
   const grab = name => {
     const at = html.search(new RegExp("(async )?function " + name + "\\("));
     assert.ok(at >= 0, name + " is in the page");
