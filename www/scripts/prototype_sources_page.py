@@ -8,6 +8,7 @@ import re
 import sys
 from pathlib import Path
 from typing import TypedDict
+from urllib.parse import urlsplit
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -98,7 +99,7 @@ class Renderer:
         words = self.words["photos"].get(photo.id, {})
         if not words:
             self.missing[photo.id] = None
-        video = "youtube.com" in photo.url
+        video = urlsplit(photo.url).hostname in ("youtube.com", "www.youtube.com")
         name = words.get("title") or photo.title.removesuffix(" (video still)")
         compact = video or bool(words.get("sameAsLink")) or (bool(record.urls) and name == title)
         label, spoken = (
