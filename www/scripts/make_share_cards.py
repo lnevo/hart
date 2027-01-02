@@ -54,6 +54,7 @@ _tmp = Path()
 hartlib.root.use("www/scripts")
 import site_views  # noqa: E402  (the files the site build makes instead of committing, ADR-036)
 import site_sources  # noqa: E402  (the documents and logos, ADR-010)
+from portal_common import page_source  # noqa: E402
 
 PUBLISHED = site_sources.documents(REPO)
 
