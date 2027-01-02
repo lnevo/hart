@@ -24,9 +24,9 @@ const pub = /^CI-/.test(job.pub) ? `Crew Instructions ${job.pub}` : job.pub;
   .sheet-head h1 { margin: 0; font-family: var(--font-display); font-size: var(--text-3xl); letter-spacing: var(--tracking-title); line-height: var(--leading-tight); color: var(--brand); }
   .sheet-head .sheet-pub { margin: 0.25rem 0 0; }
   .sheet-engine { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: var(--text-base); }
-  .sheet-engine img { width: 160px; height: auto; border: 1px solid var(--border); background: var(--matte); }
+  .sheet-engine img { width: 160px; height: auto; border: 1px solid var(--border); background: var(--matte); border-radius: var(--radius-md); }
   .sheet-engine small { display: block; font-weight: 600; font-size: var(--text-xs); letter-spacing: var(--tracking-kind); text-transform: uppercase; color: var(--text-muted); }
-  .engine-none { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 2px dashed var(--border); color: var(--text-muted); font-family: var(--font-display); font-size: var(--text-xl); }
+  .engine-none { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 2px dashed var(--border); color: var(--text-muted); font-family: var(--font-display); font-size: var(--text-xl); border-radius: var(--radius-sm); }
   /* Phones: the sheet header sticks; the site header scrolls away. */
   @media (max-width: 640px) {
     .sheet-code { font-size: var(--text-4xl); }

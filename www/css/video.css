@@ -17,6 +17,7 @@
   background: var(--card);
   border: 1px solid var(--rule);
   box-shadow: var(--shadow);
+  border-radius: var(--radius-md);
 }
 
 /* Before the script runs (or without it): just the YouTube link. */
@@ -30,6 +31,7 @@
   aspect-ratio: 16 / 9;
   overflow: hidden;
   background: #0b1116; /* colour-ok: the video letterbox is black in both themes */
+  border-radius: calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0;
 }
 
 .video-frame img,
@@ -53,7 +55,7 @@
   width: 4rem;
   height: 2.8rem;
   margin: -1.4rem 0 0 -2rem;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-sm);
   background: rgba(10, 61, 74, 0.88); /* colour-ok: the play button over a video, fixed */
   transition: background 0.15s ease, transform 0.15s ease;
 }
@@ -100,6 +102,7 @@
   font-weight: 600;
   color: var(--on-media-strong);
   background: rgba(0, 0, 0, 0.72); /* colour-ok: the length chip over a video, fixed */
+  border-radius: calc(var(--radius-sm) / 3);
 }
 
 .video-cap {

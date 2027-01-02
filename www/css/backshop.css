@@ -80,7 +80,7 @@
 .mid, .fig-pair figcaption { grid-column: 1 / -1 }
 .decision { text-align: center }
 .decision .arrow { color: var(--accent-text); margin: .4rem 0 }
-.outs > div { padding: .6rem; background: var(--surface) }
+.outs > div { padding: .6rem; background: var(--surface); border-radius: var(--radius-md) }
 .stats { grid-template-columns: 1fr 1fr 1.4fr }
 .stats dt { font: 700 var(--text-2xl)/1.1 var(--font-display) }
 .stats dd { margin: .4rem 0 0 }
@@ -96,8 +96,8 @@
 /* Keep each comparison together, including the two missing halves. */
 .sm-pair + .sm-pair { border-top: 1px solid var(--rule); padding-top: 1.65rem }
 .sm-imgs { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .75rem }
-.sm-imgs img { border: 1px solid var(--rule) }
-.sm-none { display: grid; place-items: center; background: var(--paper); padding: .7rem; font: var(--text-base) var(--font-body) }
+.sm-imgs img { border: 1px solid var(--rule); border-radius: var(--radius-md) }
+.sm-none { display: grid; place-items: center; background: var(--paper); padding: .7rem; font: var(--text-base) var(--font-body); border-radius: var(--radius-md) }
 .sm-pair figcaption { line-height: 1.5 }
 .sm-gallery + .years { display: flex }
 
@@ -126,7 +126,7 @@
 .plans .num { text-align: right }
 
 /* The four films use the full reader width. Their frame lists sit beside them. */
-.film video { width: 100%; height: auto; display: block; background: var(--code-bg) }
+.film video { width: 100%; height: auto; display: block; background: var(--code-bg); border-radius: var(--radius-md) }
 .film .plate { margin-top: 0 }
 .film p:last-child { margin: 0 }
 .film .stages { padding: 0; list-style-position: inside; font: var(--text-base)/1.32 var(--font-body); color: var(--text-soft) }

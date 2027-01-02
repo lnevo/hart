@@ -60,7 +60,7 @@ function theme() {
   for (const [prop, value] of values) {
     if (prop.startsWith("--font-")) lines.push(`${prop}: var(${prop});`);
     else if (isColour(value)) lines.push(`--color-${prop.slice(2)}: var(${prop});`);
-    else if (prop.startsWith("--text-")) lines.push(`${prop}: var(${prop});`);
+    else if (prop.startsWith("--text-") || prop.startsWith("--radius-")) lines.push(`${prop}: var(${prop});`);
   }
   if (!lines.some((l) => l.startsWith("--color-surface:"))) throw new Error("no colour tokens found in www/css/ops.css");
   return `@theme inline reference {
@@ -69,6 +69,7 @@ function theme() {
   --color-current: currentColor;
   --font-*: initial;
   --text-*: initial;
+  --radius-*: initial;
   --container-*: initial;
   --container-site: var(--max);
   ${lines.join("\n  ")}

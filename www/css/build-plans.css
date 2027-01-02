@@ -21,7 +21,7 @@
 .roadbed .pair { margin: 1rem 0 0 }
 .roadbed .pair > figcaption { grid-column: 1 / -1 }
 .roadbed .pair figcaption { margin-top: .45rem; font-size: var(--text-sm); color: var(--text-soft) }
-.build-plan .sheet { overflow: auto; border: 1px solid var(--rule) }
+.build-plan .sheet { overflow: auto; border: 1px solid var(--rule); border-radius: var(--radius-md) }
 .build-plan .sheet :is(img, svg), .track-plan .scenery img { width: 100%; height: auto; display: block }
 .track-plan .sheet svg { padding: .4rem }
 .track-plan .levels p { margin: .65rem 0 0 }
@@ -67,7 +67,7 @@
 .build-plan .table-scroll tbody td:first-child { width: auto }
 .build-plan .table-scroll .n { text-align: right; white-space: nowrap }
 .helix .helix-3d { display: grid; align-items: start; justify-items: start; gap: .8rem 1.2rem }
-.helix .helix-3d img { border: 1px solid var(--rule) }
+.helix .helix-3d img { border: 1px solid var(--rule); border-radius: var(--radius-md) }
 .helix .documents a { display: block; padding: .75rem 0; border-top: 1px solid var(--rule); text-decoration: none }
 .helix .documents h3 { margin: 0; font-size: var(--text-xl); text-decoration: underline }
 .helix .documents p { margin: .3rem 0 0; color: var(--text-soft) }
@@ -77,8 +77,8 @@
 .helix .files tr.match td:first-child { border-inline-start: .25rem solid var(--accent) }
 .helix .files td a { overflow-wrap: anywhere }
 .helix .finder { position: sticky; top: calc(var(--mast) + var(--bar)); z-index: 3; background: var(--card); padding-block: .4rem; display: flex; align-items: center; gap: .35rem; margin-bottom: .5rem }
-.helix .finder input { min-width: 0; flex: 1; padding: .45rem; border: 1px solid var(--border-ui); background: var(--surface); color: var(--ink); font: inherit }
-.helix .finder button { min-width: 2.65rem; min-height: 2.65rem; border: 1px solid var(--rule); background: var(--paper); color: var(--link); font: inherit; cursor: pointer }
+.helix .finder input { min-width: 0; flex: 1; padding: .45rem; border: 1px solid var(--border-ui); background: var(--surface); color: var(--ink); font: inherit; border-radius: var(--radius-sm) }
+.helix .finder button { min-width: 2.65rem; min-height: 2.65rem; border: 1px solid var(--rule); background: var(--paper); color: var(--link); font: inherit; cursor: pointer; border-radius: var(--radius-sm) }
 .helix .finder button:disabled { color: var(--muted); cursor: default }
 .helix .finder output { font-size: var(--text-sm); white-space: nowrap }
 .helix .finder + .files { margin-top: 0 }

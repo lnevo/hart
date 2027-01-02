@@ -41,6 +41,7 @@ div#sections a[href="#program"]::before { content: "§"; min-width: 1.05rem }
   border-left: 3px solid var(--accent);
   padding: 1rem 1.25rem;
   font: var(--text-base)/1.48 var(--font-body);
+  border-radius: var(--radius-lg);
 }
 .ai-verdict h3 { margin: 0 0 .4rem; font: 600 var(--text-xl)/1.2 var(--font-display); color: var(--brand) }
 .ai-verdict ul { margin: 0; padding: 0; list-style: none }
@@ -92,9 +93,9 @@ p.ai-see, .ai-linkcard { display: block; margin: 1rem 0 0; font: var(--text-base
 /* Keep the deck and dashboard at site width, and prose at reading width. */
 .route-wide { max-width: var(--max); padding: 1.5rem 1.25rem 0; margin: auto }
 html:has(.route-wide) { --bar: 0px }
-.route-index { background: var(--card); border: 1px solid var(--rule); box-shadow: var(--shadow); padding: 0 1.25rem .5rem; margin-bottom: 1.5rem }
+.route-index { background: var(--card); border: 1px solid var(--rule); box-shadow: var(--shadow); padding: 0 1.25rem .5rem; margin-bottom: 1.5rem; border-radius: var(--radius-lg) }
 .clinic-intro > p { margin-top: 0 }
-.runs { background: var(--card); border: 1px solid var(--rule); padding: 1rem; overflow-wrap: anywhere }
+.runs { background: var(--card); border: 1px solid var(--rule); padding: 1rem; overflow-wrap: anywhere; border-radius: var(--radius-lg) }
 .runs > section { padding-block: 1.25rem }
 .runs > section > :not(.sm-wrap) { max-width: 44rem; margin-inline: auto }
 .runs > section + section { border-top: 1px solid var(--rule) }
@@ -134,7 +135,7 @@ html:has(.route-wide) { --bar: 0px }
   .story .num { min-width: 1.3rem; font-size: var(--text-sm) }
   .ai-verdict { padding: .85rem 1rem; font-size: var(--text-base) }
   .route-wide { padding: 1rem .75rem 0 }
-  .runs { margin-inline: -.75rem; border-inline: 0 }
+  .runs { margin-inline: -.75rem; border-inline: 0; border-radius: 0 }
   .runs > section > p:not(.ai-see,.muted) { font-size: var(--text-lg) }
   .sm-wrap { margin-inline: -.5rem }
   .smd .tip { inset-inline: 0 auto !important; white-space: normal; max-width: 100% }
