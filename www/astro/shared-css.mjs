@@ -3,7 +3,7 @@
 //   src/styles/gen/shared.css  colours, type scale and the other tokens; element rules; header, menu, search, footer
 //   src/styles/gen/theme.css   the same tokens under Tailwind's names (bg-surface, text-xl, font-display)
 //   src/styles/gen/video.css   css/video.css, for the players js/video.js draws
-//   src/styles/gen/article.css css/article-history.css and css/operations-pages.css, for the article layout
+//   src/styles/gen/article.css css/article-history.css and ops.css's article parts, for the article layout
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,12 +22,20 @@ const shared = (selector) => {
   return !bare.includes("#") && [...bare.matchAll(/\.([\w-]+)/g)].every(([, name]) => CLASSES.test(name));
 };
 
-function rules(name) {
+// ops.css's own rules for parts of article pages: a selector naming one of these, with no class beyond these and the
+// shared ones. They go with the article sheets, so no other page takes them.
+const ARTICLE = /^(btn-ink|link-line|lone-link|wrap-anywhere|roster|refs|ai-see|ai-pager|person|saying|story|prose)$/;
+const article = (selector) => {
+  const names = [...selector.replace(/\[[^\]]*\]/g, "").matchAll(/\.([\w-]+)/g)].map(([, name]) => name);
+  return !selector.includes("#") && names.some((n) => ARTICLE.test(n)) && names.every((n) => ARTICLE.test(n) || CLASSES.test(n));
+};
+
+function rules(name, wanted = shared) {
   const root = postcss.parse(css(name));
   root.walkAtRules(/^(import|keyframes|page)$/, (at) => void at.remove());
   root.walkComments((c) => void c.remove());
   root.walkRules((rule) => {
-    const keep = rule.selectors.filter(shared);
+    const keep = rule.selectors.filter(wanted);
     keep.length ? (rule.selectors = keep) : rule.remove();
   });
   root.walkAtRules((at) => {
@@ -72,7 +80,7 @@ export function writeShared() {
   write("shared.css", rules("ops.css") + "\n" + rules("theme.css") + "\n");
   write("theme.css", theme());
   write("video.css", css("video.css"));
-  write("article.css", css("article-history.css") + css("operations-pages.css"));
+  write("article.css", rules("ops.css", article) + "\n" + css("article-history.css"));
 }
 
 // The fonts ops.css imports, for the <head> of these pages.

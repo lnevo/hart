@@ -28,7 +28,7 @@ from portal_common import PORTAL, PortalBuildError
 
 CACHE = Path.home() / ".cache/hart/astro"
 # the sheets the Astro build takes its shared values and rules from (astro/shared-css.mjs)
-SHEETS = ("css/ops.css", "css/theme.css", "css/video.css", "css/article-history.css", "css/operations-pages.css")
+SHEETS = ("css/ops.css", "css/theme.css", "css/video.css", "css/article-history.css")
 # the files under data/ the pages import as @data/<name>
 DATA = ("crew.json", "site.json")
 KEEP = 4  # builds and installs kept, so checkouts on different branches do not rebuild each other's
