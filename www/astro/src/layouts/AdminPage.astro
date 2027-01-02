@@ -23,8 +23,8 @@ interface Props {
   palette?: string;
   kicker: string;
   heading: string;
-  // the header's right-hand note; "data-taken" is filled with when work.json was built
-  record?: { label: string; id: string; text: string };
+  // the header's right-hand note; "data-taken" is filled with when work.json was built, unless "own" leaves it to the page
+  record?: { label: string; id: string; text: string; own?: boolean };
   footer?: boolean;
 }
 const { title, description, path, fonts = "family=Barlow+Condensed:wght@700&family=Source+Sans+3:wght@400;600", bodyId, current, currentAs = "page", sheets = [], after = [], palette = "null", kicker, heading, record, footer = true } = Astro.props;
@@ -77,6 +77,6 @@ const routes = [["/admin/", "GM"], ["/admin/super/", "Superintendent"], ["/admin
   <slot name="scripts" />
   <script is:inline src="/admin/alert-bell.js"></script>
   <script is:inline>HARTAlerts.mount();</script>
-  {record?.id === "data-taken" && <script is:inline>window.HARTHqFrame.dataTaken();</script>}
+  {record?.id === "data-taken" && !record.own && <script is:inline>window.HARTHqFrame.dataTaken();</script>}
 </body>
 </html>

@@ -20,6 +20,7 @@ import site_views  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 WWW = ROOT / "www"
+SCRIPTS = WWW / "admin/rules"
 DATA = "admin/data/rulings.json"
 
 
@@ -29,7 +30,7 @@ def toml(rel: str) -> dict:
 
 class RulePageData(unittest.TestCase):
     def test_the_page_reads_data_that_matches_the_rules_files_in_number_and_text(self) -> None:
-        page = (WWW / "admin/rules/index.html").read_text(encoding="utf-8")
+        page = (SCRIPTS / "data.js").read_text(encoding="utf-8")
         self.assertIn(f'fetch("/{DATA}", {{ cache: "no-cache"', page)
         self.assertNotRegex(page, r'const RAW_DATA = \{|"withdrawn": \[')
         data = json.loads(site_views.build(DATA))
@@ -42,11 +43,12 @@ class RulePageData(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_each_list_line_is_the_rules_text_and_a_rule_under_no_heading_shows_under_other(self) -> None:
-        page = (WWW / "admin/rules/index.html").read_text(encoding="utf-8")
+        page = (SCRIPTS / "data.js").read_text(encoding="utf-8")
         guide = page.split("const GUIDE_TEXT = `", 1)[1].split("`", 1)[0]
         # why: the page holds headings and ids only, so no typed copy of a rule can drift from the files
         self.assertEqual([x for x in guide.split("\n") if x and not re.fullmatch(r"[#:].+|\d+", x)], [])
-        tree = page[page.index("const ALL_ROWS = [") : page.index("   STATE\n")].rsplit("/*", 1)[0]
+        tree = (SCRIPTS / "tree.js").read_text(encoding="utf-8")
+        tree = "".join(x for x in tree.splitlines(keepends=True) if not x.startswith(("import ", "export ")))
         data = json.loads(site_views.build(DATA))
         data["ruling"].append({"id": "R999", "text": "a rule no heading lists", "enforcer": ["judgment"]})
         script = (
