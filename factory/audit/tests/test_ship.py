@@ -320,6 +320,13 @@ class ShipCase(unittest.TestCase):
         with self.assertRaisesRegex(SHIP.ShipError, "already exists"):
             SHIP.make_worktree("topic")
 
+    def test_wt_takes_the_next_free_name_when_an_earlier_pr_used_the_topic(self) -> None:
+        used = {"agent/claude/banner": ({"number": 1},), "agent/claude/banner-2": ({"number": 2},)}
+        os.chdir(self.main)
+        with unittest.mock.patch.object(SHIP.ship_prs, "by_branch", return_value=used):
+            path = SHIP.make_worktree("banner")
+        self.assertEqual((path.name, git(path, "branch", "--show-current")), ("banner-3", "agent/claude/banner-3"))
+
 
 class TempTextCase(unittest.TestCase):
     def test_the_text_is_in_a_file_with_the_suffix_until_the_block_ends_even_on_an_error(self) -> None:

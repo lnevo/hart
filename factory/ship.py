@@ -30,6 +30,7 @@ import job_record  # noqa: E402
 import ship_golden  # noqa: E402
 import ship_merge  # noqa: E402
 import ship_plan  # noqa: E402
+import ship_prs  # noqa: E402
 import ship_report  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_sync  # noqa: E402
@@ -114,6 +115,19 @@ def link_and_init(path: Path, main: Path) -> None:
             init_submodule(path, main, rel)
 
 
+def free_topic(main: Path, topic: str) -> str:
+    """The topic, or the first of topic-2, topic-3... when an earlier PR has its branch: make ready refuses a merged one."""
+    names = [topic, *(f"{topic}-{n}" for n in range(2, 10))]
+    # why: no answer from GitHub stops no task; the topic is taken as free
+    prs = ship_prs.by_branch(main, [f"agent/claude/{name}" for name in names], ship_prs.GH_TIMEOUT)
+    trees = main / ".claude" / "worktrees"
+    free = (n for n in names if not prs.get(f"agent/claude/{n}") and (n == topic or not (trees / n).exists()))
+    found = next(free, topic)
+    if found != topic:
+        print(f"{topic} has an earlier PR; this worktree is {found}", file=sys.stderr)
+    return found
+
+
 def make_worktree(topic: str) -> Path:
     here = Path.cwd()
     top = Path(git(here, "rev-parse", "--show-toplevel")).resolve()
@@ -130,6 +144,8 @@ def make_worktree(topic: str) -> Path:
     path = main / ".claude" / "worktrees" / topic
     if path.exists():
         raise ShipError(f"{path} already exists")
+    topic = free_topic(main, topic)
+    path = path.with_name(topic)
     fetched = subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=main, capture_output=True, text=True)
     if fetched.returncode != 0:
         print(
@@ -717,7 +733,7 @@ def main(argv: list[str] | None = None) -> int:
                 job_record.known(args.job)
             with ship_rows.wt_row(args.topic):
                 path = make_worktree(args.topic)
-            branch = f"agent/claude/{args.topic}"
+            branch = f"agent/claude/{path.name}"
             job_record.start(branch, lane, args.what or args.topic, job_named=args.job, new_tree=True)
             say(str(path))
         elif args.cmd in ("rm", "sweep", "submodules"):
