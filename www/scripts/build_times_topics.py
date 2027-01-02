@@ -50,7 +50,7 @@ SUBJECTS = [
         ),
         (
             "Status and build times",
-            r"^factory/status|^www/admin|build_times|test_status|test_portal_(inputs|skip)|admin_|check_admin|rules_page",
+            r"^factory/status|^www/admin|^www/astro/src/.*/admin|build_times|test_status|test_portal_(inputs|skip)|admin_|check_admin|rules_page",
         ),
         (
             "Shipping",

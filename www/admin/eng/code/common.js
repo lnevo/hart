@@ -17,11 +17,10 @@ const HOLDS = {
   Documents: "Wiring and benchwork",
   Core: "Shared library"
 };
-/* Where each area's name stands beside the ring, clear of the others: name x, y, then the end of its line. An area not here is in the list only. */
-const SPOTS = {
-  Layout: [329, 111, 306, 132], Factory: [258, 290, 228, 281], Site: [32, 216, 61, 204], Operations: [40, 79, 77, 96],
-  Control: [68, 26, 95, 42], Documents: [159, 23, 164, 45], Core: [243, 24, 219, 42]
-};
+/* Where the names stand beside the ring, clear of each other, from the largest area's slice to the smallest: name x, y, then the end of its line. An area past the last one is in the list only. */
+const SPOTS = [
+  [329, 111, 306, 132], [258, 290, 228, 281], [32, 216, 61, 204], [40, 79, 77, 96], [68, 26, 95, 42], [159, 23, 164, 45], [243, 24, 219, 42]
+];
 const ICONS = {
   next: "M9 5l7 7-7 7", back: "M20 12H4m7-7-7 7 7 7", down: "M12 3v18m-7-7 7 7 7-7", close: "M6 6l12 12M6 18 18 6",
   areas: "M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z"

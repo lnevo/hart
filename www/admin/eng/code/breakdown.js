@@ -77,8 +77,8 @@ function ring({ all, total, groups }) {
       const [x, y] = polar(117, numbered);
       labels += `<span class="cx-no" aria-hidden="true" style="left:${(x - 55) / 2.5}%;top:${(y - 37) / 2.5}%">${i + 1}</span>`;
     }
-    if (root && SPOTS[g.name]) {
-      const [x, y, tx, ty] = SPOTS[g.name], point = polar(109, start + w / 2);
+    if (root && SPOTS[i]) {
+      const [x, y, tx, ty] = SPOTS[i], point = polar(109, start + w / 2);
       leaders += `<path d="M${point} L${tx} ${ty}" stroke="var(--border-strong)" stroke-width="1.15"/><circle cx="${point[0]}" cy="${point[1]}" r="1.8" fill="var(--text-soft)"/>`;
       labels += `<button type="button" class="cx-label" ${open} style="left:${x / 3.6}%;top:${y / 3.18}%">${esc(g.name)}<span>${esc(pct(g[unit], all[unit]))}</span></button>`;
     }
