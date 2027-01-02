@@ -1,6 +1,6 @@
-"""Stage 7b, Prototype, Articles, lineage charts, the Layout Explorer and the Sitemap as plain HTML.
+"""Stage 7b, Prototype, lineage charts, the Layout Explorer and the Sitemap as plain HTML.
 
-history/ and articles/ carry what their own page scripts write (the node run in portal_nojs_shared.draw).
+history/ carries what its own page script writes (the node run in portal_nojs_shared.draw).
 plants/ and railroads/ get their charts from data/plants-lineage.json and data/chartiers-lineage.json, and layout/
 its map from data/layout-index-cats.json (js/layout-explorer.js). The lineage script filters the built chart in
 place. Other page scripts can redraw their content. A failed JSON load keeps the static copy instead of the error box.
@@ -19,7 +19,6 @@ from pathlib import Path
 from portal_nojs_shared import esc, fill_jump, page_base, read_json, set_text
 
 HISTORY_REL = Path("history/index.html")
-ARTICLES_REL = Path("articles/index.html")
 LAYOUT_REL = Path("layout/index.html")
 SITEMAP_REL = Path("sitemap/index.html")
 # Lineage pages and the data for their chart and table.
@@ -29,8 +28,6 @@ LINEAGE = {
 }
 
 _READING = re.compile(r'(<ul\b[^>]*\bid="reading-list"[^>]*>).*?(</ul>)', re.S)
-_ART_ROOT = re.compile(r'<div class="catalog-grid" id="art-grid"><p class="muted">Loading…</p></div>')
-_ART_NOTE = re.compile(r"\s*<noscript><style>#art-grid > p\.muted \{ display: none; \}</style>.*?</noscript>", re.S)
 _SITEMAP_ROOT = re.compile(
     r'<div class="folio sheet" id="sitemap-sections"><p class="muted">Loading…</p></div>\s*<noscript>.*?</noscript>',
     re.S,
@@ -69,7 +66,7 @@ def layout_summary(items: list, base: str) -> str:
     )
 
 
-# —— Prototype and Articles: what each page's own script writes ——
+# —— Prototype: what the page's own script writes ——
 
 
 def _written(drawn: dict) -> tuple[dict, dict]:
@@ -85,20 +82,6 @@ def render_history(text: str, drawn: dict) -> str | None:
         return None
     rows = _written(drawn)[0].get("reading-list")
     return _READING.sub(lambda m: m.group(1) + rows + m.group(2), text, count=1) if rows else text
-
-
-def render_articles(text: str, drawn: dict) -> str | None:
-    if not _ART_ROOT.search(text):
-        return None
-    html, words = _written(drawn)
-    new = _ART_ROOT.sub(
-        lambda _m: f'<div class="catalog-grid" id="art-grid" data-static>{html.get("art-grid", "")}</div>',
-        text,
-        count=1,
-    )
-    new = set_text(new, "art-title", words["art-title"])
-    new = set_text(new, "art-lede", words.get("art-lede", ""))
-    return _ART_NOTE.sub("", fill_jump(new, html["page-jump"]), count=1)
 
 
 # —— Lineage charts (js/lineage.js) ——
@@ -398,7 +381,6 @@ def add_pages(dest: Path, drawn: dict[str, dict]) -> list[str]:
     what this stage looks for gets a WARNING naming it."""
     jobs = [
         (HISTORY_REL, "data/articles.json", lambda text, *_: render_history(text, drawn[HISTORY_REL.as_posix()])),
-        (ARTICLES_REL, "data/articles.json", lambda text, *_: render_articles(text, drawn[ARTICLES_REL.as_posix()])),
         (LAYOUT_REL, "data/layout-index-cats.json", render_layout),
     ]
     jobs += [(rel, data, render_lineage) for rel, data in LINEAGE.items()]

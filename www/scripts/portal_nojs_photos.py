@@ -1,4 +1,4 @@
-"""Stage 7b: the Photos pages and the Device viewer table as plain HTML."""
+"""Stage 7b: the Photos page as plain HTML."""
 
 from __future__ import annotations
 
@@ -8,21 +8,16 @@ from collections.abc import Callable
 from pathlib import Path
 
 from photo_tabs import tab_subs
-from portal_nojs_shared import esc, fill_jump, page_base, read_json, set_text
+from portal_nojs_shared import esc, fill_jump, page_base, read_json
 
 PHOTOS_REL = Path("photos/index.html")
-ROSTER_REL = Path("roster/index.html")
-ROSTER_DATA = Path("data/layout-index.json")
 
 _ARCHIVE_ROOT = '<div id="archive-grid"><p class="muted">Loading…</p></div>'
 _LAYOUT_ROOT = '<div class="gallery-masonry" id="layout-grid"><p class="muted">Loading…</p></div>'
 _FLEET_ROOT = '<div class="fleet-view" id="fleet-view"><p class="muted">Loading…</p></div>'
 _PHOTOS_NOTE = re.compile(r"<noscript><style>#archive-grid > p\.muted.*?</noscript>", re.S)
-_ROSTER_NOTE = re.compile(r"<noscript><p class=\"small\">The device table needs JavaScript\..*?</noscript>", re.S)
-_ROSTER_BODY = '<tbody id="roster-body"></tbody>'
 
 PHOTOS_NOSCRIPT = "<noscript><style>#archive-grid, #layout-grid, #fleet-view { display: none; }</style></noscript>"
-ROSTER_NOSCRIPT = "<noscript><style>#roster-tools, #page-jump { display: none; }</style></noscript>"
 
 
 def _size(it: dict) -> str:
@@ -119,19 +114,7 @@ def render_photos(
     return _PHOTOS_NOTE.sub(lambda _m: PHOTOS_NOSCRIPT, new, count=1)
 
 
-def render_roster(text: str, drawn: dict) -> str | None:
-    """drawn is the rows and the count js/roster.js writes (portal_nojs_shared.draw)."""
-    if _ROSTER_BODY not in text or 'id="roster-count"></span>' not in text:
-        return None
-    if drawn["errors"]:
-        raise ValueError("; ".join(drawn["errors"]))
-    rows = drawn["html"]["roster-body"]
-    new = text.replace(_ROSTER_BODY, f'<tbody id="roster-body" data-static>{rows}</tbody>', 1)
-    new = set_text(new, "roster-count", drawn["text"]["roster-count"])
-    return _ROSTER_NOTE.sub(lambda _m: ROSTER_NOSCRIPT, new, count=1)
-
-
-def add_pages(dest: Path, drawn: dict[str, dict]) -> list[str]:
+def add_pages(dest: Path) -> list[str]:
     done = []
     page = dest / PHOTOS_REL
     names = {"archive": "data/archive.json", "gallery": "data/gallery.json", "fleet": "data/fleet-gallery.json"}
@@ -154,19 +137,4 @@ def add_pages(dest: Path, drawn: dict[str, dict]) -> list[str]:
             else:
                 page.write_text(new, encoding="utf-8")
                 done.append(PHOTOS_REL.as_posix())
-    page = dest / ROSTER_REL
-    if page.is_file():
-        try:
-            table = drawn.get(ROSTER_DATA.as_posix())
-            new = None if table is None else render_roster(page.read_text(encoding="utf-8"), table)
-        except (OSError, KeyError, ValueError) as e:
-            print(f"WARNING: no static content for {ROSTER_REL.as_posix()}: {e!r}")
-        else:
-            if new is None:
-                print(
-                    f"WARNING: no static content for {ROSTER_REL.as_posix()}: data/layout-index.json is missing or its empty markup moved"
-                )
-            else:
-                page.write_text(new, encoding="utf-8")
-                done.append(ROSTER_REL.as_posix())
     return done

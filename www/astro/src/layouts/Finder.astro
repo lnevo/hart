@@ -34,14 +34,8 @@ const { title, description, root = "../", section, page, class: cls = "finder", 
     {jump ? (
       <div class="workbench directory">
         <div class="rail">
-          <nav class="jump" id="page-jump" aria-label="On this page" hidden={!jump.length}>
-            {jump.length > 0 && (
-              <Fragment>
-                <p class="jump-label">On this page</p>
-                <ul>{jump.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul>
-              </Fragment>
-            )}
-          </nav>
+          {/* why: one line, so an empty list has nothing between its tags (the build's sitemap fill looks for that) */}
+          <nav class="jump" id="page-jump" aria-label="On this page" hidden={!jump.length}>{jump.length > 0 && <Fragment><p class="jump-label">On this page</p><ul>{jump.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul></Fragment>}</nav>
           <a class="return" href="#main">Back to top ↑</a>
         </div>
         <slot />

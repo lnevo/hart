@@ -64,21 +64,6 @@ def built(rel: Path, data_rel: str, data: dict, render) -> str:
         return render(page_text(rel), drawn) or ""
 
 
-def articles(data: dict) -> str:
-    return built(portal_nojs_pages.ARTICLES_REL, "data/articles.json", data, portal_nojs_pages.render_articles)
-
-
-def roster(data: dict) -> str:
-    """The built device viewer for these devices, its rows and count as js/roster.js writes them."""
-    rel = portal_nojs_photos.ROSTER_DATA.as_posix()
-    with tempfile.TemporaryDirectory() as tmp:
-        (Path(tmp) / "data").mkdir()
-        (Path(tmp) / rel).write_text(json.dumps(data), encoding="utf-8")
-        drawn = portal_nojs_shared.draw(Path(tmp), [], roster=rel)[rel]
-    text = (WWW / portal_nojs_photos.ROSTER_REL).read_text(encoding="utf-8")
-    return portal_nojs_photos.render_roster(text, drawn) or ""
-
-
 class Chrome(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -226,7 +211,7 @@ class Primer(unittest.TestCase):
 
 
 class Pages(unittest.TestCase):
-    """portal_nojs_pages.py: Articles, the lineage charts and the Layout Explorer."""
+    """portal_nojs_pages.py: the sitemap, the lineage charts and the Layout Explorer."""
 
     def real(self, rel: Path) -> str:
         return (WWW / rel).read_text(encoding="utf-8")
@@ -244,7 +229,11 @@ class Pages(unittest.TestCase):
                 rec("ops/x.html", "Skip", None, "photo"),
             ]
         }
-        out = portal_nojs_pages.render_sitemap(self.real(portal_nojs_pages.SITEMAP_REL), site, index) or ""
+        page = (
+            '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav><script src="../js/nav.js"></script>'
+            '<div class="folio sheet" id="sitemap-sections"><p class="muted">Loading…</p></div>\n<noscript>needs JavaScript</noscript>'
+        )
+        out = portal_nojs_pages.render_sitemap(page, site, index) or ""
         self.assertIn(
             '<h2 id="sitemap-0">Operations</h2><ul class="sitemap-list"><li class="is-hub"><a href="../ops/index.html">Zed',
             out,
@@ -268,18 +257,14 @@ class Pages(unittest.TestCase):
             self.assertIsNotNone(out, rel)
             self.assertNotIn("Loading…", out or "", rel)
         data = json.loads((WWW / "data" / "articles.json").read_text(encoding="utf-8"))
-        real = articles(data)
-        self.assertIn('class="catalog-card"', real)
-        self.assertNotIn("Loading…", real)
         real = built(portal_nojs_pages.HISTORY_REL, "data/articles.json", data, portal_nojs_pages.render_history)
         self.assertIn('<a class="entry" href="../library/', real)
         layout = self.real(portal_nojs_pages.LAYOUT_REL)
         self.assertRegex(layout, portal_nojs_pages._LAYOUT_META)
         self.assertRegex(layout, portal_nojs_pages._LAYOUT_NOTE)
-        self.assertRegex(self.real(portal_nojs_pages.ARTICLES_REL), portal_nojs_pages._ART_NOTE)
 
 
-class PhotosAndRoster(unittest.TestCase):
+class Photos(unittest.TestCase):
     def real(self, rel: Path) -> str:
         return (WWW / rel).read_text(encoding="utf-8")
 
@@ -354,50 +339,8 @@ class PhotosAndRoster(unittest.TestCase):
         self.assertIn('<picture><source type="image/webp" srcset="../p/t/a.webp"><img src="../p/t/a.jpg"', fig)
         self.assertNotIn("<picture>", portal_nojs_photos._figure({"title": "T", "src": "p/a.jpg"}, "../", []))
 
-    def test_roster_rows_and_count(self) -> None:
-        data = {
-            "items": [
-                {
-                    "id": "to-1",
-                    "kind": "turnout",
-                    "publicName": "Switch <1>",
-                    "systemName": "S1",
-                    "cp": "A;B",
-                    "hardware": "M1",
-                    "mqtt": "108",
-                    "comment": "n",
-                },
-                {"id": "s-2", "kind": "sensor"},
-            ]
-        }
-        out = roster(data)
-        self.assertIn(
-            '<tr id="to-1"><td><span class="kind-pill turnout">turnout</span></td><td>Switch &lt;1&gt;</td>'
-            '<td class="mono">S1</td><td>A, B</td><td class="mono">M1</td><td class="mono">108</td><td>n</td></tr>',
-            out,
-        )
-        self.assertIn('<td>—</td><td class="mono">—</td><td class="mono">—</td><td></td></tr>', out)
-        self.assertIn('id="roster-count">2 shown</span>', out)
-        self.assertIn('<nav class="jump" id="page-jump"', out)
-        self.assertIn("#roster-tools, #page-jump { display: none; }", out)
-        self.assertNotIn("needs JavaScript", out)
-
     def test_pages_without_the_markup_are_left_alone(self) -> None:
         self.assertIsNone(portal_nojs_photos.render_photos("<main></main>", {}))
-        self.assertIsNone(portal_nojs_photos.render_roster("<main></main>", {}))
-
-    def test_articles_jump_list_skips_empty_kinds_and_repeated_slugs(self) -> None:
-        items = [
-            {"title": "t", "href": "a.html"},
-            {"kind": "Film", "title": "t", "href": "a.html"},
-            {"kind": "film!", "title": "t", "href": "a.html"},
-            {"kind": "!!", "title": "t", "href": "a.html"},
-        ]
-        out = articles({"items": items})
-        self.assertEqual(out.count('id="kind-film"'), 1)
-        self.assertEqual(out.count('href="#kind-'), 1)
-        self.assertNotIn("None", out)
-        self.assertNotIn('id="kind-"', out)
 
 
 class RealTree(unittest.TestCase):
