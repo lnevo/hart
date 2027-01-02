@@ -11,6 +11,7 @@ Done when every public page and every admin page is built from the shared parts 
 - The order is font sizes on today's site, then Astro and Tailwind together, so each page is rebuilt and checked once.
 - The admin pages move too, as the last stage. They keep their own softer look (Georgia titles) as a theme of the same system, with a smaller set of sizes for dense tables and panels. Their scripts keep working as they do and move out of the pages into files.
 - The 404 page keeps its typed train order font.
+- The status portal (`/status/`, `factory/status/site/`) is not part of this. The owner means to cut it down to a network dashboard, as a separate project after this one. The two share files: its front page loads `admin-tokens.css` and `admin-shell.css`, and the admin home and signals pages load `portal.js` and `mesh.js` from `/status/`. L6 keeps those working.
 - No automatic check of the count or the sizes.
 
 Picked by the lead, for the owner's review:
