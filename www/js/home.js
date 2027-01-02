@@ -4,6 +4,8 @@
   var layer = document.querySelector(".layer-bridge");
   var land = layer && layer.querySelector("svg.br-land");
   if (!land) return;
+  var brakes = document.querySelectorAll(".brake");
+  var scenes = document.querySelector(".scenes");
   var el = function (id) {
     return document.getElementById("br-" + id);
   };
@@ -14,8 +16,8 @@
   var depthUnit = (625 - vanishingX) / 0.55;
   var cars = Array.from(el("train").children);
   function positionTrain(progress) {
-    // The nose goes from just inside the long truss to its far end, slower than the page scrolls.
-    var head = 430 + 400 * progress;
+    // The nose is at the long truss by the time the rails show, and ends at its far end, slower than the page scrolls.
+    var head = 330 + 500 * progress;
     var front = head;
     var offset = 0;
     for (var i = cars.length - 1; i >= 0; i--) {
@@ -49,9 +51,13 @@
   function paint() {
     var scene = land.getBoundingClientRect();
     if (scene.bottom < 0 || scene.top > innerHeight) return;
-    // 0 as the rails come into view at the foot of the window, 1 as they pass the top.
+    // 0 as the top of the scene comes into view at the foot of the window, so the train is rolling before it is seen;
+    // 1 as the rails pass the top. It rolls on while the bridge brakes the scroll.
+    var top = layer.getBoundingClientRect().top;
     var rails = scene.top + scene.height * 0.68;
-    var progress = still.matches ? 0.49 : Math.min(1, Math.max(0, (innerHeight - rails) / innerHeight));
+    var brake = parseFloat(getComputedStyle(brakes[0], "::after").height) || 0;
+    var held = Math.min(brake, scenes.getBoundingClientRect().top - brakes[0].getBoundingClientRect().top);
+    var progress = still.matches ? 0.59 : Math.min(1, Math.max(0, (innerHeight - top + held) / (innerHeight + brake + rails - top)));
     positionTrain(progress);
   }
   var pending = false;
@@ -91,6 +97,8 @@
   var main = document.querySelector("main");
   var scene = document.querySelector(".layer-signal");
   var above = document.querySelector(".layer-helix");
+  var layers = document.querySelectorAll(".layer");
+  var stops = [];
   var lamps = document.querySelector(".lamps");
   if (!lamps) return;
   var still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -99,6 +107,24 @@
     var top = innerHeight - scene.offsetHeight;
     scene.style.setProperty("--hold-top", top + "px");
     above.style.setProperty("--hold-top", top - above.offsetHeight + "px");
+    // The innermost box stops for the first scene, and each box out for the next one down.
+    var boxes = [".scenes", ".brake .brake .brake", ".brake .brake"];
+    var bar = parseFloat(getComputedStyle(scene).scrollMarginTop);
+    var brake = parseFloat(getComputedStyle(document.querySelector(".brake"), "::after").height) || 0;
+    var at = document.querySelector(".hero-bleed").offsetHeight;
+    stops = [];
+    boxes.forEach(function (box, i) {
+      stops.push(at + i * brake);
+      document.querySelector(box).style.setProperty("--stop", bar - at - i * brake + "px");
+      at += layers[i].offsetHeight;
+    });
+  }
+  // The browser does not count the brakes when it brings a button or a #link into view, so the page goes to the scene's stop.
+  function bring(layer) {
+    var i = Array.from(layers).indexOf(layer);
+    if (i < 0 || still.matches) return;
+    var hold = parseFloat(getComputedStyle(document.querySelector(".scenes"), "::after").height);
+    scrollTo({ top: i < stops.length ? stops[i] + 1 : document.documentElement.scrollHeight - innerHeight - hold, behavior: "instant" });
   }
   // Aspect, and whether the points lie for the diverging track.
   var steps = [["clear", 0], ["stop", 0], ["stop", 1], ["diverging", 1]];
@@ -131,7 +157,7 @@
       lamps.style.removeProperty("--thrown");
       return;
     }
-    var hold = parseFloat(getComputedStyle(main, "::after").height);
+    var hold = parseFloat(getComputedStyle(document.querySelector(".scenes"), "::after").height);
     var left = document.documentElement.scrollHeight - innerHeight - scrollY;
     // The direction changes only after 12 pixels the other way, so a shaky finger does not throw the switch.
     if (shown < 0 || (down ? left < turn : left > turn)) turn = left;
@@ -162,10 +188,24 @@
   // Late fonts change a scene's height without a change of window.
   if (window.ResizeObserver) {
     var sizes = new ResizeObserver(fit);
-    sizes.observe(scene);
-    sizes.observe(above);
+    sizes.observe(document.querySelector(".hero-bleed"));
+    layers.forEach(function (layer) {
+      sizes.observe(layer);
+    });
   }
-  still.addEventListener("change", update);
-  fit();
+  still.addEventListener("change", function () {
+    paint();
+    fit();
+  });
+  document.addEventListener("focusin", function (event) {
+    if (event.target.matches(":focus-visible")) bring(event.target.closest(".layer"));
+  });
+  function follow() {
+    if (location.hash) bring(document.getElementById(location.hash.slice(1)));
+  }
+  addEventListener("hashchange", follow);
+  addEventListener("load", follow);
+  // The brakes have their room only once paint() has marked the page.
   paint();
+  fit();
 })();

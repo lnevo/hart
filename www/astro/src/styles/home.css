@@ -67,20 +67,6 @@
   }
 }
 
-/* Scrolling settles with a scene just under the menu bar. The browser does it, as part of the swipe's own momentum.
-   The last scene has its hold instead, and no snap inside it. */
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-snap-type: y proximity;
-  }
-
-  .hero-bleed,
-  .layer:not(.layer-signal) {
-    scroll-snap-align: start;
-    scroll-margin-top: var(--header-h);
-  }
-}
-
 /* Shared typography and sky behind the illustrations. */
 .layer {
   --sky: #e7edef;
@@ -431,9 +417,29 @@ main + .site-footer a {
   transform: rotate(calc(124deg * var(--thrown, 1) - 62deg));
 }
 
+/* Each scene before the last brakes the scroll: as it comes under the menu bar the page stands still for a third of a
+   window of scrolling, then goes on. Each stop needs its own box round all the scenes, pinned inside the room of the next
+   box out. js/home.js sets --stop on each. Nothing moves the page, so it never pulls back. */
+main {
+  --brake: 35vh;
+  --brake: 35svh;
+}
+
+.holds-signal :is(.brake, .scenes) {
+  position: sticky;
+  top: var(--stop);
+}
+
+/* Not padding: a pinned box does not move into it. */
+.holds-signal .brake::after {
+  content: "";
+  display: block;
+  height: var(--brake);
+}
+
 /* At the foot of the page the last two scenes hold still while the page scrolls on, for the switch and then the signal.
    js/home.js sets --hold-top on both. */
-main.holds-signal::after {
+.holds-signal .scenes::after {
   content: "";
   display: block;
   height: 130vh;
