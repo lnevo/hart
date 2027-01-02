@@ -135,6 +135,18 @@ class SubmoduleCase(SubmoduleBase):
         self.assertEqual(git(sub, "rev-parse", "HEAD"), pin)
         self.risk(f"external/other has commit {new[:12]}")
 
+    def test_an_amended_draft_goes_with_the_tree_once_its_later_version_is_held(self) -> None:
+        sub = self.module()
+        git(sub, "commit", "-q", "--allow-empty", "-m", "work")
+        draft = git(sub, "rev-parse", "HEAD")
+        (sub / "a.txt").write_text("better\n")
+        git(sub, "commit", "-qa", "--amend", "--no-edit")
+        self.risk("external/other has commit")
+        self.send(sub, "HEAD", "side")
+        self.risk()
+        git(sub, "update-ref", "refs/heads/kept", draft)
+        self.risk(f"external/other has commit {draft[:12]}")
+
     def test_a_pin_that_only_the_tree_holds_keeps_it_until_a_remote_branch_or_the_main_checkouts_clone_has_it(
         self,
     ) -> None:
