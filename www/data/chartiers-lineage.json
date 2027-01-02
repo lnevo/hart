@@ -61,7 +61,7 @@
             1963
           ],
           "change": "The Wabash Pittsburgh Terminal went broke. It comes back under a new name.",
-          "more": "Its Rook Yard was near Carnegie."
+          "detail": "Its Rook Yard was near Carnegie."
         },
         {
           "handoff": "16 Oct 1964 · leased to Norfolk & Western"
@@ -75,7 +75,7 @@
           "logo_id": "logo-norfolk-western-1958",
           "logo": "../ops/hart-ops/operator_logos/downloads/norfolk-western-1958.png",
           "change": "Norfolk & Western rents the P&WV's line and runs it.",
-          "more": "The lease took effect on October 16, more than two years after its July 1962 date."
+          "detail": "The lease took effect on October 16, more than two years after its July 1962 date."
         },
         {
           "handoff": "1982 · N&W joins Norfolk Southern"
@@ -89,7 +89,7 @@
           "logo_id": "logo-norfolk-southern",
           "logo": "../ops/hart-ops/operator_logos/downloads/norfolk-southern.png",
           "change": "Norfolk & Western joins the new Norfolk Southern, which now runs the line.",
-          "more": "Norfolk & Western still ran the trains for its new parent company."
+          "detail": "Norfolk & Western still ran the trains for its new parent company."
         },
         {
           "handoff": "1990 · lease passes to the new W&LE"
@@ -137,7 +137,7 @@
           "to": 1889,
           "made": "The Panhandle Route west of Pittsburgh",
           "change": "The Pittsburgh & Steubenville, sold off for its debts, joins a longer line west known as the Panhandle.",
-          "more": "The route ran west from Pittsburgh through Scully to Steubenville."
+          "detail": "The route ran west from Pittsburgh through Scully to Steubenville."
         },
         {
           "handoff": "30 Sep 1890 · merger"
@@ -149,7 +149,7 @@
           "to": 1920,
           "made": "The Panhandle; took in the Chartiers line in 1907",
           "change": "The Panhandle merges into a bigger company with a longer name.",
-          "more": "The company took in the Chartiers line in 1907."
+          "detail": "The company took in the Chartiers line in 1907."
         },
         {
           "handoff": "1921 · leased to the PRR"
@@ -163,7 +163,7 @@
           "logo_id": "logo-prr-keystone",
           "logo": "../ops/hart-ops/operator_logos/downloads/prr-keystone.png",
           "change": "The Pennsylvania Railroad rents the Panhandle and runs it under its own name.",
-          "more": "The railroad ran Scully Yard as well as the main line."
+          "detail": "The railroad ran Scully Yard as well as the main line."
         },
         {
           "handoff": "1968 · Penn Central"
@@ -177,7 +177,7 @@
           "logo_id": "logo-penn-central-1968",
           "logo": "../ops/hart-ops/operator_logos/downloads/penn-central-1968.png",
           "change": "The Pennsylvania Railroad becomes part of the new Penn Central.",
-          "more": "The Panhandle ran west from Pittsburgh past Scully Yard."
+          "detail": "The Panhandle ran west from Pittsburgh past Scully Yard."
         },
         {
           "handoff": "1976 · Conrail"
@@ -191,7 +191,7 @@
           "logo_id": "logo-conrail",
           "logo": "../ops/hart-ops/operator_logos/downloads/conrail.png",
           "change": "Conrail takes over from Penn Central.",
-          "more": "The former line west of Walkers Mill is now the Panhandle Trail."
+          "detail": "The former line west of Walkers Mill is now the Panhandle Trail."
         },
         {
           "handoff": "1 Jun 1999 · Conrail split; NS takes the Pittsburgh lines"
@@ -206,7 +206,7 @@
           "logo": "../ops/hart-ops/operator_logos/downloads/norfolk-southern.png",
           "note": "The NS local meets the POHC at Duff Junction",
           "change": "Conrail is split up. Norfolk Southern takes its Pittsburgh lines.",
-          "more": "Norfolk Southern took the track east of Duff Junction."
+          "detail": "Norfolk Southern took the track east of Duff Junction."
         }
       ],
       "end": {
@@ -231,7 +231,7 @@
           "made": "Graded toward Washington, never finished",
           "note": "Money ran out in 1856–57",
           "change": "A railroad is planned from Pittsburgh to Washington, Pa. The money runs out before it is finished.",
-          "more": "The planned route went through Canonsburg."
+          "detail": "The planned route went through Canonsburg."
         },
         {
           "handoff": "30 Oct 1866 · foreclosure; PRR interests take over the assets"
@@ -244,7 +244,7 @@
           "made": "Finished Carnegie to Washington, about 23 miles",
           "note": "Washington opened 18 May 1871",
           "change": "The unfinished line was lost to its debts in 1866. Backers from the Pennsylvania Railroad start again under a new name.",
-          "more": "Regular trains began running to Canonsburg in December 1870."
+          "detail": "Regular trains began running to Canonsburg in December 1870."
         },
         {
           "handoff": "8 Dec 1871 · leased to the Panhandle"
@@ -259,7 +259,7 @@
           "logo": "../ops/hart-ops/operator_logos/downloads/prr-keystone.png",
           "note": "Panhandle owned it from 1907. Last passenger train July 1952",
           "change": "It reaches Washington in May. In December the Pennsylvania's Panhandle company rents it.",
-          "more": "The line was about 23 miles long, with two tunnels."
+          "detail": "The line was about 23 miles long, with two tunnels."
         },
         {
           "handoff": "1968 · Penn Central"
@@ -273,7 +273,7 @@
           "logo_id": "logo-penn-central-1968",
           "logo": "../ops/hart-ops/operator_logos/downloads/penn-central-1968.png",
           "change": "This line goes to Penn Central too.",
-          "more": "By 1972 most branches serving the mines were gone."
+          "detail": "By 1972 most branches serving the mines were gone."
         },
         {
           "handoff": "1976 · Conrail"
@@ -288,7 +288,7 @@
           "logo": "../ops/hart-ops/operator_logos/downloads/conrail.png",
           "note": "Cut back from Washington, 1982–84",
           "change": "Conrail takes over this line too.",
-          "more": "Conrail gave up track near Washington in 1982 and 1984."
+          "detail": "Conrail gave up track near Washington in 1982 and 1984."
         },
         {
           "handoff": "Dec 1996 · 32.7 miles sold to PIR"
@@ -312,7 +312,7 @@
           "made": "McKees Rocks to Carnegie and Woodville",
           "note": "Never reached the Youghiogheny",
           "change": "A new railroad is chartered to run from McKees Rocks to the Youghiogheny River. It never gets that far.",
-          "more": "It reached Mansfield, now Carnegie, and shared track toward Woodville."
+          "detail": "It reached Mansfield, now Carnegie, and shared track toward Woodville."
         },
         {
           "handoff": "26 May 1892 · P&LE buys half"
@@ -325,7 +325,7 @@
           "made": "Industrial line with a branch onto Neville Island",
           "note": "Kept its own crews into the Conrail era",
           "change": "The P&LE buys half of the PC&Y. The Pennsylvania's Panhandle owns the other half.",
-          "more": "The PC&Y kept its own crews even after Conrail arrived."
+          "detail": "The PC&Y kept its own crews even after Conrail arrived."
         },
         {
           "handoff": "Dec 1996 · 16 miles sold to PIR"
@@ -351,7 +351,7 @@
           "logo": "../ops/hart-ops/operator_logos/downloads/pittsburgh-lake-erie.png",
           "note": "A New York Central property. B&O trains ran over it from 1934",
           "change": "By now the P&LE has a main line along the Ohio River through McKees Rocks.",
-          "more": "New York Central owned 15 percent by 1879 and had full control by 1889."
+          "detail": "New York Central owned 15 percent by 1879 and had full control by 1889."
         },
         {
           "handoff": "1991 and Sept 1992 · CSX takes over the P&LE (some sources say 1993)"
@@ -366,7 +366,7 @@
           "logo": "../ops/hart-ops/operator_logos/downloads/csxlogo_3.png",
           "note": "Local D749 from Demmler works the island's east end",
           "change": "CSX finishes taking over the P&LE. Some sources say 1993.",
-          "more": "CSX had taken over the first part in 1991."
+          "detail": "CSX had taken over the first part in 1991."
         }
       ],
       "end": {
@@ -393,7 +393,7 @@
           "logo": "../ops/hart-ops/operator_logos/downloads/baltimore-ohio.png",
           "note": "Ran over the P&LE from 1934",
           "change": "The Baltimore & Ohio starts running into Pittsburgh.",
-          "more": "At Washington, the B&O met the Chartiers Branch."
+          "detail": "At Washington, the B&O met the Chartiers Branch."
         },
         {
           "handoff": "1973 · Chessie System"
@@ -408,7 +408,7 @@
           "logo": "../ops/hart-ops/operator_logos/downloads/chessie-system.png",
           "note": "Part of CSX Corporation from 1980",
           "change": "The B&O, the C&O and the Western Maryland start using one name, Chessie System.",
-          "more": "Chessie became part of CSX Corporation in 1980."
+          "detail": "Chessie became part of CSX Corporation in 1980."
         },
         {
           "handoff": "1987 · merged into CSX Transportation"
@@ -422,7 +422,7 @@
           "logo_id": "logo-csxlogo-3",
           "logo": "../ops/hart-ops/operator_logos/downloads/csxlogo_3.png",
           "change": "The B&O disappears into CSX.",
-          "more": "B&O trains had used Pittsburgh & Lake Erie track since 1934."
+          "detail": "B&O trains had used Pittsburgh & Lake Erie track since 1934."
         }
       ],
       "end": {
@@ -449,7 +449,7 @@
           "logo": "assets/logos/pov-herald.png",
           "note": "Built 1900–1902",
           "change": "American Steel & Wire starts its own railroad to serve its new furnace on the island.",
-          "more": "The railroad laid about 11 miles of track from 1900 to 1902."
+          "detail": "The railroad laid about 11 miles of track from 1900 to 1902."
         },
         {
           "handoff": "20 Sep 1918 · taken over by Army Ordnance"
@@ -461,7 +461,7 @@
           "to": 1919,
           "made": "Held for a planned munitions plant",
           "change": "The Army takes over the island's railroad for a munitions plant it plans to build.",
-          "more": "The government paid $8.7 million for the island farms."
+          "detail": "The government paid $8.7 million for the island farms."
         },
         {
           "handoff": "1 Jul 1919 · returned"
@@ -480,7 +480,7 @@
             1968
           ],
           "change": "The Army gives the railroad back on July 1.",
-          "more": "A 1923 record names U.S. Steel as the owner."
+          "detail": "A 1923 record names U.S. Steel as the owner."
         },
         {
           "handoff": "Year not recorded · to Shenango"
@@ -504,7 +504,7 @@
         "text": "Stopped running December 13, 1993. Officially ended January 31, 1994.",
         "state": "closed",
         "change": "The island's plant railroad stops running on December 13. CSX's Three Rivers Railway buys most of it nine days later.",
-        "more": "The railroad officially ended on January 31, 1994."
+        "detail": "The railroad officially ended on January 31, 1994."
       }
     }
   ],
@@ -523,7 +523,7 @@
         "made": "Conrail's Chartiers track and the PC&Y as one line",
         "note": "A RailTex company; RailAmerica from Feb 2000",
         "change": "The Chartiers Branch and the PC&Y are sold together and become one short line.",
-        "more": "The purchase included about 33 miles from Conrail and about 16 from the PC&Y."
+        "detail": "The purchase included about 33 miles from Conrail and about 16 from the PC&Y."
       },
       {
         "handoff": "Dec 2000 · sold to Ohio Central"
@@ -537,7 +537,7 @@
         "logo_id": "logo-pohc-trim",
         "logo": "../ops/hart-ops/operator_logos/downloads/pohc-trim.png",
         "change": "Ohio Central has just bought the short line, in December 2000, and gives it today's name.",
-        "more": "The line runs south from Neville Island toward Arden. Its office is in McKees Rocks."
+        "detail": "The line runs south from Neville Island toward Arden. Its office is in McKees Rocks."
       },
       {
         "handoff": "30 Dec 2008 · Genesee & Wyoming"
@@ -552,7 +552,7 @@
         "logo": "../ops/hart-ops/operator_logos/downloads/genesee-wyoming.png",
         "note": "Office and engines at McKees Rocks",
         "change": "Genesee & Wyoming buys the railroad on December 30.",
-        "more": "The railroad carries chemicals, plastics, metals, minerals and petroleum products."
+        "detail": "The railroad carries chemicals, plastics, metals, minerals and petroleum products."
       },
       {
         "handoff": "1 Jan 2027 · G&W splits in three"
@@ -567,7 +567,7 @@
         "logo": "../ops/hart-ops/operator_logos/downloads/atlantic-great-lakes.png",
         "note": "Announced 11 Nov 2026, took effect 1 Jan 2027. Still owned by Brookfield and GIC",
         "change": "Genesee & Wyoming split into three companies on January 1. This line went to one of them.",
-        "more": "The new owner, Atlantic & Great Lakes Transportation, has 18 railroads in eight states.",
+        "detail": "The new owner, Atlantic & Great Lakes Transportation, has 18 railroads in eight states.",
         "link": {
           "href": "https://www.aglrr.com/",
           "label": "A&GL website"

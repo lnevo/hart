@@ -96,7 +96,7 @@ const maybe = rows.some((r) => r.owners.some((o) => o.maybe));
         </div>
         {trunk && <LineageRow row={trunk} root={root} />}
         {split && (
-          <p class="broke" data-from={split.from} data-to={split.to} data-at={split.from} data-name={split.name} data-change={split.change} data-more={split.more}>{split.text}</p>
+          <p class="broke" data-from={split.from} data-to={split.to} data-at={split.from} data-name={split.name} data-change={split.change} data-more={split.detail}>{split.text}</p>
         )}
         {rows.map((row) => <LineageRow row={row} root={root} />)}
         {maybe && <p class="key" id="key" hidden>A dashed mark shows who may have run the line that year.</p>}

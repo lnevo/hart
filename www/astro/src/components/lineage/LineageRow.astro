@@ -5,8 +5,8 @@ import { logo, type Row } from "../../lib/lineage";
 
 const { row, root }: { row: Row; root: string } = Astro.props;
 const { end } = row;
-const event = (at: unknown, name: string, e: { change?: string; more?: string; about?: boolean }) =>
-  e.change ? { "data-at": at, "data-name": name, "data-change": e.change, "data-more": e.more, "data-about": e.about ? "" : undefined } : {};
+const event = (at: unknown, name: string, e: { change?: string; detail?: string; about?: boolean }) =>
+  e.change ? { "data-at": at, "data-name": name, "data-change": e.change, "data-more": e.detail, "data-about": e.about ? "" : undefined } : {};
 ---
 
 <section class="line" id={row.id} data-line={row.lines} style={`--lane:${row.color}`}>

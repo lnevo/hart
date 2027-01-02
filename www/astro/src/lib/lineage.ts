@@ -19,7 +19,7 @@ export interface Owner {
   pcc?: boolean;
   // the timeline's text for the year it starts; "about" when the year is not certain
   change?: string;
-  more?: string;
+  detail?: string;
   about?: boolean;
   // how the line came to this owner
   handoff?: string;
@@ -30,7 +30,7 @@ export interface End {
   text?: string;
   at?: number | null;
   change?: string;
-  more?: string;
+  detail?: string;
 }
 export interface Row {
   // the lines it stands for in Choose lines
