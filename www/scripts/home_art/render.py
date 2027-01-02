@@ -23,11 +23,11 @@ OUT = SITE / "assets/home"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 # drawing: its viewBox, and the image widths
 PICTURES = {
-    "island": ((1600, 700), (1200, 2400)),
+    "island": ((1600, 500), (1200, 2400)),
     "helix": ((900, 680), (800, 1600)),
     "signal": ((1600, 960), (1200, 2400)),
-    "bridge-light": ((1600, 720), (2000,)),
-    "bridge-dark": ((1600, 720), (2000,)),
+    "bridge-light": ((1600, 520), (2000,)),
+    "bridge-dark": ((1600, 520), (2000,)),
 }
 # the sepia of the photograph on the Operations page, by brightness
 SEPIA = (

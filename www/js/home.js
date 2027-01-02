@@ -14,8 +14,8 @@
   var depthUnit = (625 - vanishingX) / 0.55;
   var cars = Array.from(el("train").children);
   function positionTrain(progress) {
-    // From the left end of the bridge to clear of its right end.
-    var head = 250 + 669 * progress;
+    // The nose goes from just inside the long truss to its far end, slower than the page scrolls.
+    var head = 430 + 400 * progress;
     var front = head;
     var offset = 0;
     for (var i = cars.length - 1; i >= 0; i--) {
@@ -51,7 +51,7 @@
     if (scene.bottom < 0 || scene.top > innerHeight) return;
     // 0 as the rails come into view at the foot of the window, 1 as they pass the top.
     var rails = scene.top + scene.height * 0.68;
-    var progress = still.matches ? 0.56 : Math.min(1, Math.max(0, (innerHeight - rails) / innerHeight));
+    var progress = still.matches ? 0.49 : Math.min(1, Math.max(0, (innerHeight - rails) / innerHeight));
     positionTrain(progress);
   }
   var pending = false;

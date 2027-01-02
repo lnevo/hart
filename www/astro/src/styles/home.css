@@ -148,16 +148,9 @@
   max-width: none;
 }
 
-/* The picture carries 200 units of sky over the 500 of the scene. It rises behind the words, which keep their place,
-   and fades into the layer's own sky. */
-.layer-island .layer-scene {
-  aspect-ratio: 1600 / 500;
-}
-
+/* The drawn sky fades into the layer's own. */
 .layer-island .layer-scene img {
-  position: absolute;
-  bottom: 0;
-  mask-image: linear-gradient(transparent, black 26%);
+  mask-image: linear-gradient(transparent, black 30%);
 }
 
 .layer.layer-signal {
@@ -176,10 +169,9 @@
   color: var(--on-media-quote);
 }
 
-/* Tall enough to leave only a little sky over the signal. */
 .layer-signal .layer-scene {
-  width: max(100%, 48rem, (var(--layer-h) - 5.5rem) * 16 / 7);
-  margin-top: max(-19vw, -18rem);
+  width: max(100%, 48rem, (var(--layer-h) * 0.8 - var(--footer-h)) * 16 / 7);
+  margin-top: max(-22vw, -27rem);
 }
 
 .layer-signal .layer-copy {
@@ -213,7 +205,7 @@
 
 .layer-helix .layer-scene {
   position: relative;
-  width: min(100%, 62rem);
+  width: min(100%, 62rem, var(--layer-h) * 0.92);
   grid-area: 1 / 1;
 }
 
@@ -241,12 +233,22 @@
   text-align: left;
 }
 
+/* About three quarters of the hero. The height comes out of the sky. */
+@media (min-width: 851px) {
+  .layer {
+    min-height: calc(var(--layer-h) * 0.8);
+  }
+
+  .layer-island .layer-scene {
+    margin-top: -3vw;
+  }
+}
+
 /* The bridge scene, drawn in index.html and moved by js/home-crossing.js. */
 .layer.layer-bridge {
   --br-paper: #e7edef;
   --br-sky: #cfdad8;
   position: relative;
-  height: var(--layer-h);
   /* The words sit in the sky, just over the truss. */
   padding-bottom: calc(var(--layer-h) * 0.47);
   background: linear-gradient(var(--br-paper) 48%, var(--br-sky) 78%);
@@ -257,14 +259,11 @@
   bottom: 0;
   left: 50%;
   width: max(100%, min(145svh, 1305px));
-  height: 51%;
+  height: calc(var(--layer-h) * 0.51);
   transform: translateX(-50%);
 }
 
-/* The picture carries 200 units of sky over the 520 of the scene, and rises behind the words. */
 .layer-bridge .br-back {
-  height: calc(51% * 720 / 520);
-  mask-image: linear-gradient(transparent, black 26%);
   background: url("../assets/home/bridge-light-2000.webp") 0 0 / 100% 100% no-repeat;
 }
 
@@ -494,11 +493,7 @@ main.holds-signal::after {
   .layer-bridge .br-land {
     left: 37%;
     width: 232%;
-    height: min(51%, 95vw);
-  }
-
-  .layer-bridge .br-back {
-    height: calc(min(51%, 95vw) * 720 / 520);
+    height: min(var(--layer-h) * 0.51, 95vw);
   }
 
   .layer.layer-helix {
