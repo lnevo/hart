@@ -1,12 +1,13 @@
-// The PR opened to merged stage: BT.landing() and the Engineering page's own script, on a made-up feed (run: node admin_build_times_landing_test.js).
+// The PR opened to merged stage: BT.landing() and the Engineering page's own scripts, on a made-up feed (run: node admin_build_times_landing_test.js).
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
 const ADMIN = path.join(__dirname, "..", "..", "admin");
-const SCRIPT = fs.readFileSync(path.join(ADMIN, "eng", "index.html"), "utf8")
-  .split("<script>").map(s => s.split("</script>")[0]).find(s => s.includes("const BT = window.HartBuildTimes"));
+// the page's scripts, joined in the order it loads them
+const SCRIPT = "run-defs state answers periods trace stage-tasks details timeline compare start".split(" ")
+  .map(n => fs.readFileSync(path.join(ADMIN, "eng", n + ".js"), "utf8")).join("\n");
 const KEYS = ["before_push", "push", "plan", "schematic_warm", "wait", "group", "docs", "gate", "merge"];
 const split = (secs, extra) => Object.assign(Object.fromEntries(KEYS.map((k, i) => [k, secs[i]])), extra);
 const at = h => new Date(Date.now() - h * 3600000).toISOString();
