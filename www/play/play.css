@@ -10,10 +10,10 @@
   --right-wash:#e1efe3; --wrong-wash:#f5e1dc; --here:#fbe9d4; --mine:#e8eef7; --water:#c9cfdc;
   --title-bg:#1b1830; --glow-ring:rgba(232,145,58,.35); --title-shade:rgba(0,0,0,.35);
   display:flex;flex-direction:column;gap:14px;color:var(--ink);font-family:var(--font-body);
-  background:linear-gradient(180deg,var(--desk-1) 0,var(--desk-2) 140px,var(--desk-3) 420px,var(--desk-4) 100%);padding:14px;border-radius:4px}
+  background:linear-gradient(180deg,var(--desk-1) 0,var(--desk-2) 140px,var(--desk-3) 420px,var(--desk-4) 100%);padding:14px;border-radius:var(--radius-md)}
 .xw button{font:inherit;color:inherit}
 .xw [hidden]{display:none!important}
-.xw-btn{border:1.5px solid var(--ink);background:var(--sheet);border-radius:4px;padding:9px 14px;cursor:pointer;font-weight:600;text-align:left;line-height:1.35}
+.xw-btn{border:1.5px solid var(--ink);background:var(--sheet);border-radius:var(--radius-sm);padding:9px 14px;cursor:pointer;font-weight:600;text-align:left;line-height:1.35}
 .xw-btn:hover:not(:disabled){background:var(--sheet-2)}
 .xw-btn.primary{background:var(--ink);color:var(--sheet)}
 .xw-btn.primary:hover{background:var(--btn-hover)}
@@ -118,14 +118,14 @@
 .xw-go{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}.xw-go .xw-btn{flex:1 1 180px}
 .xw-daily{border-top:1.5px dashed var(--line);margin-top:10px;padding-top:10px;display:flex;flex-direction:column;gap:8px}
 .xw-daily p{font-size:14px;margin:0}
-.xw-share{font-family:var(--font-mono);font-size:13px;background:var(--white);border:1px solid var(--line);padding:8px 10px;user-select:all;line-height:1.5}
+.xw-share{font-family:var(--font-mono);font-size:13px;background:var(--white);border:1px solid var(--line);padding:8px 10px;user-select:all;line-height:1.5; border-radius:var(--radius-sm)}
 
 /* end */
 .xw-end .score{display:flex;flex-wrap:wrap;gap:8px 26px;font-family:var(--font-mono)}
 .xw-end .score div{display:flex;flex-direction:column}
 .xw-end .score b{font-size:30px;font-family:var(--font-display)}
 .xw-end .score span{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.xw-end details{border:1px solid var(--line);background:var(--white);border-radius:3px;padding:7px 10px}
+.xw-end details{border:1px solid var(--line);background:var(--white);border-radius:var(--radius-md);padding:7px 10px}
 .xw-end summary{cursor:pointer;font-weight:600}
 .xw-end details p{font-size:14px;margin:6px 0 0}
 .xw-stamp{display:inline-block;font-family:var(--font-display);font-weight:700;font-size:22px;letter-spacing:.08em;text-transform:uppercase;color:var(--stamp);border:3px solid var(--stamp);padding:2px 12px;transform:rotate(-3deg);align-self:flex-start}
@@ -164,7 +164,7 @@
 .xw-group-h small{display:block;font-family:var(--font-mono);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--rust);margin-top:2px}
 .xw-group{margin:18px 0 0}
 .xw-start.card-grid{grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))} /* the site's narrow topic cards; one column on a narrow phone */
-.xw-card{border-top:4px solid var(--glow);scroll-margin-top:6rem}
+.xw-card{border-top:4px solid var(--glow);scroll-margin-top:6rem; overflow:clip}
 .xw-card:hover{transform:none;border-color:var(--rule);border-top-color:var(--glow)} /* only Start acts, so the card does not lift like a link card */
 .xw-ascii{aspect-ratio:5/2;container-type:inline-size;display:flex;align-items:center;justify-content:center;margin:0 -1.15rem .85rem;border-bottom:1px solid var(--rule);overflow:hidden}
 .xw-ascii pre{margin:0;font:600 clamp(9px,4cqi,15px)/1.2 var(--font-mono);white-space:pre;letter-spacing:0} /* about 34 columns fill the card's width */
@@ -178,7 +178,7 @@
 .xw-card .xw-go{margin-top:auto;padding-top:4px}
 .xw-card .xw-go .xw-btn{flex:none;min-width:120px;text-align:center}
 .xw-tags{display:flex;flex-wrap:wrap;gap:4px}
-.xw-tags span{font-family:var(--font-mono);font-size:12px;letter-spacing:.04em;padding:1px 6px;border:1px solid var(--line);border-radius:3px;color:var(--muted);background:var(--flimsy)}
+.xw-tags span{font-family:var(--font-mono);font-size:12px;letter-spacing:.04em;padding:1px 6px;border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--muted);background:var(--flimsy)}
 .xw-tags .xw-len{border-color:transparent;background:none;padding-left:2px}
 details.xw-how summary{cursor:pointer;font-weight:600}
 .xw-best{font-family:var(--font-mono);font-size:12px;color:var(--muted);margin-top:10px}

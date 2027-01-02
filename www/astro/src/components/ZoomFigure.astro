@@ -20,8 +20,8 @@ const { src, alt, label, width, height, class: cls } = Astro.props;
 </figure>
 
 <style is:global>
-  .map-open { display: block; width: 100%; padding: 0; border: 1px solid var(--border); background: var(--matte); cursor: zoom-in; box-shadow: var(--shadow); }
-  .map-open img { width: 100%; height: auto; }
+  .map-open { display: block; width: 100%; padding: 0; border: 1px solid var(--border); background: var(--matte); cursor: zoom-in; box-shadow: var(--shadow); border-radius: var(--radius-lg); }
+  .map-open img { width: 100%; height: auto; border-radius: calc(var(--radius-lg) - 1px); }
   .rotate-hint { display: none; }
   @media (max-width: 640px) and (orientation: portrait) { .rotate-hint { display: inline; } }
   @media print { .map-open { box-shadow: none; background: #fff; } }

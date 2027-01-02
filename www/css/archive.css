@@ -75,6 +75,7 @@
   color: var(--ink);
   padding: 0.35rem 0.5rem;
   max-width: 100%;
+  border-radius: var(--radius-sm);
 }
 
 .archive-filter-row input {
@@ -87,6 +88,7 @@
   padding: 0.5rem 0.75rem;
   font-size: var(--text-sm);
   margin: 0 0 0.9rem;
+  border-radius: var(--radius-sm);
 }
 
 /* Cards: the image is the click target, the caption holds the move buttons. */
@@ -107,6 +109,7 @@
   display: block;
   width: 100%;
   background: var(--media-bg);
+  border-radius: calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0;
 }
 
 .archive-meta {
@@ -132,6 +135,7 @@
   margin-left: 0.25rem;
   border: 1px solid currentColor;
   white-space: nowrap;
+  border-radius: calc(var(--radius-sm) / 3);
 }
 
 .conf-verified {
@@ -162,6 +166,7 @@
   color: var(--ink-soft);
   padding: 0.2rem 0.5rem;
   cursor: pointer;
+  border-radius: calc(var(--radius-sm) / 2);
 }
 
 .archive-move button:hover:not([disabled]) {
@@ -207,6 +212,7 @@
   background: var(--paper-2);
   color: var(--ink-soft);
   padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-sm);
 }
 
 .archive-edit {
@@ -244,6 +250,7 @@
   background: var(--surface-hover);
   color: var(--ink);
   padding: 0.35rem 0.5rem;
+  border-radius: var(--radius-sm);
 }
 
 .archive-edit button[type="submit"] {
@@ -255,6 +262,7 @@
   border: 0;
   padding: 0.4rem 1rem;
   cursor: pointer;
+  border-radius: var(--radius-sm);
 }
 
 .archive-toast {
@@ -270,6 +278,7 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease;
+  border-radius: var(--radius-sm);
 }
 
 .archive-toast.show {
@@ -305,6 +314,7 @@
 
 .g-cell .g-item {
   margin: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
 }
 
 .g-curate {
@@ -315,6 +325,7 @@
   background: var(--card);
   border: 1px solid var(--rule);
   border-top: 0;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
 }
 
 .g-curate select,

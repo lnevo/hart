@@ -46,6 +46,23 @@ class Check(unittest.TestCase):
         self.assertEqual(len(self.raised()), 1)
 
 
+class SweepStops(unittest.TestCase):
+    def test_a_failed_sweep_and_a_refused_worktree_reach_the_bell_and_live_work_does_not(self) -> None:
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.assertEqual(N.sweep_stops(NOW, folder), [])
+        since = (NOW - timedelta(hours=5)).isoformat()
+        rows = [("refused", "kept"), ("reused", "kept"), ("busy", "waiting"), ("merged", "removed")]
+        entries = [{"path": f"/w/{r}", "branch": f"agent/claude/{r}", "reason": r, "action": a, "since": since}
+                   for r, a in rows]  # fmt: skip
+        (folder / "sweep.json").write_text(json.dumps(entries))
+        os.utime(folder / "sweep.json", (NOW.timestamp(), NOW.timestamp()))
+        last = {"steps": {"sweep": {"ok": False, "time": "2026-12-05T21:07:46-0500"}}}
+        (folder / "last.json").write_text(json.dumps(last))
+        found = N.sweep_stops(NOW, folder)
+        self.assertEqual([s["id"] for s in found], ["sweep-failed-2026-12-05", "sweep-refused"])
+        self.assertEqual(found[1]["what"], "The sweep cannot clear worktree refused")
+
+
 class SessionLines(unittest.TestCase):
     def setUp(self) -> None:
         tmp = self.enterContext(tempfile.TemporaryDirectory())

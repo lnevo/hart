@@ -53,6 +53,7 @@ import lane_waits
 import merge_flow
 import merge_local
 import merge_stops
+import owner_notify
 import owners
 import proposed
 from proposed import listed_lane as pr_lane
@@ -326,7 +327,7 @@ def run(out: Path) -> dict[str, Any]:
         pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
     logs = Logs(
         evs, prs, pages, hook_blocks(since=now - timedelta(days=BLOCK_DAYS)), main, archived,
-        asked=asked, leads=job_record.leads(), flow=flow, jobs=jobs, registry=doing.registry(), stops=f_stops.result(),
+        asked=asked, leads=job_record.leads(), flow=flow, jobs=jobs, registry=doing.registry(), stops=f_stops.result() + owner_notify.sweep_stops(now),
         files=owners.merged_files(REPO), late_bodies=late_bodies,
     )  # fmt: skip
     with steps.step("work.build"):
