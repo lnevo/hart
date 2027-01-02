@@ -1,17 +1,12 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI and speed matching CSX 2121 and 2738 — HART</title>
-  <meta name="description" content="How AI matched the speeds of CSX 2121 and CSX 2738 so they can run as a pair: the timing program, the decoder changes, the results by throttle step, and every recorded run.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/speedmatch-runs.css">
-  <link rel="stylesheet" href="../css/route-article.css">
-  <style>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+import "../../styles/gen/card.css";
+
+const trail = [{ href: "ai/index.html", label: "Rerouted" }, { href: "ai/index.html#articles", label: "Articles" }];
+---
+
+<style is:global>
     /* Speed-match chart: same tokens. The two series differ by line style and marker as well as color. */
     .speed-svg { display: block; width: 100%; max-width: 38rem; height: auto; margin: 0 auto; font-family: var(--font-body); }
     .speed-svg .grid { stroke: var(--rule); stroke-width: 1; }
@@ -28,23 +23,19 @@
     .speed-svg .t-brand { fill: var(--brand); font-weight: 700; }
     .smd.embed .photo { object-fit: contain; background: var(--matte); }
     .sm-wrap { margin-block: 1.25rem 2rem; }
+    /* The table heads stay dark in print, as ops.css ranks them over article-history.css. */
+    @media print { .table-scroll table.data-table thead th { color: var(--on-media); background: var(--brand-bg); } }
   </style>
-</head>
-<body data-page="behind-ai-speed-runs">
-  <header class="site-header" data-ops-header data-section-nav="behind-ai"></header>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <header class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="index.html">Rerouted</a> <span aria-hidden="true">/</span> <a href="index.html#articles">Articles</a></nav>
-        <h1 id="topic-title">Speed matching CSX 2121 and 2738</h1>
+
+<Base section="behind-ai" page="behind-ai-speed-runs" title="AI and speed matching CSX 2121 and 2738 — HART" description="How AI matched the speeds of CSX 2121 and CSX 2738 so they can run as a pair: the timing program, the decoder changes, the results by throttle step, and every recorded run.">
+  <ArticlePage root="../" title="Speed matching CSX 2121 and 2738" titleId="topic-title" trail={trail} sheets={["speedmatch-runs", "route-article"]} wide>
+      <Fragment slot="head">
         <p class="standfirst">Two locomotives that run as a pair need the same speed at each throttle step. AI timed both locomotives over the track blocks and changed 2738&rsquo;s decoder to match 2121.</p>
         <p class="byline">Locomotives · updated November 2026</p>
-      </div>
-      <div class="cover diagram">
+      </Fragment>
+      <div class="cover diagram" slot="cover">
         <div class="still"><img src="../assets/share/ai-speed-runs.jpg" width="1200" height="630" fetchpriority="high" alt="The speed-match run viewer on a CSX 2738 run: throttle step 126 at 490.3 mm/s, eight steps measured, and the speed in each block." data-webp-widths="320,480,640,960,1200" data-sizes="(max-width: 43rem) calc(100vw - 2.3rem), 46vw"></div>
       </div>
-    </header>
-    <article class="route-wide" aria-labelledby="topic-title">
       <nav class="route-index" aria-label="On this page">
         <h2 class="guide-title">On this page</h2>
         <ol>
@@ -206,13 +197,10 @@
         </section>
       </div>
       <a class="to-top" href="#main">Back to top ↑</a>
-    </article>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script>
+  </ArticlePage>
+  <Fragment slot="scripts">
+  <script is:inline>
     document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("behind-ai-speed-runs").catch(function (err) { console.error(err); });
       // Use the site palette until the viewer applies its own saved choice.
       var viewer = document.getElementById("sm");
       if (window.HARTTheme) {
@@ -236,5 +224,5 @@
       });
     });
   </script>
-</body>
-</html>
+  </Fragment>
+</Base>

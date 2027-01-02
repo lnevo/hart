@@ -1,37 +1,20 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Neville Island coke, cement, and chemical history — HART</title>
-  <meta name="description" content="How the plant at the east end of Neville Island grew from an American Steel &amp; Wire furnace into Pittsburgh Coke &amp; Chemical, then split into Shenango, Calgon, Kosmos and Aristech.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/prototype-sources.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="history"></header>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <div class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="../history/index.html">Prototype</a> <span aria-hidden="true">/</span> <a href="../articles/index.html">All articles</a></nav>
-        <h1>Neville Island coke, cement, and chemical history</h1>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+
+const trail = [{ href: "history/index.html", label: "Prototype" }, { href: "articles/index.html", label: "All articles" }];
+---
+
+<Base section="history" page="articles" title="Neville Island coke, cement, and chemical history — HART" description="How the plant at the east end of Neville Island grew from an American Steel & Wire furnace into Pittsburgh Coke & Chemical, then split into Shenango, Calgon, Kosmos and Aristech.">
+  <ArticlePage headDiv root="../" title="Neville Island coke, cement, and chemical history" trail={trail} label="Neville Island coke, cement, and chemical history" sheets={["prototype-sources"]}>
+      <Fragment slot="head">
         <p>From American Steel &amp; Wire to Shenango, Calgon, Kosmos, and Aristech · September 2026</p>
-      </div>
-      <figure class="cover">
+      </Fragment>
+      <figure class="cover" slot="cover">
         <a href="../photos/index.html#historical/riverfront-aerial-bw"><img fetchpriority="high" src="../assets/archive/riverfront-aerial-bw.jpg" width="1600" height="1504" alt="East end of Neville Island from the air, 1991" data-webp-widths="320,480,640,800,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw"></a>
         <figcaption>USGS aerial of the upper end of Neville Island on 1 April 1991, with the Shenango coke works and the gas holder. <span>U.S. Geological Survey (EarthExplorer); crop by Dennis DeBruler, Towns and Nature</span></figcaption>
       </figure>
-    </div>
-    <div class="reader">
-      <nav class="guide" id="page-jump" aria-label="On this page">
-        <div class="guide-title">On this page</div>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <details class="lookup">
+        <details class="lookup" slot="lookup">
           <summary><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><span>Timeline<span class="long-label"> by date</span></span></summary>
           <div class="directory">
             <input hidden type="search" aria-label="Year, company or topic" placeholder="Year, company or topic" autocomplete="off">
@@ -84,7 +67,7 @@
             <span role="status"></span>
           </div>
         </details>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#opening">Introduction</a>
           <a href="#how-the-plant-worked" data-short="The plant" aria-label="How the plant worked"><span>How the plant worked</span></a>
           <a href="#american-steel-wire-c-1899-1929" data-short="American Steel &amp; Wire" aria-label="American Steel &amp; Wire (c. 1899–1929)"><span>American Steel &amp; Wire (c. 1899–1929)</span></a>
@@ -100,10 +83,7 @@
           <a href="#timeline">Timeline</a>
           <a href="#on-hart">On HART</a>
           <a href="#sources">Sources</a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story" aria-label="Neville Island coke, cement, and chemical history">
+      </Fragment>
         <section id="opening" tabindex="-1">
           <p>The plant at the east end of Neville Island began as an American Steel &amp; Wire blast furnace. Davison Coke &amp; Iron made it a coke, iron and cement works. For decades it ran as Pittsburgh Coke &amp; Chemical. The plant names used on HART (Shenango, Calgon, Kosmos and Aristech) are pieces of that one plant.</p>
         </section>
@@ -366,16 +346,6 @@ Pittsburgh Coke &amp; Chemical
           </a>
           <a href="#main">Back to top ↑</a>
         </nav>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("articles");
-    });
-  </script>
-</body>
-</html>
+  </ArticlePage>
+  <Fragment slot="scripts"><script is:inline src="../js/article-history.js"></script></Fragment>
+</Base>

@@ -112,13 +112,20 @@ _BLOCK = re.compile(
 )
 
 
+def _source(href: str) -> str:
+    """A page's source, "" when there is none: the file in www/, else the Astro page that publishes it."""
+    for path in (WWW / href, WWW / "astro/src/pages" / Path(href).with_suffix(".astro")):
+        if path.is_file():
+            return path.read_text(encoding="utf-8")
+    return ""
+
+
 def _local(entry: str, href: str) -> str:
     """The entry's link to another article, sent to its scan or its Sources list."""
     found = re.search(r'href="([\w-]+\.html)"', entry)
     if not found:
         return ""
-    target = WWW / Path(href).parent / found[1]
-    page = target.read_text(encoding="utf-8") if target.is_file() else ""
+    page = _source((Path(href).parent / found[1]).as_posix())
     anchor = next((f"#{a}" for a in ("scan", "sources") if f'id="{a}"' in page), "")
     return f"../library/{found[1]}{anchor}"
 
@@ -234,7 +241,9 @@ def collect(words_citations: dict[str, dict[str, str]]) -> Sources:
     read = []
     for item in json.loads((WWW / "data/articles.json").read_text(encoding="utf-8"))["items"]:
         if item["href"].startswith("library/") and item["id"] != "prototype-sources":  # why: the page this fills
-            page = (WWW / item["href"]).read_text(encoding="utf-8")
+            page = _source(item["href"])
+            if not page:
+                raise FileNotFoundError(f"no source for {item['href']} (data/articles.json)")
             links, citations = read_article(item, page)
             article = Article(item["id"], item["title"], item["href"], 'id="sources"' in page)
             read.append((links, citations, article))
