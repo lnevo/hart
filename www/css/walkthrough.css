@@ -8,12 +8,12 @@
 .walk-search { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .walk-search input {
   flex: 1 1 16rem; min-width: 0; min-height: 44px; padding: 0.5rem 0.8rem;
-  font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--rule);
+  font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius-sm);
 }
 .walk-search input::placeholder { color: var(--muted); }
 .walk-btn {
   min-height: 44px; padding: 0.4rem 1rem; font: inherit; font-weight: 600; cursor: pointer;
-  color: var(--ink); background: var(--card); border: 1px solid var(--rule);
+  color: var(--ink); background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius-sm);
 }
 .walk-btn:hover:not(:disabled) { border-color: var(--brand-2); color: var(--brand); }
 .walk-btn:disabled { color: var(--muted); cursor: default; }
@@ -52,7 +52,7 @@
 /* —— Case cards —— */
 .walk-body .case {
   margin: 0 0 0.6rem; background: var(--card); border: 1px solid var(--rule);
-  font-family: var(--font-body); font-size: var(--text-base); line-height: 1.5;
+  font-family: var(--font-body); font-size: var(--text-base); line-height: 1.5; border-radius: var(--radius-md);
 }
 .walk-body .case:target { border-color: var(--brand-2); }
 .walk-body .case summary {
@@ -80,7 +80,7 @@
 .walk-body .case-list dd { margin: 0.1rem 0 0; }
 .walk-body .case-list dd.tags { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
 .walk-body code.tag {
-  padding: 0.05rem 0.45rem; border: 1px solid var(--rule); background: var(--paper); font-size: var(--text-sm); overflow-wrap: anywhere;
+  padding: 0.05rem 0.45rem; border: 1px solid var(--rule); background: var(--paper); font-size: var(--text-sm); overflow-wrap: anywhere; border-radius: calc(var(--radius-sm) / 3);
 }
 .walk-body .find-note { color: var(--ink-soft); font-size: var(--text-sm); }
 @media (min-width: 600px) {
@@ -89,7 +89,7 @@
   .walk-body .case-list dd { margin-top: 0.7rem; }
 }
 
-.walk-body .panel { margin: 0 0 0.7rem; padding: 0.5rem 0.9rem 0.6rem; background: var(--paper); border-left: 4px solid var(--brand-2); }
+.walk-body .panel { margin: 0 0 0.7rem; padding: 0.5rem 0.9rem 0.6rem; background: var(--paper); border-left: 4px solid var(--brand-2); border-radius: var(--radius-md); }
 .walk-body .panel.try { border-left-color: var(--accent); }
 .walk-body .panel h4 { margin: 0 0 0.15rem; font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
 .walk-body .panel p { margin: 0; }

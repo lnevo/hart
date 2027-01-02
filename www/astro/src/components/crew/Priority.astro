@@ -9,7 +9,7 @@ const { trains } = Astro.props;
 <style is:global>
   .prio-strip { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
   .prio-strip li { display: inline-flex; align-items: center; font-family: var(--font-display); font-weight: 700; font-size: var(--text-lg); letter-spacing: var(--tracking-title); color: var(--brand); }
-  .prio-strip li span { padding: 0.25rem 0.5rem; background: var(--surface-raised); border: 1px solid var(--brand); }
+  .prio-strip li span { padding: 0.25rem 0.5rem; background: var(--surface-raised); border: 1px solid var(--brand); border-radius: var(--radius-sm); }
   .prio-strip li:first-child span { background: var(--brand-bg); color: var(--on-brand); }
   .prio-strip li:not(:last-child)::after { content: "→"; margin: 0 0.25rem; color: var(--text-muted); font-weight: 600; }
   @media print {

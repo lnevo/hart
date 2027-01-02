@@ -36,12 +36,14 @@ html:has(.lineage-page) {
   display: flex;
   align-items: center;
 }
+/* The year bar under it closes the panel. */
 .chart-top {
   background: var(--card);
   border: 1px solid var(--rule);
   flex-wrap: wrap;
   font-size: var(--text-base);
   font-weight: 600;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 .chart-top :is(button,summary,.to-history) {
   min-height: 2.85rem;
@@ -62,6 +64,7 @@ html:has(.lineage-page) {
   font: 600 var(--text-xl)/1.05 var(--font-display);
   letter-spacing: normal;
   text-transform: none;
+  border-radius: 0;
   gap: .8rem;
 }
 .chart-top .panel-tabs button[aria-selected="true"] {
@@ -69,6 +72,14 @@ html:has(.lineage-page) {
   box-shadow: inset 0 4px var(--accent);
   border-color: var(--rule);
   color: var(--brand);
+}
+.chart-top:has(+ .year-pick[hidden]) { border-radius: var(--radius-lg); }
+/* The top corners of the bar take the panel's curve, and the selected tab's line starts where the straight edge does. */
+.chart-top .panel-tabs button:first-child { border-top-left-radius: calc(var(--radius-lg) - 1px); }
+.chart-top #page-jump summary { border-top-right-radius: calc(var(--radius-lg) - 1px); }
+.chart-top .panel-tabs button:first-child[aria-selected="true"] {
+  box-shadow: none;
+  background: linear-gradient(var(--accent), var(--accent)) right top / calc(100% - var(--radius-lg)) 4px no-repeat, var(--card);
 }
 .panel-tabs .deck { width: 1.68rem; }
 .chart-top :is(button,summary,a):hover, #line-toggle[aria-expanded="true"] { background: var(--hover-tint); }
@@ -95,6 +106,7 @@ html:has(.lineage-page) {
   background: var(--card);
   border: 1px solid var(--rule);
   box-shadow: var(--shadow-pop);
+  border-radius: var(--radius-md);
 }
 #page-jump ul { list-style: none; padding: 0; margin: 0; }
 #page-jump li + li { border-top: 1px solid var(--rule); }
@@ -103,6 +115,7 @@ html:has(.lineage-page) {
   border: 1px solid var(--border-ui);
   background: transparent;
   font: inherit;
+  border-radius: var(--radius-sm);
 }
 #line-toggle .deck { width: 1.25rem; }
 #line-count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .92em; }
@@ -113,6 +126,7 @@ html:has(.lineage-page) {
   gap: .55rem;
   background: var(--card);
   border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
 }
 
 .line-filter button {
@@ -127,6 +141,7 @@ html:has(.lineage-page) {
   min-height: 2.85rem;
   font: 600 var(--text-base)/1.15 var(--font-body);
   cursor: pointer;
+  border-radius: var(--radius-sm);
 }
 .line-filter button[data-line]::before {
   content: "";
@@ -169,6 +184,7 @@ html:has(.lineage-page) {
   --focus-ring: var(--accent-on-dark);
   box-shadow: var(--shadow);
   font-variant-numeric: tabular-nums;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 .year-pick label { font: 600 var(--text-xl)/1.12 var(--font-display); }
 /* A moving thumb must not change the width of its own track. */
@@ -219,6 +235,7 @@ html:has(.lineage-page) {
   padding: .5rem .95rem;
   cursor: pointer;
   font: 600 var(--text-base)/1.1 var(--font-body);
+  border-radius: var(--radius-sm);
 }
 .year-pick button:disabled { opacity: .72; cursor: default; }
 .year-pick button:enabled:hover { background: var(--on-media-tint); }
@@ -237,6 +254,7 @@ html:has(.lineage-page) {
   background: var(--card);
   border: 1px solid var(--rule);
   border-left: 4px solid var(--accent);
+  border-radius: var(--radius-md);
 }
 .changes[hidden] { display: none; }
 .changes h2 { margin: 0; padding-left: 1rem; font: 700 var(--text-section)/1.1 var(--font-display); color: var(--brand); }
@@ -394,6 +412,7 @@ table.lineage-table { min-width: var(--table-width, 68rem); font-size: var(--tex
   border-top: 3px solid var(--status);
   font-size: var(--text-sm);
   line-height: 1.25;
+  border-radius: var(--radius-md);
 }
 .lane-end.is-open { --status: var(--status-ok-text); }
 .lane-end b {
@@ -417,6 +436,7 @@ table.lineage-table { min-width: var(--table-width, 68rem); font-size: var(--tex
   height: 100%;
   background: var(--card);
   border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
 }
 .lin-logo {
   display: grid;
@@ -427,6 +447,7 @@ table.lineage-table { min-width: var(--table-width, 68rem); font-size: var(--tex
   border-right: 1px solid var(--rule);
   background: var(--matte);
   color: var(--lane-fill);
+  border-radius: calc(var(--radius-md) - 1px) 0 0 calc(var(--radius-md) - 1px);
 }
 .lin-logo picture { display: grid; place-items: center; width: 100%; }
 .lin-logo img { width: 100%; height: auto; max-height: 2.25rem; object-fit: contain; }
@@ -437,6 +458,7 @@ table.lineage-table { min-width: var(--table-width, 68rem); font-size: var(--tex
   letter-spacing: .025em;
   text-align: center;
   text-transform: uppercase;
+  border-radius: calc(var(--radius-sm) / 3);
 }
 .name-mark { background: transparent; color: var(--brand); }
 .name-mark .wordmark {
@@ -488,6 +510,7 @@ table.lineage-table { min-width: var(--table-width, 68rem); font-size: var(--tex
   cursor: pointer;
   background: transparent;
   color: var(--text);
+  border-radius: calc(var(--radius-md) - 1px);
 }
 .disclose::after {
   content: "+";
@@ -501,6 +524,7 @@ table.lineage-table { min-width: var(--table-width, 68rem); font-size: var(--tex
   background: var(--card);
   color: var(--text-soft);
   font: 600 var(--text-base)/1 var(--font-body);
+  border-radius: 0 calc(var(--radius-md) - 1px);
 }
 .disclose[aria-expanded="true"]::after { content: "−"; }
 .disclose:hover { box-shadow: inset 0 0 0 2px var(--link); }
@@ -556,7 +580,7 @@ table.lineage-table { min-width: var(--table-width, 68rem); font-size: var(--tex
     text-align: center;
   }
   .enhanced .lin-body { padding: .25rem .38rem; margin: auto 0; }
-  .enhanced .lin-logo { min-height: 1.65rem; padding: .09rem 1.05rem; border: 0; border-bottom: 1px solid var(--rule); }
+  .enhanced .lin-logo { min-height: 1.65rem; padding: .09rem 1.05rem; border: 0; border-bottom: 1px solid var(--rule); border-radius: calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0; }
   .enhanced .lin-logo img { max-height: 1.4rem; }
   .enhanced .lin-logo.name-mark { padding: .35rem .8rem .13rem; border: 0; }
   .enhanced .lin-card:has(.details:not([hidden])) .lin-logo img { max-height: 3.1rem; }
@@ -594,6 +618,7 @@ table.lineage-table { min-width: var(--table-width, 68rem); font-size: var(--tex
       padding: .24rem;
       border: 0;
       border-right: 1px solid var(--rule);
+      border-radius: calc(var(--radius-md) - 1px) 0 0 calc(var(--radius-md) - 1px);
     }
     .enhanced .tab-panel:not(.slice) .lin-card:has(.details[hidden]) .lin-logo img { max-height: 2.75rem; }
     .enhanced .tab-panel:not(.slice) .lin-card:has(img):has(.details[hidden]) .lin-body { padding: .32rem .85rem .32rem .43rem; }

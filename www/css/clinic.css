@@ -77,7 +77,7 @@
 .clinic-deck { display: flex; flex-direction: column; gap: 2rem; margin: 0 0 2.5rem; }
 .clinic-item { display: flex; flex-direction: column; gap: 0.5rem; }
 .clinic-frame:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
-.clinic-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--rule); border-radius: 6px; background: var(--cs-paper); container-type: inline-size; }
+.clinic-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--rule); border-radius: var(--radius-md); background: var(--cs-paper); container-type: inline-size; }
 .clinic-deck[data-presenter-ready] .clinic-frame { cursor: zoom-in; }
 .clinic-notes { max-width: 48rem; font: var(--text-base)/1.55 var(--font-body); color: var(--ink-soft); }
 .clinic-notes summary { cursor: pointer; padding-block: .5rem; color: var(--brand); font-weight: 600; }

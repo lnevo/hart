@@ -111,6 +111,7 @@ html.article-mounted .site-header { position: sticky }
   background: var(--surface-raised);
   border: 1px solid var(--rule);
   box-shadow: var(--shadow);
+  border-radius: var(--radius-lg);
 }
 .guide-title { padding: 1.2rem 1rem .85rem }
 div:is(#sections, #guide-links) {
@@ -147,7 +148,7 @@ div:is(#sections, #guide-links) a[aria-current] {
   box-shadow: inset .25rem 0 var(--accent);
   font-weight: 600;
 }
-.guide .return { color: var(--link); font-size: var(--text-sm) }
+.guide .return { color: var(--link); font-size: var(--text-sm); border-radius: 0 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) }
 .guide .step { display: none }
 .lookup { margin: 0 .9rem 1rem }
 .guide svg, .onward svg { stroke: currentColor; stroke-width: 1.8; fill: none; flex: none }
@@ -164,6 +165,7 @@ div:is(#sections, #guide-links) a[aria-current] {
   cursor: pointer;
   font: 600 var(--text-base)/1.15 var(--font-body);
   border: none;
+  border-radius: var(--radius-sm);
 }
 .lookup summary::-webkit-details-marker { display: none }
 .lookup summary::after {
@@ -189,6 +191,8 @@ div:is(#sections, #guide-links) a[aria-current] {
   color: var(--ink);
   box-shadow: var(--shadow-pop);
   border: 1px solid var(--border-ui);
+  border-radius: var(--radius-md);
+  overflow: clip;
 }
 .directory input {
   margin: .7rem;
@@ -198,6 +202,7 @@ div:is(#sections, #guide-links) a[aria-current] {
   background: var(--surface);
   color: inherit;
   border: 1px solid var(--border-ui);
+  border-radius: var(--radius-sm);
 }
 .directory input::placeholder { color: var(--muted) }
 .results { overflow: auto; overscroll-behavior: contain }
@@ -216,6 +221,7 @@ div:is(#sections, #guide-links) a[aria-current] {
   box-shadow: var(--shadow);
   font: 400 var(--text-lg)/1.68 var(--font-story);
   counter-reset: entry;
+  border-radius: var(--radius-lg);
 }
 .story section { display: flow-root }
 .story section + section {
@@ -304,12 +310,16 @@ div:is(#sections, #guide-links) a[aria-current] {
 .post-links { display: block; margin-top: .2rem; font: var(--text-base)/1.6 var(--font-body); color: var(--muted) }
 .post-links a { display: inline-block; padding: .25rem .1rem }
 
+.story .plate:not(.plan, .drawing, .news-scan) > :is(a > img, img, video) { border-radius: var(--radius-md); }
+.plans .story .plate:not(.photo) > a > img { border-radius: 0; }
+
 /* Reference data stays in the document, including in compact mode. */
 .table-scroll, .tree, .bibliography {
   overflow: auto;
   border: 1px solid var(--rule);
   margin: 1rem 0 1.4rem;
   scroll-padding-top: 3.25rem;
+  border-radius: var(--radius-md);
 }
 .tree {
   font: var(--text-sm)/1.52 var(--font-mono);
@@ -366,6 +376,7 @@ div:is(#sections, #guide-links) a[aria-current] {
   text-decoration: none;
   font: inherit;
   cursor: pointer;
+  border-radius: var(--radius-sm);
 }
 .reference-tools { justify-content: space-between; color: var(--muted) }
 .reference-tools button:hover { border-color: var(--link) }
@@ -414,6 +425,7 @@ div:is(#sections, #guide-links) a[aria-current] {
     height: var(--bar);
     max-height: none;
     border-inline: 0;
+    border-radius: 0;
   }
   .guide-title, .guide .return, .long-label, .lookup summary::after { display: none }
   .contents, .lookup summary {
@@ -487,7 +499,7 @@ div:is(#sections, #guide-links) a[aria-current] {
     background: var(--paper);
   }
   .step[href="#main"] svg { transform: rotate(-90deg) }
-  .story { border-top: 0; box-shadow: none }
+  .story { border-top: 0; box-shadow: none; border-radius: 0 0 var(--radius-lg) var(--radius-lg) }
   html:not(.article-mounted):has(.lookup[open]) { scroll-padding-top: calc(var(--bar) + 42dvh + 1rem) }
   html:not(.article-mounted) .directory { max-height: 42dvh }
 }
@@ -514,7 +526,7 @@ div:is(#sections, #guide-links) a[aria-current] {
   .cover :is(a, .still) { position: relative; display: block; height: clamp(9rem, 43vw, 14rem) }
   .cover :is(a, .still)::after { background: linear-gradient(var(--deep), transparent 19%) }
   .cover figcaption { position: static; padding: .55rem 1.15rem .75rem; text-align: left; font-size: var(--text-sm) }
-  .story { border: none; padding: 1.45rem 1.15rem; font-size: var(--text-lg); line-height: 1.6 }
+  .story { border: none; padding: 1.45rem 1.15rem; font-size: var(--text-lg); line-height: 1.6; border-radius: 0 }
   #opening > p:first-of-type { font-size: 1.08em }
   .story section + section { margin-top: 1.65rem; padding-top: 1.35rem }
   .story h2 { gap: .6rem; font-size: var(--text-section) }

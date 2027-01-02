@@ -47,7 +47,7 @@ div#sections a:first-child::before { content: counter(entry, decimal-leading-zer
 .finder { position: relative; margin: 0 .8rem .9rem; min-width: 0 }
 .finder input {
   width: 100%; padding: .68rem; font: inherit; color: var(--ink);
-  background: var(--card); border: 1px solid var(--border-ui); border-radius: 0;
+  background: var(--card); border: 1px solid var(--border-ui); border-radius: var(--radius-sm);
 }
 .finder input::placeholder { color: var(--muted) }
 .finder input:focus-visible { outline-offset: 1px }

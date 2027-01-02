@@ -122,6 +122,7 @@
   font: var(--text-base)/1.48 var(--font-mono);
   color: var(--ink);
   background: var(--code-bg);
+  border-radius: var(--radius-md);
 }
 .tf-code code { white-space: pre; }
 .software #tb-app { font: var(--text-base)/1.4 var(--font-body); }
@@ -134,6 +135,7 @@
   border: 1px solid var(--border-ui);
   color: var(--ink);
   min-width: 0;
+  border-radius: var(--radius-sm);
 }
 .tb-tabs button, .tb-pick { cursor: pointer; }
 .tb-tabs button:hover { background: var(--row-on); }

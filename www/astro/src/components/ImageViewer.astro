@@ -20,7 +20,7 @@
   html.zoomer-open, html.zoomer-open body { overflow: hidden; }
   .zoomer { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; background: var(--media-bg-deep); }
   .zoomer-bar { display: flex; gap: 0.5rem; padding: 0.5rem; justify-content: flex-end; background: var(--scrim-bar); }
-  .zoomer-bar button { font: inherit; font-weight: 700; min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--on-media-line-2); background: transparent; color: var(--on-media); cursor: pointer; }
+  .zoomer-bar button { font: inherit; font-weight: 700; min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--on-media-line-2); background: transparent; color: var(--on-media); cursor: pointer; border-radius: var(--radius-sm); }
   .zoomer-bar .zoomer-close { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .zoomer-stage { flex: 1; overflow: auto; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; background: var(--matte); }
   .zoomer-stage img { width: 100%; max-width: none; height: auto; }

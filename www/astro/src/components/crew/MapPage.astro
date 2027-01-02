@@ -93,10 +93,10 @@ const sheets = archive ? [] : m.sheets.map((id: string) => {
 </PrintSheet>
 
 <style is:global>
-  .seg { display: inline-flex; margin: 0 0 0.75rem; border: 1px solid var(--border); }
+  .seg { display: inline-flex; margin: 0 0 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
   .seg button { font: inherit; font-weight: 600; font-size: var(--text-sm); padding: 0.5rem 0.75rem; min-height: 2.5rem; border: 0; background: var(--surface-raised); color: var(--text-soft); cursor: pointer; }
   .seg button[aria-pressed="true"] { background: var(--brand-bg); color: var(--on-brand); }
-  .sw-badge { display: inline-block; min-width: 2.5rem; padding: 0 0.5rem; border-radius: 6px; background: var(--badge-bg); color: var(--on-brand); text-align: center; font-variant-numeric: tabular-nums; }
+  .sw-badge { display: inline-block; min-width: 2.5rem; padding: 0 0.5rem; border-radius: calc(var(--radius-sm) / 2); background: var(--badge-bg); color: var(--on-brand); text-align: center; font-variant-numeric: tabular-nums; }
   /* A station map prints as its drawings only. */
   @media print {
     body.print-wide .map-figure { margin: 0; break-inside: avoid; }
