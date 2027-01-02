@@ -169,7 +169,7 @@ PHOTO_TABS = {"rolling-stock": "fleet-gallery.json", "historical": "archive.json
 
 
 def tab_slugs(root: Path, tab: str) -> set[str]:
-    """Sub-chip hashes a Photos tab reads as chips (#rolling-stock/freight), from the page's own CATS map."""
+    """Sub-chip hashes a Photos tab reads as chips (#rolling-stock/freight), from the page's own map."""
     return set(tab_subs(root, tab))
 
 
@@ -229,7 +229,7 @@ class _Anchors:
         self.page_ids: dict[Path, set] = {}  # each anchored page is parsed once
 
     def photo_problem(self, where: str, anchor: str) -> list[str]:
-        # Items are drawn by js/fleet.js, archive.js and gallery.js, so no static id exists: check the id
+        # Items are drawn by js/photos.js, so no static id exists: check the id
         # against the data file. A chip name (#rolling-stock/freight) is also a valid sub-hash.
         tab, _, sub = anchor.partition("/")
         ids, slugs = self.tab_data[tab]

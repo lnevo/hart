@@ -49,7 +49,7 @@ class PortalRoutes(unittest.TestCase):
         self.assertIn(self.request("POST", "/api/archive/item", {"id": "no-such-item"}), (400, 404))
 
     def test_edit_pings_answer(self) -> None:
-        # archive.js and gallery.js show their edit tools only when these return 200.
+        # photos-edit.js shows its edit tools only when these return 200.
         self.assertEqual(self.request("GET", "/api/archive/ping"), 200)
         self.assertEqual(self.request("GET", "/api/gallery/ping"), 200)
 

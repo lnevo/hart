@@ -15,7 +15,7 @@
     {
       "id": "plans",
       "label": "Track plan development",
-      "count": 7
+      "count": 10
     },
     {
       "id": "build",
@@ -35,7 +35,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8944.png",
       "title": "Crew lounge",
       "caption": "Where operators gather before and after a session.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-the-layout-room",
@@ -43,7 +44,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8953.png",
       "title": "The layout room",
       "caption": "The whole room: peninsulas on open benchwork, the helix framing, and the river-valley backdrop around the walls.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-dispatcher-s-desk",
@@ -51,7 +53,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8949.png",
       "title": "Dispatcher's desk",
       "caption": "The corner desk where the dispatcher sits, surrounded by the layout.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-west-yard",
@@ -59,7 +62,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8945.png",
       "title": "West Yard",
       "caption": "Engine house and coaling tower against the backdrop, with a train on the main behind.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-south-yard",
@@ -67,7 +71,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8947.png",
       "title": "South Yard",
       "caption": "Freight cars filling the yard ladder, ballast down and the backdrop in place.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-east-yard",
@@ -75,7 +80,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8946.png",
       "title": "East Yard",
       "caption": "Strings of hoppers on bare plywood, track down and scenery still to come.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-yard-tracks-by-color",
@@ -83,7 +89,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8948.png",
       "title": "Yard tracks by color",
       "caption": "Colored strips mark which yard track takes cars for which destination.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-fascia-track-diagram",
@@ -91,7 +98,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8940.png",
       "title": "Fascia track diagram",
       "caption": "A framed track diagram with indicator lights at the fascia, below a cut of B&O hoppers.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-fascia-track-diagram-2",
@@ -99,7 +107,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8975.png",
       "title": "Fascia track diagram",
       "caption": "Indicator lights show switch positions on a yard throat diagram; NS and CSX tags mark the interchange tracks.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-fascia-track-diagram-3",
@@ -107,7 +116,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8976.png",
       "title": "Fascia track diagram",
       "caption": "Another framed diagram at the fascia, wired from below.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-the-scale",
@@ -115,7 +125,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8952.png",
       "title": "The scale",
       "caption": "Scale track with the plant buildings behind it and the scale operating instructions on the deck.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-scale-house-and-instructions",
@@ -123,7 +134,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8941.png",
       "title": "Scale house and instructions",
       "caption": "A scale-house mockup next to the HART scale operating instructions.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-crew-sheets",
@@ -131,7 +143,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8950.png",
       "title": "Crew sheets",
       "caption": "Clipboards with crew sheets hung along the fascia, ready for a session.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-the-hart-binder",
@@ -139,7 +152,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8958.png",
       "title": "The HART binder",
       "caption": "The red operations binder, with pencils and pens for the paperwork.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-railroad-reading",
@@ -147,7 +161,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8942.png",
       "title": "Railroad reading",
       "caption": "Railroad history books on the lounge table.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-planning-board",
@@ -155,7 +170,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8957.png",
       "title": "Planning board",
       "caption": "Track plan prints, maps, and an aerial photo pinned up for planning.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "layout-track-plan-mockup",
@@ -163,7 +179,8 @@
       "src": "../media/hart-research/wiring-drafts/IMG_8951.png",
       "title": "Track plan mockup",
       "caption": "A cut-out model of the track plan on the workbench.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "panels-digicon-ctc",
@@ -171,7 +188,8 @@
       "src": "assets/panels/digicon-ctc.png",
       "title": "Digicon CTC",
       "caption": "Current Digicon schematic — HART Railroad / Neville Island Operations.",
-      "credit": "Live panels · Aug 2026"
+      "credit": "Live panels · Aug 2026",
+      "added": "2026-10-31"
     },
     {
       "id": "panels-classic-ctc-machine",
@@ -179,7 +197,8 @@
       "src": "assets/panels/classic-ctc.png",
       "title": "Classic CTC machine",
       "caption": "Current classic CTC panel with switches and signal levers.",
-      "credit": "Live panels · Aug 2026"
+      "credit": "Live panels · Aug 2026",
+      "added": "2026-10-31"
     },
     {
       "id": "panels-neville-island-le-panel",
@@ -187,7 +206,8 @@
       "src": "assets/panels/neville-island-le.png",
       "title": "Neville Island LE panel",
       "caption": "Current Layout Editor / Neville Island panel with SW labels.",
-      "credit": "Live panels · Aug 2026"
+      "credit": "Live panels · Aug 2026",
+      "added": "2026-10-31"
     },
     {
       "id": "plans-track-plan-july-2025-benchwork",
@@ -195,7 +215,8 @@
       "src": "../media/hart-research/desktop/track-plan-2025-07-06-benchwork.png",
       "title": "Track plan, July 2025: benchwork",
       "caption": "The benchwork footprint around the walls and the peninsula, with the aisle and closet marked and the main dimensions.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "plans-track-plan-july-2025-prototype-maps",
@@ -203,7 +224,8 @@
       "src": "../media/hart-research/desktop/track-plan-2025-07-06-maps.png",
       "title": "Track plan, July 2025: prototype maps",
       "caption": "Old maps of the island laid over the benchwork to place the yards and plants, Aristech and Calgon Carbon among them.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "plans-track-plan-july-2025-main-line-and-yard",
@@ -211,7 +233,8 @@
       "src": "../media/hart-research/desktop/track-plan-2025-07-06-main.png",
       "title": "Track plan, July 2025: main line and yard",
       "caption": "The double-track main around the walls, the yard on the peninsula, and spurs at the lower left.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "plans-track-plan-july-2025-multi-track-level",
@@ -219,7 +242,8 @@
       "src": "../media/hart-research/desktop/track-plan-2025-07-06-multitrack.png",
       "title": "Track plan, July 2025: multi-track level",
       "caption": "Four parallel tracks around the room and a loop on the peninsula.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "plans-track-plan-july-2025-south-and-west-yard-maps",
@@ -227,7 +251,8 @@
       "src": "../media/hart-research/desktop/track-plan-2025-07-06-multitrack-maps.png",
       "title": "Track plan, July 2025: South and West Yard maps",
       "caption": "The multi-track plan with the old South Yard and West Yard maps laid over it.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "plans-track-plan-july-2025",
@@ -235,15 +260,44 @@
       "src": "../media/hart-research/desktop/track-plan-2025-07-06.png",
       "title": "Track plan, July 2025",
       "caption": "The full plan as of July 2025: the coke retort on the peninsula, the double-track helix leads down to the lower level, the yards and industries along the walls, and the tracks continuing into the closet.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
-      "id": "plans-pov-property-plan-1961",
+      "id": "plans-main-level-december-2026-option-b",
       "album": "plans",
-      "src": "assets/gallery/plans/pov-property-plan-1961.jpg",
-      "title": "P&OV property plan, 1961",
-      "caption": "The loop around the coke works at the east end of Neville Island, from the Pittsburgh & Ohio Valley Railway property plan of May 1961, drawing NF 3737-H.",
-      "credit": "Via Steve Raque"
+      "src": "assets/gallery/plans/main-level-option-b-2026-12.jpg",
+      "title": "Main level, December 2026: Option B",
+      "caption": "The main level drawn with every switch numbered: North Yard and the coke works on the north peninsula, Aristech Chemical on the south one, and a key to the 23 switches. Made with Astra.",
+      "credit": "HART track plan",
+      "added": "2027-01-02"
+    },
+    {
+      "id": "plans-main-level-december-2026-roads-and-coal-storage",
+      "album": "plans",
+      "src": "assets/gallery/plans/main-level-roads-coal-2026-12.jpg",
+      "title": "Main level, December 2026: roads and coal storage",
+      "caption": "The same plan with road crossings, the coal and coke piles, grades and crew positions added. Made with Astra.",
+      "credit": "HART track plan",
+      "added": "2027-01-02"
+    },
+    {
+      "id": "plans-main-level-december-2026-roads-and-scenery",
+      "album": "plans",
+      "src": "assets/gallery/plans/main-level-5-5g-2026-12.jpg",
+      "title": "Main level, December 2026: roads and scenery",
+      "caption": "Plan 5.5G with streets, storefronts, trees and industries around the track, and the staging tracks off the island. Made with Astra.",
+      "credit": "HART track plan",
+      "added": "2027-01-02"
+    },
+    {
+      "id": "plans-main-level-scenery-plan-5-6m",
+      "album": "plans",
+      "src": "assets/gallery/plans/main-level-5-6m-2026-12.jpg",
+      "title": "Main level scenery, plan 5.6M",
+      "caption": "The current plan: track, switch numbers, roads and scenery, with close-ups of the coal unloading and the Shenango Coke Works. Made with Astra.",
+      "credit": "HART track plan",
+      "added": "2027-01-02"
     },
     {
       "id": "build-coke-oven-kit-typical-arrangement",
@@ -251,7 +305,8 @@
       "src": "../media/hart-research/screenshots/Screenshot 2025-06-20 at 12.08.15 AM.png",
       "title": "Coke oven kit: typical arrangement",
       "caption": "The kit maker's typical arrangement for the coke oven battery, used to plan the coke plant on the peninsula.",
-      "credit": "Credit unknown"
+      "credit": "Credit unknown",
+      "added": "2026-10-31"
     },
     {
       "id": "build-lcos-client-node-wiring",
@@ -259,7 +314,8 @@
       "src": "../media/hart-research/prototype/lcn-connection-diagram.webp",
       "title": "LCOS client node wiring",
       "caption": "How one LCOS radio node is hooked up: an Arduino Nano with a radio, input and output boards, a signal driver board, block occupancy detectors, and the layout control bus that powers them.",
-      "credit": "Credit unknown"
+      "credit": "Credit unknown",
+      "added": "2026-10-31"
     },
     {
       "id": "build-psx-ar-reverse-loop-wiring",
@@ -267,7 +323,8 @@
       "src": "../media/hart-research/desktop/psx-ar-reverse-loop-wiring.png",
       "title": "PSX-AR reverse loop wiring",
       "caption": "Booster power through a PSX-AR auto-reverser to the reverse loop, with rail gaps at each end, a Tortoise switch machine on the loop turnout, and a momentary toggle switch.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "build-touch-toggle-dimensions",
@@ -275,7 +332,8 @@
       "src": "../media/hart-research/desktop/touch-toggle-dimensions.png",
       "title": "Touch toggle dimensions",
       "caption": "Drilling template for the fascia touch toggles: a 3/4 in square plate with 3/16 in holes on 3/8 in spacing, in two-hole and one-hole versions.",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "build-power-districts-day-one",
@@ -283,7 +341,8 @@
       "src": "assets/f-root-previews/ba144a53d531cb34.jpg",
       "title": "Power districts, day one",
       "caption": "An early plan for track power: the command station and two boosters feed circuit breakers and auto-reversers, one group each for the main line, branch line and Scully Yard, the Canonsburg branch and west loop, and the helix, PC&C and east loop.",
-      "credit": "HART wiring schematic"
+      "credit": "HART wiring schematic",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-before-hart",
@@ -292,7 +351,8 @@
       "title": "Before HART",
       "caption": "An earlier tabletop layout, three years before this room.",
       "date": "2022-08-13",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-closet-framing",
@@ -301,7 +361,8 @@
       "title": "Closet framing",
       "caption": "A storage closet framed and boarded in the room, the drywall still being taped.",
       "date": "2025-02-08",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-the-empty-room",
@@ -310,7 +371,8 @@
       "title": "The empty room",
       "caption": "Bare walls and patched drywall.",
       "date": "2025-02-10",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-closet-doors",
@@ -319,7 +381,8 @@
       "title": "Closet doors",
       "caption": "The closet finished with bifold doors, its walls painted blue.",
       "date": "2025-02-16",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-paint-and-floor",
@@ -328,7 +391,8 @@
       "title": "Paint and floor",
       "caption": "Blue walls and a dark floor. Still empty.",
       "date": "2025-02-26",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-room-ready",
@@ -337,7 +401,8 @@
       "title": "Room ready",
       "caption": "Paint and floor done: a second box beside the first, and a table-tennis table at the far end.",
       "date": "2025-03-02",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-plywood-arrives",
@@ -346,7 +411,8 @@
       "title": "Plywood arrives",
       "caption": "A stack of plywood sheets for the benchwork tops.",
       "date": "2025-07-11",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-backdrop-hardboard",
@@ -355,7 +421,8 @@
       "title": "Backdrop hardboard",
       "caption": "Hardboard sheets for the backdrop, waiting against a wall.",
       "date": "2025-07-11",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-framing-lumber",
@@ -364,7 +431,8 @@
       "title": "Framing lumber",
       "caption": "Lumber for the benchwork framing, stacked along the blue wall.",
       "date": "2025-07-11",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-first-brackets",
@@ -373,7 +441,8 @@
       "title": "First brackets",
       "caption": "Wall benchwork starts along the blue walls.",
       "date": "2025-08-09",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-open-grid-framing",
@@ -382,7 +451,8 @@
       "title": "Open-grid framing",
       "caption": "The first free-standing frame in the middle of the room.",
       "date": "2025-08-10",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-behind-the-double-doors",
@@ -391,7 +461,8 @@
       "title": "Behind the double doors",
       "caption": "Benchwork wraps around a desk in the small room.",
       "date": "2025-08-12",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-backdrop-boards",
@@ -400,7 +471,8 @@
       "title": "Backdrop boards",
       "caption": "Hardboard backdrop panels go up above the shelves.",
       "date": "2025-08-19",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-a-round-end",
@@ -409,7 +481,8 @@
       "title": "A round end",
       "caption": "Plywood top on a round end, with a curved hardboard view block.",
       "date": "2025-09-01",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-plywood-tops",
@@ -418,7 +491,8 @@
       "title": "Plywood tops",
       "caption": "Tops on the open-grid benchwork.",
       "date": "2025-09-06",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-through-the-wall",
@@ -427,7 +501,8 @@
       "title": "Through the wall",
       "caption": "Drywall knocked out at benchwork height, opening into the closet behind.",
       "date": "2025-09-06",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-tops-along-the-wall",
@@ -436,7 +511,8 @@
       "title": "Tops along the wall",
       "caption": "Plywood tops on the wall benchwork, in front of the patched hardboard backdrop.",
       "date": "2025-09-06",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-photo-backdrop",
@@ -445,7 +521,8 @@
       "title": "Photo backdrop",
       "caption": "The printed skyline backdrop goes up around the walls.",
       "date": "2025-09-07",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-through-the-doors",
@@ -454,7 +531,8 @@
       "title": "Through the doors",
       "caption": "The backdrop carries on in the small room.",
       "date": "2025-09-07",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-bus-wiring",
@@ -463,7 +541,8 @@
       "title": "Bus wiring",
       "caption": "Color-coded wires meet at a terminal strip under the benchwork.",
       "date": "2025-09-24",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-a-node-on-the-bench",
@@ -472,7 +551,8 @@
       "title": "A node on the bench",
       "caption": "An LCOS radio node board on the workbench.",
       "date": "2025-10-27",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-valance-and-lights",
@@ -481,7 +561,8 @@
       "title": "Valance and lights",
       "caption": "A black valance and new lights hang over the benchwork.",
       "date": "2025-11-02",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-structure-mock-ups",
@@ -490,7 +571,8 @@
       "title": "Structure mock-ups",
       "caption": "Grey mock-up buildings tried in front of the backdrop.",
       "date": "2025-11-03",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-curved-view-block",
@@ -499,7 +581,8 @@
       "title": "Curved view block",
       "caption": "Photo backdrop wraps the curved view block.",
       "date": "2025-11-10",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-power-board",
@@ -508,7 +591,8 @@
       "title": "Power board",
       "caption": "The circuit breakers, the CS-105 command station and the B-106 booster wired on one board and powered up.",
       "date": "2025-11-29",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-node-in-place",
@@ -517,7 +601,8 @@
       "title": "Node in place",
       "caption": "An LCOS node mounted under the benchwork, cabled up.",
       "date": "2025-12-13",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-track-templates",
@@ -526,7 +611,8 @@
       "title": "Track templates",
       "caption": "Printed full-size templates laid on the oval.",
       "date": "2025-12-20",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-cork-down",
@@ -535,7 +621,8 @@
       "title": "Cork down",
       "caption": "Cork roadbed along the wall benchwork.",
       "date": "2025-12-20",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-parallel-tracks",
@@ -544,7 +631,8 @@
       "title": "Parallel tracks",
       "caption": "Several tracks laid side by side on cork.",
       "date": "2025-12-24",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-roadbed-on-the-curves",
@@ -553,7 +641,8 @@
       "title": "Roadbed on the curves",
       "caption": "Cork strips follow the curved end.",
       "date": "2025-12-25",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-yard-ladder",
@@ -562,7 +651,8 @@
       "title": "Yard ladder",
       "caption": "A ladder of turnouts feeds parallel yard tracks.",
       "date": "2025-12-27",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-around-the-corner",
@@ -571,7 +661,8 @@
       "title": "Around the corner",
       "caption": "Track laid around a corner of the wall benchwork.",
       "date": "2025-12-30",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-track-on-the-oval",
@@ -580,7 +671,8 @@
       "title": "Track on the oval",
       "caption": "Track around the oval, with the opening in its middle.",
       "date": "2025-12-31",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-the-room-in-january",
@@ -589,7 +681,8 @@
       "title": "The room in January",
       "caption": "Valance, photo backdrop and track on the first oval, with the second oval's top still bare.",
       "date": "2026-01-03",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-on-the-rails",
@@ -598,7 +691,8 @@
       "title": "On the rails",
       "caption": "A diesel on newly laid track.",
       "date": "2026-01-15",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-trackside-electronics",
@@ -607,7 +701,8 @@
       "title": "Trackside electronics",
       "caption": "A small circuit board and LED fitted beside the track.",
       "date": "2026-02-11",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-fascia-button",
@@ -616,7 +711,8 @@
       "title": "Fascia button",
       "caption": "A lit pushbutton for the fascia, tried out on the benchwork.",
       "date": "2026-02-11",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-power-switch",
@@ -625,7 +721,8 @@
       "title": "Power switch",
       "caption": "A lit power switch mounted on a benchwork leg.",
       "date": "2026-02-13",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-trains-lined-up",
@@ -634,7 +731,8 @@
       "title": "Trains lined up",
       "caption": "Trains on the tracks along the wall.",
       "date": "2026-05-26",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-track-diagram",
@@ -643,7 +741,8 @@
       "title": "Track diagram",
       "caption": "A framed track diagram with signal dots beside the track.",
       "date": "2026-05-30",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-south-yard",
@@ -652,7 +751,8 @@
       "title": "South Yard",
       "caption": "Cars in South Yard, labelled on the edge.",
       "date": "2026-05-30",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-the-room-in-may",
@@ -661,7 +761,8 @@
       "title": "The room in May",
       "caption": "The whole room, track down and trains on the layout.",
       "date": "2026-05-30",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-new-track",
@@ -670,7 +771,8 @@
       "title": "New track",
       "caption": "New turnouts and curves in front of the backdrop.",
       "date": "2026-06-22",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-engines-on-hand",
@@ -679,7 +781,8 @@
       "title": "Engines on hand",
       "caption": "Diesels lined up beside a small shed.",
       "date": "2026-06-28",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-car-card-boxes",
@@ -688,7 +791,8 @@
       "title": "Car card boxes",
       "caption": "Printed boxes for car cards, each with a customer's name.",
       "date": "2026-07-17",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-helix-laying-out",
@@ -697,7 +801,8 @@
       "title": "Helix: laying out",
       "caption": "The Neville Island helix begins: frame pieces laid out on the oval, with the plan sheet.",
       "date": "2026-09-27",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-helix-the-frame",
@@ -706,7 +811,8 @@
       "title": "Helix: the frame",
       "caption": "The helix frame stands over the opening.",
       "date": "2026-09-27",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-helix-first-roadbed",
@@ -715,7 +821,8 @@
       "title": "Helix: first roadbed",
       "caption": "The first plywood roadbed pieces on the helix brackets.",
       "date": "2026-10-02",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-helix-printed-brackets",
@@ -724,7 +831,8 @@
       "title": "Helix: printed brackets",
       "caption": "3D-printed helix brackets fresh off the printer.",
       "date": "2026-10-02",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-helix-steel-bracket",
@@ -733,7 +841,8 @@
       "title": "Helix: steel bracket",
       "caption": "A steel angle bracket held against the edge of a plywood piece.",
       "date": "2026-10-03",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-helix-the-joint",
@@ -742,7 +851,8 @@
       "title": "Helix: the joint",
       "caption": "Two layers of plywood lapped at the end of a roadbed piece.",
       "date": "2026-10-03",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-helix-roadbed-cut",
@@ -751,7 +861,8 @@
       "title": "Helix: roadbed cut",
       "caption": "A stack of curved plywood roadbed pieces, cut and ready for the helix.",
       "date": "2026-10-05",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-helix-climbing",
@@ -760,7 +871,8 @@
       "title": "Helix: climbing",
       "caption": "Helix roadbed climbing above the track on the oval.",
       "date": "2026-10-15",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-helix-track-and-cork",
@@ -769,7 +881,8 @@
       "title": "Helix: track and cork",
       "caption": "Track laid on cork at the foot of the helix, with cork roadbed down on the turn beside it.",
       "date": "2026-10-17",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-10"
     },
     {
       "id": "progress-helix-complete",
@@ -778,7 +891,8 @@
       "title": "Helix: complete",
       "caption": "The finished helix: every turn of roadbed up and tracked, from the oval to the top.",
       "date": "2026-10-22",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-10-31"
     },
     {
       "id": "progress-after-operating-session-4",
@@ -787,7 +901,8 @@
       "title": "After operating session 4",
       "caption": "The room after Operating Session 4, with main-level framing under way.",
       "date": "2026-11-09",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-11-09"
     },
     {
       "id": "progress-main-level-over-the-desk",
@@ -796,7 +911,8 @@
       "title": "Main level: over the desk",
       "caption": "Main-level framing clamped in place above the desk corner, with track on the level below.",
       "date": "2026-11-30",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-12-05"
     },
     {
       "id": "progress-main-level-along-the-skyline",
@@ -805,7 +921,8 @@
       "title": "Main level: along the skyline",
       "caption": "Main-level framing running the length of the skyline wall, with the helix at the left.",
       "date": "2026-12-05",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-12-05"
     },
     {
       "id": "progress-main-level-joists-over-the-tracks",
@@ -814,7 +931,8 @@
       "title": "Main level: joists over the tracks",
       "caption": "Main-level joists and cross pieces over the tracks below, with the clamps still on.",
       "date": "2026-12-05",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-12-05"
     },
     {
       "id": "progress-main-level-the-desk-bay",
@@ -823,7 +941,8 @@
       "title": "Main level: the desk bay",
       "caption": "Main-level framing all the way around the desk bay, with the track plan on the monitor below.",
       "date": "2026-12-05",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-12-05"
     },
     {
       "id": "progress-main-level-from-the-helix",
@@ -832,7 +951,8 @@
       "title": "Main level: from the helix",
       "caption": "Main-level framing along the back wall, seen from beside the helix, over the yard below.",
       "date": "2026-12-05",
-      "credit": "HART layout photos"
+      "credit": "HART layout photos",
+      "added": "2026-12-05"
     }
   ]
 }

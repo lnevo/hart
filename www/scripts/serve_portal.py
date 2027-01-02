@@ -20,7 +20,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable
-from datetime import datetime, UTC
+from datetime import date, datetime, UTC
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from io import BytesIO
 from pathlib import Path
@@ -262,6 +262,8 @@ def _update_archive_item(body: dict) -> Reply:
     item = next((it for it in data.get("items", []) if it.get("id") == item_id), None)
     if item is None:
         return 404, {"error": f"no archive item {item_id}"}
+    if item.get("bucket") == "review" and changes.get("bucket") == "curated":
+        changes["added"] = date.today().isoformat()  # the day it reaches the public page, which marks it New
     before = {k: item.get(k) for k in changes}
     item.update(changes)
     # a credit, link or rights fix belongs to the catalogue: both are checked, then written master first
@@ -323,6 +325,7 @@ def _move_archive_item_to_layout(body: dict) -> Reply:
                 "title": item.get("title") or "",
                 "caption": item.get("caption") or "",
                 "credit": item.get("credit") or "HART layout photos",
+                "added": date.today().isoformat(),
             }
         )
     _count_albums(gallery)
@@ -365,6 +368,7 @@ def _send_back_to_archive(gallery: dict, idx: int, src: str) -> tuple[dict, str]
             "credit_confidence": "none",
             "rights": "",
             "reason": "Sent back from the layout room gallery.",
+            "added": date.today().isoformat(),
         }
     )
     del items[idx]

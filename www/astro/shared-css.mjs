@@ -28,7 +28,7 @@ const shared = (selector) => !selector.replace(/\[[^\]]*\]/g, "").includes("#") 
 const finder = (selector) =>
   selector === "main li > a:only-child" || (!shared(selector) && !/\.(panorama|room|article-head)\b/.test(selector));
 
-const PAGE_SHEETS = ["achievements.css", "archive.css", "prototype-sources.css"];
+const PAGE_SHEETS = ["achievements.css", "photos.css", "prototype-sources.css"];
 
 // ops.css's own rules for parts of article pages: a selector naming one of these, with no class beyond these and the
 // shared ones. They go with the article sheets, so no other page takes them.
