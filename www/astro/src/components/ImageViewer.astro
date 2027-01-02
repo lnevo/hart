@@ -1,0 +1,29 @@
+---
+// The full-screen picture viewer with pinch zoom that the page's script opens (js/crew.js). It stays a template,
+// so it is not part of the page until a picture is opened.
+---
+
+<template id="image-viewer">
+  <div class="zoomer" role="dialog" aria-modal="true" aria-label="Map viewer" hidden>
+    <div class="zoomer-bar">
+      <button type="button" data-z="out" aria-label="Zoom out">−</button>
+      <button type="button" data-z="fit">Fit</button>
+      <button type="button" data-z="in" aria-label="Zoom in">+</button>
+      <button type="button" data-z="close" class="zoomer-close">Close</button>
+    </div>
+    <div class="zoomer-stage"><img alt="" /></div>
+    <p class="zoomer-hint">Pinch or use + and − to zoom. <span class="rotate-hint">Turn your phone sideways for a bigger view.</span></p>
+  </div>
+</template>
+
+<style is:global>
+  html.zoomer-open, html.zoomer-open body { overflow: hidden; }
+  .zoomer { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; background: var(--media-bg-deep); }
+  .zoomer-bar { display: flex; gap: 0.5rem; padding: 0.5rem; justify-content: flex-end; background: var(--scrim-bar); }
+  .zoomer-bar button { font: inherit; font-weight: 700; min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--on-media-line-2); background: transparent; color: var(--on-media); cursor: pointer; }
+  .zoomer-bar .zoomer-close { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .zoomer-stage { flex: 1; overflow: auto; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; background: var(--matte); }
+  .zoomer-stage img { width: 100%; max-width: none; height: auto; }
+  .zoomer-hint { margin: 0; padding: 0.5rem 0.75rem; font-size: var(--text-sm); color: var(--on-media-hint); text-align: center; }
+  @media print { .zoomer { display: none !important; } }
+</style>

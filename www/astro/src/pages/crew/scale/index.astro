@@ -1,0 +1,48 @@
+---
+// EQ-01, the scale operating instructions.
+import PageHead from "../../../components/PageHead.astro";
+import Base from "../../../layouts/Base.astro";
+import Section from "../../../components/Section.astro";
+import Actions from "../../../components/Actions.astro";
+import { data, pubLine } from "../../../lib/crew";
+
+const root = "../../";
+const s = data.scale;
+// "PASS — ..." and "REJECTED — ..." lead with the verdict as a badge.
+const rule = (text: string) => /^(PASS|REJECTED) — (.*)$/.exec(text);
+---
+
+<Base root={root} page="crew-scale" title="Scale operating instructions (EQ-01) — HART" description="Scale Operating Instructions EQ-01, Revision D: how to calibrate the track scale and weigh outbound coke, usually the CK1 job.">
+  <main>
+    <PageHead root={root} section="operators" trail={[{ href: "crew/", label: "Crew sheets" }]} title="Scale operating instructions (EQ-01)" pub={pubLine(s)}>How to calibrate the track scale and weigh outbound coke. Usually CK1's job.</PageHead>
+    <p class="scale-summary">{s.summary}</p>
+    {s.sections.map((sec: any) => (
+      <Section title={sec.heading}>
+        {sec.parts.map((p: any) => {
+          const Tag = p.ordered ? "ol" : "ul";
+          return (
+            <>
+              <h3>{p.h}</h3>
+              <Tag class="rule-list">
+                {p.items.map((i: string) => {
+                  const m = rule(i);
+                  return <li>{m ? <><strong class={`verdict verdict-${m[1].toLowerCase()}`}>{m[1]}</strong> {m[2]}</> : i}</li>;
+                })}
+              </Tag>
+            </>
+          );
+        })}
+      </Section>
+    ))}
+    <Actions root={root} print="Print" source={s.source?.replace(/^\.\.\//, "")} links={[{ href: "crew/ck1/", label: "CK1 crew sheet" }, { href: "crew/", label: "Crew sheets" }]} />
+  </main>
+  <Fragment slot="scripts"><script is:inline src={`${root}js/crew.js`}></script></Fragment>
+</Base>
+
+<style is:global>
+  .scale-summary { font-size: var(--text-lg); max-width: 62ch; margin: 0 0 1.25rem; }
+  .rule-list li { margin-bottom: 0.25rem; }
+  .verdict { padding: 0 0.25rem; }
+  .verdict-pass { background: var(--status-ok); color: var(--on-status-ok); }
+  .verdict-rejected { background: var(--status-danger); color: var(--on-status-danger); }
+</style>

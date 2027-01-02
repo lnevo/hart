@@ -1,0 +1,28 @@
+---
+// A drawing with its caption (the slot), that opens full screen to zoom (ImageViewer on the page). Without
+// JavaScript the drawing is a plain link to the file.
+interface Props {
+  src: string;
+  alt: string;
+  // the button's name
+  label: string;
+  width?: number;
+  height?: number;
+  class?: string;
+}
+const { src, alt, label, width, height, class: cls } = Astro.props;
+---
+
+<figure class:list={["zoom-figure mx-0 mt-0 mb-5", cls]}>
+  <slot name="title" />
+  <a class="map-open" href={src} data-zoom data-button={label}><img src={src} alt={alt} width={width} height={height} /></a>
+  <figcaption class="mt-2 text-sm text-text-muted"><slot /></figcaption>
+</figure>
+
+<style is:global>
+  .map-open { display: block; width: 100%; padding: 0; border: 1px solid var(--border); background: var(--matte); cursor: zoom-in; box-shadow: var(--shadow); }
+  .map-open img { width: 100%; height: auto; }
+  .rotate-hint { display: none; }
+  @media (max-width: 640px) and (orientation: portrait) { .rotate-hint { display: inline; } }
+  @media print { .map-open { box-shadow: none; background: #fff; } }
+</style>

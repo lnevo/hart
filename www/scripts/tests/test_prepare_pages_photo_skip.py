@@ -202,7 +202,6 @@ class PhotoSkip(base.Site):
             "picture in the tree": lambda root: base._png(
                 root / "assets/media/shot.png", colour=(9, 9, 9), size=(310, 200)
             ),
-            "crew data": lambda root: change(root, "data/crew.json", '"name": "a"', '"name": "b"'),
             "share cards": lambda root: cards.write_text('{"x": 1}', encoding="utf-8"),
         }
         seen, late, real = Path(self._tmp.name) / "seen", [], photos._late_stamp

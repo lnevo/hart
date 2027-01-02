@@ -1,0 +1,49 @@
+---
+// Destinations: a color for each island industry and interchange, and the offsite customers behind the interchanges.
+import Base from "../../../layouts/Base.astro";
+import PageHead from "../../../components/PageHead.astro";
+import Section from "../../../components/Section.astro";
+import Chip from "../../../components/Chip.astro";
+import Actions from "../../../components/Actions.astro";
+import ColorList from "../../../components/crew/ColorList.astro";
+import CustomerCards from "../../../components/crew/CustomerCards.astro";
+import { data, industries, offline, spotHref } from "../../../lib/crew";
+
+const root = "../../";
+const group = (g: string) => data.colors.filter((c: any) => c.group === g);
+const island = group("island").map((c: any) => ({ color: c, href: spotHref(root, c.spot), customer: industries.find((i) => i.id === c.spot).name }));
+const interchange = group("interchange").map((c: any) => ({ c, o: offline.find((y) => y.id === c.spot) }));
+const LISTS = [["Ship to the island", "inbound"], ["Receive from the island", "outbound"], ["Passing through: from", "through_in"], ["Passing through: to", "through_out"]];
+---
+
+<Base root={root} page="crew-colors" title="Destinations — HART" description="Where the cars go: a color for each island industry and interchange, and the offsite customers that ship and receive beyond the blue and orange interchanges.">
+  <main>
+    <PageHead root={root} section="operators" trail={[{ href: "crew/", label: "Crew sheets" }]} title="Destinations">We sort cars by color. Each color is a place: an industry or an interchange. The same colors show up on switch lists, car cards, and the yard sheets.</PageHead>
+    <Section title="Local industries"><ColorList rows={island} big /></Section>
+    <Section title="Interchange">
+      <p>Blue and orange cover everything beyond the island. These are the customers behind each color, and the ones whose cars only pass through the interchange.</p>
+      {interchange.map(({ c, o }: any) => (
+        <div class="offsite" id={c.id}>
+          <h3><Chip color={c} /> <a href={spotHref(root, c.spot)} data-yard={c.spot} data-button>{c.dest}</a> <small>{c.train}</small></h3>
+          <div class="offsite-lists">
+            {LISTS.map(([title, key]) => (
+              <div><h4>{title}</h4><ul>{o[key].map((n: string) => <li>{data.customers[n] ? <span data-customer={n} data-button>{n}</span> : n}</li>)}</ul></div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </Section>
+    <Actions root={root} print="Print" links={[{ href: "crew/", label: "Crew sheets" }]} />
+  </main>
+  <CustomerCards root={root} />
+  <Fragment slot="scripts"><script is:inline src={`${root}js/crew.js`}></script></Fragment>
+</Base>
+
+<style is:global>
+  .offsite { border-top: 1px solid var(--border); padding: 1rem 0 0.5rem; }
+  .offsite-lists { display: grid; gap: 0 1.25rem; }
+  @media (min-width: 641px) { .offsite-lists { grid-template-columns: 1fr 1fr; } }
+  .offsite ul { margin: 0.25rem 0 0.75rem; padding-left: 1rem; }
+  .offsite h3 { margin: 0 0 0.5rem; }
+  .offsite h4 { margin: 0; }
+</style>

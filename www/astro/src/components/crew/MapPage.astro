@@ -1,0 +1,107 @@
+---
+// A station map page, current or archive (the earlier hand-drawn maps, which link only among themselves).
+import PrintSheet from "../../layouts/PrintSheet.astro";
+import PageHead from "../PageHead.astro";
+import Heading from "../Heading.astro";
+import JumpList from "../JumpList.astro";
+import Section from "../Section.astro";
+import DataTable from "../DataTable.astro";
+import ZoomFigure from "../ZoomFigure.astro";
+import ImageViewer from "../ImageViewer.astro";
+import Actions from "../Actions.astro";
+import Chip from "../Chip.astro";
+import MapCards from "./MapCards.astro";
+import { data, colorById, mapById, mapHref, spotHref, spotName, sheetSrc, pubLine, mapLede } from "../../lib/crew";
+
+const { map: m, archive = false } = Astro.props;
+const root = archive ? "../../../../" : "../../../";
+const sc = data.schematic;
+const trail = [
+  { href: "crew/", label: "Crew sheets" },
+  { href: "crew/maps/", label: "Station maps" },
+  ...(archive ? [{ href: "crew/maps/archive/", label: "Archive" }] : []),
+];
+// A current map is drawn from the system schematic, so it carries the schematic's revision and date.
+const pub = pubLine(archive ? m : { pub: m.pub, revision: sc.revision, effective: sc.effective });
+const description = archive ? `Archive, hand-drawn map with old switch numbers. ${m.what}` : m.now || m.what;
+const title = `${archive ? "Archive: " : ""}${m.title} station map — HART`;
+// A current map with two drawings gets a jump row.
+const jump = !archive && m.sheets?.length > 1
+  ? [...m.sheets.map((id: string) => ({ href: `#sheet-${id}`, label: data.sheets[id][0] })), { href: "#tracks-h", label: "Tracks" }, { href: "#connects-h", label: "Connects to" }]
+  : null;
+const sheets = archive ? [] : m.sheets.map((id: string) => {
+  const [name, what] = data.sheets[id];
+  return { id, name, what, src: sheetSrc(root, id) };
+});
+---
+
+<PrintSheet paper="wide" root={root} page="crew-map" title={title} description={description}>
+  <main>
+    <PageHead root={root} section="operators" trail={trail} title={m.title} pub={pub} class="print:hidden!">{mapLede(m, archive)}</PageHead>
+    {jump && <JumpList links={jump} />}
+    {archive && <p class="small muted print:hidden!">Earlier hand-drawn map with the old switch numbers. <a href={mapHref(root, m.id)}>Current {m.title} map</a></p>}
+    {m.rotated && (
+      <div class="seg print:hidden!" role="group" aria-label="Map orientation" data-needs-js>
+        <button type="button" aria-pressed="true" data-src={root + m.img}>Standard</button>
+        <button type="button" aria-pressed="false" data-src={root + m.rotated}>Rotated (desk view)</button>
+      </div>
+    )}
+    {archive ? (
+      <ZoomFigure class="map-figure" src={root + m.img} alt={m.alt} label={`Open ${m.title} map full screen`} width={1600} height={1000}>
+        <span data-needs-js>Tap the map to zoom. </span><span class="rotate-hint">Turn your phone sideways for a bigger view.</span>
+      </ZoomFigure>
+    ) : (
+      sheets.map((s: any) => (
+        <ZoomFigure class="map-figure" src={s.src} alt={`${s.name} station map, ${s.what.charAt(0).toLowerCase()}${s.what.slice(1)}`} label={`Open ${s.name} map full screen`} width={1056} height={816}>
+          {sheets.length > 1 && <Heading slot="title" id={`sheet-${s.id}`} size="group" space="mt-6 mb-2" class="loose tracking-title">{s.name}</Heading>}
+          {`${s.name}: ${s.what}`}. <span data-needs-js>Tap the map to zoom. </span><a href={s.src}>Open the drawing full size</a>. <span class="rotate-hint">Turn your phone sideways for a bigger view.</span>
+        </ZoomFigure>
+      ))
+    )}
+    <Section id="tracks-h" title="Tracks" class="print:hidden!">
+      <DataTable head={["Track", "What is there", "Color"]}>
+        {m.tracks.map((t: any) => (
+          <tr>
+            <th scope="row">{t.track}</th>
+            <td>
+              {t.purpose}
+              {t.spots && <><br /><span class="small">{t.spots.map((s: string, i: number) => <>{i > 0 && " · "}<a href={spotHref(root, s)}>{t.spots.length > 1 ? `Spot sheet: ${spotName(s)}` : "Spot sheet"}</a></>)}</span></>}
+              {t.map && <><br /><a class="small" href={mapHref(root, t.map, archive)}>{mapById(t.map).title} map</a></>}
+            </td>
+            <td>{t.colors?.map((id: string) => <><Chip color={colorById(id)} small />{" "}</>)}</td>
+          </tr>
+        ))}
+      </DataTable>
+    </Section>
+    {archive && (
+      <Section title="Switches" class="print:hidden!">
+        <DataTable head={["No.", "What it does"]}>
+          {m.switches.map((s: any) => <tr><th scope="row"><span class="sw-badge">{s.n}</span></th><td>{s.what}</td></tr>)}
+        </DataTable>
+      </Section>
+    )}
+    <Section id="connects-h" title="Connects to" class="print:hidden!"><MapCards root={root} ids={m.connects} archive={archive} /></Section>
+    <Actions
+      root={root}
+      print={archive ? "Print map (8×5)" : undefined}
+      source={archive ? m.source?.replace(/^\.\.\//, "") : undefined}
+      links={[{ href: archive ? "crew/maps/archive/" : "crew/maps/", label: "All maps" }, { href: "crew/", label: "Crew sheets" }]}
+    />
+  </main>
+  <ImageViewer />
+  <Fragment slot="scripts"><script is:inline src={`${root}js/crew.js`}></script></Fragment>
+</PrintSheet>
+
+<style is:global>
+  .seg { display: inline-flex; margin: 0 0 0.75rem; border: 1px solid var(--border); }
+  .seg button { font: inherit; font-weight: 600; font-size: var(--text-sm); padding: 0.5rem 0.75rem; min-height: 2.5rem; border: 0; background: var(--surface-raised); color: var(--text-soft); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--brand-bg); color: var(--on-brand); }
+  .sw-badge { display: inline-block; min-width: 2.5rem; padding: 0 0.5rem; border-radius: 6px; background: var(--badge-bg); color: var(--on-brand); text-align: center; font-variant-numeric: tabular-nums; }
+  /* A station map prints as its drawings only. */
+  @media print {
+    body.print-wide .map-figure { margin: 0; break-inside: avoid; }
+    body.print-wide .map-open { border: 0; }
+    body.print-wide .map-figure img { width: auto; max-width: 100%; max-height: 4.6in; margin: 0 auto; object-fit: contain; }
+    body.print-wide .map-figure figcaption { display: none; }
+  }
+</style>

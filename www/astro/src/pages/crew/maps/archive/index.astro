@@ -1,0 +1,35 @@
+---
+// The archive of hand-drawn station maps, with the old switch numbers.
+import Base from "../../../../layouts/Base.astro";
+import PageHead from "../../../../components/PageHead.astro";
+import Heading from "../../../../components/Heading.astro";
+import ImageViewer from "../../../../components/ImageViewer.astro";
+import Actions from "../../../../components/Actions.astro";
+import MapList from "../../../../components/crew/MapList.astro";
+import MapListItems from "../../../../components/crew/MapListItems.astro";
+import { data, mapHref, pubLine } from "../../../../lib/crew";
+
+const root = "../../../";
+const o = data.overview;
+const maps = data.maps.map((m: any) => ({
+  href: mapHref(root, m.id, true),
+  img: root + m.img,
+  title: m.title,
+  small: m.pub + (m.revision ? ` · Rev ${m.revision}` : ""),
+  what: m.what,
+}));
+---
+
+<Base root={root} page="crew-maps" title="Archive: hand-drawn station maps — HART" description="Archive of the earlier hand-drawn station maps, kept for reference with their old switch numbers; current maps are drawn from layout data.">
+  <main>
+    <PageHead root={root} section="operators" trail={[{ href: "crew/", label: "Crew sheets" }, { href: "crew/maps/", label: "Station maps" }]} title="Archive: hand-drawn station maps" pub="The earlier hand-drawn maps, with the old switch numbers">Kept for reference. The current station maps are drawn from the layout data and use the current switch numbers.</PageHead>
+    <MapList src={root + o.img} alt={o.alt} label="Open the subdivision diagram full screen">
+      <Fragment slot="caption"><strong>{o.title}</strong> · {pubLine(o)}<br />{o.what}<span class="print:hidden!" data-needs-js> Tap to zoom.</span></Fragment>
+      <Heading size="group" space="mt-6 mb-2" class="loose tracking-title">Station maps</Heading>
+      <MapListItems items={maps} />
+    </MapList>
+    <Actions root={root} source={o.source?.replace(/^\.\.\//, "")} sourceLabel="SM-01 source docx" links={[{ href: "crew/maps/", label: "Current station maps" }]} />
+  </main>
+  <ImageViewer />
+  <Fragment slot="scripts"><script is:inline src={`${root}js/crew.js`}></script></Fragment>
+</Base>

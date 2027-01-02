@@ -8,7 +8,7 @@ import CardIcon from "./CardIcon.astro";
 import Deck from "./Deck.astro";
 
 interface Props {
-  card: { href: string; title: string; detail?: string; icon?: string; localOnly?: boolean; text?: string; tags?: string[] };
+  card: { href: string; title: string; detail?: string; icon?: string; code?: string; localOnly?: boolean; text?: string; tags?: string[] };
   variant?: "tile" | "entry" | "plate";
   // tiles
   size?: "photos" | "spread" | "explore" | "desk";
@@ -56,10 +56,12 @@ const heights = {
       class={`card entry-row flex items-center gap-3.5 border-t border-border text-link no-underline ${list ? "py-3 last:border-b" : "py-3.5"} max-sm:gap-2.5`}
       href={card.href}
       data-card-style="entry"
-      data-card-icon={card.icon ? "" : undefined}
+      data-card-icon={card.icon || card.code ? "" : undefined}
       data-local-only={card.localOnly ? "" : undefined}
     >
       {card.icon && <CardIcon name={card.icon} />}
+      {/* a job code or sheet number in place of the icon */}
+      {card.code && <span class="w-14 flex-none font-display text-2xl leading-none font-bold text-brand">{card.code}</span>}
       <span class="entry-text">
         <strong class:list={["block font-semibold", list ? "text-lg leading-snug text-link" : "font-display text-xl leading-tight text-brand"]}>{card.title}</strong>
         <span class="detail mt-1 block text-base leading-detail text-text-soft">{card.detail}</span>

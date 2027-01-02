@@ -1,0 +1,40 @@
+---
+// All station maps: the system schematic, the five area maps and the three levels.
+import Base from "../../../layouts/Base.astro";
+import PageHead from "../../../components/PageHead.astro";
+import Heading from "../../../components/Heading.astro";
+import ImageViewer from "../../../components/ImageViewer.astro";
+import Actions from "../../../components/Actions.astro";
+import MapList from "../../../components/crew/MapList.astro";
+import MapListItems from "../../../components/crew/MapListItems.astro";
+import { data, mapHref, sheetSrc } from "../../../lib/crew";
+
+const root = "../../";
+const sc = data.schematic;
+const revision = sc.revision ? ` Revision ${sc.revision}${sc.effective ? ` · Effective ${sc.effective}` : ""}.` : "";
+const maps = data.maps.map((m: any) => ({
+  href: mapHref(root, m.id),
+  img: m.sheets?.length ? sheetSrc(root, m.sheets[0]) : root + m.img,
+  title: m.title,
+  small: m.pub + (sc.revision ? ` · Rev ${sc.revision}` : ""),
+  what: m.now || m.what,
+}));
+const levels = data.levels.map((id: string) => ({ href: sheetSrc(root, id), img: sheetSrc(root, id), title: data.sheets[id][0], what: data.sheets[id][1], width: 1056, height: 816 }));
+---
+
+<Base root={root} page="crew-maps" title="Station maps — HART" description="Station maps SM-02 to SM-06: the system schematic and one map per area, with current switch numbers; tap a map to zoom.">
+  <main>
+    <PageHead root={root} section="operators" trail={[{ href: "crew/", label: "Crew sheets" }]} title="Station maps" pub="Publications SM-02 to SM-06">The system schematic, then one map per area. Tap any map to zoom.</PageHead>
+    <MapList src={root + sc.svg} alt={sc.alt} label="Open the system schematic full screen" width={1056} height={816}>
+      <Fragment slot="caption">{sc.caption + revision} <a href={root + sc.pdf}>PDF to print</a>.<span class="print:hidden!" data-needs-js> Tap to zoom.</span></Fragment>
+      <Heading size="group" space="mt-6 mb-2" class="loose tracking-title">Station maps</Heading>
+      <MapListItems items={maps} />
+      <Heading size="group" space="mt-6 mb-2" class="loose tracking-title">Levels</Heading>
+      <MapListItems items={levels} />
+      <p class="small">The earlier hand-drawn maps, with the old switch numbers, are in the <a href={`${root}crew/maps/archive/`}>archive</a>.</p>
+    </MapList>
+    <Actions root={root} links={[{ href: "crew/", label: "Crew sheets" }]} />
+  </main>
+  <ImageViewer />
+  <Fragment slot="scripts"><script is:inline src={`${root}js/crew.js`}></script></Fragment>
+</Base>

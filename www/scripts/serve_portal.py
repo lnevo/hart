@@ -77,7 +77,7 @@ class PortalHandler(SimpleHTTPRequestHandler):
             held = Path(os.path.normpath(site_package.FOLDER / page))
             inside = held.is_relative_to(site_package.FOLDER)
             if page.startswith("_astro/") and ".." not in page:  # the Astro pages' style sheets
-                return str(astro_site.build() / page)
+                return str(astro_site.build(tree=site_package.FOLDER) / page)
             built = page in {**site_package.VIEWS, **site_package.FILLED}
             if inside and (built or (page not in PUBLISHED and held.is_file())):
                 return str(held)
@@ -143,7 +143,9 @@ class PortalHandler(SimpleHTTPRequestHandler):
             rel = Path(route.removeprefix("/www/") + ("index.html" if route.endswith("/") else ""))
             if rel.as_posix() in astro_site.pages():
                 try:
-                    content = astro_site.built_page(astro_site.build(), rel.as_posix()).encode("utf-8")
+                    content = astro_site.built_page(astro_site.build(tree=site_package.FOLDER), rel.as_posix()).encode(
+                        "utf-8"
+                    )
                 except (astro_site.PortalBuildError, OSError) as e:
                     self.send_error(500, "Cannot build the page", str(e))
                     return None

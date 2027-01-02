@@ -1,0 +1,81 @@
+---
+// The cards the Destinations page opens: a customer's waybills, what it ships and receives and the company, or an
+// interchange yard. js/crew.js puts the asked-for one into the dialog.
+import CompanyStory from "./CompanyStory.astro";
+import Waybill from "./Waybill.astro";
+import { data, industries, offline, spotHref } from "../../lib/crew";
+
+const { root } = Astro.props;
+const party = (b: any) => b.other.replace(/, [^()]*$/, ""); // an island industry without its track
+const cards = Object.entries(data.customers).map(([name, c]: [string, any]) => {
+  const [, short, place] = /^(.*?)(?: \((.*)\))?$/.exec(name)!;
+  const local = industries.find((i) => i.name === name);
+  // one line in the lists, and one waybill, per direction, load and party
+  const first = (b: any) => c.bills.findIndex((x: any) => x.way === b.way && x.load === b.load && party(x) === party(b));
+  const bills = c.bills.map((b: any, i: number) => ({ b, i })).filter(({ b, i }: any) => first(b) === i);
+  const lists = [["ships", "Ships"], ["receives", "Receives"]]
+    .map(([way, title]) => ({ title, bills: bills.filter(({ b }: any) => b.way === way) }))
+    .filter((l) => l.bills.length);
+  return { name, c, short, place, local, bills, lists };
+});
+---
+
+<dialog class="customer-card" aria-labelledby="customer-name">
+  <button type="button" class="customer-close" data-close aria-label="Close">×</button>
+</dialog>
+{cards.map(({ name, c, short, place, local, bills, lists }) => (
+  <template data-card-for={name}>
+    <div class="customer-info">
+      <h2 id="customer-name">{short}</h2>
+      {(place || local) && <p class="customer-place">{place || "Neville Island"}</p>}
+      <CompanyStory {...c} />
+      {lists.map((list) => (
+        <>
+          <h3>{list.title}</h3>
+          <ul class="bills">
+            {list.bills.map(({ b, i }: any) => (
+              <li><button type="button" data-bill={i} aria-pressed={i === 0 ? "true" : "false"}><b>{b.load}</b> <span>{b.way === "ships" ? "to" : "from"} {party(b)}</span></button></li>
+            ))}
+          </ul>
+        </>
+      ))}
+      {local && <p><a href={spotHref(root, local.id)}>Where to spot its cars</a></p>}
+    </div>
+    {bills.map(({ b, i }: any) => <Waybill name={name} company={c} bill={b} root={root} hidden={i !== 0} />)}
+  </template>
+))}
+{offline.map((o) => (
+  <template data-card-for={`yard:${o.id}`}>
+    <div class="customer-info">
+      <h2 id="customer-name">{o.name}</h2>
+      <p class="customer-place">{o.tag}</p>
+      <CompanyStory about={o.story} />
+      <h3>In a session</h3>
+      <ul class="yard-list">{o.jobs.map((j: string) => <li>{j}</li>)}</ul>
+      <p><a href={spotHref(root, o.id)}>Spot sheet</a></p>
+    </div>
+  </template>
+))}
+
+<style is:global>
+  .customer { padding: 0; border: 0; background: none; color: var(--link); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer; }
+  .customer-card { box-sizing: border-box; width: min(46rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 0 1.5rem 1.5rem; overflow: auto; border: 1px solid var(--border); background: var(--surface-raised); color: var(--text); }
+  .customer-card[open] { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 1.5rem; align-content: start; align-items: start; }
+  .yard-card { width: min(36rem, calc(100vw - 1.5rem)); }
+  .yard-card[open] { grid-template-columns: minmax(0, 1fr); }
+  .customer-card::backdrop { background: var(--backdrop); }
+  .customer-close { position: sticky; top: 0; z-index: 1; grid-column: 1 / -1; justify-self: end; margin: 0 -1rem -1.5rem; width: 2.75rem; height: 2.75rem; border: 0; background: var(--surface-raised); color: var(--text); font-size: var(--text-3xl); line-height: var(--leading-none); cursor: pointer; }
+  .customer-info h2 { margin: 0; }
+  .customer-info h3 { margin: 1rem 0 0.25rem; font-size: var(--text-base); }
+  .customer-place { margin: 0 0 0.5rem; color: var(--text-muted); }
+  .yard-list { margin: 0.25rem 0 0.75rem; padding-left: 1rem; }
+  .bills { margin: 0; padding: 0; list-style: none; }
+  .bills button { width: 100%; min-height: 2.75rem; padding: 0.5rem; border: 0; border-top: 1px solid var(--border); border-left: 3px solid transparent; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .bills button[aria-pressed="true"] { border-left-color: var(--accent); background: var(--target-bg); }
+  .bills span { display: block; font-size: var(--text-sm); }
+  @media (max-width: 640px) {
+    .customer-card { padding: 0 1rem 1rem; }
+    .customer-card[open] { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .customer-card .wb { position: static; width: min(100%, 18rem); margin: 0 auto; }
+  }
+</style>

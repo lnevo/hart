@@ -1,0 +1,30 @@
+---
+// One place of the spot sheets (EQ-01): its color and name, a line about it, and the slot.
+import Chip from "../Chip.astro";
+import { colorById, mapById, mapHref } from "../../lib/crew";
+
+const { place, meta, root } = Astro.props;
+const map = place.map && mapById(place.map);
+---
+
+<section class="panel spot-sheet" id={place.id}>
+  {place.color ? <div class="spot-head"><Chip color={colorById(place.color)} /><h2>{place.name}</h2></div> : <h2>{place.name}</h2>}
+  <p class="spot-meta">{meta[0]}{map && <> · <a href={mapHref(root, map.id)}>{map.title} map</a></>}{meta[1] && ` · ${meta[1]}`}</p>
+  <slot />
+</section>
+
+<style is:global>
+  .spot-sheet { scroll-margin-top: 5rem; }
+  .spot-head { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+  .spot-head h2 { margin: 0; }
+  .spot-meta { margin: 0.25rem 0 0.5rem; font-size: var(--text-sm); color: var(--text-muted); }
+  .spot-sheet h3 { margin: 1rem 0 0.25rem; font-size: var(--text-base); }
+  .spot-sheet .table-wrap { box-shadow: none; }
+  .spot-history { margin: 0.5rem 0 1rem; padding: 0.5rem 0.75rem; background: var(--surface-raised); border-left: 4px solid var(--brand-2); }
+  .spot-history summary { cursor: pointer; font-weight: 600; color: var(--brand-2); }
+  .spot-history p { max-width: 44rem; margin: 0.5rem 0; }
+  @media screen and (max-width: 640px) {
+    .spot-meta a { display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem; min-height: 2.5rem; padding-block: 0; margin-block: 0; }
+  }
+  @media (max-width: 640px) { .spot-sheet { scroll-margin-top: 7rem; } }
+</style>

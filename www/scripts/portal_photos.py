@@ -682,11 +682,10 @@ def _photo_early(dest: Path, full: bool) -> tuple[str, set[str], bool]:
 
 
 # why: the files card thumbs and WebP read in the finished tree: the pages they rewrite (an <img>, a <video> or a card grid),
-# why: the pictures a page can name or a WebP already stands beside, and the data file the crew pages draw pictures from.
+# why: and the pictures a page can name or a WebP already stands beside.
 # why: every other file (a page with none of those, scripts, styles, other data) cannot change what the stage writes.
 _LATE_PAGE_MARKS = ("<img", "<video", "data-card-thumbs")
 _LATE_PICTURES = {".jpg", ".jpeg", ".png", ".webp"}
-_LATE_DATA = "data/crew.json"
 
 
 def _late_reads(p: Path, rel: str) -> bool:
@@ -694,7 +693,7 @@ def _late_reads(p: Path, rel: str) -> bool:
     if suffix == ".html":
         text = p.read_text(encoding="utf-8", errors="replace")
         return any(mark in text for mark in _LATE_PAGE_MARKS)
-    return suffix in _LATE_PICTURES or rel == _LATE_DATA
+    return suffix in _LATE_PICTURES
 
 
 def _late_stamp(dest: Path, early_stamp: str, early_files: set[str]) -> str:

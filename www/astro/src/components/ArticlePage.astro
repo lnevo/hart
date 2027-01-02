@@ -1,0 +1,40 @@
+---
+// The article layout: a titled banner, a contents list beside the text, and the text (the slot). Its styles are the
+// old article sheets', taken at build time while other article pages are still on them.
+import "../styles/gen/article.css";
+
+interface Props {
+  title: string;
+  note: string;
+  root: string;
+  trail: { href: string; label: string }[];
+  cover: string;
+  contents: { href: string; label: string }[];
+  class?: string;
+}
+const { title, note, root, trail, cover, contents, class: cls } = Astro.props;
+---
+
+<main id="main" class:list={["full-bleed", cls]} tabindex="-1">
+  <header class="article-head">
+    <div class="headline feature-head">
+      <nav class="crumb" aria-label="Breadcrumb"><ol>{trail.map((c) => <li><a href={root + c.href}>{c.label}</a></li>)}</ol></nav>
+      <h1 id="page-title">{title}</h1>
+      <p class="section-note">{note}</p>
+    </div>
+    <figure class="cover"><div class="still"><img width="1200" height="630" fetchpriority="high" src={root + cover} alt="" data-webp-widths="320,480,640,960" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw" /></div></figure>
+  </header>
+  <div class="reader">
+    <nav class="guide" id="page-jump" aria-label="On this page">
+      <p class="guide-title">On this page</p>
+      <button hidden class="contents" type="button" aria-expanded="false" aria-controls="sections">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16" /></svg>Contents
+      </button>
+      <div id="sections">
+        {contents.map((l) => <a href={l.href}>{l.label}</a>)}
+      </div>
+      <a class="return" href="#main">Back to top ↑</a>
+    </nav>
+    <article class="story" aria-labelledby="page-title"><slot /></article>
+  </div>
+</main>

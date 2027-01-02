@@ -1,0 +1,78 @@
+---
+// The industry spot sheets: which car goes on which spot, then the interchange yards and the yard and desk notes.
+import Base from "../../../layouts/Base.astro";
+import PageHead from "../../../components/PageHead.astro";
+import JumpList from "../../../components/JumpList.astro";
+import Heading from "../../../components/Heading.astro";
+import DataTable from "../../../components/DataTable.astro";
+import Actions from "../../../components/Actions.astro";
+import SpotSheet from "../../../components/crew/SpotSheet.astro";
+import CompanyStory from "../../../components/crew/CompanyStory.astro";
+import { data, colorById, industries, offline } from "../../../lib/crew";
+
+const root = "../../";
+const sh = data.spotsheet;
+const jump = [
+  ...industries.concat(offline).map((i) => ({ href: `#${i.id}`, label: i.name, color: colorById(i.color) })),
+  ...sh.desk.map((d: any) => ({ href: `#${d.id}`, label: d.name })),
+];
+// The company's story (industries.csv, else customers.csv).
+const story = (i: any) => ({ ...data.customers[i.name], ...(i.story && { about: i.story }) });
+const head = ["Spot", "Track", "Cars", "In", "Out"];
+const lists = (o: any) => [{ label: o.inLabel, items: o.inbound }, { label: o.outLabel, items: o.outbound }];
+const heading = "loose tracking-title";
+---
+
+<Base root={root} page="crew-industries" title="Industry spot sheets — HART" description="Industry spot sheets from the HART operator sheet, showing which car goes on which spot at each industry.">
+  <main>
+    <PageHead root={root} section="operators" trail={[{ href: "crew/", label: "Crew sheets" }]} title="Industry spot sheets" pub="From the HART Operator Sheet">Which car goes on which spot, industry by industry.</PageHead>
+    <p class="spot-summary">{sh.summary}</p>
+    <JumpList links={jump} label="Jump to" />
+    <Heading size="group" space="mt-6 mb-2" class={heading}>On the island</Heading>
+    {industries.map((i) => (
+      <SpotSheet place={i} root={root} meta={[`Track ${i.track}`, `Served by ${i.served}`]}>
+        {/* open under the header on screen, off the printed card */}
+        <details class="spot-history print:hidden!" open>
+          <summary>About the company</summary>
+          <CompanyStory {...story(i)} />
+          {/* a plant that was part of Pittsburgh Coke & Chemical: its branch on the Plants page and the full history */}
+          {i.plants_lane && <p><strong>More:</strong> <a href={`${root}plants/#lane-${i.plants_lane}`}>who ran this plant</a> · <a href={`${root}library/neville-island-coke-cement-chemical-history.html`}>Pittsburgh Coke &amp; Chemical and the island plants</a></p>}
+        </details>
+        <p class="spot-traffic"><strong>Traffic:</strong> {i.traffic}</p>
+        <h3>{i.trackHead ? "Tracks" : "Tracks & spots"}</h3>
+        <DataTable head={i.trackHead || head} label={`${i.name} tracks`}>
+          {i.spots.map((r: string[]) => <tr>{r.map((c, n) => (n === 0 ? <th scope="row">{c}</th> : <td>{c}</td>))}</tr>)}
+        </DataTable>
+        {i.spotNote && <p class="small muted">{i.spotNote}</p>}
+      </SpotSheet>
+    ))}
+    <Heading size="group" space="mt-6 mb-2" class={heading}>Interchange</Heading>
+    {offline.map((o) => (
+      <SpotSheet place={o} root={root} meta={[o.tag]}>
+        {o.about.map((p: string) => <p>{p}</p>)}
+        <div class="two-col">
+          {lists(o).map((l) => <div><h3>{l.label}</h3><ul>{l.items.map((x: string) => <li>{x}</li>)}</ul></div>)}
+        </div>
+        <h3>Jobs</h3>
+        <ul>{o.jobs.map((x: string) => <li>{x}</li>)}</ul>
+      </SpotSheet>
+    ))}
+    <Heading size="group" space="mt-6 mb-2" class={heading}>Yard and desk notes</Heading>
+    {sh.desk.map((d: any) => (
+      <SpotSheet place={{ ...d, color: undefined }} root={root} meta={[d.tag]}>
+        {d.about.map((p: string) => <p>{p}</p>)}
+        {d.lists.map((l: any) => {
+          const Tag = l.ordered ? "ol" : "ul";
+          return <><h3>{l.label}</h3><Tag>{l.items.map((x: string) => <li>{x}</li>)}</Tag></>;
+        })}
+      </SpotSheet>
+    ))}
+    <Actions root={root} print="Print" source={sh.source?.replace(/^\.\.\//, "")} links={[{ href: "briefing/#industries", label: "Industries" }, { href: "crew/", label: "Crew sheets" }]} />
+  </main>
+  <Fragment slot="scripts"><script is:inline src={`${root}js/crew.js`}></script></Fragment>
+</Base>
+
+<style is:global>
+  .spot-summary { font-size: var(--text-lg); max-width: 62ch; margin: 0 0 1.25rem; }
+  .two-col { display: grid; gap: 0 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+</style>

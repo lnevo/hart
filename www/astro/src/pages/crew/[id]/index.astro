@@ -1,0 +1,131 @@
+---
+// A job sheet: a crew's, the yardmaster's (YM-01) or the dispatcher's (DS-01). Each section the job has data for,
+// in the order the printed card has them.
+import PrintSheet from "../../../layouts/PrintSheet.astro";
+import PageHead from "../../../components/PageHead.astro";
+import JumpList from "../../../components/JumpList.astro";
+import Section from "../../../components/Section.astro";
+import Actions from "../../../components/Actions.astro";
+import SheetHead from "../../../components/crew/SheetHead.astro";
+import Priority from "../../../components/crew/Priority.astro";
+import Steps from "../../../components/crew/Steps.astro";
+import Sequence from "../../../components/crew/Sequence.astro";
+import ColorList from "../../../components/crew/ColorList.astro";
+import ColorTable from "../../../components/crew/ColorTable.astro";
+import Timetable from "../../../components/crew/Timetable.astro";
+import MapCards from "../../../components/crew/MapCards.astro";
+import { data, colorById, spotHref } from "../../../lib/crew";
+
+export function getStaticPaths() {
+  return data.jobs.map((job: any) => ({ params: { id: job.id }, props: { job } }));
+}
+
+const { job } = Astro.props;
+const root = "../../";
+// The search and share descriptions; a job without one here gives its summary.
+const descriptions: Record<string, string> = {
+  d749: "CSX turn between Demmler / McKeesport and Neville Island. The train starts tied down in West Yard. Deliver the Demmler inbound to South Yard, hostle the engine to the engine terminal, then return for the Demmler / McKeesport outbound block, depart eastbound toward McKeesport, and terminate again in West Yard.",
+  nvl: "Neville Island turn from Scully Yard. Interchange at South Yard, work Neville Island industries, then return to McKees Rocks / Scully with the outbound block.",
+  yardmaster: "Keep South Yard organized: build cuts by color, hand work to each train in order, and keep D749, NVL, and CK1 from stepping on each other.",
+  dispatcher: "Authorize road moves, keep train order, and keep freight out of the streetcar's way. Work the lineup in order and the priority strip when moves conflict.",
+};
+
+// The job's colors: every color when the job has them all, else every color with the job's own bright.
+const mine: string[] = job.colors || [];
+const all = mine.length >= data.colors.length;
+// every color in the job's order, then its rows with no id or spot (YM-01's NONE)
+const colors = (all ? mine.map(colorById).concat(job.legend_extra || []) : data.colors).map((c: any) => ({
+  color: c,
+  off: Boolean(c.id) && !mine.includes(c.id),
+  href: c.spot ? spotHref(root, c.spot) : undefined,
+}));
+
+const jump = [
+  job.priority && { href: "#prio-h", label: "Priority" },
+  job.steps && { href: "#steps-h", label: "Steps" },
+  job.sequence && { href: "#sequence-h", label: "Sequence" },
+  job.lineup && { href: "#lineup-h", label: "Train lineup" },
+  { href: "#colors-h", label: "Colors" },
+  job.maps?.length && { href: "#where-h", label: "Maps" },
+  job.talk?.length && { href: "#talk-h", label: "Talk" },
+].filter(Boolean);
+---
+
+<PrintSheet paper="card" root={root} page="crew-sheet" title={`${job.code} ${job.name} — HART`} description={descriptions[job.id] || job.summary}>
+  <main>
+    <PageHead root={root} section="operators" trail={[{ href: "crew/", label: "Crew sheets" }]} class="mb-1.5" />
+    <SheetHead job={job} root={root} />
+    <p class="sheet-summary">{job.summary}</p>
+    {jump.length >= 3 && <JumpList links={jump} />}
+    {job.priority && <Section id="prio-h" title="Priority" labelled><Priority trains={job.priority} /></Section>}
+    {job.steps && (
+      <Section id="steps-h" title="Crew steps" labelled>
+        <button slot="control" type="button" class="link-btn print:hidden!" data-reset data-needs-js>Clear ticks</button>
+        <Steps job={job.id} steps={job.steps} />
+      </Section>
+    )}
+    {job.sequence && <Section id="sequence-h" title="Sequence"><Sequence rows={job.sequence} /></Section>}
+    {job.lineup && <Section id="lineup-h" title="Train lineup"><Sequence rows={job.lineup} /></Section>}
+    <Section id="colors-h" title={all ? "Destinations" : "Your colors"} labelled>
+      {!all && <p class="colors-note small muted">Your blocks are bright; the rest are dimmed.</p>}
+      <ColorList rows={colors} />
+    </Section>
+    {job.maps?.length > 0 && (
+      <Section id="where-h" title="Where you work" labelled class="print:hidden!">
+        <MapCards root={root} ids={job.maps} />
+        <p class="small"><a href={`${root}crew/maps/`}>All station maps</a></p>
+      </Section>
+    )}
+    {job.talk?.length > 0 && (
+      <Section id="talk-h" title="Who you talk to" labelled class="print:hidden!">
+        <dl class="talk">{job.talk.map((t: any) => <><dt>{t.who}</dt><dd>{t.why}</dd></>)}</dl>
+        {job.links?.map((l: any) => <p class="small"><a href={root + l.href}>{l.label}</a></p>)}
+      </Section>
+    )}
+    {/* The back of the printed card: TT-23 beside the subdivision diagram. */}
+    <details class="sheet-more print-back" data-print-open open={job.ttOpen || undefined}>
+      <summary>Route 23 timetable (TT-23)</summary>
+      <div class="back-page">
+        <figure class="back-map m-0 hidden print:block"><img src={`${root}assets/maps/station_map_diagram_only.png`} alt="Subdivision diagram" /></figure>
+        <div><Timetable /><p class="small print:hidden!"><a href={`${root}crew/tt23/`}>Full timetable page</a></p></div>
+      </div>
+    </details>
+    <details class="sheet-more print:hidden!">
+      <summary>All destinations</summary>
+      <ColorTable root={root} />
+    </details>
+    <Actions
+      root={root}
+      print="Print 5×8 card"
+      source={job.source?.replace(/^\.\.\//, "")}
+      links={[{ href: "crew/", label: "All sheets" }, { href: "briefing/", label: "Primer" }]}
+    />
+  </main>
+  <Fragment slot="scripts"><script is:inline src={`${root}js/crew.js`}></script></Fragment>
+</PrintSheet>
+
+<style is:global>
+  .sheet-summary { font-size: var(--text-lg); max-width: 62ch; margin: 0 0 1.25rem; }
+  .link-btn { font: inherit; font-size: var(--text-sm); background: none; border: 0; padding: 0.75rem 0; color: var(--brand-2); text-decoration: underline; cursor: pointer; }
+  .talk { margin: 0; display: grid; grid-template-columns: minmax(7rem, max-content) 1fr; gap: 0.5rem 1rem; }
+  .talk dt { font-weight: 700; }
+  .talk dd { margin: 0; }
+  .sheet-more { margin: 0 0 1rem; max-width: 62rem; background: var(--surface-raised); border: 1px solid var(--border); }
+  .sheet-more > summary { cursor: pointer; padding: 0.75rem 1rem; font-family: var(--font-display); font-size: var(--text-xl); letter-spacing: var(--tracking-title); color: var(--brand); }
+  .sheet-more > :not(summary) { margin: 0 1rem 1rem; }
+  .sheet-more .table-wrap { box-shadow: none; }
+  @media (max-width: 640px) {
+    .talk { grid-template-columns: 1fr; gap: 0.25rem; }
+    .talk dd { margin-bottom: 0.5rem; }
+  }
+  @media print {
+    .sheet-more { box-shadow: none; background: #fff; }
+    .sheet-more > summary { display: none; }
+    .sheet-more > :not(summary) { margin: 0; }
+    body.print-card .sheet-summary { font-size: var(--print-base); margin-bottom: 0.08in; }
+    body.print-card .colors-note { display: none; }
+    body.print-card .print-back { break-before: page; border: 0; }
+    body.print-card .back-page { display: grid; grid-template-columns: 1.9in 1fr; gap: 0.15in; align-items: start; }
+    body.print-card .back-map img { width: 100%; max-height: 6.8in; object-fit: contain; }
+  }
+</style>

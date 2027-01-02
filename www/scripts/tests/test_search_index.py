@@ -268,6 +268,8 @@ def _extra_site() -> Path:
     pages = {"operators/glossary/index.html": _page("Glossary — HART", GLOSSARY)}
     for url in ("nvl", "tt23", "scale", "colors", "maps", "maps/west-yard", "industries"):
         pages[f"crew/{url}/index.html"] = _page(f"{url} — HART", "<h1>Sheet</h1><p>Loading…</p>")
+    spots = "".join(f'<h3 id="{i}">Spot sheet</h3>' for i in ("shenango", "scully", "demmler"))
+    pages["crew/industries/index.html"] = _page("industries — HART", "<h1>Sheet</h1>" + spots)
     root = _site(pages)
     (root / "data").mkdir()
     (root / "data/crew.json").write_text(json.dumps(CREW))
@@ -276,7 +278,7 @@ def _extra_site() -> Path:
 
 
 class ExtraKinds(unittest.TestCase):
-    """Glossary term, industry and crew-sheet records, and the drawn-anchor check."""
+    """Glossary term, industry and crew-sheet records, and the anchor check."""
 
     def setUp(self):
         self.root = _extra_site()
@@ -327,10 +329,10 @@ class ExtraKinds(unittest.TestCase):
             for bad in ("Secret", ".docx", ".pptx", "assets/", "docs-ops", "#0000CD", "ops-logo"):
                 self.assertNotIn(bad, body, rec["url"])
 
-    def test_every_record_passes_the_build_check_including_drawn_anchors(self):
+    def test_every_record_passes_the_build_check_with_its_anchors(self):
         self.assertEqual(check.index_problems(self.root), [])
 
-    def test_drawn_anchor_must_exist_in_the_data(self):
+    def test_an_anchor_must_exist_in_the_page(self):
         data = json.loads((self.root / "search-index.json").read_text())
         data["records"].append(
             {"title": "t", "url": "crew/industries/index.html#nowhere", "kind": "industry", "snippet": "s", "text": ""}

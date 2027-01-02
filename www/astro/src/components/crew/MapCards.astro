@@ -1,0 +1,23 @@
+---
+// Small cards linking station maps: the drawing, the area and its publication number.
+import { data, mapById, mapHref, sheetSrc } from "../../lib/crew";
+
+const { root, ids, archive = false } = Astro.props;
+// The generated sheet, or the hand-drawn picture in the archive.
+const thumb = (m: any) => (archive || !m.sheets?.length ? root + m.img : sheetSrc(root, m.sheets[0]));
+---
+
+<div class="map-cards">
+  {ids.map((id: string) => mapById(id)).filter(Boolean).map((m: any) => (
+    <a class="map-card" href={mapHref(root, m.id, archive)}><img src={thumb(m)} alt="" loading="lazy" /><span><strong>{m.title}</strong><small>{m.pub}</small></span></a>
+  ))}
+</div>
+
+<style is:global>
+  .map-cards { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+  .map-card { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.5rem; align-items: center; padding: 0.5rem; background: var(--surface-raised); border: 1px solid var(--border); text-decoration: none; color: inherit; }
+  .map-card:hover { border-color: var(--brand-2); color: inherit; }
+  .map-card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--matte); border: 1px solid var(--border); }
+  .map-card strong { display: block; font-family: var(--font-display); font-size: var(--text-lg); color: var(--brand); }
+  .map-card small { color: var(--text-muted); }
+</style>

@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Runs the browser's own page scripts in a stub page: the build's no-JavaScript copy (portal_nojs_shared.py) and
-// tests/crew_pages_test.js. Stdin is {"root": built tree, "pages": [paths], "md": path, "roster": path}; stdout is,
+// Runs the browser's own page scripts in a stub page: the build's no-JavaScript copy (portal_nojs_shared.py). Stdin is {"root": built tree, "pages": [paths], "md": path, "roster": path}; stdout is,
 // by path, {"html": {id: innerHTML}, "text": {id: textContent}, "errors": [...]}. "md" is a Markdown file drawn by
 // js/md-view.js, "roster" the device list drawn by js/roster.js.
 "use strict";
@@ -72,26 +71,7 @@ function stubPage(ids, opts) {
   return { ctx, els, crumb, errors, links, ready };
 }
 
-// One crew page drawn by the crew.js at crewPath: what it wrote into each element, the document title, the crumbs, the
-// errors, a load error's links and the page's context. opts: stubPage's, with data (crew.json) and fail.
-async function draw(crewPath, kind, id, opts) {
-  const page = stubPage(["crew-root", "sheet-head", "page-title", "page-pub", "page-lede"], {
-    ...opts,
-    loadJson: (rel) => {
-      if (rel !== "data/crew.json") throw new Error(`unexpected ${rel}`);
-      if (opts.fail) throw new Error("data/crew.json 404");
-      return opts.data;
-    },
-  });
-  load(crewPath, page.ctx);
-  await page.ctx.HARTCrew.page(kind, id);
-  const wrote = {};
-  for (const [n, e] of Object.entries(page.els)) if (e.innerHTML || e.textContent) wrote[n] = e.innerHTML || e.textContent;
-  const { ctx, crumb, errors, links } = page;
-  return { title: ctx.document.title, crumbs: crumb.inserted, wrote, errors, links, ctx };
-}
-
-// One built page: its scripts after js/nav.js (inline ones, and js/crew.js) run and its DOMContentLoaded fired.
+// One built page: its scripts after js/nav.js (the inline ones) run and its DOMContentLoaded fired.
 async function drawPage(root, rel) {
   const text = fs.readFileSync(path.join(root, rel), "utf8");
   const tags = [...text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)]
@@ -107,7 +87,6 @@ async function drawPage(root, rel) {
   });
   for (const t of tags.slice(nav + 1)) {
     if (!t.src) vm.runInContext(t.code, page.ctx, { filename: rel });
-    else if (t.src.endsWith("js/crew.js")) load(path.join(JS, "crew.js"), page.ctx);
   }
   page.ready.forEach((fn) => fn());
   // The stub loads with no I/O, so every promise the handlers started has settled by the next turn of the loop.
@@ -149,6 +128,4 @@ async function main() {
   process.stdout.write(JSON.stringify(out));
 }
 
-if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-
-module.exports = { draw };
+main().catch((e) => { console.error(e); process.exit(1); });

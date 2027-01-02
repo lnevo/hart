@@ -1,0 +1,20 @@
+---
+// The Route 23 timetable and its note.
+import DataTable from "../DataTable.astro";
+import { data } from "../../lib/crew";
+
+const tt = data.timetable;
+---
+
+<DataTable head={tt.columns} class="tt-table">
+  {tt.rows.map((r: string[]) => <tr><td>{r[0]}</td><th scope="row">{r[1]}</th><td>{r[2]}</td></tr>)}
+</DataTable>
+<p class="tt-note mt-2 mb-0 text-sm text-text-muted">{tt.note}</p>
+
+<style is:global>
+  @media print {
+    body.print-card .tt-table { font-size: var(--print-sm); }
+    body.print-card .tt-table :is(th, td) { padding: 0.02in 0.04in; }
+    body.print-card .tt-note { font-size: var(--print-sm); }
+  }
+</style>

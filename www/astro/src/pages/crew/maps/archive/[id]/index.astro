@@ -1,0 +1,11 @@
+---
+// An earlier hand-drawn station map.
+import MapPage from "../../../../../components/crew/MapPage.astro";
+import { data } from "../../../../../lib/crew";
+
+export function getStaticPaths() {
+  return data.maps.map((map: any) => ({ params: { id: map.id }, props: { map } }));
+}
+---
+
+<MapPage map={Astro.props.map} archive />

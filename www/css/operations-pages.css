@@ -57,20 +57,7 @@ div#sections a:first-child::before { content: counter(entry, decimal-leading-zer
 .finder .results { min-height: 0; overscroll-behavior: contain }
 .finder [role=status]:not(:empty) { padding: .65rem 1rem; color: var(--muted); font-size: var(--text-base) }
 .finder .results a:first-child { background: var(--target-bg) }
-
-.crew-grid { gap: 0 1.4rem; grid-template-columns: repeat(2, minmax(0, 1fr)) }
-.crew-grid .crew-tile {
-  grid-template-columns: 3.7rem minmax(0, 1fr) auto; gap: .6rem;
-  border-width: 1px 0 0; box-shadow: none; padding: .86rem 0;
-}
-.crew-tile::after {
-  content: ""; width: .53rem; height: .53rem; border: solid var(--link);
-  border-width: 2px 2px 0 0; transform: rotate(45deg); margin-right: .5rem;
-}
-.crew-grid .code { font-size: var(--text-2xl); min-width: 0; letter-spacing: 0 }
-.crew-tile strong { color: var(--link); font-weight: 600 }
-.crew-tile small { font-size: var(--text-base); line-height: 1.35 }
-.crew-tile:is(:hover,:focus-visible), .placard:is(:hover,:focus-visible) { background: var(--hover-tint) }
+.placard:is(:hover,:focus-visible) { background: var(--hover-tint) }
 .notes { margin-top: 1.5rem; border-top: 1px solid var(--rule); padding-top: 1rem }
 
 @media (min-width: 44rem) {
@@ -93,7 +80,6 @@ div#sections a:first-child::before { content: counter(entry, decimal-leading-zer
   .article-head { min-height: 0 }
   .article-head .cover .still { height: clamp(7rem, 34vw, 12rem) }
   .story .cw-card { float: none; width: 100%; margin: 1rem auto }
-  .crew-grid { grid-template-columns: 1fr }
   .story .arrive-strip { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .story .swatch { grid-template-columns: 5.25rem minmax(0, 1fr); gap: 0 .7rem }
   .swatch .chip { grid-row: span 2; font-size: var(--text-sm) }
@@ -105,7 +91,7 @@ div#sections a:first-child::before { content: counter(entry, decimal-leading-zer
 @media print {
   .article-head { min-height: 0 }
   :is(.terms, .sheets) .story { font-size: var(--print-base); padding: 0 }
-  .story :is(.glossary > div, .crew-tile) { padding-block: .4rem }
-  .story :is(.glossary > div, .crew-tile, .job-card, .placard, .swatch) { break-inside: avoid }
+  .story .glossary > div { padding-block: .4rem }
+  .story :is(.glossary > div, .job-card, .placard, .swatch) { break-inside: avoid }
   .story :is(.cw-grid, .cw-card) img { max-height: 3.6in; object-fit: contain }
 }

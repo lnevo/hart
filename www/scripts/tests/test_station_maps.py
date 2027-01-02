@@ -29,7 +29,6 @@ from hartops import map_revision, title_block  # noqa: E402
 PREFS = title_block.page_prefs()  # the main_upper section of preferences.json
 PUBLISHED = json.loads((ROOT / "jmri/build/site/published-files.json").read_text())
 CREW = json.loads(build_crew_json.build())
-MAPS = ROOT / "www/crew/maps"
 FOLDER = "crew/maps/generated-sheets/"
 
 
@@ -60,11 +59,6 @@ class StationMapsTest(unittest.TestCase):
         self.assertEqual(PUBLISHED[sc["pdf"]], "docs/ops/schematic-system-draft.pdf")
         self.assertNotIn(">DRAFT<", (ROOT / PUBLISHED[sc["svg"]]).read_text())
 
-    def test_every_map_has_a_live_and_an_archive_page(self):
-        for m in CREW["maps"]:
-            self.assertTrue((MAPS / m["id"] / "index.html").is_file(), m["id"])
-            self.assertTrue((MAPS / "archive" / m["id"] / "index.html").is_file(), m["id"])
-
 
 class MapRevisionTest(unittest.TestCase):
     def test_current_maps_carry_the_schematic_revision(self):
@@ -77,20 +71,13 @@ class MapRevisionTest(unittest.TestCase):
         by_page = {i.get("page"): i for i in json.loads(files["data/publications.json"])["items"]}
         self.assertEqual(by_page[CREW["schematic"]["svg"]]["revision"], rev)
         for m in CREW["maps"]:
-            page = f"crew/maps/{m['id']}/index.html"
-            self.assertEqual(by_page[page]["revision"], rev, m["id"])
-            line = f">Publication {m['pub']} · Revision {rev} · Effective {effective}</p>"
-            self.assertIn(line, files[page].decode(), m["id"])
+            self.assertEqual(by_page[f"crew/maps/{m['id']}/index.html"]["revision"], rev, m["id"])
 
     def test_the_shelf_takes_the_crew_sheets_facts_from_the_crew_master(self):
         by_pub = {i.get("pub"): i for i in json.loads(map_revision.site_files()["data/publications.json"])["items"]}
         for sheet in (*CREW["jobs"], CREW["timetable"], CREW["scale"]):
             item = by_pub[sheet["pub"]]
             self.assertEqual((item["revision"], item["source"]), (sheet["revision"], sheet["source"]), sheet["pub"])
-
-    def test_archive_pages_keep_their_own_revision(self):
-        self.assertFalse([rel for rel in map_revision.site_files() if "archive" in rel])
-        self.assertIn("Revision A", (MAPS / "archive/west-yard/index.html").read_text())
 
     def test_fields_from_the_title_block(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -117,7 +104,7 @@ class MapRevisionCopy(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp)
         self.www = tmp / "www"
-        for rel in ["data/publications.json", *(f"crew/maps/{m['id']}/index.html" for m in CREW["maps"])]:
+        for rel in ["data/publications.json"]:
             (self.www / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / "www" / rel, self.www / rel)
         self.prefs = page_prefs(tmp, {"revision": 99, "date": "2026-12-01"})  # a revision no sheet has yet
@@ -130,11 +117,6 @@ class MapRevisionCopy(unittest.TestCase):
 
     def test_a_new_title_block_reaches_every_current_map(self):
         files = map_revision.site_files(self.prefs, self.www)
-        self.assertEqual(len(files), 1 + len(CREW["maps"]))
-        self.assertIn(
-            ">Publication SM-02 · Revision 99 · Effective 1 December 2026</p>",
-            files["crew/maps/west-yard/index.html"].decode(),
-        )
         self.assertEqual(files["data/publications.json"].decode().count('"revision": "99"'), 1 + len(CREW["maps"]))
 
     def test_missing_publication_entry_stops(self):

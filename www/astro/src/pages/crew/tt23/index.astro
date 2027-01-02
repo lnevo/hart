@@ -1,0 +1,34 @@
+---
+// TT-23, the Route 23 timetable.
+import Base from "../../../layouts/Base.astro";
+import PageHead from "../../../components/PageHead.astro";
+import Section from "../../../components/Section.astro";
+import Actions from "../../../components/Actions.astro";
+import Timetable from "../../../components/crew/Timetable.astro";
+import { data, pubLine } from "../../../lib/crew";
+
+const root = "../../";
+const tt = data.timetable;
+---
+
+<Base root={root} page="crew-tt23" title="Route 23 timetable (TT-23) — HART" description="Route 23 Timetable TT-23, Revision B: station times for the Route 23 streetcar, and the rule that freight holds until the streetcar clears.">
+  <main>
+    <PageHead root={root} section="operators" trail={[{ href: "crew/", label: "Crew sheets" }]} title="Route 23 timetable (TT-23)" pub={pubLine(tt)}>Station times for the Route 23 streetcar. Freight holds until the streetcar clears.</PageHead>
+    <p class="tt-sub">{tt.subtitle}</p>
+    <div class="tt-layout">
+      <div><Timetable /></div>
+      <Section title="Special instructions">
+        <ol>{tt.instructions.map((x: string) => <li>{x}</li>)}</ol>
+        <p class="small muted">{tt.bulletin}</p>
+        <p class="small print:hidden!">Where the stations are: <a href={`${root}crew/maps/`}>subdivision diagram and station maps</a>.</p>
+      </Section>
+    </div>
+    <Actions root={root} print="Print" source={tt.source?.replace(/^\.\.\//, "")} sourceLabel="Source pptx" links={[{ href: "crew/dispatcher/", label: "Dispatcher train list" }, { href: "crew/", label: "Crew sheets" }]} />
+  </main>
+  <Fragment slot="scripts"><script is:inline src={`${root}js/crew.js`}></script></Fragment>
+</Base>
+
+<style is:global>
+  .tt-sub { font-family: var(--font-story); font-size: var(--text-base); color: var(--text-muted); margin: -0.5rem 0 1rem; }
+  .tt-layout { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
+</style>

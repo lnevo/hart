@@ -1,0 +1,14 @@
+---
+// Every color with its destination and train.
+import Chip from "../Chip.astro";
+import DataTable from "../DataTable.astro";
+import { data, spotHref } from "../../lib/crew";
+
+const { root } = Astro.props;
+---
+
+<DataTable head={["Color", "Destination", "Train"]}>
+  {data.colors.map((c: any) => (
+    <tr><td><Chip color={c} /></td><td><a href={spotHref(root, c.spot)}>{c.dest}</a></td><td>{c.train}</td></tr>
+  ))}
+</DataTable>
