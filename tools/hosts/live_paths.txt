@@ -25,7 +25,6 @@ jmri/scripts/mqtt_overlay/hart-mqtt-race-fix.jar
 jmri/scripts/mqtt_overlay/install_overlay.py
 tools/hosts/pi
 tools/hosts/windows
-jmri/resources/buttons
 jmri/resources/icons/USS/sensor
 jmri/resources/roster
 jmri/resources/misc
