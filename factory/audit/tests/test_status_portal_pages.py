@@ -70,5 +70,6 @@ class PagesTest(unittest.TestCase):
             if rel.startswith(("factory/status/", "www/")) and not rel.startswith("www/scripts/tests/")
             if rel.endswith((".html", ".js", ".css", ".json", ".jsonl", ".py", ".md", ".csv", ".php", ".svg", ".txt"))
         }
-        for word in ("Easte", "Fios", "Verizon", "10.0.0.", "192.168."):
-            self.assertEqual([], [rel for rel in text if word in text[rel]])
+        # why: an address ends in a digit; a package file such as p-queue-10.0.0.tgz does not
+        for word in ("Easte", "Fios", "Verizon", r"10\.0\.0\.\d", r"192\.168\.\d"):
+            self.assertEqual([], [rel for rel in text if re.search(word, text[rel])])
