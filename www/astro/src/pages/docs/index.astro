@@ -1,0 +1,60 @@
+---
+// Publications: the shelf of data/publications.json, by group.
+import Finder from "../../layouts/Finder.astro";
+import data from "@data/publications.json";
+
+const root = "../";
+const items: any[] = data.items || [];
+const groups = (data.groups as any[])
+  .map((g) => ({ ...g, items: items.filter((d) => d.group === g.id) }))
+  .filter((g) => g.items.length);
+const rev = (r?: string) => (r ? (/^(v|Rev)/.test(r) ? r : "Rev " + r) : "");
+// The buttons of one publication. The source file is for the local preview; the public build removes it.
+const actions = (d: any) =>
+  [
+    d.page && { href: root + d.page, label: "Open" },
+    d.page && d.printable && { href: root + d.page + "#print", label: "Print", ghost: true },
+    d.pdf && { href: encodeURI(root + d.pdf), label: "Download PDF", ghost: !!d.page },
+    d.source && !d.pdf && { href: encodeURI(root + d.source), label: "Download " + (d.sourceLabel || "docx"), ghost: true, previewOnly: true },
+  ].filter(Boolean) as any[];
+---
+
+<Finder
+  title="Publications — HART"
+  description="Shelf of HART operating publications: primer, timetable, station maps, guides and crew sheets, each on its own page."
+  section="docs"
+  jump={groups.map((g) => ({ href: `#${g.id}`, label: g.label }))}
+  trail={[{ href: "operators/index.html", label: "Operations" }]}
+  banner={{
+    title: data.title,
+    titleId: "pub-title",
+    intro: data.lede,
+    introId: "pub-lede",
+    image: { width: 1200, height: 630, src: "../assets/share/docs-index.jpg", alt: "The printed Scale Operating Instructions booklet lying on the scale track." },
+  }}
+>
+  <div class="folio sheet">
+    <p class="small">At the layout? <a href="../crew/index.html">Crew sheets</a> has the same sheets laid out for a phone.</p>
+    <div id="pub-shelf">
+      {groups.map((g) => (
+        <section class="shelf-group" id={g.id}>
+          <h2>{g.label}</h2>
+          {g.note && <p class="muted small">{g.note}</p>}
+          <ul class="shelf">
+            {g.items.map((d: any) => (
+              <li>
+                <p class="pub-no">{d.pub || "—"}<small>{rev(d.revision)}</small></p>
+                <div><h3>{d.title}</h3><p>{d.blurb}</p></div>
+                <div class="actions">
+                  {actions(d).map((a) => (
+                    <a class:list={["btn", a.ghost && "btn-ghost"]} href={a.href} aria-label={`${a.label} ${d.title}`} data-local-only={a.previewOnly ? "" : undefined}>{a.label}</a>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  </div>
+</Finder>

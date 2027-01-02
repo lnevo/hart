@@ -1,0 +1,69 @@
+---
+// Device viewer: every device of data/layout-index.json; js/roster.js filters the rows.
+import Finder from "../../layouts/Finder.astro";
+import data from "@data/layout-index.json";
+
+const items: any[] = data.items || [];
+// a line block's cp lists the stations or control points it joins, ";" between (the device master)
+const places = (d: any) => (d.cp || "").split(";").filter(Boolean);
+const cps = [...new Set(items.flatMap(places))].sort() as string[];
+const find = (d: any) => [d.publicName, d.systemName, d.hardware, d.mqtt, d.comment, d.cp].join(" ").toLowerCase();
+const kinds = [["turnout", "Turnout"], ["signal", "Signal"], ["occupancy", "Occupancy"], ["sensor", "Sensor"]];
+---
+
+<Finder
+  title="Device viewer — HART"
+  description="Device viewer listing every switch, signal and sensor on the railroad with its control point, hardware and MQTT name; filter by kind or control point."
+  section="roster"
+  page="roster"
+  class="finder tools"
+  trail={[{ href: "behind/index.html", label: "Backshop" }]}
+  banner={{
+    title: "Device viewer",
+    intro: "Every switch, signal, and sensor on the railroad, with its control point and hardware.",
+    image: { width: 1200, height: 630, src: "../assets/share/roster-index.jpg", alt: "The Brick control point on the panel beside its device viewer rows: two switches, two signal masts and two occupancy detectors with their hardware addresses." },
+  }}
+>
+  <div class="workbench workspace">
+    <div class="tool-intro">
+      <p class="small muted">CP is the control point, a place whose switches and signals the dispatcher sets from the
+      Centralized Traffic Control (CTC) panel. MQTT is the message service that carries commands and reports between
+      JMRI (Java Model Railroad Interface) and the radio nodes under the layout, which run LCOS (Layout Control Operating System; <a href="../behind/bridge.html">LCOS and the bridge</a>). More in the
+      <a href="../operators/glossary/index.html">Glossary</a>.</p>
+      <nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#roster-tools">Search and filters</a></li>
+          <li><a href="#roster-devices">Device table</a></li>
+        </ul>
+      </nav>
+    </div>
+    <noscript><style>#roster-tools, #page-jump { display: none; }</style></noscript>
+    <div class="toolbar" id="roster-tools">
+      <input id="roster-search" type="search" placeholder="Search…" />
+      <select id="kind-filter" aria-label="Kind">
+        <option value="all">All kinds</option>
+        {kinds.map(([value, label]) => <option value={value}>{label}</option>)}
+      </select>
+      <select id="cp-filter" aria-label="Control point">
+        <option value="all">All CPs</option>
+        {cps.map((cp) => <option value={cp}>{cp}</option>)}
+      </select>
+      <span class="muted" id="roster-count">{items.length} shown</span>
+    </div>
+    <p class="scroll-hint" hidden>Scroll sideways for more columns</p>
+    <div class="table-wrap" id="roster-devices" role="region" aria-label="Devices" tabindex="0">
+      <table class="roster">
+        <thead>
+          <tr><th>Kind</th><th>Public name</th><th>System</th><th>CP</th><th>Hardware</th><th>MQTT</th><th>Notes</th></tr>
+        </thead>
+        <tbody id="roster-body">
+          {items.map((d) => (
+            <tr id={d.id} data-kind={d.kind} data-cp={places(d).join(";")} data-find={find(d)}><td><span class={`kind-pill ${d.kind}`}>{d.kind}</span></td><td>{d.publicName}</td><td class="mono">{d.systemName}</td><td>{places(d).join(", ") || "—"}</td><td class="mono">{d.hardware || "—"}</td><td class="mono">{d.mqtt || "—"}</td><td>{d.comment}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <Fragment slot="scripts"><script is:inline src="../js/roster.js"></script></Fragment>
+</Finder>

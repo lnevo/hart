@@ -1,0 +1,11 @@
+---
+// The old printed-sheet addresses that have moved (data/moved.json).
+import MovedPage from "../../../components/MovedPage.astro";
+import moved from "../../../data/moved.json";
+
+export function getStaticPaths() {
+  return moved.filter((m) => m.page.startsWith("docs/html/")).map((m) => ({ params: { name: m.page.slice(10) }, props: m }));
+}
+---
+
+<MovedPage {...Astro.props as any} />

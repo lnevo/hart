@@ -1,0 +1,106 @@
+---
+// The build photos month by month. js/gallery.js draws the timeline from data/gallery.json; the page's script adds the
+// cab ride video and the month links.
+import Finder from "../../layouts/Finder.astro";
+import "../../styles/gen/archive.css";
+import "../../styles/gen/video.css";
+---
+
+<Finder
+  title="The build timeline — HART"
+  description="Photos of the layout room month by month, from bare walls in February 2025, with the earlier tabletop layout first."
+  section="build"
+  page="build-timeline"
+  class="full-bleed finder"
+  trail={[{ href: "behind/index.html", label: "Backshop" }, { href: "build/index.html", label: "The Build" }]}
+  banner={{
+    class: "in-color",
+    title: "The build timeline",
+    intro: "Photos of the build, month by month.",
+    image: { width: 1800, height: 800, src: "../assets/banners/timeline.jpg", alt: "The first benchwork frame standing in the middle of the empty blue room." },
+  }}
+>
+  <div class="page-body">
+
+  <section class="hub-group" id="progress" aria-label="Month by month">
+    <p class="archive-editbar" id="progress-editbar" hidden>
+      Editing on: album, order, title and caption save to <code>data/gallery.json</code>; “→ Photos review” sends a photo back to the Photos To review tab (local server only).
+    </p>
+    <nav class="jump" id="month-jump" aria-label="Timeline by month" hidden></nav>
+    <div class="build-timeline" id="progress-grid"><p class="muted">Loading…</p><noscript><style>#progress-grid > .muted { display: none; }</style><p>The timeline needs JavaScript. The photos are also on the <a href="../photos/index.html">Photos</a> page.</p></noscript></div>
+    <div class="archive-toast" id="progress-toast" role="status" aria-live="polite"></div>
+    <p class="back-top"><a href="#top">Back to top</a></p>
+  </section>
+  </div>
+  <Fragment slot="scripts">
+    <script is:inline src="../js/photo-viewer.js"></script>
+    <script is:inline src="../js/gallery.js"></script>
+    <script is:inline>
+      document.addEventListener("DOMContentLoaded", async function () {
+        try {
+          await HARTGallery.mount({
+            dataUrl: "data/gallery.json",
+            albums: ["progress"],
+            heading: false,
+            groupBy: "month",
+            all: true,
+            albumBar: "#progress-albums", // none on this page: one album
+            grid: "#progress-grid",
+            editbar: "#progress-editbar",
+            toast: "#progress-toast",
+            curate: "/api/gallery",
+          });
+          // The cab ride video sits in January 2026 as one more tile, at its date; it plays on YouTube.
+          document.querySelectorAll("#progress-grid .g-month").forEach(function (m) {
+            if (m.querySelector(".g-month-label").textContent.trim() !== "January 2026") return;
+            var tile = document.createElement("a");
+            tile.className = "g-item g-video";
+            tile.href = "https://www.youtube.com/watch?v=K7ahrL7Bb34";
+            tile.innerHTML =
+              '<span class="video-frame"><img src="https://i.ytimg.com/vi/K7ahrL7Bb34/hqdefault.jpg" alt="" loading="lazy"><span class="video-play" aria-hidden="true"></span></span>' +
+              '<figcaption><time datetime="2026-01-23">23 Jan</time><strong>Lower level FPV</strong><span>Video of one circuit of the lower level.</span></figcaption>';
+            var later = [].find.call(m.querySelector(".g-strip").children, function (c) {
+              var t = c.querySelector("time");
+              return t && t.getAttribute("datetime") > "2026-01-23";
+            });
+            m.querySelector(".g-strip").insertBefore(tile, later || null);
+          });
+          // A link per month of the timeline, so the long page can be jumped through.
+          var months = document.querySelectorAll("#progress-grid .g-month");
+          var mj = document.getElementById("month-jump");
+          if (months.length > 1) {
+            var label = document.createElement("p");
+            label.className = "jump-label";
+            label.textContent = "Jump to a month";
+            var list = document.createElement("ul");
+            months.forEach(function (m, i) {
+              var name = m.querySelector(".g-month-label");
+              if (!name) return;
+              m.id = "month-" + (i + 1);
+              m.style.scrollMarginTop = "5rem";
+              var a = document.createElement("a");
+              a.href = "#month-" + (i + 1);
+              a.textContent = name.textContent.trim();
+              var li = document.createElement("li");
+              li.appendChild(a);
+              list.appendChild(li);
+            });
+            mj.replaceChildren(label, list);
+            mj.hidden = false;
+          }
+          // Any hash scrolls again once the chronology has filled in.
+          var target = document.getElementById(location.hash.slice(1));
+          if (target) target.scrollIntoView();
+        } catch (err) {
+          console.error(err);
+          HARTOps.renderError(document.getElementById("progress-grid"), { what: "the build photos", err: err });
+        }
+      });
+    </script>
+  </Fragment>
+</Finder>
+
+<style is:global>
+  .panorama.in-color img { filter: none; }
+  @media screen { .panorama.in-color::before { content: none; } }
+</style>

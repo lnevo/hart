@@ -27,14 +27,14 @@ def esc(s: object) -> str:
     )
 
 
-def draw(dest: Path, pages: list[str], md: str | None = None, roster: str | None = None) -> dict[str, dict]:
-    """What the scripts write on each built page, js/md-view.js on the Markdown file md and js/roster.js on the
-    device list roster: by path relative to dest, {"html": {id: innerHTML}, "text": {id: textContent}, "errors": []}."""
-    if not (pages or md or roster):
+def draw(dest: Path, pages: list[str], md: str | None = None) -> dict[str, dict]:
+    """What the scripts write on each built page, and js/md-view.js on the Markdown file md: by path relative to
+    dest, {"html": {id: innerHTML}, "text": {id: textContent}, "errors": []}."""
+    if not (pages or md):
         return {}
     run = subprocess.run(
         ["node", str(DRAW)],
-        input=json.dumps({"root": str(dest), "pages": pages, "md": md, "roster": roster}),
+        input=json.dumps({"root": str(dest), "pages": pages, "md": md}),
         stdout=subprocess.PIPE,
         encoding="utf-8",
         check=True,

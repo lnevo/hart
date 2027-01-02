@@ -4,6 +4,7 @@
 //   src/styles/gen/theme.css   the same tokens under Tailwind's names (bg-surface, text-xl, font-display)
 //   src/styles/gen/video.css   css/video.css, for the players js/video.js draws
 //   src/styles/gen/article.css css/article-history.css and css/operations-pages.css, for the article layout
+//   src/styles/gen/finder.css  css/finder.css, with the rules of ops.css and theme.css for the parts on those pages
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,17 +18,22 @@ const css = (name) => fs.readFileSync(path.join(WWW, "css", name), "utf8");
 // why: the last group are parts the crew pages share with pages still on the old sheets
 const CLASSES =
   /^(page-head|crumb|crumb-only|sheet-pub|article-head|panel|jump|btn|btn-ghost|table-wrap|scroll-hint|data-table|tt-table|cchip|is-small|is-dim|site-header|site-header-inner|site-footer|follow|brand|nav|nav-[\w-]+|theme-choice[\w-]*|site-search|search-[\w-]+|searching|has-thumb|sections|skip-link|static-site-menu|sr-only|eng-link|hero-inner|hero-kicker|full-bleed|small|muted|section-note|lede)$/;
-const shared = (selector) => {
-  const bare = selector.replace(/\[[^\]]*\]/g, "");
-  return !bare.includes("#") && [...bare.matchAll(/\.([\w-]+)/g)].every(([, name]) => CLASSES.test(name));
-};
+const classesOf = (selector) => [...selector.replace(/\[[^\]]*\]/g, "").matchAll(/\.([\w-]+)/g)].map(([, name]) => name);
+const shared = (selector) => !selector.replace(/\[[^\]]*\]/g, "").includes("#") && classesOf(selector).every((name) => CLASSES.test(name));
 
-function rules(name) {
+// The finder pages (layouts/Finder.astro) take every other rule of the two old sheets, except the banners' (SectionHero
+// styles those), and the phone's 40px link box, which their list rules have to be able to override as they did.
+const finder = (selector) =>
+  selector === "main li > a:only-child" || (!shared(selector) && !/\.(panorama|room|article-head)\b/.test(selector));
+
+const PAGE_SHEETS = ["achievements.css", "archive.css"];
+
+function rules(name, wanted = shared) {
   const root = postcss.parse(css(name));
   root.walkAtRules(/^(import|keyframes|page)$/, (at) => void at.remove());
   root.walkComments((c) => void c.remove());
   root.walkRules((rule) => {
-    const keep = rule.selectors.filter(shared);
+    const keep = rule.selectors.filter(wanted);
     keep.length ? (rule.selectors = keep) : rule.remove();
   });
   root.walkAtRules((at) => {
@@ -73,6 +79,9 @@ export function writeShared() {
   write("shared.css", rules("ops.css") + "\n" + rules("theme.css") + "\n");
   write("theme.css", theme());
   write("video.css", css("video.css"));
+  write("finder.css", [rules("ops.css", finder), rules("theme.css", finder), css("finder.css")].join("\n"));
+  // sheets one or two pages share with pages still on the old sheets
+  for (const name of PAGE_SHEETS) write(name, css(name));
   write("article.css", css("article-history.css") + css("operations-pages.css"));
 }
 

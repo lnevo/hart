@@ -1,0 +1,11 @@
+---
+// The old folder addresses that have moved (data/moved.json).
+import MovedPage from "../../components/MovedPage.astro";
+import moved from "../../data/moved.json";
+
+export function getStaticPaths() {
+  return moved.filter((m) => m.page.endsWith("/index")).map((m) => ({ params: { path: m.page.slice(0, -6) }, props: m }));
+}
+---
+
+<MovedPage {...Astro.props as any} />

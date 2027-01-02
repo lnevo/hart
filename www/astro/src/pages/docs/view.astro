@@ -1,11 +1,11 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0; url=index.html">
-  <title>Moved — HART</title>
-  <script>
+---
+// The old iframe viewer (view.html?doc=<id>).
+import Moved from "../../layouts/Moved.astro";
+---
+
+<Moved to="index.html" root="../">
+  <Fragment slot="head">
+  <script is:inline>
     // Old iframe viewer links (view.html?doc=<id>) now go to each publication's own page; this runs
     // before the refresh above, which sends a visitor without JavaScript to the shelf.
     (function () {
@@ -32,13 +32,9 @@
       location.replace(pages[id] || "./");
     })();
   </script>
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-</head>
-<body>
+  </Fragment>
   <main class="page-head" style="padding:2rem">
     <h1>Publications moved</h1>
     <p>Each publication now has its own page, listed on the <a href="index.html">Publications</a> page.</p>
   </main>
-</body>
-</html>
+</Moved>
