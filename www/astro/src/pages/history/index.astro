@@ -72,10 +72,10 @@ import data from "../../data/history.json";
 <style is:global>
   #reading-list { margin: 0.75rem 0 0; }
   .reading-head a { gap: 0.5rem; min-height: 2.75rem; }
-  /* The Explore photos are greyscale under a lighter teal wash than the banner (owner, 2027-01-01); darkened so white lands on its paper tone. */
-  #explore .card-thumb { filter: brightness(0.85) grayscale(1); }
+  /* The Explore photos are greyscale with only a slight teal wash; the shade sits behind the words (owner, 2027-01-02). */
+  #explore .card-thumb { filter: grayscale(1); }
   #explore .tile { --scrim: var(--banner-bg-deep); }
-  #explore .tile::after { background-color: color-mix(in srgb, var(--scrim-brand) 56%, transparent); }
+  #explore .tile::after { background: linear-gradient(transparent 50%, color-mix(in srgb, var(--scrim) 45%, transparent)) color-mix(in srgb, var(--scrim-brand) 30%, transparent); }
   @media print {
     .prototype picture, .prototype .panorama::after, .prototype .card::after, .prototype .round, .prototype .forward, .prototype .article-rows .entry::after { display: none; }
     .prototype .panorama .hero-inner { padding: 0; }
