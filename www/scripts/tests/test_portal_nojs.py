@@ -226,40 +226,10 @@ class Primer(unittest.TestCase):
 
 
 class Pages(unittest.TestCase):
-    """portal_nojs_pages.py: About, Articles, the lineage charts and the Layout Explorer."""
+    """portal_nojs_pages.py: Articles, the lineage charts and the Layout Explorer."""
 
     def real(self, rel: Path) -> str:
         return (WWW / rel).read_text(encoding="utf-8")
-
-    def test_about(self) -> None:
-        data = {
-            "title": "About <X>",
-            "lede": "L",
-            "more_title": "More",
-            "sections": [
-                {
-                    "heading": "H",
-                    "paragraphs": ["P"],
-                    "bullets": ["B"],
-                    "image": {"src": "a.jpg", "alt": "A", "caption": "C"},
-                    "links": [{"href": "x.html", "label": "X"}, {"href": "y.html", "label": "Y"}],
-                }
-            ],
-            "more": [{"href": "m.html", "label": "M", "blurb": "MB"}],
-        }
-        out = built(portal_nojs_pages.ABOUT_REL, "data/about.json", data, portal_nojs_pages.render_about)
-        self.assertIn('<h1 id="about-title">About &lt;X&gt;</h1>', out)
-        self.assertIn(
-            '<div id="about-sections" data-static><section class="panel"><h2 id="about-h">H</h2><div class="prose"><p>P</p>'
-            '<figure class="about-figure"><img src="../a.jpg" alt="A" loading="lazy"><figcaption>C</figcaption>'
-            '</figure><ul><li>B</li></ul><p class="about-links muted">See also: <a href="../x.html">X</a> · '
-            '<a href="../y.html">Y</a></p></div></section></div>',
-            out,
-        )
-        self.assertIn('<a class="card" href="../m.html"><h3>M</h3><p>MB</p></a>', out)
-        self.assertNotIn("Loading…", out)
-        self.assertIn('<li><a href="#about-h">H</a></li>', out)
-        self.assertIn('<li><a href="#more-title">More</a></li>', out)
 
     def test_sitemap_lists_each_section_without_script(self) -> None:
         site = {"nav": [{"id": "ops", "label": "Operations", "href": "ops/index.html", "pages": ["ops", "cards"]}]}
@@ -288,33 +258,6 @@ class Pages(unittest.TestCase):
         self.assertNotIn("Sitemap</a>", out)
         self.assertNotIn("needs JavaScript", out)
 
-    def test_missing_data_warns_and_leaves_the_page(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            dest = Path(tmp)
-            (dest / "about").mkdir()
-            (dest / "about" / "index.html").write_text(self.real(portal_nojs_pages.ABOUT_REL), encoding="utf-8")
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                self.assertEqual(portal_nojs_pages.add_pages(dest, {}), [])
-            self.assertIn("WARNING: no static content for about/index.html: data/about.json is missing", buf.getvalue())
-
-    def test_broken_data_warns_and_the_other_pages_still_fill(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            dest = Path(tmp)
-            for rel in (portal_nojs_pages.ABOUT_REL, portal_nojs_pages.ARTICLES_REL):
-                (dest / rel).parent.mkdir(parents=True, exist_ok=True)
-                (dest / rel).write_text(self.real(rel), encoding="utf-8")
-            (dest / "data").mkdir()
-            (dest / "data" / "about.json").write_text('{"a":1,}', encoding="utf-8")
-            (dest / "data" / "articles.json").write_text('{"items": []}', encoding="utf-8")
-            drawn = portal_nojs_shared.draw(dest, ["articles/index.html"])
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                self.assertEqual(portal_nojs_pages.add_pages(dest, drawn), ["articles/index.html"])
-            self.assertIn(
-                "WARNING: no static content for about/index.html: data/about.json cannot be read", buf.getvalue()
-            )
-
     def test_real_pages_render_from_the_real_data(self) -> None:
         for rel, data_rel in portal_nojs_pages.LINEAGE.items():
             text = self.real(rel)
@@ -327,10 +270,6 @@ class Pages(unittest.TestCase):
         data = json.loads((WWW / "data" / "articles.json").read_text(encoding="utf-8"))
         real = articles(data)
         self.assertIn('class="catalog-card"', real)
-        self.assertNotIn("Loading…", real)
-        about = json.loads((WWW / "data" / "about.json").read_text(encoding="utf-8"))
-        real = built(portal_nojs_pages.ABOUT_REL, "data/about.json", about, portal_nojs_pages.render_about)
-        self.assertIn('class="about-figure"', real)
         self.assertNotIn("Loading…", real)
         real = built(portal_nojs_pages.HISTORY_REL, "data/articles.json", data, portal_nojs_pages.render_history)
         self.assertIn('<a class="entry" href="../library/', real)
@@ -463,10 +402,6 @@ class PhotosAndRoster(unittest.TestCase):
 
 class RealTree(unittest.TestCase):
     """The stage matches markup by pattern; these fail when the pages or nav.js move away from it."""
-
-    def test_docs_shelf_has_its_loading_line(self) -> None:
-        self.assertRegex((WWW / portal_nojs_photos.DOCS_REL).read_text(encoding="utf-8"), portal_nojs_photos._PUB_ROOT)
-        self.assertRegex((WWW / portal_nojs_photos.DOCS_REL).read_text(encoding="utf-8"), portal_nojs_photos._PUB_NOTE)
 
     def test_every_page_with_chrome_has_the_empty_header_and_footer(self) -> None:
         for p in WWW.rglob("*.html"):

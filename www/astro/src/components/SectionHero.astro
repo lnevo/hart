@@ -11,8 +11,11 @@ interface Props {
   size?: "title" | "headline";
   image: { src: string; width: number; height: number; alt: string; webp?: boolean };
   class?: string;
+  // ids a page's links and scripts use
+  titleId?: string;
+  introId?: string;
 }
-const { kicker, title, intro, pub, size = "title", image, class: cls } = Astro.props;
+const { kicker, title, intro, pub, size = "title", image, class: cls, titleId, introId } = Astro.props;
 const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280", "data-sizes": "(max-width: 640px) 100vw, 61vw" };
 ---
 
@@ -21,9 +24,9 @@ const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280",
   <div class="hero-inner">
     <div class="banner-copy max-w-banner max-sm:max-w-none">
       <slot name="trail"><p class="hero-kicker">{kicker}</p></slot>
-      <h1 class:list={["mt-0 mb-4 font-display leading-none font-bold text-balance max-sm:mb-2", size === "title" ? "text-title" : "text-headline"]}>{title}</h1>
+      <h1 id={titleId} class:list={["mt-0 mb-4 font-display leading-none font-bold text-balance max-sm:mb-2", size === "title" ? "text-title" : "text-headline"]}>{title}</h1>
       {pub && <p class="sheet-pub mt-0 mb-2">{pub}</p>}
-      <p class="intro m-0 text-lg leading-detail text-pretty max-sm:text-base">{intro}</p>
+      <p id={introId} class="intro m-0 text-lg leading-detail text-pretty max-sm:text-base">{intro}</p>
     </div>
   </div>
 </div>

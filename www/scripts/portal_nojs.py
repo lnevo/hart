@@ -303,14 +303,12 @@ def add_primer_text(dest: Path) -> bool:
 
 def nojs_stage(dest: Path) -> None:
     """Stage 7b: the static header and footer on every page, the primer's text, and the content of
-    the publications shelf, About, Prototype, Articles, the lineage charts, the Layout Explorer, Photos, the Device
+    Prototype, Articles, the lineage charts, the Layout Explorer, Photos, the Device
     viewer, the library pages and the wiring viewer's zone table."""
     n = add_static_chrome(dest)
     primer = add_primer_text(dest)
     # One node run draws every page whose static copy is what the browser's own scripts write.
     own = (
-        portal_nojs_photos.DOCS_REL,
-        portal_nojs_pages.ABOUT_REL,
         portal_nojs_pages.HISTORY_REL,
         portal_nojs_pages.ARTICLES_REL,
         portal_nojs_library.DIFF_REL,
@@ -325,7 +323,6 @@ def nojs_stage(dest: Path) -> None:
         guide,
         roster,
     )
-    shelf = portal_nojs_photos.add_shelf(dest, drawn)
     pages = (
         portal_nojs_pages.add_pages(dest, drawn)
         + portal_nojs_photos.add_pages(dest, drawn)
@@ -335,7 +332,6 @@ def nojs_stage(dest: Path) -> None:
     print(
         f"No-JS fallbacks: header and footer on {n} pages"
         + (", primer text" if primer else "")
-        + (", publications shelf" if shelf else "")
         + (f", content on {', '.join(pages)}" if pages else "")
     )
     if not primer and (dest / PRIMER_REL).is_file():

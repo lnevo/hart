@@ -28,9 +28,17 @@ from portal_common import PORTAL, PortalBuildError
 
 CACHE = Path.home() / ".cache/hart/astro"
 # the sheets the Astro build takes its shared values and rules from (astro/shared-css.mjs)
-SHEETS = ("css/ops.css", "css/theme.css", "css/video.css", "css/article-history.css", "css/operations-pages.css")
+SHEETS = (
+    "css/ops.css",
+    "css/theme.css",
+    "css/video.css",
+    "css/article-history.css",
+    "css/operations-pages.css",
+    "css/finder.css",
+    "css/achievements.css",
+)
 # the files under data/ the pages import as @data/<name>
-DATA = ("crew.json", "site.json")
+DATA = ("about.json", "crew.json", "publications.json", "site.json")
 KEEP = 4  # builds and installs kept, so checkouts on different branches do not rebuild each other's
 _ASSET = re.compile(r'((?:href|src)=")/_astro/')
 
@@ -70,16 +78,21 @@ def pages(portal: Path = PORTAL) -> dict[str, Path]:
 
 
 def _data(portal: Path, tree: Path | None) -> list[tuple[str, bytes]]:
-    """(name, bytes) of each DATA file: the tree's copy, else built now (ADR-036), else the portal's own."""
+    """(name, bytes) of each DATA file: the tree's copy, else built now (ADR-036), else the portal's own. One that is committed without what the build fills in (site_package.FILLED)
+    is filled here, since the build does that after these pages."""
     out = []
     for name in DATA:
         rel = f"data/{name}"
-        if tree and (tree / rel).is_file():
-            out.append((name, (tree / rel).read_bytes()))
-            continue
         import site_package  # why: it loads the builders, which only a page's data needs
 
-        if rel in site_package.VIEWS:
+        if tree and rel not in site_package.FILLED and (tree / rel).is_file():
+            out.append((name, (tree / rel).read_bytes()))
+        elif rel in site_package.FILLED:
+            try:
+                out.append((name, site_package.build_filled(rel)[""]))
+            except site_package.ViewError as err:
+                raise PortalBuildError(f"{rel}, which the Astro pages read, does not build: {err}") from err
+        elif rel in site_package.VIEWS:
             try:
                 out.append((name, site_package.build(rel, site_package.VIEWS[rel]).encode()))
             except site_package.ViewError as err:

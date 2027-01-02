@@ -1,6 +1,6 @@
-"""Stage 7b, About, Prototype, Articles, lineage charts, the Layout Explorer and the Sitemap as plain HTML.
+"""Stage 7b, Prototype, Articles, lineage charts, the Layout Explorer and the Sitemap as plain HTML.
 
-about/, history/ and articles/ carry what their own page scripts write (the node run in portal_nojs_shared.draw).
+history/ and articles/ carry what their own page scripts write (the node run in portal_nojs_shared.draw).
 plants/ and railroads/ get their charts from data/plants-lineage.json and data/chartiers-lineage.json, and layout/
 its map from data/layout-index-cats.json (js/layout-explorer.js). The lineage script filters the built chart in
 place. Other page scripts can redraw their content. A failed JSON load keeps the static copy instead of the error box.
@@ -18,7 +18,6 @@ from pathlib import Path
 
 from portal_nojs_shared import esc, fill_jump, page_base, read_json, set_text
 
-ABOUT_REL = Path("about/index.html")
 HISTORY_REL = Path("history/index.html")
 ARTICLES_REL = Path("articles/index.html")
 LAYOUT_REL = Path("layout/index.html")
@@ -29,7 +28,6 @@ LINEAGE = {
     Path("railroads/index.html"): "data/chartiers-lineage.json",
 }
 
-_ABOUT_ROOT = re.compile(r'<div id="about-sections"><p class="muted">Loading…</p></div>')
 _READING = re.compile(r'(<ul\b[^>]*\bid="reading-list"[^>]*>).*?(</ul>)', re.S)
 _ART_ROOT = re.compile(r'<div class="catalog-grid" id="art-grid"><p class="muted">Loading…</p></div>')
 _ART_NOTE = re.compile(r"\s*<noscript><style>#art-grid > p\.muted \{ display: none; \}</style>.*?</noscript>", re.S)
@@ -71,7 +69,7 @@ def layout_summary(items: list, base: str) -> str:
     )
 
 
-# —— About, Prototype and Articles: what each page's own script writes ——
+# —— Prototype and Articles: what each page's own script writes ——
 
 
 def _written(drawn: dict) -> tuple[dict, dict]:
@@ -79,22 +77,6 @@ def _written(drawn: dict) -> tuple[dict, dict]:
     if drawn["errors"]:
         raise ValueError("; ".join(drawn["errors"]))
     return drawn["html"], drawn["text"]
-
-
-def render_about(text: str, drawn: dict) -> str | None:
-    if not _ABOUT_ROOT.search(text):
-        return None
-    html, words = _written(drawn)
-    body = html.get("about-sections", "")
-    new = _ABOUT_ROOT.sub(lambda _m: f'<div id="about-sections" data-static>{body}</div>', text, count=1)
-    for ident in ("about-title", "about-lede", "more-title"):
-        new = set_text(new, ident, words.get(ident, ""))
-    new = new.replace(
-        '<div class="card-grid" id="more-grid"></div>',
-        f'<div class="card-grid" id="more-grid">{html.get("more-grid", "")}</div>',
-        1,
-    )
-    return fill_jump(new, html.get("page-jump", ""))
 
 
 def render_history(text: str, drawn: dict) -> str | None:
@@ -415,7 +397,6 @@ def add_pages(dest: Path, drawn: dict[str, dict]) -> list[str]:
     """Fill each built page whose data file is there; the pages filled. A page whose markup has moved away from
     what this stage looks for gets a WARNING naming it."""
     jobs = [
-        (ABOUT_REL, "data/about.json", lambda text, *_: render_about(text, drawn[ABOUT_REL.as_posix()])),
         (HISTORY_REL, "data/articles.json", lambda text, *_: render_history(text, drawn[HISTORY_REL.as_posix()])),
         (ARTICLES_REL, "data/articles.json", lambda text, *_: render_articles(text, drawn[ARTICLES_REL.as_posix()])),
         (LAYOUT_REL, "data/layout-index-cats.json", render_layout),

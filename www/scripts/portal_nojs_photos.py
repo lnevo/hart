@@ -1,4 +1,4 @@
-"""Stage 7b: the Photos pages, the Device viewer table and the Publications shelf (docs/index.html) as plain HTML."""
+"""Stage 7b: the Photos pages and the Device viewer table as plain HTML."""
 
 from __future__ import annotations
 
@@ -170,29 +170,3 @@ def add_pages(dest: Path, drawn: dict[str, dict]) -> list[str]:
                 page.write_text(new, encoding="utf-8")
                 done.append(ROSTER_REL.as_posix())
     return done
-
-
-# —— the Publications shelf (docs/index.html) ——
-
-_PUB_NOTE = re.compile(r"\s*<noscript><style>#pub-shelf > p\.muted \{ display: none; \}</style>.*?</noscript>", re.S)
-_PUB_ROOT = re.compile(r'<div id="pub-shelf"><p class="muted">Loading…</p></div>')
-DOCS_REL = Path("docs/index.html")
-
-
-def add_shelf(dest: Path, drawn: dict[str, dict]) -> bool:
-    """Fill the built shelf with what its own script writes (portal_nojs_shared.draw)."""
-    page = dest / DOCS_REL
-    if not page.is_file():
-        return False
-    text = page.read_text(encoding="utf-8")
-    shelf = drawn[DOCS_REL.as_posix()]
-    if not _PUB_ROOT.search(text) or shelf["errors"]:
-        why = "; ".join(shelf["errors"]) if _PUB_ROOT.search(text) else "#pub-shelf has no Loading line"
-        print(f"WARNING: no static shelf on {DOCS_REL}: {why}")
-        return False
-    html = shelf["html"]
-    new = _PUB_ROOT.sub(lambda _m: f'<div id="pub-shelf" data-static>{html.get("pub-shelf", "")}</div>', text, count=1)
-    new = fill_jump(new, html["page-jump"])
-    new = set_text(new, "pub-lede", shelf["text"].get("pub-lede", ""))
-    page.write_text(_PUB_NOTE.sub("", new, count=1), encoding="utf-8")
-    return True

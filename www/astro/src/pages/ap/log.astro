@@ -1,0 +1,126 @@
+---
+// The owner's operating sessions on other layouts, typed from his private log.
+import Finder from "../../layouts/Finder.astro";
+import "../../styles/gen/achievements.css";
+---
+
+<Finder
+  title="Operations log — HART"
+  description="Operating sessions on other layouts in 2025 and 2026, with hours by job. It is the record for NMRA and OPSIG awards."
+  section="ap-log"
+  class="finder ap-wrap"
+  jump={[
+    { href: "#by-job", label: "Hours by job" },
+    { href: "#y2025", label: "2025" },
+    { href: "#y2026", label: "2026" },
+    { href: "#hosted", label: "Hosted on HART" },
+  ]}
+  trail={[{ href: "ap/index.html", label: "NMRA Achievement Program" }, { href: "ap/opsig.html", label: "OPSIG Achievement Program" }]}
+  banner={{
+    title: "Operations log",
+    intro: "The operating sessions I have worked on other people's layouts. I keep this log because the hours count toward NMRA and OPSIG awards.",
+    image: { width: 1800, height: 800, src: "../assets/banners/operations-log.jpg", alt: "Diesels lined up on the layout beside a small shed." },
+  }}
+>
+  <div class="folio sheet">
+          <p class="small muted">This is the record for the National Model Railroad Association (NMRA) <a href="index.html#dispatcher">Chief Dispatcher</a> hours and for three awards of OPSIG, the NMRA's Operations Special Interest Group: <a href="opsig.html#ce">Conductor &amp; Engineer (C&amp;E)</a>, <a href="opsig.html#yardmaster">Yardmaster</a> and <a href="opsig.html#boomer">Boomer</a>. Sessions hosted on HART are listed at the end. They are the record for OPSIG <a href="opsig.html#host">Host</a> and are not in these totals.</p>
+          <h2 id="by-job">Hours by job</h2>
+          <div class="table-wrap" role="region" aria-labelledby="by-job" tabindex="0">
+            <table class="ap-path">
+              <thead><tr><th>Job</th><th>Sessions</th><th>Hours</th></tr></thead>
+              <tbody>
+                <tr><td>Conductor &amp; engineer</td><td>25</td><td style="--share:75.00%">81</td></tr>
+                <tr><td>Yard crew</td><td>6</td><td style="--share:16.67%">18</td></tr>
+                <tr><td>Yardmaster</td><td>3</td><td style="--share:8.33%">9</td></tr>
+                <tr><td>Dispatcher</td><td>0</td><td style="--share:0.00%">0</td></tr>
+                <tr><th>Total</th><th>34</th><th>108</th></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small muted">Sessions are listed by month. A few have no month. Yard crew means hump, trimmer, and yard conductor or engineer work. A&amp;W is the home club. Its sessions count for NMRA hours and OPSIG Yardmaster, but not OPSIG Conductor &amp; Engineer. Role names (RRE, RRW, KKE) are the host railroad's own job names.</p>
+
+          <h2 id="y2025">2025</h2>
+          <div class="table-wrap" role="region" aria-labelledby="y2025" tabindex="0">
+            <table class="ap-path">
+              <thead><tr><th>Month</th><th>Railroad</th><th>Event</th><th>Job</th><th>Type</th><th>Hours</th></tr></thead>
+              <tbody>
+                <tr><td>February</td><td>A&amp;W (home club)</td><td>Operations day</td><td>C&amp;E</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>March</td><td>Conrail Boston Line (CBL)</td><td>Shakedown session</td><td>C&amp;E</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>March</td><td>A&amp;W (home club)</td><td>Operations day</td><td>C&amp;E</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>April</td><td>A&amp;W (home club)</td><td>Operations day</td><td>C&amp;E</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>May</td><td>SH&amp;CC</td><td>Island Ops</td><td>C&amp;E</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>May</td><td>A&amp;W (home club)</td><td>Island Ops</td><td>RRE</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>June</td><td>A&amp;W (home club)</td><td>Operations day</td><td>Hump yard conductor</td><td>Yard crew</td><td>3</td></tr>
+                <tr><td>July</td><td>A&amp;W (home club)</td><td>Operations day</td><td>RRW</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>August</td><td>A&amp;W (home club)</td><td>Operations day</td><td>Hump yard engineer</td><td>Yard crew</td><td>3</td></tr>
+                <tr><td>September</td><td>A&amp;W (home club)</td><td>Operations day</td><td>Bethlehem Steel yardmaster</td><td>Yardmaster</td><td>3</td></tr>
+                <tr><td>September</td><td>SH&amp;CC</td><td></td><td>C&amp;E</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>September</td><td>NER (Valley Junction RR)</td><td></td><td>Essex yardmaster, Robinson Valley Junction</td><td>Yardmaster</td><td>3</td></tr>
+                <tr><td>October</td><td>A&amp;W (home club)</td><td>Invitational</td><td>KKE and RRE</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>October</td><td>Rhythm Railroad</td><td></td><td>C&amp;E</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>Not recorded</td><td>LIRR</td><td>Long Beach</td><td>C&amp;E</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>Not recorded</td><td>HoJack, M&amp;W and SVL</td><td>Ops Around the Clock, Rochester</td><td>C&amp;E</td><td>Conductor &amp; engineer</td><td>9</td></tr>
+                <tr><th colspan="5">Total, 16 sessions</th><th>54</th></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h2 id="y2026">2026</h2>
+          <div class="table-wrap" role="region" aria-labelledby="y2026" tabindex="0">
+            <table class="ap-path">
+              <thead><tr><th>Month</th><th>Railroad</th><th>Event</th><th>Job</th><th>Type</th><th>Hours</th></tr></thead>
+              <tbody>
+                <tr><td>January</td><td>A&amp;W (home club)</td><td>Operations day</td><td>Allentown yard trimmer</td><td>Yard crew</td><td>3</td></tr>
+                <tr><td>January</td><td>NYA</td><td></td><td>C&amp;E</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>February</td><td>A&amp;W (home club)</td><td>Operations day</td><td>Passenger service</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>March</td><td>Rhythm Railroad</td><td></td><td>C&amp;E</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>March</td><td>HCJ / RSTL</td><td></td><td>Selkirk yard conductor</td><td>Yard crew</td><td>3</td></tr>
+                <tr><td>April</td><td>HCJ / RSTL</td><td></td><td>Selkirk yard conductor</td><td>Yard crew</td><td>3</td></tr>
+                <tr><td>May</td><td>A&amp;W (home club)</td><td>Island Ops</td><td>RRE</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>May</td><td>Stone Canyon</td><td>Island Ops</td><td>C&amp;E</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>May</td><td>Great Northern</td><td>Island Ops</td><td>Saint Cloud yardmaster</td><td>Yardmaster</td><td>3</td></tr>
+                <tr><td>May</td><td>New York Harbor</td><td>Island Ops</td><td>23rd Street</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>May</td><td>NPSF</td><td></td><td>Conductor</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>June</td><td>A&amp;W (home club)</td><td>Operations day</td><td>Greenville conductor</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>June</td><td>NPSF</td><td></td><td>Conductor</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>June</td><td>NYA</td><td></td><td>Conductor</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>August</td><td>A&amp;W (home club)</td><td>Operations day</td><td>Reading Yard and RRW conductor</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>August</td><td>NPSF</td><td></td><td>Conductor</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>October</td><td>A&amp;W (home club)</td><td>Operations day</td><td>Allentown local conductor</td><td>Conductor &amp; engineer</td><td>3</td></tr>
+                <tr><td>October</td><td>NPSF</td><td></td><td>Yard crew (most of the session)</td><td>Yard crew</td><td>3</td></tr>
+                <tr><th colspan="5">Total, 18 sessions</th><th>54</th></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h2 id="hosted">Hosted on HART</h2>
+          <p class="small muted">Operating sessions on HART. The owner was host and trainmaster. Session 1 only entered the cars into a new STS database, so it is not counted.</p>
+          <div class="table-wrap" role="region" aria-labelledby="hosted" tabindex="0">
+            <table class="ap-path">
+              <thead><tr><th>Date</th><th>HART session</th><th>Job</th><th>Attendees</th></tr></thead>
+              <tbody>
+                <tr><td>1 June 2026</td><td>Session 2</td><td>Host and trainmaster</td><td>3</td></tr>
+                <tr><td>13 July 2026</td><td>Session 3</td><td>Host and trainmaster</td><td>5</td></tr>
+                <tr><td>15 August 2026</td><td>Session 4</td><td>Host and trainmaster</td><td>5</td></tr>
+                <tr><td>8 November 2026</td><td>Session 5</td><td>Host and trainmaster</td><td>5</td></tr>
+                <tr><th colspan="3">Total, 4 sessions</th><th>18</th></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p class="explainer-more">
+            <a href="index.html">NMRA Achievement Program</a> ·
+            <a href="opsig.html">OPSIG Achievement Program</a>
+          </p>
+  </div>
+  <Fragment slot="scripts">
+    <script is:inline src="../js/achievements.js"></script>
+    <script is:inline set:html={`document.addEventListener("DOMContentLoaded", function () {
+  HARTAchievements.mount("ap-log");
+});`}></script>
+  </Fragment>
+</Finder>
+
+<style is:global>
+  h2[id] { scroll-margin-top: 6rem; }
+</style>
