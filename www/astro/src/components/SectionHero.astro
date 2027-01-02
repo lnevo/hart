@@ -4,7 +4,7 @@
 interface Props {
   kicker?: string;
   title: string;
-  intro: string;
+  intro?: string;
   // a publication line under the title
   pub?: string;
   // "headline" is the smaller title of a page under a section
@@ -30,7 +30,8 @@ const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280",
       <slot name="trail"><p class="hero-kicker">{kicker}</p></slot>
       <h1 id={titleId} class:list={["mt-0 mb-4 font-display leading-none font-bold text-balance max-sm:mb-2", size === "title" ? "text-title" : "text-headline"]}>{title}</h1>
       {pub && <p class="sheet-pub mt-0 mb-2">{pub}</p>}
-      <p id={introId} data-static={introStatic ? "" : undefined} class="intro m-0 text-lg leading-detail text-pretty max-sm:text-base">{intro}</p>
+      {intro && <p id={introId} data-static={introStatic ? "" : undefined} class="intro m-0 text-lg leading-detail text-pretty max-sm:text-base">{intro}</p>}
+      <slot />
     </div>
   </div>
 </Tag>

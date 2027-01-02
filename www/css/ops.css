@@ -1320,8 +1320,7 @@ main:not(.full-bleed) .btn-ghost:hover {
   white-space: nowrap;
 }
 
-/* —— Gallery —— */
-.album-bar,
+/* —— Filter buttons (the wiring page) —— */
 .album-bar {
   display: flex;
   flex-wrap: wrap;
@@ -1329,7 +1328,6 @@ main:not(.full-bleed) .btn-ghost:hover {
   margin-bottom: 1rem;
 }
 
-.album-bar button,
 .album-bar button {
   font: inherit;
   font-weight: 600;
@@ -1342,201 +1340,10 @@ main:not(.full-bleed) .btn-ghost:hover {
   border-radius: var(--radius-sm);
 }
 
-.album-bar button[aria-pressed="true"],
 .album-bar button[aria-pressed="true"] {
   background: var(--brand-bg);
   border-color: var(--brand-bg);
   color: var(--on-media);
-}
-
-.gallery-masonry,
-.gallery-masonry {
-  columns: 1;
-  column-gap: 0.85rem;
-}
-
-@media (min-width: 640px) {
-  .gallery-masonry,
-.gallery-masonry {
-    columns: 2;
-  }
-}
-
-@media (min-width: 980px) {
-  .gallery-masonry,
-.gallery-masonry {
-    columns: 3;
-  }
-}
-
-.g-item {
-  break-inside: avoid;
-  margin: 0 0 0.85rem;
-  background: var(--card);
-  border: 1px solid var(--rule);
-  box-shadow: var(--shadow);
-  cursor: pointer;
-  padding: 0;
-  width: 100%;
-  text-align: left;
-  color: inherit;
-  font: inherit;
-  border-radius: var(--radius-md);
-}
-
-.g-item img {
-  width: 100%;
-  background: var(--media-bg);
-  border-radius: calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0;
-}
-
-.g-item figcaption {
-  padding: 0.65rem 0.75rem 0.85rem;
-}
-
-.g-item strong {
-  display: block;
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  letter-spacing: 0.03em;
-  color: var(--brand);
-  margin-bottom: 0.2rem;
-}
-
-.g-item span {
-  color: var(--ink-soft);
-  font-size: var(--text-sm);
-}
-
-/* —— Build timeline (gallery.js groupBy: "month") —— one row per month; a busy month wraps onto
-   more rows instead of scrolling sideways. */
-.build-timeline {
-  position: relative;
-  margin-top: 0.4rem;
-}
-
-.build-timeline::before {
-  content: "";
-  position: absolute;
-  top: 0.4rem;
-  bottom: 0.4rem;
-  left: 0.3rem;
-  width: 2px;
-  background: var(--rule);
-}
-
-.g-month {
-  position: relative;
-  padding-left: 1.4rem;
-  margin-bottom: 1.1rem;
-}
-
-.g-month::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.5rem;
-  width: 0.65rem;
-  height: 0.65rem;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--paper);
-}
-
-.g-month-label {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  letter-spacing: 0.03em;
-  color: var(--brand);
-  margin: 0 0 0.45rem;
-  line-height: 1.3;
-}
-
-.g-month-label span {
-  color: var(--muted);
-  font-weight: 500;
-}
-
-.g-strip {
-  display: grid;
-  gap: 0.75rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
-  padding-bottom: 0.5rem;
-}
-
-@media (min-width: 760px) {
-  .g-strip {
-    grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
-  }
-}
-
-.g-strip > .g-item,
-.g-strip > .g-cell {
-  min-width: 0;
-  margin: 0;
-}
-
-.g-strip .g-item {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-}
-
-.g-strip > .g-cell {
-  display: flex;
-  flex-direction: column;
-}
-
-.g-strip > .g-cell .g-item {
-  flex: 1 1 auto;
-}
-
-.g-strip .g-item img {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  display: block;
-}
-
-.g-strip .g-item figcaption {
-  padding: 0.5rem 0.65rem 0.7rem;
-}
-
-.g-strip .g-item time {
-  display: block;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.g-strip .g-item strong {
-  font-size: var(--text-base);
-  margin-bottom: 0.1rem;
-}
-
-.g-strip .g-item span {
-  font-size: var(--text-sm);
-  line-height: 1.4;
-}
-
-@media (min-width: 760px) {
-  .g-month {
-    display: grid;
-    grid-template-columns: 7.5rem minmax(0, 1fr);
-    gap: 0 1rem;
-    padding-left: 1.6rem;
-  }
-
-  .g-month-label {
-    padding-top: 0.1rem;
-  }
-
-  .g-month-label span {
-    display: block;
-  }
 }
 
 .lightbox {
@@ -2394,232 +2201,16 @@ table.data-table tbody th {
   }
 }
 
-/* —— Rolling stock: filter bar and Grid / List / Gallery views —— */
-.fleet-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.75rem 1.25rem;
-  margin: 0 0 1rem;
-}
-
-.fleet-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.6rem 0.9rem;
-}
-
-.fleet-filters label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ink-soft);
-}
-
-.fleet-filters select,
-.fleet-filters input {
-  font: inherit;
-  font-size: var(--text-base);
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--rule);
-  background: var(--card);
-  color: var(--ink);
-  min-width: 9rem;
-  border-radius: var(--radius-sm);
-}
-
-.fleet-filters input {
-  width: 9rem;
-}
-
-.fleet-count {
-  font-size: var(--text-sm);
-  padding-bottom: 0.45rem;
-}
-
-.fleet-viewbar {
-  margin: 0;
-}
-
-.fleet-empty {
-  padding: 2rem 0;
-}
-
-.fleet-view .is-target,
-.archive-view .is-target,
-#layout-grid .is-target {
-  outline: 3px solid var(--accent, currentColor);
-  outline-offset: 2px;
-}
-
-.fleet-list-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-lg);
-}
-
-.fleet-list {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--card);
-}
-
-.fleet-list th,
-.fleet-list td {
-  text-align: left;
-  padding: 0.45rem 0.6rem;
-  border-bottom: 1px solid var(--rule);
-  vertical-align: middle;
-}
-
-.fleet-list th {
-  font-size: var(--text-xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-
-.fleet-list tbody tr {
-  cursor: pointer;
-}
-
-.fleet-list tbody tr:hover,
-.fleet-list tbody tr:focus {
-  background: var(--paper);
-}
-
-.fleet-list .fl-thumb {
-  width: 7.5rem;
-}
-
-.fleet-list .fl-thumb img {
-  width: 7rem;
-  height: 2.6rem;
-  object-fit: cover;
-  display: block;
-  background: var(--media-bg);
-  border-radius: calc(var(--radius-sm) / 2);
-}
-
-.fleet-list .fl-num {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
 .fl-credit {
   display: none;
 }
 
 @media (max-width: 640px) {
-  .fleet-list .fl-note {
-    display: none;
-  }
   .fl-credit {
     display: block;
     font-size: var(--text-sm);
     color: var(--muted);
   }
-  .fleet-list .fl-thumb {
-    width: 4.5rem;
-  }
-  .fleet-list .fl-thumb img {
-    width: 4.25rem;
-    height: 1.8rem;
-  }
-}
-
-.fleet-stage {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.fleet-stage figure {
-  margin: 0;
-  background: var(--card);
-  border: 1px solid var(--rule);
-  box-shadow: var(--shadow);
-  border-radius: var(--radius-md);
-}
-
-.fleet-stage img {
-  width: 100%;
-  max-height: 62vh;
-  object-fit: contain;
-  background: var(--media-bg);
-  display: block;
-  border-radius: calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0;
-}
-
-.fleet-stage figcaption {
-  padding: 0.7rem 0.85rem 0.9rem;
-}
-
-.fleet-stage figcaption strong {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  color: var(--brand);
-}
-
-.fleet-stage-nav {
-  font: inherit;
-  font-size: var(--text-3xl);
-  line-height: 1;
-  width: 2.5rem;
-  height: 3.5rem;
-  border: 1px solid var(--rule);
-  background: var(--card);
-  color: var(--brand);
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-}
-
-@media (max-width: 640px) {
-  .fleet-stage {
-    grid-template-columns: 1fr 1fr;
-  }
-  .fleet-stage figure {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-  .fleet-stage-nav {
-    width: 100%;
-    height: 2.75rem;
-  }
-}
-
-.fleet-strip {
-  display: flex;
-  gap: 0.4rem;
-  overflow-x: auto;
-  padding: 0.75rem 0 0.25rem;
-}
-
-.fleet-strip button {
-  flex: 0 0 auto;
-  padding: 0;
-  border: 2px solid transparent;
-  background: none;
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-}
-
-.fleet-strip button[aria-current="true"] {
-  border-color: var(--accent);
-}
-
-.fleet-strip img {
-  width: 6.5rem;
-  height: 2.6rem;
-  object-fit: cover;
-  display: block;
-  background: var(--media-bg);
-  border-radius: calc(var(--radius-sm) - 2px);
 }
 
 .explainer-more {
@@ -2845,16 +2436,6 @@ table.data-table tbody th {
   .hotspot:hover::after {
     transform: none;
   }
-}
-
-/* The video tile in the build timeline. */
-.g-video {
-  text-decoration: none;
-}
-
-.g-video .video-frame {
-  display: block;
-  aspect-ratio: 4 / 3;
 }
 
 /* —— Tap targets: at least 40px high ——

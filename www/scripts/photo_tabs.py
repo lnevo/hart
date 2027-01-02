@@ -1,4 +1,4 @@
-"""The Photos page's tab map (photos/index.html CATS): which sub-hashes each tab reads as chips.
+"""The Photos page's tab map (HARTPhotoTabs in photos/index.html): which sub-hashes each tab reads as chips.
 
 photos/#<tab>/<sub> opens a chip when <sub> is one of the tab's slugs and an item otherwise, so the
 search index builder and the portal check both read the slugs (and the albums they stand for) here,
