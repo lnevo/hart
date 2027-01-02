@@ -539,7 +539,7 @@ html:has(#viewer[open]) { overflow: hidden; }
   .month-picker select { flex: 1; text-align: center; }
   .chapter { scroll-margin-top: 3.75rem; }
   .chapter-spread { grid-template-columns: 1fr 1fr; }
-  .chapter-spread .cover { aspect-ratio: 1.1; top: calc(var(--mast) + 5.25rem); }
+  .chapter-spread .cover { aspect-ratio: 1.1; }
   .chapter .line { gap: .7rem; }
 }
 @media (max-width: 920px) {
@@ -580,7 +580,7 @@ html:has(#viewer[open]) { overflow: hidden; }
   .tools .tool { padding-inline: .6rem; }
   .tools .tool:has(.glyph) { width: 2.75rem; padding: 0; }
   .chapter-spread { grid-template-columns: 1fr; gap: 1rem; }
-  .chapter-spread .cover { position: relative; top: auto; aspect-ratio: 1.55; }
+  .chapter-spread .cover { aspect-ratio: 1.55; }
   .pair { gap: .75rem; }
   .pair .cover { aspect-ratio: 1; }
   .pair .description { padding-right: 1rem; }
