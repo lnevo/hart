@@ -67,9 +67,6 @@ html:has(.main-hub) { scroll-behavior: auto; }
 /* Photo banners are greyscale under the home page hero's teal wash, as in astro/src/components/SectionHero.astro. */
 .panorama:not(.in-color) img { filter: grayscale(1); }
 @media screen { .panorama:not(.in-color)::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--scrim-brand); } }
-.about-banner { --banner-focus: 78% 50%; }
-/* A light drawing on black: its black becomes the teal behind it. */
-@media screen { .about-banner > picture, .about-banner > img { mix-blend-mode: screen; } .about-banner > picture > img { mix-blend-mode: screen; } }
 .panorama .hero-inner, .room .hero-inner { padding-block: 1rem; }
 .panorama .banner-copy { max-width: min(25rem, 35vw); }
 .panorama .hero-kicker {
