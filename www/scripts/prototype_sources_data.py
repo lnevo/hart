@@ -19,6 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("ops/lib")
 from hartops import operations  # noqa: E402
+from portal_common import page_source  # noqa: E402
 
 WWW = hartlib.root.REPO_ROOT / "www"
 BLOG = "tumblr.com"
@@ -113,11 +114,9 @@ _BLOCK = re.compile(
 
 
 def _source(href: str) -> str:
-    """A page's source, "" when there is none: the file in www/, else the Astro page that publishes it."""
-    for path in (WWW / href, WWW / "astro/src/pages" / Path(href).with_suffix(".astro")):
-        if path.is_file():
-            return path.read_text(encoding="utf-8")
-    return ""
+    """A page's source, "" when there is none."""
+    path = page_source(href, WWW)
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
 
 
 def _local(entry: str, href: str) -> str:

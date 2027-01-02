@@ -1,38 +1,26 @@
 ---
 import Base from "../../layouts/Base.astro";
-const sheets = ["ops", "theme", "article-history", "build-plans"];
+import ArticlePage from "../../components/ArticlePage.astro";
+import "../../styles/gen/parts.css";
 ---
 
 <Base section="build" page="build-roadbed" title="Cork roadbed plan — HART" description="The August 2025 cork roadbed plan: 6 mm cork under main, lower level and helix track, 3 mm under branch and industry track, the level drawings and the material list, with a photo of cork sheet on the main level.">
-  {sheets.map((s) => <link rel="stylesheet" href={`../css/${s}.css`} />)}
-  <main id="main" class="full-bleed build-plan roadbed" tabindex="-1">
-    <div class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><p class="byline"><a href="index.html">The Build · November 2026</a></p></nav>
-        <h1>Cork roadbed plan</h1>
+  <ArticlePage title="Cork roadbed plan" label="Cork roadbed plan" class="build-plan roadbed" sheets={["build-plans"]} root="../" headDiv>
+      <Fragment slot="trail"><nav aria-label="Breadcrumb"><p class="byline"><a href="index.html">The Build · November 2026</a></p></nav></Fragment>
+      <Fragment slot="head">
         <p>The August 2025 plan for the cork under the track: 6 mm cork for the main, lower level and helix tracks, 3 mm for branch and industry tracks, worked out from the AnyRail plan of the layout.</p>
-      </div>
-      <figure class="cover">
+      </Fragment>
+      <figure slot="cover" class="cover">
         <div class="still"><img src="../assets/build/roadbed/cork-roadbed-banner.jpg" width="2400" height="900" data-webp-widths="480,640,960,1280" data-sizes="(max-width: 43rem) 100vw, 52vw" decoding="async" fetchpriority="high" alt="Cork sheet laid along the main level, running away from the camera beside the printed backdrop of hills and a plant, with the upper level's framing above and the room's floor below."></div>
         <figcaption>Cork sheet on the main level, 21 December 2025.</figcaption>
       </figure>
-    </div>
-    <div class="reader">
-      <nav class="guide" id="page-jump" aria-label="On this page">
-        <div class="guide-title">On this page</div>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#intro">Introduction</a>
           <a href="#levels">The level drawings</a>
           <a href="#thickness">Thickness and form</a>
           <a href="#helix">The helix</a>
           <a href="#materials">Material list</a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story" aria-label="Cork roadbed plan">
+      </Fragment>
         <section id="intro" tabindex="-1" aria-label="Introduction">
           <p class="lede">A cork roadbed supplier drew up this plan in August 2025 from the AnyRail plan of the layout. It gives the cork thickness for each kind of track, the drawing of each level with the pieces marked, and a list of what the whole railroad needs. The seven-page PDF is the supplier's plan with the covering letter, names, contact details and prices left out: <a href="files/cork-roadbed-plan-2025-08.pdf">cork roadbed plan, August 2025 (PDF)</a>.</p>
         </section>
@@ -101,8 +89,6 @@ const sheets = ["ops", "theme", "article-history", "build-plans"];
           <p>The plan's order quantities, with the overage: 10 rolls of 6 mm, 68 6 mm bevel strips, 27 3 mm bevel strips, 13 full 24 x 36 in sheets of 6 mm, 7 full 24 x 36 in sheets of 3 mm and 4 crossover pads.</p>
           <p class="feature-more">More: <a href="track-plan.html">Track plan</a> · <a href="index.html">The Build</a> · <a href="../behind/index.html#build">Backshop</a></p>
         </section>
-      </article>
-    </div>
-  </main>
+  </ArticlePage>
   <script is:inline slot="scripts" src="../js/article-history.js"></script>
 </Base>

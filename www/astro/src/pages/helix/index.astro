@@ -1,21 +1,18 @@
 ---
 // The file table, sizes, counts and contents are written by www/scripts/build_helix_page.py from the STL files.
-import PlanPage from "../../components/PlanPage.astro";
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
 import helix from "../../data/helix.json";
 ---
 
-<PlanPage page="helix" title="Neville Island helix" description={"Neville Island helix construction drawings and printed fixtures: the 5.6M drawings, the 3D view, the original 13-page plan and the half-lap screw template."} contents={helix.contents}>
-  <Fragment slot="banner">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="../build/index.html#helix">The Build</a></nav>
-        <h1>Neville Island helix</h1>
+<Base section="build" page="helix" title="Neville Island helix — HART" description={"Neville Island helix construction drawings and printed fixtures: the 5.6M drawings, the 3D view, the original 13-page plan and the half-lap screw template."}>
+  <ArticlePage headDiv root="../" title="Neville Island helix" trail={[{ href: "build/index.html#helix", label: "The Build" }]} label="Neville Island helix" class="build-plan helix" sheets={["build-plans"]} contents={helix.contents}>
+      <Fragment slot="head">
         <p>Construction drawings and the printed fixtures for the two-track helix, track radii 28½ and 31 in · updated 31 December 2026</p>
-      </div>
-      <div class="cover">
+      </Fragment>
+      <div slot="cover" class="cover">
         <div class="still"><img width="1000" height="750" data-webp-widths="480,800,1000" data-sizes="(max-width: 43rem) 100vw, 52vw" src="../assets/build/tile-helix.jpg" alt="" fetchpriority="high"></div>
       </div>
-    
-  </Fragment>
         <section id="viewer" tabindex="-1" aria-label="3D view">
           <p class="helix-3d">
             <a href="../benchwork/index.html#helix"><img width="1600" height="800" data-webp-widths="640,960" data-sizes="(max-width: 30rem) calc(100vw - 2.5rem), 22rem" src="../assets/build/benchwork-helix.jpg" alt="3D drawing of the helix: its frame, the three and a half turns of two-track roadbed and the exit ramp." decoding="async"></a>
@@ -58,6 +55,9 @@ import helix from "../../data/helix.json";
           <p class="muted">Obsolete, not published: <Fragment set:html={helix.obsolete} />.</p>
           <p class="muted">The scripts that made these files are kept in the repository's archive, not published.</p>
         </section>
-      
-  <Fragment slot="scripts"><script is:inline src="../js/build-plans.js"></script></Fragment>
-</PlanPage>
+  </ArticlePage>
+  <Fragment slot="scripts">
+    <script is:inline src="../js/article-history.js"></script>
+    <script is:inline src="../js/build-plans.js"></script>
+  </Fragment>
+</Base>

@@ -1,14 +1,21 @@
 ---
 import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
 ---
 
 <Base section="behind" page="behind-agents" title={"How agents work on HART — HART"} description={"How AI agents work on the HART railroad’s software, how changes are checked and which decisions stay with the owner. As of 1 January 2027."} mount={false}>
-  <link rel="stylesheet" href="../css/ops.css">
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/backshop.css">
-  <link rel="stylesheet" href="../css/reference.css">
       
+  
+  <div class="lang-switch" hidden>
+    <button type="button" class="lang-current" aria-haspopup="true" aria-expanded="false" aria-controls="lang-menu" aria-label="Language: English" title="Language"><span class="lang-icon"><svg class="lang-flag" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="24" height="16" fill="var(--flag-white)"/><path d="M0 0h24v1.23H0zM0 2.46h24v1.23H0zM0 4.92h24v1.23H0zM0 7.38h24v1.23H0zM0 9.85h24v1.23H0zM0 12.31h24v1.23H0zM0 14.77h24V16H0z" fill="var(--flag-red)"/><rect width="10.4" height="8.6" fill="var(--flag-blue)"/><g fill="var(--flag-white)"><circle cx="1.8" cy="1.6" r=".55"/><circle cx="4.4" cy="1.6" r=".55"/><circle cx="7" cy="1.6" r=".55"/><circle cx="9.2" cy="1.6" r=".55"/><circle cx="3.1" cy="3.4" r=".55"/><circle cx="5.7" cy="3.4" r=".55"/><circle cx="8.2" cy="3.4" r=".55"/><circle cx="1.8" cy="5.2" r=".55"/><circle cx="4.4" cy="5.2" r=".55"/><circle cx="7" cy="5.2" r=".55"/><circle cx="9.2" cy="5.2" r=".55"/><circle cx="3.1" cy="7" r=".55"/><circle cx="5.7" cy="7" r=".55"/><circle cx="8.2" cy="7" r=".55"/></g></svg></span><svg class="lang-caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
+    <div class="lang-menu" id="lang-menu" role="menu" aria-label="Language" hidden>
+      <button type="button" role="menuitemradio" data-lang="en" aria-checked="true"><svg class="lang-flag" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="24" height="16" fill="var(--flag-white)"/><path d="M0 0h24v1.23H0zM0 2.46h24v1.23H0zM0 4.92h24v1.23H0zM0 7.38h24v1.23H0zM0 9.85h24v1.23H0zM0 12.31h24v1.23H0zM0 14.77h24V16H0z" fill="var(--flag-red)"/><rect width="10.4" height="8.6" fill="var(--flag-blue)"/><g fill="var(--flag-white)"><circle cx="1.8" cy="1.6" r=".55"/><circle cx="4.4" cy="1.6" r=".55"/><circle cx="7" cy="1.6" r=".55"/><circle cx="9.2" cy="1.6" r=".55"/><circle cx="3.1" cy="3.4" r=".55"/><circle cx="5.7" cy="3.4" r=".55"/><circle cx="8.2" cy="3.4" r=".55"/><circle cx="1.8" cy="5.2" r=".55"/><circle cx="4.4" cy="5.2" r=".55"/><circle cx="7" cy="5.2" r=".55"/><circle cx="9.2" cy="5.2" r=".55"/><circle cx="3.1" cy="7" r=".55"/><circle cx="5.7" cy="7" r=".55"/><circle cx="8.2" cy="7" r=".55"/></g></svg><span>English</span></button>
+      <button type="button" role="menuitemradio" data-lang="rr" aria-checked="false"><svg class="lang-xbuck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--sign-yellow)" stroke="var(--sign-black)" stroke-width="1.3"/><circle cx="12" cy="12" r="9.6" fill="none" stroke="var(--sign-black)" stroke-width=".7"/><path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6" stroke="var(--sign-black)" stroke-width="2.1"/><text x="5.3" y="14.6" font-size="6.6" font-weight="700" style="font-family:var(--font-display)" fill="var(--sign-black)" text-anchor="middle">R</text><text x="18.7" y="14.6" font-size="6.6" font-weight="700" style="font-family:var(--font-display)" fill="var(--sign-black)" text-anchor="middle">R</text></svg><span>Railroadese</span></button>
+      <button type="button" role="menuitemradio" data-lang="tldr" aria-checked="false"><svg class="lang-tldr" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--brand-bg)" stroke="var(--sign-black)" stroke-width="1.3"/><text x="12" y="14.4" font-size="6.4" font-weight="700" style="font-family:var(--font-display)" fill="var(--on-brand)" text-anchor="middle">TL;DR</text></svg><span>TL;DR</span></button>
+    </div>
+  </div>
+  <ArticlePage title="How agents work on HART" trail={[{ href: "behind/index.html", label: "Backshop" }, { href: "behind/index.html#today", label: "Today" }]} sheets={["backshop", "reference"]} root="../" headDiv headClass="reference-head" reference sectionsAttrs={{ "data-lang-zone": "nav" }}>
+      <Fragment slot="styles">
   <style is:inline>
     /* One real job, told step by step on ../agents/. A fixed dark panel in both themes: lamp and track colors, not theme tokens. */
     .story .ag-job {
@@ -67,41 +74,20 @@ import Base from "../../layouts/Base.astro";
     .rr-term { position: relative; border-bottom: 1.5px dotted currentColor; cursor: help; }
     .rr-term:hover::after, .rr-term:focus::after { content: "English: " attr(data-orig); position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 3; white-space: nowrap; font: 600 var(--text-sm)/1.2 var(--font-body); padding: 0.3rem 0.5rem; border-radius: 4px; background: var(--text); color: var(--card); }
   </style>
-  <div class="lang-switch" hidden>
-    <button type="button" class="lang-current" aria-haspopup="true" aria-expanded="false" aria-controls="lang-menu" aria-label="Language: English" title="Language"><span class="lang-icon"><svg class="lang-flag" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="24" height="16" fill="var(--flag-white)"/><path d="M0 0h24v1.23H0zM0 2.46h24v1.23H0zM0 4.92h24v1.23H0zM0 7.38h24v1.23H0zM0 9.85h24v1.23H0zM0 12.31h24v1.23H0zM0 14.77h24V16H0z" fill="var(--flag-red)"/><rect width="10.4" height="8.6" fill="var(--flag-blue)"/><g fill="var(--flag-white)"><circle cx="1.8" cy="1.6" r=".55"/><circle cx="4.4" cy="1.6" r=".55"/><circle cx="7" cy="1.6" r=".55"/><circle cx="9.2" cy="1.6" r=".55"/><circle cx="3.1" cy="3.4" r=".55"/><circle cx="5.7" cy="3.4" r=".55"/><circle cx="8.2" cy="3.4" r=".55"/><circle cx="1.8" cy="5.2" r=".55"/><circle cx="4.4" cy="5.2" r=".55"/><circle cx="7" cy="5.2" r=".55"/><circle cx="9.2" cy="5.2" r=".55"/><circle cx="3.1" cy="7" r=".55"/><circle cx="5.7" cy="7" r=".55"/><circle cx="8.2" cy="7" r=".55"/></g></svg></span><svg class="lang-caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
-    <div class="lang-menu" id="lang-menu" role="menu" aria-label="Language" hidden>
-      <button type="button" role="menuitemradio" data-lang="en" aria-checked="true"><svg class="lang-flag" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="24" height="16" fill="var(--flag-white)"/><path d="M0 0h24v1.23H0zM0 2.46h24v1.23H0zM0 4.92h24v1.23H0zM0 7.38h24v1.23H0zM0 9.85h24v1.23H0zM0 12.31h24v1.23H0zM0 14.77h24V16H0z" fill="var(--flag-red)"/><rect width="10.4" height="8.6" fill="var(--flag-blue)"/><g fill="var(--flag-white)"><circle cx="1.8" cy="1.6" r=".55"/><circle cx="4.4" cy="1.6" r=".55"/><circle cx="7" cy="1.6" r=".55"/><circle cx="9.2" cy="1.6" r=".55"/><circle cx="3.1" cy="3.4" r=".55"/><circle cx="5.7" cy="3.4" r=".55"/><circle cx="8.2" cy="3.4" r=".55"/><circle cx="1.8" cy="5.2" r=".55"/><circle cx="4.4" cy="5.2" r=".55"/><circle cx="7" cy="5.2" r=".55"/><circle cx="9.2" cy="5.2" r=".55"/><circle cx="3.1" cy="7" r=".55"/><circle cx="5.7" cy="7" r=".55"/><circle cx="8.2" cy="7" r=".55"/></g></svg><span>English</span></button>
-      <button type="button" role="menuitemradio" data-lang="rr" aria-checked="false"><svg class="lang-xbuck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--sign-yellow)" stroke="var(--sign-black)" stroke-width="1.3"/><circle cx="12" cy="12" r="9.6" fill="none" stroke="var(--sign-black)" stroke-width=".7"/><path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6" stroke="var(--sign-black)" stroke-width="2.1"/><text x="5.3" y="14.6" font-size="6.6" font-weight="700" style="font-family:var(--font-display)" fill="var(--sign-black)" text-anchor="middle">R</text><text x="18.7" y="14.6" font-size="6.6" font-weight="700" style="font-family:var(--font-display)" fill="var(--sign-black)" text-anchor="middle">R</text></svg><span>Railroadese</span></button>
-      <button type="button" role="menuitemradio" data-lang="tldr" aria-checked="false"><svg class="lang-tldr" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--brand-bg)" stroke="var(--sign-black)" stroke-width="1.3"/><text x="12" y="14.4" font-size="6.4" font-weight="700" style="font-family:var(--font-display)" fill="var(--on-brand)" text-anchor="middle">TL;DR</text></svg><span>TL;DR</span></button>
-    </div>
-  </div>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <div class="article-head reference-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="index.html#today">Today</a></nav>
-        <h1>How agents work on HART</h1>
+      </Fragment>
+      <Fragment slot="head">
         <p class="lang-bar" hidden><span aria-hidden="true">🌐</span> <span class="lang-bar-text">Translated from English to Railroadese</span> · <button type="button" class="lang-bar-original" data-lang="en">Show original</button></p>
         <div data-lang-zone="note"><p>The AI agents I use on the railroad and how they get a job done.</p></div>
-      </div>
-      <figure class="cover"><div class="still"><img width="1800" height="800" src="../assets/banners/agents.jpg" alt="Part of the system map: builders, the four signals a change passes, and the deploy." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>
-    </div>
-    <div class="reader reference">
-      <nav class="guide" id="page-jump" aria-label="On this page">
-        <p class="guide-title">On this page</p>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <div id="sections" data-lang-zone="nav">
+      </Fragment>
+      <figure slot="cover" class="cover"><div class="still"><img width="1800" height="800" src="../assets/banners/agents.jpg" alt="Part of the system map: builders, the four signals a change passes, and the deploy." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>
+      <Fragment slot="contents">
           <a href="#leads">Project leads</a>
           <a href="#agents">Builders and readers</a>
           <a href="#procedures">Skills and hooks</a>
           <a href="#change">Edits and review</a>
           <a href="#land">Checks and delivery</a>
           <a href="#owner">Layout and owner</a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story">
+      </Fragment>
         <div class="ag-overview">
           <a class="ag-job" href="../agents/">
             <svg viewBox="0 0 240 78" aria-hidden="true">
@@ -154,9 +140,7 @@ import Base from "../../layouts/Base.astro";
 
       <p class="ag-sources">Sources, as of 1 January 2027: <code>AGENTS.md</code>, <code>wiki/rulings.toml</code>, <code>.claude/agents</code>, <code>.claude/skills</code>, <code>.claude/hooks</code>, <code>.github/workflows/check.yml</code>, <code>.claude/skills/coordinate/merging.md</code>.</p>
         </div>
-      </article>
-    </div>
-  </main>
+  </ArticlePage>
 
   <!-- Railroadese: the same page in railroad terms (owner, 2026-12-12). Templates are not shown without the
        switcher's script, and the site search skips them, so only the English text is indexed. -->

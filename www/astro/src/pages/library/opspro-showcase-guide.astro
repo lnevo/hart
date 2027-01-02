@@ -1,36 +1,18 @@
 ---
 import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
 ---
 
 <Base section="behind" page="behind-opspro-guide" title={"Operations Pro walkthrough — HART"} description={"The walkthrough of the Juniper Falls & Northern, an invented railroad built to show what JMRI Operations Pro can do: what you can build, how it works, where to find it, how to see it work, and a change to try."} mount={false}>
-  <link rel="stylesheet" href="../css/ops.css">
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/backshop.css">
-  <link rel="stylesheet" href="../css/reference.css">
-  <link rel="stylesheet" href="../css/walkthrough.css">
-  <main id="main" class="full-bleed walk" tabindex="-1">
-    <header class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="operations-pro-article.html">&larr; The Operations Pro Plugin</a></nav>
-        <h1>Operations Pro walkthrough</h1>
+  <ArticlePage title="Operations Pro walkthrough" trail={[{ href: "library/operations-pro-article.html", label: "← The Operations Pro Plugin" }]} class="walk" sheets={["backshop", "reference", "walkthrough"]} root="../" reference guideTitle="Goals" guideAttrs={{ class: "walk-toc", id: "goals", hidden: true }} storyClass="manual">
+      <Fragment slot="head">
         <p><span id="case-count">Forty-three</span> things you can set up on a model railroad, each one shown working on an invented one, the Juniper Falls &amp; Northern.</p>
-      </div>
-      <figure class="cover route-map">
+      </Fragment>
+      <figure slot="cover" class="cover route-map">
         <a href="../assets/share/library-operations-pro-article.jpg"><img width="1200" height="630" src="../assets/share/library-operations-pro-article.jpg" alt="Route map of the invented Juniper Falls &amp; Northern: a main line from West Staging through Carrow and Ferris Junction to East Staging, with a branch to Oakhaven and a branch to Northwood." data-webp-widths="480,768,1200" data-sizes="(max-width: 43rem) 100vw, 45vw" fetchpriority="high"></a>
       </figure>
-    </header>
-
-    <div class="reader reference">
-      <nav class="guide walk-toc" id="goals" aria-label="Goals" hidden>
-        <p class="guide-title">Goals</p>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <div id="sections"></div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story manual">
+      <Fragment slot="contents">
+      </Fragment>
         <div class="walk-tools">
           <div class="walk-search">
             <label class="walk-sr" for="case-q">Find a case</label>
@@ -44,9 +26,7 @@ import Base from "../../layouts/Base.astro";
         </div>
         <div class="walk-body" id="walk-body"><p>Loading the walkthrough&hellip;</p></div>
         <p class="walk-foot"><a href="operations-pro-article.html">&larr; Back to the article</a> &middot; <a href="../behind/index.html">Backshop</a></p>
-      </article>
-    </div>
-  </main>
+  </ArticlePage>
   <Fragment slot="scripts">
   <script is:inline src="../js/md-view.js"></script>
   <script is:inline>

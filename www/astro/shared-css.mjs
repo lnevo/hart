@@ -4,6 +4,8 @@
 //   src/styles/gen/theme.css   the same tokens under Tailwind's names (bg-surface, text-xl, font-display)
 //   src/styles/gen/video.css   css/video.css, for the players js/video.js draws
 //   src/styles/gen/article.css css/article-history.css and ops.css's article parts, for the article layout
+//   src/styles/gen/parts.css   ops.css's parts only some article and build pages draw
+//   src/styles/gen/hub.css     theme.css's parts of the build page
 //   src/styles/gen/finder.css  css/finder.css, with the rules of ops.css and theme.css for the parts on those pages
 import fs from "node:fs";
 import path from "node:path";
@@ -38,6 +40,21 @@ const article = (selector) => {
 
 // ops.css's own .card, for the boxes the clinic slides and the speed-run viewer draw. Only those two pages import it.
 const plainCard = (selector) => /^\.card(?![\w-])[^.#]*$/.test(selector);
+
+// ops.css's rules for parts only some article and build pages draw: the outline button, the tab bar, the photo
+// viewer, the jump label and the plain card. A page that has one imports gen/parts.css.
+const PART = /^(btn-outline|album-bar|lightbox[\w-]*|back-top|jump-label|feature-more|card)$/;
+const part = (selector) => {
+  const names = classesOf(selector);
+  return !selector.includes("#") && names.some((n) => PART.test(n)) && names.every((n) => PART.test(n) || CLASSES.test(n));
+};
+
+// theme.css's rules for the build page's picture banner, level tabs and panel (build/index.astro, gen/hub.css).
+const HUB = /^(room|workbench|atlas|views|deck|plane|track|faint|line-icon)$/;
+const hub = (selector) => {
+  const names = classesOf(selector);
+  return !selector.includes("#") && names.some((n) => HUB.test(n)) && names.every((n) => HUB.test(n) || CLASSES.test(n));
+};
 
 function rules(name, wanted = shared) {
   const root = postcss.parse(css(name));
@@ -95,6 +112,8 @@ export function writeShared() {
   for (const name of PAGE_SHEETS) write(name, css(name));
   // why: in the layer of the shared rules, under the sheets a page links
   write("card.css", `@layer base {\n${rules("ops.css", plainCard)}\n}\n`);
+  write("parts.css", `@layer base {\n${rules("ops.css", part)}\n}\n`);
+  write("hub.css", `@layer base {\n${rules("theme.css", hub)}\n}\n`);
   write("article.css", rules("ops.css", article) + "\n" + css("article-history.css"));
 }
 

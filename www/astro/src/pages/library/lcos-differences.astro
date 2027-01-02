@@ -1,14 +1,13 @@
 ---
 import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
 ---
 
 <Base section="behind" page="behind-lcos-differences" title={"LCOS lamps that differ from JMRI — HART"} description={"Every case where a head's LCOS Signal Manager lamp differs from what JMRI's signal mast logic shows, head by head, with a link to each mast's sheet."} mount={false}>
-  <link rel="stylesheet" href="../css/ops.css">
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/backshop.css">
-  <link rel="stylesheet" href="../css/reference.css">
       
+  
+  <ArticlePage title="LCOS lamps that differ from JMRI" trail={[{ href: "behind/index.html", label: "Backshop" }, { href: "behind/index.html#reference", label: "Reference" }]} sheets={["backshop", "reference"]} root="../" headDiv readerClass="reference-wide lcd" bare>
+      <Fragment slot="styles">
   <style is:inline>
     /* LCOS lamps that differ: the cases from data/lcos-sheets.json where the LCOS lamp is not JMRI's, one card per
        head, JMRI's lamp beside LCOS's; less restrictive rows on an orange ground. Shares the mast sheets page's
@@ -56,18 +55,13 @@ import Base from "../../layouts/Base.astro";
     .lcd-empty { padding: 2rem 0; text-align: center; color: var(--muted); }
     @media (max-width: 640px) { .lcd td { overflow-wrap: normal; } .lcd td.f { white-space: normal; } .lamp { width: 17px; height: 17px; } }
   </style>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <div class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="../behind/index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="../behind/index.html#reference">Reference</a></nav>
-        <h1>LCOS lamps that differ from JMRI</h1>
+      </Fragment>
+      <Fragment slot="head">
         <p>The cases where an LCOS lamp and JMRI would show different colors. Each head links to its <a href="lcos-sheets.html">mast sheet</a>.</p>
-      </div>
-      <figure class="cover">
+      </Fragment>
+      <figure slot="cover" class="cover">
         <div class="still"><img src="../assets/share/library-lcos-sheets.jpg" width="1200" height="630" alt="Five signal masts showing Clear, Approach, Diverging Clear, Stop and Diverging Approach." data-webp-widths="480,768,1200" data-sizes="(max-width: 43rem) 100vw, 52vw" fetchpriority="high"></div>
       </figure>
-    </div>
-    <div class="reader reference-wide lcd">
       <noscript><p class="lcd-empty">This page needs JavaScript.</p></noscript>
       <p class="small muted">Every head's routes are compared lamp for lamp, with the next signal clear and with it at Stop: JMRI's signal mast logic against the LCOS Signal Manager settings. <span id="lcd-src"></span></p>
       <div class="lcd-figs" id="lcd-figs"></div>
@@ -77,8 +71,7 @@ import Base from "../../layouts/Base.astro";
       <h2>LCOS more cautious than JMRI</h2>
       <p class="lede">A safe difference: the head shows a lower aspect than the dispatcher's panel. Mostly a diverging route where LCOS gives yellow and JMRI Diverging Clear, or a route LCOS cannot keep for this head and holds at red.</p>
       <div id="lcd-more"></div>
-    </div>
-  </main>
+  </ArticlePage>
   <Fragment slot="scripts">
   <script is:inline>
     (function () {

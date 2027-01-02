@@ -1,41 +1,27 @@
 ---
 import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+import "../../styles/gen/parts.css";
 ---
 
 <Base section="build" page="build-scenic" title={"Scenic plans — HART"} description={"Plans for the scenes on the layout, each shown as the prototype, the benchwork and a mockup. First scene: the PC&Y and Fleming Park bridges over the back channel."}>
-  <link rel="stylesheet" href="../css/ops.css">
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/scenes.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/build-plans.css">
-  <main id="main" class="full-bleed build-plan scenic-plans" tabindex="-1">
-    <div class="article-head" id="top" tabindex="-1">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="index.html">The Build</a></nav>
-        <h1>Scenic plans</h1>
+  <ArticlePage title="Scenic plans" trail={[{ href: "build/index.html", label: "The Build" }]} label="Scenic plans" class="build-plan scenic-plans" sheets={["scenes", "build-plans"]} root="../" headDiv headId="top">
+      <Fragment slot="head">
         <p>
           Scenes planned for the layout, each shown as the prototype, the benchwork and a mockup. The first is the pair of bridges over the back channel to Neville Island.
         </p>
-      </div>
-      <div class="cover">
+      </Fragment>
+      <div slot="cover" class="cover">
         <div class="still"><img src="../assets/build/main-level-scenery.jpg" width="1856" height="2800" data-webp-widths="480,640,960,1280" data-sizes="(max-width: 43rem) 175vw, 91vw" alt="" fetchpriority="high"></div>
       </div>
-    </div>
-    <div class="reader">
-      <nav class="guide" id="page-jump" aria-label="On this page">
-        <div class="guide-title">On this page</div>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#drawings">Drawings</a>
           <a href="#how">How we planned it</a>
           <a href="#pcy-bridge">PC&amp;Y bridge</a>
           <a href="#fleming-park-bridge">Fleming Park Bridge</a>
           <a href="#both-bridges">Both bridges</a>
-        </div>
-      </nav>
-      <article class="story" aria-label="Scenic plans">
+      </Fragment>
+      <Fragment slot="guide-end" />
         <!--
           A scene is one <section class="scene"> with an id, an h2, a line or two, and one .scene-row.
           Each <li> in the row holds a figure: a.scene-photo around the img, then a figcaption with
@@ -216,9 +202,7 @@ import Base from "../../layouts/Base.astro";
         </section>
 
         <p class="back-top"><a href="#top">Back to top</a></p>
-      </article>
-    </div>
-  </main>
+  </ArticlePage>
   <Fragment slot="scripts">
   <script is:inline src="../js/photo-viewer.js"></script>
   <script is:inline src="../js/scenes.js"></script>
