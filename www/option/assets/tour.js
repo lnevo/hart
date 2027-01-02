@@ -218,7 +218,7 @@
   // Construct share links relative to the actual installation URL, including a subdirectory.
   const address=one('#address'), pick=one('#share-scene'), status=one('.status'), more=one('.native');
   const local= !/^https?:$/.test(location.protocol);
-  const shareTitle=()=>pick.value ? 'Neville Island | '+title(document.getElementById(pick.value)) : document.title;
+  const shareTitle=()=>pick.value ? 'HART Railroad | '+title(document.getElementById(pick.value)) : document.title;
   function refreshURL(){
     const link = new URL(location.href);
     link.search='';

@@ -26,11 +26,12 @@ const actions = (d: any) =>
   jump={groups.map((g) => ({ href: `#${g.id}`, label: g.label }))}
   trail={[{ href: "operators/index.html", label: "Operations" }]}
   banner={{
+    class: "in-color",
     title: data.title,
     titleId: "pub-title",
     intro: data.lede,
     introId: "pub-lede",
-    image: { width: 1200, height: 630, src: "../assets/share/docs-index.jpg", alt: "The printed Scale Operating Instructions booklet lying on the scale track." },
+    image: { width: 640, height: 303, src: "../assets/banners/publications.jpg", alt: "The red HART binder on a workbench beside pencils and pens." },
   }}
 >
   <div class="folio sheet">
