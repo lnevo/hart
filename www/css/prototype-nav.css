@@ -6,7 +6,7 @@
   flex-wrap: wrap;
   gap: 0 .65rem;
   margin: 0;
-  font: 600 1rem/1.2 var(--font-body);
+  font: 600 var(--text-base)/1.2 var(--font-body);
   letter-spacing: normal;
   text-transform: none;
   color: var(--on-media-strong);
@@ -22,7 +22,7 @@
   text-underline-offset: .22em;
 }
 .prototype-nav a:first-child {
-  font: 600 .9rem/1.2 var(--font-display);
+  font: 600 var(--text-sm)/1.2 var(--font-display);
   letter-spacing: .12em;
   text-transform: uppercase;
 }
@@ -83,7 +83,7 @@
   .prototype .article-rows .entry::after { display: none; }
   .prototype .panorama .hero-inner { padding: 0; }
   .prototype .banner-copy { max-width: none; }
-  .prototype .panorama h1 { font-size: 22pt; }
+  .prototype .panorama h1 { font-size: var(--print-title); }
   .prototype, .prototype * {
     background: none !important;
     color: black !important;

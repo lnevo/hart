@@ -3,7 +3,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font: 600 1rem/1.35 var(--font-body);
+  font: 600 var(--text-base)/1.35 var(--font-body);
 }
 .source-entry::after { content: "→" / ""; margin-left: .5rem; }
 .source-page .site-footer a[href^="http"]::after { content: " ↗" / " (external)"; }
@@ -21,7 +21,7 @@
   top: calc(var(--mast) + 1rem);
   max-height: calc(100dvh - var(--mast) - 2rem);
   overflow-y: auto;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 .source-tools form { padding: 1rem 1rem 0; }
 .source-tools label { display: block; color: var(--brand); font-weight: 600; margin-bottom: .25rem; }
@@ -62,7 +62,7 @@
 }
 .source-tools summary { font-weight: 600; color: var(--brand); justify-content: space-between; }
 .source-tools :is(summary, a):focus-visible { outline-offset: -3px; }
-.source-tools .key { color: var(--muted); font-size: .92rem; margin: 0; padding: .75rem 1rem; border-top: 1px solid var(--rule); }
+.source-tools .key { color: var(--muted); font-size: var(--text-sm); margin: 0; padding: .75rem 1rem; border-top: 1px solid var(--rule); }
 .source-layout summary { cursor: pointer; list-style: none; min-height: 44px; }
 .source-layout summary::-webkit-details-marker { display: none; }
 .source-layout summary:hover, .source-tools :is(a,button):hover { background: var(--hover-tint); }
@@ -76,7 +76,7 @@
   transform: rotate(45deg);
 }
 .source-layout details[open] > summary::after { transform: rotate(225deg); margin-block: .25rem 0; }
-.source-list { font-size: 1rem; line-height: 1.4; }
+.source-list { font-size: var(--text-base); line-height: 1.4; }
 .source-list .place, .source-list .topic { border-top: 1px solid var(--rule); }
 .source-list :is(.place,.topic) > summary {
   display: grid;
@@ -88,13 +88,13 @@
 .source-list h3 {
   margin: 0;
   color: var(--brand);
-  font: 600 1.4rem/1.18 var(--font-display);
+  font: 600 var(--text-2xl)/1.18 var(--font-display);
 }
 .source-list .description {
   display: block;
   margin-top: .25rem;
   color: var(--text-soft);
-  font: 400 1rem/1.4 var(--font-body);
+  font: 400 var(--text-base)/1.4 var(--font-body);
 }
 .source-list .amount {
   color: var(--link);
@@ -119,11 +119,11 @@
 .source-list .item a { display: inline-block; max-width: 100%; }
 .source-list .original { font-weight: 600; }
 .source-list .single .original { font-weight: 400; }
-.source-list .connections, .source-list .owners, .source-list .image-ref { font-size: .94rem; color: var(--text-soft); }
+.source-list .connections, .source-list .owners, .source-list .image-ref { font-size: var(--text-base); color: var(--text-soft); }
 .source-list .uses a { display: block; }
 .source-list .connections a { text-decoration-thickness: 1px; }
 .source-list .uses a + a { margin-top: .2rem; }
-.source-list .lookup { font-size: .94rem; color: var(--muted); }
+.source-list .lookup { font-size: var(--text-base); color: var(--muted); }
 .source-list .image-data { color: var(--muted); display: block; }
 .source-list .credit { display: block; }
 .source-list .image-ref + .image-ref { margin-top: .8rem; }
@@ -148,12 +148,12 @@
   .source-page .finder .panorama::after {
     background: linear-gradient(transparent, var(--media-bg) 5.5rem);
   }
-  .source-page .panorama .intro { font-size: 1rem; }
+  .source-page .panorama .intro { font-size: var(--text-base); }
   .source-layout { padding-top: 1rem; gap: 1rem; }
   .source-page .site-header-inner { min-width: 0; }
   .source-page .brand { min-width: 0; flex: 1; overflow-wrap: anywhere; }
   .source-page .sections { flex: 0 0 100%; min-width: 0; }
-  .source-page .sections a { min-width: 0; overflow-wrap: anywhere; font-size: clamp(.78rem, 3.45vw, .91rem); }
+  .source-page .sections a { min-width: 0; overflow-wrap: anywhere; font-size: var(--text-sm); }
   .source-page :is(.nav-toggle, .crumb a, .site-footer a, .static-site-menu summary, .sections a, .nav-panel a, .theme-choice button) {
     min-height: 44px;
     min-width: 44px;
@@ -178,7 +178,7 @@
   .source-list .description { grid-column: 1 / -1; grid-row: 2; margin-top: 0; }
   .source-list .place > summary .amount { grid-row: 1; grid-column: 2; }
   .source-list .place > summary::after { grid-row: 1; grid-column: 3; }
-  .source-list .amount { font-size: .92rem; }
+  .source-list .amount { font-size: var(--text-sm); }
 }
 @media (max-width: 500px) {
   .source-tools form { grid-template-columns: auto minmax(0,1fr); align-items: center; gap: .4rem .65rem; }
@@ -191,9 +191,9 @@
   .source-layout .source-list { box-shadow: none; border: 0; }
   .source-list details::details-content { content-visibility: visible; display: block; }
   .source-page .finder .panorama .hero-inner { padding: 0; }
-  .source-list, .source-list * { color: black !important; font-size: 10pt; }
+  .source-list, .source-list * { color: black !important; font-size: var(--print-base); }
   .source-list :is(.place,.topic) > summary { display: block; min-height: 0; padding: .4rem 0; break-after: avoid; }
   .source-list .record { break-inside: avoid; padding-block: .35rem; }
-  .source-list .original::after { content: " " attr(href); display: block; overflow-wrap: anywhere; font-size: 8pt; font-weight: 400; }
-  .source-list .fold-name { font-size: 12pt; }
+  .source-list .original::after { content: " " attr(href); display: block; overflow-wrap: anywhere; font-size: var(--print-sm); font-weight: 400; }
+  .source-list .fold-name { font-size: var(--print-lg); }
 }

@@ -5,7 +5,7 @@
   display: flex;
   align-items: center;
   gap: .35rem;
-  font: 700 1.65rem/1.25 var(--font-display);
+  font: 700 var(--text-2xl)/1.25 var(--font-display);
   color: var(--brand);
   margin: .55rem 0;
 }
@@ -32,7 +32,7 @@
   margin: 0.4rem 0 1.4rem;
   padding: 0;
   list-style: none;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   color: var(--ink-soft);
 }
 
@@ -42,7 +42,7 @@
   padding: 0.1rem 0.4rem;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   letter-spacing: 0.04em;
   text-align: center;
   text-transform: uppercase;
@@ -82,7 +82,7 @@
   top: 0.5rem;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 1.3rem;
+  font-size: var(--text-xl);
   color: var(--brand);
 }
 .ap-priority a { font-weight: 600; }
@@ -92,7 +92,7 @@
   border-collapse: collapse;
   margin: 0;
   font-variant-numeric: tabular-nums;
-  font-size: 0.95rem;
+  font-size: var(--text-base);
 }
 .ap-path th,
 .ap-path td {
@@ -144,11 +144,11 @@
   margin: 0;
   flex: 1 1 14rem;
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: var(--text-xl);
   letter-spacing: 0.02em;
   color: var(--brand);
 }
-.ap-group { font-size: 0.85rem; color: var(--muted); }
+.ap-group { font-size: var(--text-sm); color: var(--muted); }
 .ap-score {
   font-family: var(--font-display);
   font-weight: 700;
@@ -174,8 +174,8 @@
 }
 .ap-list li:first-child { border-top: 0; }
 .ap-list .ap-mark { align-self: start; margin-top: 0.1rem; }
-.ap-list small { display: block; color: var(--muted); font-size: 0.86rem; }
-.ap-list .ap-rule { font-size: 0.8rem; margin-left: 0.3rem; white-space: nowrap; color: var(--muted); }
+.ap-list small { display: block; color: var(--muted); font-size: var(--text-sm); }
+.ap-list .ap-rule { font-size: var(--text-sm); margin-left: 0.3rem; white-space: nowrap; color: var(--muted); }
 .ap-list .ap-rule::after { content: " \2197"; }
 
 .ap-tools { margin: 0 0 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap; }
@@ -210,11 +210,11 @@
   border-right-color: var(--brand-2);
   border-bottom-color: var(--brand-2);
 }
-.ap-dash-group { font-size: 0.8rem; color: var(--muted); }
+.ap-dash-group { font-size: var(--text-sm); color: var(--muted); }
 .ap-dash-name {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 1.25rem;
+  font-size: var(--text-xl);
   letter-spacing: 0.02em;
   color: var(--brand);
 }
@@ -245,7 +245,7 @@
   flex-wrap: wrap;
   gap: 0.5rem;
 }
-.ap-dash-score { font-size: 0.85rem; color: var(--ink-soft); text-align: right; }
+.ap-dash-score { font-size: var(--text-sm); color: var(--ink-soft); text-align: right; }
 
 @media (max-width: 720px) {
   .ap-dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -253,7 +253,7 @@
   .ap-dash-foot { flex-direction: column; align-items: start; gap: .35rem; }
   .ap-dash-score { text-align: left; }
   .ap-dash-score:not(:empty) { min-height: 2.55em; }
-  .ap-dash-name { font-size: 1.15rem; }
+  .ap-dash-name { font-size: var(--text-lg); }
 }
 @media (max-width: 350px) {
   .ap-dash-grid { grid-template-columns: minmax(0, 1fr); }
@@ -261,7 +261,7 @@
 @media (max-width: 560px) {
   .ap-list li { grid-template-columns: 1fr; gap: 0.2rem; }
   .ap-list .ap-mark { justify-self: start; }
-  .ap-path { font-size: 0.88rem; }
+  .ap-path { font-size: var(--text-sm); }
 }
 
 @media print {
