@@ -130,13 +130,13 @@ The admin pages keep their own softer look (Georgia titles) as a theme of the si
 | `admin/admin-tokens.css` | `tokens.css` | Colors, fonts, corners, type scale | all, `/status/` |
 | `admin/admin-shell.css` | `shell.css` | Masthead name, site menu, alert bell | all, `/status/` |
 | `admin/admin-frame.css` | `frame.css` | Masthead, emblem, clock, page gutters | all |
-| `admin/admin-mast.css` | `mast.css` | The masthead's place and links | System Map, Transportation |
+| `admin/admin-mast.css` | `mast.css` | The masthead's place and links | System Map, Headquarters, Superintendent, Transportation |
 | `admin/admin-banner.css` | `banner.css` | The page banner with the bridge | System Map |
 | `admin/admin-office.css` | `office.css` | The office look: header, desk, Signature tray, department wings | Headquarters, Superintendent, Transportation |
 | `admin/admin-department.css` | `department.css` | Tables, tiles, organisation tree | Superintendent, Transportation |
 | `admin/eng/eng.css` | `engineering.css`, `mast.css`, `banner.css` | The Engineering pages | Build Times, Code Size |
 
-The System Map, Transportation and Code Size are Astro pages on `astro/src/layouts/AdminPage.astro` (head, masthead, menu, bell, page header, clock, footer; its header comment lists the slots). A page's own rules are in `astro/src/styles/pages/admin/`, its scripts in files under `admin/<page>/`. The layout links `admin-shell.css` and `admin-mast.css` in the body, after the page's own sheet. The other five admin pages are plain HTML and hold their own rules in `<style>`.
+The System Map, Headquarters, Superintendent, Transportation and Code Size are Astro pages on `astro/src/layouts/AdminPage.astro` (head, masthead, menu, bell, page header, clock, footer; its header comment lists the slots). A page's own rules are in `astro/src/styles/pages/admin/`, its scripts in files under `admin/<page>/`. The layout links `admin-shell.css` and `admin-mast.css` in the body, after the page's own sheet. Headquarters' scripts are in `admin/hq/`. The other three admin pages are plain HTML and hold their own rules in `<style>`.
 
 ## Sections
 
