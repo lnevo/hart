@@ -136,7 +136,7 @@ The admin pages keep their own softer look (Georgia titles) as a theme of the si
 | `admin/admin-department.css` | `department.css` | Tables, tiles, organisation tree | Superintendent, Transportation |
 | `admin/eng/eng.css` | `engineering.css`, `mast.css`, `banner.css` | The Engineering pages | Build Times, Code Size |
 
-The System Map, Transportation and Code Size are Astro pages on `astro/src/layouts/AdminPage.astro` (head, masthead, menu, bell, page header, clock, footer; its header comment lists the slots). A page's own rules are in `astro/src/styles/pages/admin/`, its scripts in files under `admin/<page>/`. The layout links `admin-shell.css` and `admin-mast.css` in the body, after the page's own sheet. The other five admin pages are plain HTML and hold their own rules in `<style>`.
+The System Map, Transportation, Build Times and Code Size are Astro pages on `astro/src/layouts/AdminPage.astro` (head, masthead, menu, bell, page header, clock, footer; its header comment lists the slots). A page's own rules are in `astro/src/styles/pages/admin/`, its scripts in files under `admin/<page>/`. The layout links `admin-shell.css` and `admin-mast.css` in the body, after the page's own sheet. The other four admin pages are plain HTML and hold their own rules in `<style>`.
 
 ## Sections
 

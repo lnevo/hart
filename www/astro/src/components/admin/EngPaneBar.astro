@@ -1,0 +1,18 @@
+---
+// A pane's title bar on Build Times: its title, and a line under it that the page's scripts fill.
+interface Props {
+  as?: "div" | "summary";
+  level?: "h2" | "h3";
+  title?: string;
+  titleId?: string;
+  subId: string;
+}
+const { as: Bar = "div", level: Title = "h2", title, titleId, subId } = Astro.props;
+---
+
+<Bar class="pane-bar">
+  <div>
+    <Title class="pane-title" id={titleId}>{title}</Title>
+    <p class="pane-sub" id={subId}></p>
+  </div>
+</Bar>
