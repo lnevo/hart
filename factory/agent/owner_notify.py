@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Owner alarms: lane P-L29 of wiki/projects/process-reset.md and decision 5 of wiki/projects/housekeeping-rest.md."""
+"""Owner alarms: lane P-L29 of archive/history/wiki/projects/process-reset.md and decision 5 of archive/history/wiki/projects/housekeeping-rest.md."""
 
 from __future__ import annotations
 

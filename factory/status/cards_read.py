@@ -1,4 +1,4 @@
-"""The portal's report cards: the old scores, then the nightly results (wiki/projects/rerail.md, W8b)."""
+"""The portal's report cards: the old scores, then the nightly results (archive/history/wiki/projects/rerail.md, W8b)."""
 
 from __future__ import annotations
 

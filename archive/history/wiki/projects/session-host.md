@@ -3,19 +3,19 @@
 Status: done (2026-12-06): release 1 live at `/sessions/`; later releases wait on the owner's use of it.
 Goal: Builds Crew Call, an app that coordinates the people at an operating session: sessions, answers by link, roster, contacts in groups and a sign-up page. Release 1 is live on the site; what comes next is decided from the owner's use of it.
 
-The owner's ask (2026-12-04): the [remote dispatcher invite portal](remote-dispatch.md) is one piece of a wider need. HART wants a site that coordinates the **people** at an operating session, as STS does the trains: make a session with a date and time, send the save-the-date and follow-up mail, keep contacts, and offer a sign-up page. It is built as a white-box app that HART runs, so other layouts can use it. The plan below is the agent's draft after a review by the advisor (Fable, 2026-12-04), which made it smaller and changed its order.
+The owner's ask (2026-12-04): the [remote dispatcher invite portal](../../../../wiki/projects/remote-dispatch.md) is one piece of a wider need. HART wants a site that coordinates the **people** at an operating session, as STS does the trains: make a session with a date and time, send the save-the-date and follow-up mail, keep contacts, and offer a sign-up page. It is built as a white-box app that HART runs, so other layouts can use it. The plan below is the agent's draft after a review by the advisor (Fable, 2026-12-04), which made it smaller and changed its order.
 
 ## What exists
 
 - `/remote/`: the invite portal, live. Static pages, PHP for `/remote/api/` only, SQLite outside the docroot, admin behind the `/status/` login and a signing key in the owner's browser. Jobs are in `www/remote/jobs.json` (only `remote-dispatcher`).
-- The invitation text: [`www/docs/Session_Invitation_Emails.md`](../../www/docs/Session_Invitation_Emails.md) and `www/data/invites.json`. Each has a session number, a date, three times (doors, briefings, trains), the island story, the jobs to cover and "let me know so I can ensure our coverage". The owner sends it from the owner's own mailbox and adds the address and phone by hand.
+- The invitation text: [`www/docs/Session_Invitation_Emails.md`](../../../../www/docs/Session_Invitation_Emails.md) and `www/data/invites.json`. Each has a session number, a date, three times (doors, briefings, trains), the island story, the jobs to cover and "let me know so I can ensure our coverage". The owner sends it from the owner's own mailbox and adds the address and phone by hand.
 - Crew sheets (`www/crew/`), the New Operator Primer (`www/briefing/`), the Operations hub (`www/operators/`).
 - `docs/ap/operations.log` (gitignored): the session log for the NMRA AP; only totals are published.
 - `www/sessions/` is a "Moved" stub today, so the path is free.
 
 ## Crew Call, release 1 (2026-12-04)
 
-The app is named **Crew Call** (named by the owner on 2026-12-04). Its repo is [`lnevo/crew-call`](https://github.com/lnevo/crew-call) (public since 2026-12-06), a submodule at `external/crew-call` as STS is; it is a module of static pages and one PHP file, not a Docker app. Docker only stands in for PHP on the Mac, which has none (owner: keep it for now). HART's overlay is [`ops/crew-call/`](../../ops/crew-call/README.md); the site build lays it over the app into `/sessions/`, and its README says how to run it on the Mac.
+The app is named **Crew Call** (named by the owner on 2026-12-04). Its repo is [`lnevo/crew-call`](https://github.com/lnevo/crew-call) (public since 2026-12-06), a submodule at `external/crew-call` as STS is; it is a module of static pages and one PHP file, not a Docker app. Docker only stands in for PHP on the Mac, which has none (owner: keep it for now). HART's overlay is [`ops/crew-call/`](../../../../ops/crew-call/README.md); the site build lays it over the app into `/sessions/`, and its README says how to run it on the Mac.
 
 Built: sessions (number, date, the three times and an end, seats, minimum crew, jobs, story, state), one answer link per session with a calendar file, the roster (counts against the minimum crew, required jobs still open, job assignment, CSV, the invitation text filled in), contacts in groups with a BCC address list, the sign-up page with its open or closed setting (ruling 2), and a "make VPN invite" link to `/admin/vpn/` for a remote guest on a job that allows remote. Checked: 41 API tests, PHPStan level 5, and the whole flow in Chrome on the Mac with HART's header, nav and CSS.
 

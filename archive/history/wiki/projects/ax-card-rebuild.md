@@ -1,6 +1,6 @@
 # AX card rebuild (2026-12-21)
 
-Status: replaced by rerail W8 (2026-12-26): the AX card is retired and this build does not start ([rerail](../../../../wiki/projects/rerail.md)).
+Status: replaced by rerail W8 (2026-12-26): the AX card is retired and this build does not start ([rerail](rerail.md)).
 
 Goal: The Agent experience (AX) card measures what a session lives through: context, waits, blocks, hand-offs and tool choice. Overall holds no agent measure; it is the other cards plus the factory areas no card covers.
 
@@ -36,7 +36,7 @@ All in `factory/agent/report_cards_v2.toml`.
 
 "Exists" means logged today but without a reader or a table. "Missing" means nothing logs it yet.
 
-Lane W5a of [`rerail.md`](../../../../wiki/projects/rerail.md) removed `ctx_measure.py`, and the usage record and week spend of `session_watch.py`. The rows below that name them have no reader now; the transcripts still hold the data.
+Lane W5a of [`rerail.md`](rerail.md) removed `ctx_measure.py`, and the usage record and week spend of `session_watch.py`. The rows below that name them have no reader now; the transcripts still hold the data.
 
 | Area | Measure | Data source | Status |
 |---|---|---|---|

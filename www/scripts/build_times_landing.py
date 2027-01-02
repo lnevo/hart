@@ -1,4 +1,4 @@
-"""What a landed PR took, for the build-times feed: opened to merged on GitHub's clock, and its CI time: wiki/projects/rerail.md, W7a."""
+"""What a landed PR took, for the build-times feed: opened to merged on GitHub's clock, and its CI time: archive/history/wiki/projects/rerail.md, W7a."""
 
 from __future__ import annotations
 

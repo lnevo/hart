@@ -2,7 +2,7 @@
 
 Status: done (2026-12-07)
 
-Goal: Every website UX area at 8 or more, measured by a script with fixed rules instead of by agents choosing their own, and the close-out gaps and the follow-ups left by [scores uplift](../../archive/history/wiki/projects/scores-uplift.md) cleared.
+Goal: Every website UX area at 8 or more, measured by a script with fixed rules instead of by agents choosing their own, and the close-out gaps and the follow-ups left by [scores uplift](scores-uplift.md) cleared.
 
 The 2026-12-07 rescore (#1839) published UX at 8.0 with four areas under 8: Mobile 7, Weight 7, Clarity 7.5, Content 7.5. Its three slice agents each measured their own way (tap targets by height on two slices and by height or width on the third; weight summed three ways), so twice a score moved because the counting changed. The advisor (Fable, 2026-12-07) found that part of the Weight and Clarity gap is that counting: /photos/ loads 0.49 MB on arrival and is not empty with JS off; pipeline-map is 170 KB on the wire. Its report is in the session's progress note `advisor-ux-uplift.md`.
 
@@ -75,7 +75,7 @@ Measured on a build from origin/main at 15:45 on 2026-12-07. Each fix is a rule 
 
 ## Next
 
-Taken up by [UX follow-ups](../../archive/history/wiki/projects/ux-followups.md): items 1 and 3 fixed (#1873, #1872); item 2 (Weight) left out on the owner's word, 2026-12-07; item 4's preview servers no longer run (checked 2026-12-10).
+Taken up by [UX follow-ups](ux-followups.md): items 1 and 3 fixed (#1873, #1872); item 2 (Weight) left out on the owner's word, 2026-12-07; item 4's preview servers no longer run (checked 2026-12-10).
 
 Follow-ups for a later wave:
 

@@ -1,4 +1,4 @@
-"""Owner picks in the AskUserQuestion dialog get a D-id (decision 4 of wiki/projects/housekeeping-rest.md)."""
+"""Owner picks in the AskUserQuestion dialog get a D-id (decision 4 of archive/history/wiki/projects/housekeeping-rest.md)."""
 
 from __future__ import annotations
 

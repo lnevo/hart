@@ -1,4 +1,4 @@
-"""Owner decisions waiting (lane P-L27 of wiki/projects/process-reset.md): make ask, make answer, the portal list."""
+"""Owner decisions waiting (lane P-L27 of archive/history/wiki/projects/process-reset.md): make ask, make answer, the portal list."""
 
 from __future__ import annotations
 

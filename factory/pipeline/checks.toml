@@ -678,7 +678,7 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "wiki/rulings.toml", "archive/rulings-withdrawn.toml", ".claude/commands/done.md", ".claude/workflows/*.js",
                 ".claude/settings.json", "factory/pipeline/checks.toml", "factory/ci/guards.sh"]
 
-# Operations Pro keeps mainMenu and closeOnSave true on every host (wiki/projects/repo-trim.md, lane R3).
+# Operations Pro keeps mainMenu and closeOnSave true on every host (archive/history/wiki/projects/repo-trim.md, lane R3).
 [[step]]
 name = "operations-settings"
 group = "static"

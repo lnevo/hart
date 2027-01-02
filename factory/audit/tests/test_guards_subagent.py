@@ -1,4 +1,4 @@
-"""The subagent guard allows and stops the commands it promises to (wiki/projects/code-sweep.md)."""
+"""The subagent guard allows and stops the commands it promises to (archive/history/wiki/projects/code-sweep.md)."""
 
 from __future__ import annotations
 

@@ -19,7 +19,7 @@ JOB 8 RESULT and JOB 6 RESULT, comments on PR #2780. The job files are kept in t
 - Solo repo-scan tests (`check_boundaries`, `check_data_readers`, `check_hand_tables`, `unit_imports`) stay. They are the only coverage of what they scan, and cutting them tripped habits as #2793 did.
   - Amended 2026-12-22, owner: the real-repo methods of `check_boundaries`, `check_data_readers` and `check_hand_tables` (`Checkout.test_the_checkout_passes_against_its_starting_list` and the two `Repo.test_the_repo_passes`) repeated the scan of their guard in `factory/ci/guards.sh`, which runs in CI's guards job and at `make land`; they are deleted, and their synthetic-fixture tests stay. `unit_imports` stays: no guard repeats it.
 - A change to a guard gets `/code-review high`.
-- A PR body starts with `Lane <id> of wiki/projects/test-cleanup.md`.
+- A PR body starts with `Lane <id> of archive/history/wiki/projects/test-cleanup.md`.
 
 ## Lanes
 
@@ -66,7 +66,7 @@ Not started (candidates only, no promise):
 - `main_guard.py` and `crew.js`: held, at 800 lines.
 - JOB 16 items 3 to 5: cache trim-measure's base record; `test_no_real_remote` profile beyond #2901, which is done, so check what is left; `check.sh` left alone, 499 lines.
 
-SW1 loop-back test: ran as SW1-A and stopped, because the flip does not build (device IDs depend on the drawn side). Findings are with the Chief Engineer's fold-ids work (FI-1 to FI-3, #2908); the FI-2 pin and its flip test were removed on 2026-12-21 ([archived page](../../archive/history/wiki/projects/fold-ids.md)).
+SW1 loop-back test: ran as SW1-A and stopped, because the flip does not build (device IDs depend on the drawn side). Findings are with the Chief Engineer's fold-ids work (FI-1 to FI-3, #2908); the FI-2 pin and its flip test were removed on 2026-12-21 ([archived page](fold-ids.md)).
 
 ## Retro
 

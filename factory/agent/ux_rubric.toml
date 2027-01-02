@@ -1,7 +1,7 @@
 # How www/scripts/ux_measure.py turns what Chrome and the facts register give into the Website UX card's area scores.
 # This is the one rubric. Its version, ux-6, is the label on each result file (ux6-*.json) and on the nightly card
 # (UX_RUBRIC in factory/agent/report_cards_nightly.py). A changed threshold, ladder or weight is a new version.
-# Each `why` is the reason for the number. How the rules came about: wiki/projects/ux-eight.md, ux-aa.md and
+# Each `why` is the reason for the number. How the rules came about: archive/history/wiki/projects/ux-eight.md, ux-aa.md and
 # ux-facts.md. Scope: the public site only; www/admin/ is private, behind sign-in, and is not measured.
 version = "ux-6"
 

@@ -1,4 +1,4 @@
-"""PostToolUse on AskUserQuestion: owner picks get a D-id (decision 4 of wiki/projects/housekeeping-rest.md)."""
+"""PostToolUse on AskUserQuestion: owner picks get a D-id (decision 4 of archive/history/wiki/projects/housekeeping-rest.md)."""
 
 from __future__ import annotations
 

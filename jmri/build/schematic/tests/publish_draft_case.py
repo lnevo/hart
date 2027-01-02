@@ -1,4 +1,4 @@
-"""publish_draft.py loaded as PD, sheet fixtures and the fingerprint patch, no tests (wiki/projects/code-sweep.md)."""
+"""publish_draft.py loaded as PD, sheet fixtures and the fingerprint patch, no tests (archive/history/wiki/projects/code-sweep.md)."""
 
 from __future__ import annotations
 

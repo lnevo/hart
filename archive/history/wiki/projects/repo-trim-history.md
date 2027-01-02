@@ -1,7 +1,7 @@
 # Repo trim history (2026-12-11 to 2026-12-13)
 
 Status: archived 2026-12-13; the page as it stood before the restart rewrite, kept whole
-Parent: [repo-trim](../../../../wiki/projects/repo-trim.md)
+Parent: [repo-trim](repo-trim.md)
 
 This is the full text of the repo-trim page on 2026-12-13: decisions D1 to D13, the lane detail, the 12-11 replan, the hand-offs and the lessons. The live page keeps the plan. Where the two differ, the live page and the owner answers it cites (`make answer`) win.
 

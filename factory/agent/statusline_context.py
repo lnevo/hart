@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Claude Code statusline line plus each lead's context % for the portal: lane F32 of wiki/projects/process-followups.md."""
+"""Claude Code statusline line plus each lead's context % for the portal: lane F32 of archive/history/wiki/projects/process-followups.md."""
 
 from __future__ import annotations
 

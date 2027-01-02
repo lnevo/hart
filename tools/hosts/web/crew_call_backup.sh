@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Daily Crew Call backup on the web server (wiki/projects/session-host.md, lane SH-L4): keeps 7 dailies and 4 weeklies.
+# Daily Crew Call backup on the web server (archive/history/wiki/projects/session-host.md, lane SH-L4): keeps 7 dailies and 4 weeklies.
 # usage: crew_call_backup.sh DATA_DIR BACKUP_DIR   (cron, as the site user; paths live only in the server's crontab)
 set -euo pipefail
 data="${1:?usage: crew_call_backup.sh DATA_DIR BACKUP_DIR}"

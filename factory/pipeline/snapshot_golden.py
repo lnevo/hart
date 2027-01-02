@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""The golden check in make ready: Lane G0 of wiki/projects/repo-trim.md, per-step reuse in G0c."""
+"""The golden check in make ready: Lane G0 of archive/history/wiki/projects/repo-trim.md, per-step reuse in G0c."""
 
 from __future__ import annotations
 
@@ -88,7 +88,7 @@ def prune(cache: Path, keep: int, kept: Iterable[Path]) -> None:
 REUSED = "reused from base (inputs unchanged)"
 ISOLATED = ".iso"
 SKIPPED = "golden contract: no build step's inputs changed, skipped"
-RUNNER = "golden"  # why: lane T6a of wiki/projects/timings.md; the step-timings rows of each project step built
+RUNNER = "golden"  # why: lane T6a of archive/history/wiki/projects/timings.md; the step-timings rows of each project step built
 
 
 def covers(globs: Iterable[str], path: str) -> bool:

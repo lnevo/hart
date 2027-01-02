@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Lane status from the job records, and the lead hand-off (wiki/projects/process-reset.md, P-L28, P-L42)."""
+"""Lane status from the job records, and the lead hand-off (archive/history/wiki/projects/process-reset.md, P-L28, P-L42)."""
 
 from __future__ import annotations
 

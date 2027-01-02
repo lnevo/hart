@@ -1,4 +1,4 @@
-"""Dark contrast run of make ux-measure: wiki/projects/ux-aa.md (UA-4)."""
+"""Dark contrast run of make ux-measure: archive/history/wiki/projects/ux-aa.md (UA-4)."""
 
 from __future__ import annotations
 

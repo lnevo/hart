@@ -1,4 +1,4 @@
-"""What Chrome measures on one page for ux_measure.py; a change here measures every page again: wiki/projects/ux-eight.md."""
+"""What Chrome measures on one page for ux_measure.py; a change here measures every page again: archive/history/wiki/projects/ux-eight.md."""
 
 from __future__ import annotations
 

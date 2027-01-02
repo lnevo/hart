@@ -3,7 +3,7 @@
 - **Status:** Accepted 2026-12-11
 - **Date:** 2026-12-11
 - **Deciders:** lnevo
-- **Related:** replaces the login of the [ADR-040 amendment of 2026-11-30](ADR-040-site-deploys-recorded-current-one-at-a-time.md) (basic auth, then the remembered-device login of 2026-12-09); project [passkey-login](../../archive/history/wiki/projects/passkey-login.md); [session-host](../projects/session-host.md) (Crew Call)
+- **Related:** replaces the login of the [ADR-040 amendment of 2026-11-30](ADR-040-site-deploys-recorded-current-one-at-a-time.md) (basic auth, then the remembered-device login of 2026-12-09); project [passkey-login](../../archive/history/wiki/projects/passkey-login.md); [session-host](../../archive/history/wiki/projects/session-host.md) (Crew Call)
 
 ## Context
 

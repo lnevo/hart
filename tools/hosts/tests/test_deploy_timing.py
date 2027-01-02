@@ -1,4 +1,4 @@
-"""The layout deploy's step-timings rows, stand-in hosts, a log in the test folder (wiki/projects/timings.md, T4b)."""
+"""The layout deploy's step-timings rows, stand-in hosts, a log in the test folder (archive/history/wiki/projects/timings.md, T4b)."""
 
 from __future__ import annotations
 

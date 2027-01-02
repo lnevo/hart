@@ -620,7 +620,7 @@ exit 1
         self.assertTrue(any(line.startswith("curl") for line in self.network()))
 
     def timed(self) -> Path:
-        # why: step-timings rows (tools/hosts/deploy/timing.sh, wiki/projects/timings.md T4b): their writer and the
+        # why: step-timings rows (tools/hosts/deploy/timing.sh, archive/history/wiki/projects/timings.md T4b): their writer and the
         # why: end row's deploy_row.py in the repo; events and rows go to this test's folder, never the shared log
         for rel in ("factory/pipeline/step_timings.sh", "tools/hosts/deploy/deploy_row.py"):
             dest = self.repo / rel

@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-# why: lane W9b of wiki/projects/rerail.md; one command prepares a Codex review folder, runs Codex and reports
+# why: lane W9b of archive/history/wiki/projects/rerail.md; one command prepares a Codex review folder, runs Codex and reports
 from __future__ import annotations
 
 import argparse

@@ -1,4 +1,4 @@
-"""The operating flag's ssh check with no hart.env (wiki/decisions/ADR-025-operating-flag.md, R4)."""
+"""The operating flag's ssh check with no hart.env (archive/history/wiki/decisions/ADR-025-operating-flag.md, R4)."""
 
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""What other live work changes, for rule R6 (wiki/projects/process-reset.md, lane P-L41)."""
+"""What other live work changes, for rule R6 (archive/history/wiki/projects/process-reset.md, lane P-L41)."""
 
 from __future__ import annotations
 

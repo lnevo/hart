@@ -1,4 +1,4 @@
-"""Site build stage: Crew Call at /sessions/ (wiki/projects/session-host.md)."""
+"""Site build stage: Crew Call at /sessions/ (archive/history/wiki/projects/session-host.md)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-# why: lane W9a of wiki/projects/rerail.md; the text of make capacity, one line per pool, from the readers that exist
+# why: lane W9a of archive/history/wiki/projects/rerail.md; the text of make capacity, one line per pool, from the readers that exist
 from __future__ import annotations
 
 import json

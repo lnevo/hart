@@ -1,4 +1,4 @@
-"""make takeover: a session becomes a project's lead (wiki/projects/process-reset.md, P-L42)."""
+"""make takeover: a session becomes a project's lead (archive/history/wiki/projects/process-reset.md, P-L42)."""
 
 from __future__ import annotations
 

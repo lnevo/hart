@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Lane RP-L1 of wiki/projects/repo-python.md: make venv and the repo-Python check (make ready, land, check)."""
+"""Lane RP-L1 of archive/history/wiki/projects/repo-python.md: make venv and the repo-Python check (make ready, land, check)."""
 
 from __future__ import annotations
 

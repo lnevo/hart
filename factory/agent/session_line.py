@@ -1,4 +1,4 @@
-"""This session's name, id and project at session start: wiki/projects/loose-ends.md, lane LE-8."""
+"""This session's name, id and project at session start: archive/history/wiki/projects/loose-ends.md, lane LE-8."""
 
 from __future__ import annotations
 

@@ -21,7 +21,7 @@ Goal: Lift the code card from A (9.558) to A+ (9.6, grade point 3.84) by fixing 
 
 ## Left to repo-trim and the other projects
 
-Read [repo-trim](../../../../wiki/projects/repo-trim.md) before adding a lane here. This project does not touch:
+Read [repo-trim](repo-trim.md) before adding a lane here. This project does not touch:
 
 - **repo-trim moves and seams:** everything under `jmri/layouts/hart/scripts/` (J1 and J2 move the CPython tools and speedmatch), `tools/signal_twin/` (M2), `factory/status/work.py`, `factory/agent/lanes.py` and `factory/repo/orient.py` (F1), `cats_panel.py`, `device_map_staging.py` and `device_map_masts.py` (X1, X2), `.claude/hooks/shell_parse.py` (X3), `hand_tables.py` and `check_hand_tables.py` (W2), `factory/ci/changed_kind.py`, and any check F2 retires.
 - **repo-trim's test work:** no test is cut, moved or folded here (M1, T2–T6). A lane adds a test only for a changed function that has none.

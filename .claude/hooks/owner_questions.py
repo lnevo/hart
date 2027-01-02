@@ -1,4 +1,4 @@
-"""UserPromptSubmit: decisions 4 and 5 of wiki/projects/housekeeping-rest.md (owner questions and alarms)."""
+"""UserPromptSubmit: decisions 4 and 5 of archive/history/wiki/projects/housekeeping-rest.md (owner questions and alarms)."""
 
 from __future__ import annotations
 

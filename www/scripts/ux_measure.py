@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Scripted website UX scores by fixed rules: wiki/projects/ux-eight.md (U-L0), rules in factory/agent/ux_rubric.toml."""
+"""Scripted website UX scores by fixed rules: archive/history/wiki/projects/ux-eight.md (U-L0), rules in factory/agent/ux_rubric.toml."""
 
 from __future__ import annotations
 

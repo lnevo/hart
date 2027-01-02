@@ -1,4 +1,4 @@
-"""jmri/build/schematic/publish_draft.py: drawing fingerprint, station jobs, revision base (wiki/projects/code-sweep.md)."""
+"""jmri/build/schematic/publish_draft.py: drawing fingerprint, station jobs, revision base (archive/history/wiki/projects/code-sweep.md)."""
 
 from __future__ import annotations
 

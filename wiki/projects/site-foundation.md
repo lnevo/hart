@@ -35,8 +35,8 @@ Picked by the lead, for the owner's review:
 
 ## Left before closing
 
-- Owner tickets (`make ticket-done`): keep or remove. The reword and retire notes of the Rules page go out as tickets, so the owner decides again; the other six cleanup questions of 2027-01-02 are done.
-- An audit of the site and `factory/status/` for dead files, 16 more finished project pages and ADR-025 to the archive, and `BAND_PREFS` in the schematic plugin.
+- Owner tickets (`make ticket-done`) stay as they are (owner, 2027-01-02); the other six cleanup questions of 2027-01-02 are done.
+- An audit of the site and `factory/status/` for dead files, and `BAND_PREFS` in the schematic plugin.
 - The owner's look at the live admin pages with real data: sending a pick, a ticket or a VPN invite, and printing.
 
 A page lands when it matches the live one in words, links, heights and print; a change of look goes to the owner (owner, 2027-01-02).

@@ -1,4 +1,4 @@
-"""Per-page cache of ux_measure.py: wiki/projects/ux-eight.md."""
+"""Per-page cache of ux_measure.py: archive/history/wiki/projects/ux-eight.md."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""housekeeping.refresh_feed and the feed file in the main checkout's fast-forward: wiki/projects/test-cleanup.md, lane G."""
+"""housekeeping.refresh_feed and the feed file in the main checkout's fast-forward: archive/history/wiki/projects/test-cleanup.md, lane G."""
 
 from __future__ import annotations
 

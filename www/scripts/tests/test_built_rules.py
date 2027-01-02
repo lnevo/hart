@@ -1,4 +1,4 @@
-"""The rule page's data comes from the source files: wiki/projects/rerail.md, W6c."""
+"""The rule page's data comes from the source files: archive/history/wiki/projects/rerail.md, W6c."""
 
 import json
 import re

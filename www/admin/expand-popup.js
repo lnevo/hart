@@ -1,4 +1,4 @@
-/* Expand popup and section views for the admin pages (lane T12 of wiki/projects/headquarters.md).
+/* Expand popup and section views for the admin pages (lane T12 of archive/history/wiki/projects/headquarters.md).
    A page marks a section data-view="<name>". Opening the page with ?view=<name> shows only that section, full window, with
    live data and controls: /admin/?view=decisions (the Signature tray), /admin/?view=lanes (the Gantt),
    /admin/signals/?view=mesh (the mesh). A slim bar with a link back to Headquarters sits above it. Nothing is copied:

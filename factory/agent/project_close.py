@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""make close-project: a done project drops its leads, ETAs and home link (wiki/projects/ux-eight.md, U-L7)."""
+"""make close-project: a done project drops its leads, ETAs and home link (archive/history/wiki/projects/ux-eight.md, U-L7)."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ import job_record  # noqa: E402
 import orient_pages  # noqa: E402
 from project_pages import PROJECTS, ROOT, LaneError, page_text, require_project  # noqa: E402
 
-# why: a lesson becomes a lane or a PR, not a new prose rule (wiki/projects/process-reset.md, "each fix a lane")
+# why: a lesson becomes a lane or a PR, not a new prose rule (archive/history/wiki/projects/process-reset.md, "each fix a lane")
 # why: the owner's choice: a retro only on a missed definition of done, an incident or an owner ask; at most 3 fixes
 # why: every other lesson is a line in wiki/lessons.md, reviewed monthly, never a loose end
 RETRO_WHY = ("miss", "incident", "owner")

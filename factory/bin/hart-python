@@ -1,5 +1,5 @@
 #!/bin/sh
-# hart-python [SCRIPT] [ARG...]: the repo's Python (lane RP-L5 of wiki/projects/repo-python.md), for shebangs
+# hart-python [SCRIPT] [ARG...]: the repo's Python (lane RP-L5 of archive/history/wiki/projects/repo-python.md), for shebangs
 # `#!/usr/bin/env hart-python`. It reads .python-version in the repo SCRIPT sits in (else the one above the working
 # folder), then runs HART_VENV, else ~/.cache/hart/venv-<version>, else python<version> on PATH, with every argument.
 # make venv links it into ~/.local/bin.

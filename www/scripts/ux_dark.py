@@ -1,4 +1,4 @@
-"""Contrast only in the dark theme: uxdark-*.json (UA-4) and the card run's dark pass (UA-9), wiki/projects/ux-aa.md."""
+"""Contrast only in the dark theme: uxdark-*.json (UA-4) and the card run's dark pass (UA-9), archive/history/wiki/projects/ux-aa.md."""
 
 from __future__ import annotations
 

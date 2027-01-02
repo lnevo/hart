@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Lane T11a of wiki/projects/headquarters.md: make ask's card fields, make ask-context and owner info requests."""
+"""Lane T11a of archive/history/wiki/projects/headquarters.md: make ask's card fields, make ask-context and owner info requests."""
 
 from __future__ import annotations
 

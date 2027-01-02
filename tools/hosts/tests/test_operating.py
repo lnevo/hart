@@ -228,7 +228,7 @@ class OperatingFlag(unittest.TestCase):
 
 class AdrTestPointers(unittest.TestCase):
     def test_named_classes_are_in_the_named_files(self) -> None:
-        adr = (root.REPO_ROOT / "wiki/decisions/ADR-025-operating-flag.md").read_text(encoding="utf-8")
+        adr = (root.REPO_ROOT / "archive/history/wiki/decisions/ADR-025-operating-flag.md").read_text(encoding="utf-8")
         pairs = re.findall(r"`(\w+)` in `(tools/\S+?\.py)`", adr)
         self.assertTrue(pairs, "ADR-025 names no test class")
         for cls, path in pairs:

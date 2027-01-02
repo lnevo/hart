@@ -1,4 +1,4 @@
-"""The landing and CI time of a landed PR: wiki/projects/rerail.md, W7a."""
+"""The landing and CI time of a landed PR: archive/history/wiki/projects/rerail.md, W7a."""
 
 import sys
 import tempfile

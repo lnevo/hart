@@ -1,4 +1,4 @@
-"""Owner alarms: lane P-L29 of wiki/projects/process-reset.md, then decision 5 of housekeeping-rest (lane HK-L5)."""
+"""Owner alarms: lane P-L29 of archive/history/wiki/projects/process-reset.md, then decision 5 of housekeeping-rest (lane HK-L5)."""
 
 from __future__ import annotations
 

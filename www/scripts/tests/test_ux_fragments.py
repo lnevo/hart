@@ -1,4 +1,4 @@
-"""Link fragments read from the rendered page in Chrome, ux_measure.FRAGMENT_RULE (wiki/projects/ux-eight.md, U-L0b)."""
+"""Link fragments read from the rendered page in Chrome, ux_measure.FRAGMENT_RULE (archive/history/wiki/projects/ux-eight.md, U-L0b)."""
 
 from __future__ import annotations
 

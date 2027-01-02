@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""One record per job: a JSON file in ~/.cache/hart/jobs/ (wiki/projects/rerail.md, "W3a to W3c")."""
+"""One record per job: a JSON file in ~/.cache/hart/jobs/ (archive/history/wiki/projects/rerail.md, "W3a to W3c")."""
 
 from __future__ import annotations
 

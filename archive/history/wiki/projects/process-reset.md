@@ -9,7 +9,7 @@ The owner, 2026-12-04: rules keep going unfollowed, there are too many of them, 
 ## Owner's choices (2026-12-04)
 
 - **The agent decides the process.** The owner judges results and is asked only about safety, live writes and new looks.
-- **Prune `tools/audit/` by evidence:** delete a check that caught nothing real in about 60 days and guards no safety rule. Every deletion is listed in its PR with its catch count. This reverses the 2026-11-29 "not chosen" in [slim-down](../../archive/history/wiki/projects/slim-down.md).
+- **Prune `tools/audit/` by evidence:** delete a check that caught nothing real in about 60 days and guards no safety rule. Every deletion is listed in its PR with its catch count. This reverses the 2026-11-29 "not chosen" in [slim-down](slim-down.md).
 - **GitHub enforces the merge order**, not our own queue. The repo is owned by a user, which GitHub's merge queue does not support, so the fallback is a branch rule that requires branches to be up to date, plus auto-merge.
 
 ## Principles
@@ -39,7 +39,7 @@ The owner, 2026-12-04: rules keep going unfollowed, there are too many of them, 
   - `subagent_guard` drops its variable resolution: an expansion blocks only in the program or subcommand word.
   - SessionStart says "the main checkout is read-only; `make wt TOPIC=`".
 - **Skills:** `whats-left`, `session-lifecycle` and `owner-preview` stay. They are short runbooks for rare events, and with no budget an unused skill costs only its description; folding them would load their text into larger skills every time (agent's call, P-L3b). `coordinate` keeps lanes; `dashboard` keeps the portal and report cards. Agent boilerplate moves into `ready.py`'s usage text and the brief template.
-- **Cursor:** `.cursor/` is generated from the Claude hooks, commands and skills, and Cursor runs the Claude hooks through an adapter (ruling R53, 2026-12-05, confirming 2026-11-10; [ADR-043](../decisions/ADR-043-cursor-mirror.md), lane P-L15).
+- **Cursor:** `.cursor/` is generated from the Claude hooks, commands and skills, and Cursor runs the Claude hooks through an adapter (ruling R53, 2026-12-05, confirming 2026-11-10; [ADR-043](../../../../wiki/decisions/ADR-043-cursor-mirror.md), lane P-L15).
 
 ## Evidence (2026-12-04)
 
@@ -72,7 +72,7 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L5a | `ruff format` and the safe autofixes repo-wide; Jython excluded by its imports; size limits measured against the formatted base; `.git-blame-ignore-revs`; `make ready` merges older branches across the format commit | tool-fixer (opus) |
 | P-L5b | Bug-candidate rules (B, SIM, PLW, RUF, PERF, C4, UP): each hit fixed or marked deliberate, one folder per PR; a family is turned on once the repo is clean | tool-fixer (opus) |
 | P-L14 | Merges up to date with main: `make land` updates a behind PR and waits for its check; then GitHub's strict rule goes on | tool-fixer (opus) |
-| P-L15 | `.cursor/` generated from the Claude files (`tools/agent/cursor_mirror.py`, check `cursor-mirror`); `.cursor/hooks.json` runs the Claude hooks through `.claude/hooks/cursor_adapter.py`. Cursor cannot run the SubagentStop progress check or the named agents' frontmatter hooks ([ADR-043](../decisions/ADR-043-cursor-mirror.md)) | tool-fixer (opus) |
+| P-L15 | `.cursor/` generated from the Claude files (`tools/agent/cursor_mirror.py`, check `cursor-mirror`); `.cursor/hooks.json` runs the Claude hooks through `.claude/hooks/cursor_adapter.py`. Cursor cannot run the SubagentStop progress check or the named agents' frontmatter hooks ([ADR-043](../../../../wiki/decisions/ADR-043-cursor-mirror.md)) | tool-fixer (opus) |
 | P-L16 | Review where risk is (a warning since P-L35): `make land` refuses a PR touching hooks, guards, `tools/agent`, `tools/ci`, `tools/hosts`, deploy, hartlib or `tools/schematic` without a `Reviewed:` line naming the review and its verified findings | tool-fixer (opus) |
 | P-L17 | Skill trigger tests. Built 2026-12-06 (#1780): sample prompts per skill and agent, a model-free check on PRs that touch a description, and a hand-run real eval | tool-fixer (opus) |
 | P-L18 | Agent outcomes on the report card. Built 2026-12-06 (#1787): land success, guard blocks (real and false), review findings and the share confirmed, turn-limit hits; weekly | tool-fixer (opus) |
@@ -145,7 +145,7 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 - A guard fails closed: the Cursor adapter's review found four ways a guard error became an allow, and that `edit_guard.py` allowed an edit when it crashed under Claude Code.
 - Hooks run from the main checkout, not the worktree. A guard fix takes effect only once the main checkout has it (lane P-L10).
 - A workflow agent does not take `isolation` from its agent definition: wave 4's tool-fixers ran in the session's current folder. The P-L21 fix agent ran `make sync-main PR=1722` in the coordinator's dark-mode-close worktree, so #1723 carried P-L21's unreviewed first version onto main; #1722 landed its reviewed fixes on top. `lane.js` and `rescore.js` now set `isolation: 'worktree'` on every editing agent, and a test holds it (hart-43, 2026-12-05).
-- A project on the portal is its page's slug. A lane brief that named the page by path (`wiki/projects/process-reset.md`) made a second, empty project on the portal when its agent ran `make wt PROJECT=`; events now store and read the slug, and lane agents run neither `make wt` nor `make note` (hart-43, 2026-12-05). Taking over as coordinator also means the page's `Coordinator:` line and an ETA per running lane (`make note PROJECT=<slug> LANE= ETA=`).
+- A project on the portal is its page's slug. A lane brief that named the page by path (`archive/history/wiki/projects/process-reset.md`) made a second, empty project on the portal when its agent ran `make wt PROJECT=`; events now store and read the slug, and lane agents run neither `make wt` nor `make note` (hart-43, 2026-12-05). Taking over as coordinator also means the page's `Coordinator:` line and an ETA per running lane (`make note PROJECT=<slug> LANE= ETA=`).
 - A workflow cannot end in `make land`: its agents are subagents, and the guard refuses them merges. The `lane` workflow returns the ready PRs and the coordinator lands them (hart-43, 2026-12-05).
 
 ## Feedback from the sessions (2026-12-05)
