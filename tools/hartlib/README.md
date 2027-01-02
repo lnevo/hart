@@ -88,7 +88,7 @@ master. The second is the device master's modules (`devices`, `device_*`; `devic
 and column values and reads no rows) and the levels (`levels`, `level_devices`, `level_masts`). The third is `tables.xml`'s reader and builders (`tables`, `tables_*`) and the Store splitter
 (`store_*`). The fourth is the rest: the railroad's facts and readers (`railroad*`, `fact_rows`, `plan_facts`,
 `station_facts`, `switch_rows`, `track_names`, `places`, `place_rows`, `block_*`), the layer files (`layer_read`, `layer_files`), the hand lists, the parked
-features, the CATS and coordinator conventions and the names. Core keeps `root`, `hand_tables`, `film_pace`,
+features, the CATS and coordinator conventions and the names. Core keeps `root`, `film_pace`,
 `screenshot` and `core/paths.py` (D12).
 
 ### `hartlib.root`
@@ -132,7 +132,7 @@ built first with `www/scripts/prepare_site.py`.
 
 Each owner has its own paths module (D12). Core: `REPO_ROOT`, `main_checkout()`, `cache_dir()` and `rel()`. Layout: the
 names in the table below, `TABLES_XML`, `check_only_message()`, `exit_if_overridden()` and `layout_paths()`. Control:
-`lcos_bridge()` and `pulled_stores_dir()`. Operations: `car_images_final()`. Every module also holds `REPO_ROOT`.
+`pulled_stores_dir()`. Operations: `car_images_final()`. All but Control's also hold `REPO_ROOT`.
 
 Every path names a file in **this** checkout, the one hartlib sits in. `HART_REPO_ROOT`
 and `HART_RUNTIME_ROOT` (exported by `tools/env/load_env.sh`) do not move them, so a
@@ -151,7 +151,7 @@ worktree never reads the main checkout's tables.xml.
 | `CATS_DIR` | `cats/` |
 | `JMRI_USER_FILES` | `~/JMRI_UserFiles` (ADR-014) |
 
-Functions: `lcos_bridge()` (the submodule, else a sibling clone), `car_images_final()`
+Functions: `car_images_final()`
 (`HART_CAR_IMAGES_FINAL`, else the repo copy), `rel(path)` (a repo-relative string for
 messages). `layout_paths()` replaced the old jmri layout-paths module; its one live
 caller, `archive/code/parked/generate_nx_pairs.py` (parked with NX), and the AnyRail-era scripts that used the rest
@@ -192,10 +192,9 @@ Lookups (all take the root element unless noted):
 | `require_generated(panel, what)`, `require_generated_panel(root, what)` | the (main) panel when it is a generated one; else ValueError naming `what` |
 | `ensure_block_contents_visible(le, check=, spots=)`, `BCI_*` | block contents labels on level 4 in black, the plugin's font kept, optionally at given spots |
 | `layout_turnouts(panel)` | `<layoutturnout>` (turnouts and crossovers) on a panel |
-| `continuing_sense(lt)` | `CLOSED` (2), `THROWN` (4) or `UNKNOWN` (1) |
-| `mast_logics`, `mast_logic_sources`, `mast_logic_pairs` | SML elements, source -> element, (source, destination, element) |
+| `mast_logics`, `mast_logic_pairs` | SML elements, (source, destination, element) |
 | `system_name(el)`, `user_name(el)`, `text(el, child)` | stripped names and child text |
-| `by_system_name`, `by_user_name`, `by_any_name` | dicts over any list of beans |
+| `by_any_name` | any list of beans as a dict by system and user name |
 | `section(root, container, tag)`, `elements(el)` | generic: all sections; children without comments |
 | `remove_child(parent, child)` | take a child out, keeping the indentation of what follows (the build's strip and `hartlib.layout.parked`) |
 
@@ -236,15 +235,6 @@ path, names)`: `main_lines.csv`, each stop's block IDs named from the name store
 (`panel_items.status_rows` writes their device master rows). Their paths are `RETIRED_MASTS`, `SHEETS_FILE`,
 `PANEL_ITEMS` and `PANEL_LAMPS`. `read_mast_nodes(path)`: `mast_nodes.csv` (`MAST_NODES`), `{mast ID: MastNode(level,
 node, twelve)}`, the node `build_device_map.py` places each main and upper mast on.
-
-### `hartlib.hand_tables`
-
-The railroad's names (owner, 2026-11-26: anything kept by hand goes in a CSV read through hartlib; no check holds
-this now). `railroad_names(entities, root)`: `{name or id: "kind (master)"}`, every value of the key column and
-the `NAME_COLUMNS` of each CSV master `factory/data/entities.csv` names (a cell's `;` items split, one- and two-character
-values and numbers under 100 left out), so a new master adds its names with no change here; `masters()` and
-`master_files()` say which files that reads. A master that cannot be read stops with `HandTablesError` (a
-`ValueError`) naming the file.
 
 ### `hartlib.layout.drawing_keys`
 
@@ -302,7 +292,7 @@ stale copy of its own output: `build_device_map.py` loads `upto="inputs"`, `buil
 | `Railroad.interlockings` (every level), `level_control_points` (its main and upper rows), `local_switches`, `lcos_nodes`, `main_upper_switches` | `Interlocking`, `LocalSwitch`, `LcosNode`, `{number: MainUpperSwitch}` |
 | `Railroad.plan_overrides` | `PlanOverrides`: `data` (the whole file), `edits`, `relabel`, `helix` |
 | `Railroad.block_lengths`, `hands` | `{name: Block}` of `block_lengths.csv` (`hartlib.layout.block_lengths.plan_blocks`: `level`, `id`, `plan_in`, `note`, and the name and `occupancy_sensor` from the device master), `{label: Hand}` |
-| `hartlib.layout.block_lengths` | the two block length files (ADR-039 lane L8): `block_lengths.csv`, the plan length that `plan_lengths.py` writes, and `block_lengths_measured.csv`, the lengths speed matching measured (`infer_block_lengths.py`). Plan side: `plan_blocks`, `plan_lengths`, `plan_cm`, `plan_length`, `read_plan` (the drawings, mast and signal placement, the pages). Operating side: `operating_lengths`, `operating_length`, measured where there is a row, else plan (tables.xml, speed matching). `measured_lengths` gives the measured rows to the pages that print them. `tests/test_block_lengths.py` lists the readers on each side |
+| `hartlib.layout.block_lengths` | the two block length files (ADR-039 lane L8): `block_lengths.csv`, the plan length that `plan_lengths.py` writes, and `block_lengths_measured.csv`, the lengths speed matching measured (`infer_block_lengths.py`). Plan side: `plan_blocks`, `plan_lengths`, `plan_cm`, `read_plan` (the drawings, mast and signal placement, the pages). Operating side: `operating_lengths`, measured where there is a row, else plan (tables.xml, speed matching). `measured_lengths` gives the measured rows to the pages that print them. `tests/test_block_lengths.py` lists the readers on each side |
 | `Railroad.device_map` | `DeviceMap`: `rows` (`DeviceRow`, each with its `id` and `assignment`; `swapped` when it is field: a device swapped in by its row, whose occupancy row is held to its wired M2S sensor, naming-layers step 14), `blocks`, `occupancy` (block -> its occupancy row, its detector by ID: `det:<block id>`), `turnouts` (by the switch number of the row's ID, `turnout_switch`), `heads_by_system`, `of(layer)` |
 | `hartlib.layout.device_rows` | the device master's row as a record (railroad_facts re-exports it): `MasterRow`, any row of the merged view, and `DeviceRow`, a row with a level (`level` a `Level`). `devices.load()` and `devices.index()` give them; a reader takes the fields (`row.level` is `2`), a writer or a check on the master's text takes `row.cells()` (`{column: text}`, `"level"` as `"2"`; `row.level_cell` alone). A row is no mapping. `Switch.level` is a `Level` too |
 | `Railroad.masts` | `hartlib.layout.level_masts.read()` rows, every level (`read_masts(path, levels=...)` gives `[Mast]`: line, level, name, blocks) |
@@ -511,7 +501,7 @@ which `build_device_map.py` writes for every level), `FIELDS` (`level`, the mast
 facts the drawing places a mast by: filled for the lower level's masts, which `device_map_as_built_masts.py` places from
 the lower level's block rows, and empty on main and upper, whose
 `build_signals.py` places from the plan graph), `read(path, levels=...)` (the rows of `levels`, by keyword, every level when `None`,
-each with `level`, `line` and `heads` as system=user pairs), `names(levels=...)`, `visible_names(levels=...)`,
+each with `level`, `line` and `heads` as system=user pairs), `names(levels=...)`,
 `head_name(user, level)` (a head's internal name from its user name and level: "Head 2L Top" on level 1 ->
 IH:HART:C1:2L_Top, "Head 108R Top" on level 2 -> IH:HART:C3:108R_Top, never from a draft physical head),
 `head_problem()`, `signal_name()`, `signal_kind()` and `head_count()` (what the drawings show, from the row),
@@ -609,7 +599,7 @@ and `source()` their text joined in that order, for the checks that read the cod
 (`le_names.lcos_rule`) and the test
 that every package ships each module (`tools/hosts/tests/test_deploy_stage.py`).
 `jmri/layouts/hart/scripts/panel_status.py` lists its parts the same way in `PARTS` (each imported as a module
-through the shared loader `jmri/scripts/jython_siblings.py`): `sibling_modules(PANEL_STATUS)`, or `panel_status_parts()`, reads that tuple, and
+through the shared loader `jmri/scripts/jython_siblings.py`): `sibling_modules(PANEL_STATUS)` reads that tuple, and
 `files(PANEL_STATUS)` and `source(PANEL_STATUS)` work as for the coordinator. `TUPLE_NAMES` maps each script to its
 tuple; any other script is a `CoordinatorError`.
 

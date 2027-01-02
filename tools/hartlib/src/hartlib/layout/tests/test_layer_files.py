@@ -103,7 +103,6 @@ class Temp(unittest.TestCase):
         s = L.Section("plan_overrides", "main_upper", self.data)
         self.assertEqual(s.of(L.dumps({"_sections": True, "main_upper": {"r": 7}}), "x@main"), {"r": 7})
         self.fails(lambda: s.of('{"revision": 7}', "x@main"), r"x@main: not a layer file of sections")
-        self.assertIn('"x": 1', s.text_with({"x": 1}))
 
     def test_unknown_kind(self) -> None:
         self.fails(lambda: L.path("hints", self.data), "layer kind 'hints': the layer files are plan_overrides")

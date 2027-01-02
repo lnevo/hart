@@ -140,11 +140,6 @@ def lower_level_band() -> tuple[Band, dict[str, Any], Any]:
     return band, opts, core
 
 
-def occupancy_blocks(r: Mapping[str, str]) -> list[str]:
-    """The blocks an occupancy row's detector serves, its `blocks` column ("Track S-1;Track S-1 West")."""
-    return railroad.device_list(r["blocks"])
-
-
 def check_helix(
     band: Band, names: LowerLevelNames, stored: Mapping[str, str], helix: Mapping[str, Mapping[str, str]] | None = None
 ) -> list[str]:
@@ -259,12 +254,9 @@ def normal_legs(band: Band, names: LowerLevelNames) -> dict[str, str]:
     return out
 
 
-def part_lines(device_map: Path = DEVICE_MAP, rows: Sequence[Mapping[str, str]] | None = None) -> list[tuple[int, Row]]:
+def part_lines(device_map: Path = DEVICE_MAP) -> list[tuple[int, Row]]:
     """(line, row) of the lower level's parts (role part: a piece of track inside another block, part_of naming it),
-    which the device maps leave out (hartlib.layout.devices.OUT_OF_MAPS): of the master at `device_map`, or of `rows`
-    (master rows a builder is writing, numbered from 2 as a file's lines)."""
-    if rows is not None:
-        return [(n, dict(r)) for n, r in enumerate(rows, 2) if r["level"] == str(LEVEL) and r["role"] == "part"]
+    which the device maps leave out (hartlib.layout.devices.OUT_OF_MAPS), of the master at `device_map`."""
     try:
         return devices.part_lines((str(LEVEL),), device_map)
     except railroad.FactsError as exc:
@@ -401,10 +393,9 @@ def load(band: Band, options: LoadOptions = DEFAULT_LOAD) -> LowerLevelNames:
     switches.csv (le_ident, ADR-021); with_masts False leaves the masts out. Stops on a row that breaks the rules
     every row of the device master keeps (check_device_master.row_problems), any placeholder no row names, any row the drawing
     does not use, a piece of the drawing on no row or on two, a broken k/n run, or a mast row that is not well formed.
-    A part (part_lines) is a JMRI block of its own on every level: its pieces are its own block, and
-    lower_level_parts gives {part: the block it is part of} (os_layer reads the blocks as the masts do). `master_rows`:
-    the master's rows as a builder writes them (build_device_map.py's lower level masts, from the block rows it makes in
-    the same run), read in place of the file at `device_map` (which then only names it in messages). with_normal False
+    A part (part_lines) is a JMRI block of its own on every level: its pieces are its own block (os_layer
+    reads the blocks as the masts do). `master_rows`: the master's rows as a builder writes them (build_device_map.py's
+    lower level masts, from the block rows it makes in the same run), read in place of the file at `device_map` (which then only names it in messages). with_normal False
     leaves out `normal` (switches.csv's closed legs, by block name: the masts do not read it, and in a build the
     hands step writes those names only after the device map). TypeError when `options` is not a LoadOptions."""
     if not isinstance(options, LoadOptions):
@@ -462,14 +453,8 @@ def _drawn_names(
     return names
 
 
-def lower_level_parts(device_map: Path = DEVICE_MAP, rows: Sequence[Mapping[str, str]] | None = None) -> dict[str, str]:
-    """{part: the block it is part of} of the lower level's parts (part_lines, of the file or of `rows`): each a JMRI
-    block of its own that the masts read inside its block (os_layer)."""
-    return {r["user_name"]: r["part_of"] for _n, r in part_lines(device_map, rows)}
-
-
 def os_layer(names: LowerLevelNames, parts: Mapping[str, str]) -> LowerLevelNames:
-    """A copy of load()'s names with each part's pieces given to the block it is part of (`parts`, lower_level_parts),
+    """A copy of load()'s names with each part's pieces given to the block it is part of (`parts`, {part: its block}),
     as the one mast process reads a level's block layer on every level (main and upper: block_layer.Layer.bands): a
     mast's place and the blocks it protects follow the OS blocks, a part being inside its OS block (mast_plan,
     device_map_mast_place.plan). LowerLevelMapError on a part whose block is itself a part."""
