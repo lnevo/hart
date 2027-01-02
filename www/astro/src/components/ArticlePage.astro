@@ -20,12 +20,14 @@ interface Props {
   label?: string;
   // a numbered how-to (css/backshop.css .manual)
   manual?: boolean;
+  // the text at site width, with no contents list beside it (css/route-article.css .route-wide)
+  wide?: boolean;
   storyClass?: string;
   // more sheets in www/css, by name
   sheets?: string[];
   class?: string;
 }
-const { title, titleId = "page-title", note, root, trail, cover, contents = [], label, manual, storyClass, sheets = [], class: cls } = Astro.props;
+const { title, titleId = "page-title", note, root, trail, cover, contents = [], label, manual, wide, storyClass, sheets = [], class: cls } = Astro.props;
 ---
 
 {/* feature pages (a note) also take the operations sheet, as those pages on the old sheets do */}
@@ -46,7 +48,7 @@ const { title, titleId = "page-title", note, root, trail, cover, contents = [], 
       <figure class="cover"><div class="still"><img width="1200" height="630" fetchpriority="high" src={root + cover} alt="" data-webp-widths="320,480,640,960" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw" /></div></figure>
     </slot>
   </header>
-  <div class:list={["reader", manual && "manual"]}>
+  {wide ? <article class="route-wide" aria-labelledby={titleId}><slot /></article> : <div class:list={["reader", manual && "manual"]}>
     <nav class="guide" id="page-jump" aria-label="On this page">
       <div class="guide-title">On this page</div>
       <button hidden class="contents" type="button" aria-expanded="false" aria-controls="sections">
@@ -59,5 +61,5 @@ const { title, titleId = "page-title", note, root, trail, cover, contents = [], 
       <slot name="guide-end"><a class="return" href="#main">Back to top ↑</a></slot>
     </nav>
     <article class:list={["story", storyClass]} aria-label={label} aria-labelledby={label ? undefined : titleId}><slot /></article>
-  </div>
+  </div>}
 </main>

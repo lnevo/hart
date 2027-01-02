@@ -24,11 +24,14 @@ const shared = (selector) => {
 
 // ops.css's own rules for parts of article pages: a selector naming one of these, with no class beyond these and the
 // shared ones. They go with the article sheets, so no other page takes them.
-const ARTICLE = /^(btn-ink|link-line|lone-link|wrap-anywhere|roster|refs|ai-see|ai-pager|person|saying|story|prose)$/;
+const ARTICLE = /^(btn-ink|link-line|lone-link|wrap-anywhere|roster|refs|ai-see|ai-pager|person|saying|story|prose|tt-table)$/;
 const article = (selector) => {
   const names = [...selector.replace(/\[[^\]]*\]/g, "").matchAll(/\.([\w-]+)/g)].map(([, name]) => name);
   return !selector.includes("#") && names.some((n) => ARTICLE.test(n)) && names.every((n) => ARTICLE.test(n) || CLASSES.test(n));
 };
+
+// ops.css's own .card, for the boxes the clinic slides and the speed-run viewer draw. Only those two pages import it.
+const plainCard = (selector) => /^\.card(?![\w-])[^.#]*$/.test(selector);
 
 function rules(name, wanted = shared) {
   const root = postcss.parse(css(name));
@@ -80,7 +83,10 @@ export function writeShared() {
   write("shared.css", rules("ops.css") + "\n" + rules("theme.css") + "\n");
   write("theme.css", theme());
   write("video.css", css("video.css"));
-  write("article.css", rules("ops.css", article) + "\n" + css("article-history.css"));
+  // why: in the layer of the shared rules, so selectors rank against each other as they do inside ops.css
+  const base = (text) => `@layer base {\n${text}\n}\n`;
+  write("card.css", base(rules("ops.css", plainCard)));
+  write("article.css", base(rules("ops.css", article) + "\n" + css("article-history.css")));
 }
 
 // The fonts ops.css imports, for the <head> of these pages.

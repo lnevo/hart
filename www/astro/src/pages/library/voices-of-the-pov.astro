@@ -1,37 +1,20 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Voices of the P&amp;OV — HART</title>
-  <meta name="description" content="Short profiles of the crew and yard-office life on the Pittsburgh &amp; Ohio Valley, 1977 to 1991, from a trainman's Tumblr blog.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/prototype-sources.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="history"></header>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <div class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="../history/index.html">Prototype</a> <span aria-hidden="true">/</span> <a href="../articles/index.html">All articles</a></nav>
-        <h1>Voices of the P&amp;OV</h1>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+
+const trail = [{ href: "history/index.html", label: "Prototype" }, { href: "articles/index.html", label: "All articles" }];
+---
+
+<Base section="history" page="articles" title="Voices of the P&OV — HART" description="Short profiles of the crew and yard-office life on the Pittsburgh & Ohio Valley, 1977 to 1991, from a trainman's Tumblr blog.">
+  <ArticlePage root="../" title="Voices of the P&OV" trail={trail} label="Voices of the P&OV" sheets={["prototype-sources"]}>
+      <Fragment slot="head">
         <p>Crew, sayings, and yard-office life on the Pittsburgh &amp; Ohio Valley, 1977–1991 · October 2026</p>
-      </div>
-      <figure class="cover">
+      </Fragment>
+      <figure class="cover" slot="cover">
         <a href="../photos/index.html#historical/pov-sw8-defranco-1978"><img fetchpriority="high" src="../assets/archive/pov-sw8-defranco-1978.jpg" width="830" height="411" alt="P&amp;OV #4 at the Shenango foundry, 1978" data-webp-widths="320,480,640,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw"></a>
         <figcaption>Pittsburgh &amp; Ohio Valley #4 at Shenango's Neville Island foundry, with hot-metal ladles behind it. <span>Joe DeFranco (caption on photo); via the Pittsburgh &amp; Ohio Valley Railway Tumblr; identified in Dennis DeBruler's Towns and Nature</span></figcaption>
       </figure>
-    </div>
-    <div class="reader">
-      <nav class="guide" id="page-jump" aria-label="On this page">
-        <div class="guide-title">On this page</div>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <details class="lookup">
+        <details class="lookup" slot="lookup">
           <summary><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><span>People<span class="long-label"> A–Z</span></span></summary>
           <div class="directory">
             <input hidden type="search" aria-label="Name or nickname" placeholder="Name or nickname" autocomplete="off">
@@ -72,7 +55,7 @@
             <span role="status"></span>
           </div>
         </details>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#opening">Introduction</a>
           <a href="#in-their-own-words" data-short="In their words" aria-label="In their own words"><span>In their own words</span></a>
           <a href="#the-crews" data-short="Crews" aria-label="The crews"><span>The crews</span></a>
@@ -83,10 +66,7 @@
           <a href="#utu-local-150" data-short="UTU Local 150" aria-label="United Transportation Union Local 150"><span>United Transportation Union Local 150</span></a>
           <a href="#remembered">Remembered</a>
           <a href="#sources">Sources</a>
-        </div>
-        <a class="return" href="#main">Back to top ↑</a>
-      </nav>
-      <article class="story" aria-label="Voices of the P&amp;OV">
+      </Fragment>
         <section id="opening" tabindex="-1">
           <aside class="source-note">
             <p><strong>From Mark Connolly’s Tumblr blog.</strong> Mark was a P&amp;OV trainman and engineer from 1977 to 1991. Since 2013 he has posted his photos and memories at <a href="https://www.tumblr.com/pittsburghohiovalleyrailroad">@pittsburghohiovalleyrailroad</a>.</p>
@@ -198,16 +178,6 @@
           </a>
           <a href="#main">Back to top ↑</a>
         </nav>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("articles");
-    });
-  </script>
-</body>
-</html>
+  </ArticlePage>
+  <Fragment slot="scripts"><script is:inline src="../js/article-history.js"></script></Fragment>
+</Base>

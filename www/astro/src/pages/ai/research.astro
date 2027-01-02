@@ -1,50 +1,30 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI and prototype research — HART</title>
-  <meta name="description" content="How AI helped research the real Neville Island and its railroads: picking the place and era, the plant and railroad histories, the historic archive, and the railroad's name and look.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/route-article.css">
-</head>
-<body data-page="behind-ai-research">
-  <header class="site-header" data-ops-header data-section-nav="behind-ai"></header>
-  <main id="main" class="full-bleed" tabindex="-1">
-    <header class="article-head">
-      <div class="headline">
-        <nav aria-label="Breadcrumb"><a href="index.html">Rerouted</a> <span aria-hidden="true">/</span> <a href="index.html#examples">Examples</a></nav>
-        <h1 id="topic-title">Prototype research</h1>
+---
+import Base from "../../layouts/Base.astro";
+import ArticlePage from "../../components/ArticlePage.astro";
+
+const trail = [{ href: "ai/index.html", label: "Rerouted" }, { href: "ai/index.html#examples", label: "Examples" }];
+---
+
+<Base section="behind-ai" page="behind-ai-research" title="AI and prototype research — HART" description="How AI helped research the real Neville Island and its railroads: picking the place and era, the plant and railroad histories, the historic archive, and the railroad's name and look.">
+  <ArticlePage root="../" title="Prototype research" titleId="topic-title" trail={trail} sheets={["route-article"]}>
+      <Fragment slot="head">
         <p class="standfirst">The railroad is based on a real place. AI helped find that place, read its history and track where each fact came from.</p>
         <p class="byline">Research · updated November 2026</p>
-      </div>
-      <div class="cover">
+      </Fragment>
+      <div class="cover" slot="cover">
         <div class="still"><img src="../assets/media/birdseye-neville-island-1200.jpg" width="1200" height="1046" fetchpriority="high" alt="An old aerial photograph of Neville Island in the Ohio River, with plants along the shore and a bridge at the left." data-webp-widths="320,480,640,960,1200" data-sizes="(max-width: 43rem) 100vw, 52vw"></div>
       </div>
-    </header>
-
-    <div class="reader">
-      <nav class="guide" aria-label="On this page">
-        <div class="guide-title">On this page</div>
-        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
-        </button>
-        <div id="sections">
+      <Fragment slot="contents">
           <a href="#intro">Introduction</a>
           <a href="#place" data-short="Place and era" aria-label="Choosing the place and era"><span>Choosing the place and era</span></a>
           <a href="#histories" data-short="Plant histories" aria-label="Plant and railroad histories"><span>Plant and railroad histories</span></a>
           <a href="#archive" data-short="Historic archive" aria-label="The historic archive"><span>The historic archive</span></a>
           <a href="#identity" data-short="Identity and stories" aria-label="Identity, stories and paperwork"><span>Identity, stories and paperwork</span></a>
-        </div>
-        <div class="guide-end">
+      </Fragment>
+        <div class="guide-end" slot="guide-end">
           <a class="return" href="#main">Back to top ↑</a>
           <a href="#examples">More examples ↓</a>
         </div>
-      </nav>
-      <article class="story" aria-labelledby="topic-title">
         <section tabindex="-1" id="intro" aria-label="Introduction">
           <p class="lede">Research was the first job I gave AI, in early 2025, before there was any code or much benchwork. It is also where AI needs the most watching. A sure-sounding answer about history can be wrong in ways that are hard to spot.</p>
         </section>
@@ -155,12 +135,6 @@
           </ol>
           <a href="index.html#examples">← All examples</a>
         </nav>
-      </article>
-    </div>
-  </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js" defer></script>
-  <script src="../js/ai-topic.js" defer></script>
-  <script src="../js/article-history.js" defer></script>
-</body>
-</html>
+  </ArticlePage>
+  <Fragment slot="scripts"><script is:inline src="../js/article-history.js"></script></Fragment>
+</Base>
