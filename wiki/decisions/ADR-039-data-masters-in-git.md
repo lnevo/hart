@@ -72,7 +72,7 @@ Consequences: a programming session on the Pi needs `make roster-pull` and a mer
 
 ## Amendment 2026-12-08: SQLite dropped, phase 2 is drift reports
 
-The owner dropped the read-only SQLite of item 6 on 2026-12-08; it is not deferred. Phase 2 restarts with drift reports only, planned in [data phase 2](../projects/data-phase2.md). A database as master stays conditional on several people editing records at once.
+The owner dropped the read-only SQLite of item 6 on 2026-12-08; it is not deferred. Phase 2 restarts with drift reports only, planned in [data phase 2](../../archive/history/wiki/projects/data-phase2.md). A database as master stays conditional on several people editing records at once.
 
 2026-12-30: the owner retired `make drift`, the drift report (#3708).
 

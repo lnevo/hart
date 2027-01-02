@@ -9,7 +9,7 @@
 - **Amended 2026-12-30** (owner): **a pull request's run is never narrowed.** The selection by changed files, its records and the older gated and light records are gone (`green_tree.py lookup` refuses any kind but `full` and `docs`), and the deploy gate no longer skips G3 and G4 on CI's pass.
 - **Date:** 2026-11-27
 - **Deciders:** lnevo
-- **Related:** [ADR-041](ADR-041-baselines-lowered-at-wave-end.md) (baselines lowered at wave end)
+- **Related:** [ADR-041](../../archive/history/wiki/decisions/ADR-041-baselines-lowered-at-wave-end.md) (baselines lowered at wave end)
 
 ## Context
 
