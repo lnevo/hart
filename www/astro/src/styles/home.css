@@ -481,11 +481,14 @@ main.holds-signal::after {
   }
 
   /* Keep the key features inside the narrower crops. */
+  .layer.layer-island {
+    min-height: calc(var(--layer-h) - 3rem);
+  }
+
+  /* From the whole bridge at the left edge to the two tall stacks. */
   .layer-island .layer-scene {
-    /* From the bridge on the left to the two tall stacks. */
-    width: max(100%, 42rem);
+    width: max(100%, 38rem);
     justify-self: start;
-    left: min(0px, (100% - 42rem) * 0.12);
     margin-top: 1.75rem;
   }
 
