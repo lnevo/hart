@@ -12,7 +12,6 @@
   "dependencies": {
     "@tailwindcss/vite": "4.3.5",
     "astro": "7.5.8",
-    "postcss": "^8.5.6",
     "tailwindcss": "4.3.5"
   },
   "overrides": {

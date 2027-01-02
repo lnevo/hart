@@ -553,12 +553,12 @@ cmd = ["python3", "factory/audit/check_hartlib_not_installed.py"]
 # (setup.cfg, setup.py, uv.toml, uv.lock, .pth) are left out, as the loader refuses them
 quiet_inputs = ["**/pyproject.toml", "**/requirements*.txt"]
 
-# The site's colour tokens in www/css/ops.css must keep their text contrast in light and dark.
+# The site's colour tokens in www/astro/src/styles/site/tokens.css must keep their text contrast in light and dark.
 [[step]]
 name = "token-contrast"
 group = "static"
 cmd = ["python3", "factory/audit/check_token_contrast.py"]
-quiet_inputs = ["www/css/ops.css"]
+quiet_inputs = ["www/astro/src/styles/site/tokens.css"]
 
 # The rulings registry and its diff-scoped rules (docs/pipeline-map/checks-and-remote.md, "Rulings"): every named
 # enforcer exists, a new owner mark cites a ruling, a row leaves only through [[withdrawn]], a number needs a check or

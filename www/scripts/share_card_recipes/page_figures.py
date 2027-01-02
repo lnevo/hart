@@ -36,7 +36,7 @@ def ai_locomotives() -> Image.Image:
         _page_style(page) + f"body{{background:var(--card)}}.w{{display:flex;align-items:center;justify-content:center;"
         f"width:{W}px;height:{H}px}}.speed-svg{{max-width:none!important;width:auto!important;height:600px!important}}"
     )
-    return kit.card(kit.draw("speed", f"<div class=w>{kit._svg(page, 'speed-svg')}</div>", style, ("css/ops.css",)))
+    return kit.card(kit.draw("speed", f"<div class=w>{kit._svg(page, 'speed-svg')}</div>", style))
 
 
 def speed_runs() -> Image.Image:
@@ -63,7 +63,7 @@ def repo_guide() -> Image.Image:
     # why: the committed figure holds placeholders for its counts
     values = repo_guide_page.regions(repo_guide_page.facts())
     figure = repo_guide_page.REGION.sub(lambda m: values[m.group(1)], kit._svg(page, "repo-svg"))
-    return kit.card(kit.draw("repo", f"<div class=w>{figure}</div>", style, ("css/ops.css",)))
+    return kit.card(kit.draw("repo", f"<div class=w>{figure}</div>", style))
 
 
 def build_story() -> Image.Image:

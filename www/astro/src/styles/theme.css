@@ -1,5 +1,63 @@
-/* Names these pages add to Tailwind's theme. Colours, fonts, type sizes and the page width come from www/css/ops.css
-   (gen/theme.css). */
+/* Tailwind's theme for these pages. First the tokens of site/tokens.css under the names Tailwind reads (a new token
+   gets a line here); --text-* is the type scale there, so the colours named --text, --text-soft, --text-muted and
+   --text-gold are --color-*. Then the names these pages add. */
+@theme inline reference {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --container-*: initial;
+  --container-site: var(--max);
+  --color-surface: var(--surface); --color-surface-2: var(--surface-2);
+  --color-surface-raised: var(--surface-raised); --color-text: var(--text); --color-text-soft: var(--text-soft);
+  --color-text-muted: var(--text-muted); --color-border: var(--border); --color-border-ui: var(--border-ui);
+  --color-brand: var(--brand); --color-brand-2: var(--brand-2); --color-brand-bg: var(--brand-bg);
+  --color-brand-bg-2: var(--brand-bg-2); --color-on-brand: var(--on-brand); --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text); --color-accent-on-dark: var(--accent-on-dark);
+  --color-on-accent: var(--on-accent); --color-focus-ring: var(--focus-ring); --color-code-bg: var(--code-bg);
+  --color-stripe: var(--stripe); --color-row-alt: var(--row-alt); --color-row-on: var(--row-on);
+  --color-backdrop: var(--backdrop); --color-target-bg: var(--target-bg); --color-toast-bg: var(--toast-bg);
+  --color-text-gold: var(--text-gold); --color-link: var(--link); --color-link-hover: var(--link-hover);
+  --color-status-ok: var(--status-ok); --color-on-status-ok: var(--on-status-ok);
+  --color-status-ok-text: var(--status-ok-text); --color-status-ok-bg: var(--status-ok-bg);
+  --color-status-warn: var(--status-warn); --color-on-status-warn: var(--on-status-warn);
+  --color-status-warn-text: var(--status-warn-text); --color-status-warn-bg: var(--status-warn-bg);
+  --color-status-danger: var(--status-danger); --color-on-status-danger: var(--on-status-danger);
+  --color-status-danger-text: var(--status-danger-text); --color-status-danger-bg: var(--status-danger-bg);
+  --color-status-info: var(--status-info); --color-on-status-info: var(--on-status-info);
+  --color-status-info-text: var(--status-info-text); --color-status-info-bg: var(--status-info-bg);
+  --color-accent-hover: var(--accent-hover); --color-header-bg: var(--header-bg);
+  --color-page-top: var(--page-top); --color-glow-brand: var(--glow-brand);
+  --color-glow-accent: var(--glow-accent); --color-hover-tint: var(--hover-tint); --color-note-bg: var(--note-bg);
+  --color-note-border: var(--note-border); --color-chip-border: var(--chip-border);
+  --color-sheet-head-bg: var(--sheet-head-bg); --color-surface-hover: var(--surface-hover);
+  --radius-sm: var(--radius-sm); --radius-md: var(--radius-md); --radius-lg: var(--radius-lg);
+  --color-banner-bg: var(--banner-bg); --color-banner-bg-deep: var(--banner-bg-deep);
+  --color-on-media: var(--on-media); --color-on-media-strong: var(--on-media-strong);
+  --color-on-hero: var(--on-hero); --color-on-media-lede: var(--on-media-lede);
+  --color-on-media-quote: var(--on-media-quote); --color-on-media-play: var(--on-media-play);
+  --color-on-media-hint: var(--on-media-hint); --color-on-media-line: var(--on-media-line);
+  --color-on-media-line-2: var(--on-media-line-2); --color-on-media-tint: var(--on-media-tint);
+  --color-scrim-brand: var(--scrim-brand); --color-scrim-mid: var(--scrim-mid);
+  --color-scrim-deep: var(--scrim-deep); --color-scrim-bar: var(--scrim-bar); --color-overlay: var(--overlay);
+  --color-media-bg: var(--media-bg); --color-media-bg-deep: var(--media-bg-deep);
+  --color-media-bg-map: var(--media-bg-map); --color-media-bg-black: var(--media-bg-black);
+  --color-matte: var(--matte); --color-map-edge: var(--map-edge); --color-map-shade: var(--map-shade);
+  --color-marker: var(--marker); --color-marker-tint: var(--marker-tint);
+  --color-marker-hover: var(--marker-hover); --color-hotspot-edge: var(--hotspot-edge);
+  --color-hotspot-shade: var(--hotspot-shade); --color-badge-bg: var(--badge-bg); --color-fig-ink: var(--fig-ink);
+  --color-fig-edge: var(--fig-edge); --color-paper-sheet: var(--paper-sheet); --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft); --color-muted: var(--muted); --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2); --color-card: var(--card); --color-rule: var(--rule);
+  --color-signal: var(--signal); --color-ok: var(--ok); --font-display: var(--font-display);
+  --font-body: var(--font-body); --font-story: var(--font-story); --font-mono: var(--font-mono);
+  --text-xs: var(--text-xs); --text-sm: var(--text-sm); --text-base: var(--text-base); --text-lg: var(--text-lg);
+  --text-xl: var(--text-xl); --text-2xl: var(--text-2xl); --text-3xl: var(--text-3xl); --text-4xl: var(--text-4xl);
+  --text-5xl: var(--text-5xl); --text-hero: var(--text-hero); --text-title: var(--text-title);
+  --text-headline: var(--text-headline); --text-section: var(--text-section);
+}
 @theme {
   --font-weight-*: initial;
   --font-weight-normal: 400;

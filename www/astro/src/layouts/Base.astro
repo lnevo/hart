@@ -2,7 +2,7 @@
 // Every page's head, header, footer and theme. js/nav.js draws the header and footer; the site build
 // (www/scripts/prepare_site.py) adds the share tags, search box and page data to the built page.
 import "../styles/global.css";
-import { fontsHref } from "../../shared-css.mjs";
+import { fontsHref } from "../styles/site/fonts.js";
 
 interface Props {
   title: string;
@@ -40,7 +40,7 @@ const mount = `document.addEventListener("DOMContentLoaded", function () {
   <title>{title}</title>
   {description && <meta name="description" content={description} />}
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href={fontsHref()} />
+  <link rel="stylesheet" href={fontsHref} />
   <script is:inline src={`${root}js/theme.js`}></script>
   {/* A control that does nothing without JavaScript carries data-needs-js and is hidden when there is none. */}
   <noscript set:html={"<style>[data-needs-js]{display:none!important}</style>"} /><slot name="head" />

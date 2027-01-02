@@ -1,3 +1,4 @@
+@import "./parts/article-parts.css";
 /* Prototype article layout, using the shared site chrome and article styles. */
 html:has(.article-head) {
   --mast: 0px;

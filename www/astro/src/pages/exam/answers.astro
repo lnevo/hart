@@ -5,8 +5,8 @@ import Base from "../../layouts/Base.astro";
 import Crumb from "../../components/Crumb.astro";
 import AnswerCard from "../../components/AnswerCard.astro";
 import data from "../../data/exam-answers.json";
-import "../../styles/gen/pages.css";
-import "../../styles/gen/achievements.css";
+import "../../styles/page-parts.css";
+import "../../styles/pages/achievements.css";
 
 const { total, sections, signals, refs } = data as any;
 const { tt, order, w101, w102 } = refs;

@@ -2,14 +2,11 @@
 // the site build (www/scripts/astro_site.py) runs this and puts the pages among them.
 import { defineConfig } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
-import path from "node:path";
-import { writeShared, WWW } from "./shared-css.mjs";
-
-writeShared();
+import { fileURLToPath } from "node:url";
 
 // The railroad data the pages are laid out from: astro_site.py hands over its own copies (HART_DATA); astro dev reads www/data
 // (make site-data writes the built files there).
-const data = process.env.HART_DATA || path.join(WWW, "data");
+const data = process.env.HART_DATA || fileURLToPath(new URL("../data", import.meta.url));
 
 export default defineConfig({
   output: "static",

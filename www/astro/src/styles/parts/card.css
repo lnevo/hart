@@ -1,0 +1,40 @@
+/* A boxed title and line (.card). */
+.card {
+  display: block;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  padding: 1.1rem 1.15rem 1.2rem;
+  text-decoration: none;
+  color: inherit;
+  box-shadow: var(--shadow);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+  border-radius: var(--radius-md);
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  border-color: var(--brand-2);
+  color: inherit;
+}
+
+.card h3 {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  letter-spacing: 0.03em;
+  margin: 0 0 0.35rem;
+  color: var(--brand);
+}
+
+.card p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--text-base);
+}
+
+/* —— Reduced motion: no hero drift, smooth scroll, or hover lifts —— */
+@media (prefers-reduced-motion: reduce) {
+
+  .card:hover {
+    transform: none;
+  }
+}

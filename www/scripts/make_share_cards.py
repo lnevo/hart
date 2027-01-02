@@ -55,7 +55,7 @@ hartlib.root.use("www/scripts")
 import site_views  # noqa: E402  (the files the site build makes instead of committing, ADR-036)
 import astro_site  # noqa: E402  (the pages in www/astro)
 import site_sources  # noqa: E402  (the documents and logos, ADR-010)
-from portal_common import page_source  # noqa: E402
+from portal_common import SITE_SHEETS, page_source  # noqa: E402
 
 PUBLISHED = site_sources.documents(REPO)
 
@@ -162,7 +162,7 @@ def shot(url: str, size: tuple[int, int] = (W, H), scale: int = 2, flags: tuple[
     return Image.open(out).convert("RGB")
 
 
-def draw(name: str, body: str, style: str, sheets: tuple[str, ...] = ("css/ops.css",)):
+def draw(name: str, body: str, style: str, sheets: tuple[str, ...] = SITE_SHEETS):
     """Render an HTML body at card size with the site's stylesheets, and return the image."""
     links = "".join(f'<link rel=stylesheet href="{_site}{s}">' for s in sheets)
     page = _tmp / f"{name}.html"

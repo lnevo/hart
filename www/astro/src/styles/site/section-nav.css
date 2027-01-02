@@ -1,0 +1,59 @@
+/* The header's four section links, the article banner's ground and the phone's banner height. */
+html:has([data-section-nav]) { scroll-padding-top: 5.5rem; }
+
+[data-section-nav] .site-header-inner { flex-wrap: nowrap; }
+/* Only without script: with it, a shown noscript prints its markup as text until the menu mounts. */
+@media (scripting: none) { [data-section-nav] .site-header-inner > noscript { display: contents; } }
+[data-section-nav] .nav { display: flex; margin-left: 0; }
+[data-section-nav] .nav-panel { max-height: calc(100dvh - 8rem); overflow: auto; }
+.sections { display: flex; margin-left: auto; align-self: stretch; gap: clamp(.25rem, 1.4vw, 1.5rem); }
+.sections a {
+  position: relative;
+  display: grid;
+  align-items: center;
+  padding: 0 .35rem;
+  color: var(--text-soft);
+  font-weight: 600;
+  text-decoration: none;
+}
+.sections a:is(:hover, [aria-current]) { color: var(--brand); }
+.sections a:is(:hover, [aria-current])::after {
+  content: "";
+  position: absolute;
+  inset: auto .25rem -.7rem;
+  height: 4px;
+  background: var(--accent);
+}
+.static-site-menu summary { display: grid; place-items: center; min-height: 2.5rem; cursor: pointer; color: var(--brand); font-weight: 600; }
+
+.article-head {
+  isolation: isolate;
+  position: relative;
+  min-height: var(--banner-h);
+  --media-bg: var(--banner-bg);
+  --media-bg-deep: var(--banner-bg-deep);
+  background: var(--media-bg);
+  color: var(--on-media-strong);
+}
+.article-head { display: grid; align-items: center; }
+@media print { html:root { --banner-h: 0; } }
+@media (max-width: 880px) {
+  html:has([data-section-nav]) { scroll-padding-top: 7.6rem; }
+  [data-section-nav] .site-header-inner { flex-wrap: wrap; gap: .4rem; padding-bottom: 0; min-height: 6.15rem; align-content: flex-start; } /* the two rows the menu fills, so the page does not move when it mounts */
+  [data-section-nav] .brand:has(+ .sections + :is(.nav, .static-site-menu)) { margin-right: auto; }
+  [data-section-nav] .sections { order: 1; width: 100%; gap: 0; }
+  .sections a { min-height: 2.65rem; flex: 1; justify-content: center; padding: 0; }
+  .sections a:is(:hover, [aria-current])::after { inset: auto 0 0; height: 3px; }
+}
+@media (max-width: 640px) {
+  :root { --banner-h: 19rem; }
+  [data-section-nav] .brand { font-size: 1.45rem; }
+  [data-section-nav] .brand span { font-size: .58rem; letter-spacing: .1em; }
+  .sections a { font-size: var(--text-sm); }
+}
+@media (max-width: 395px) {
+  .sections a { font-size: var(--text-sm); }
+}
+@media (forced-colors: active) {
+  .sections [aria-current] { text-decoration: underline; }
+}

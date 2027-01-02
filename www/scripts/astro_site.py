@@ -28,16 +28,6 @@ from pathlib import Path
 from portal_common import PORTAL, PortalBuildError
 
 CACHE = Path.home() / ".cache/hart/astro"
-# the sheets the Astro build takes its shared values and rules from (astro/shared-css.mjs)
-SHEETS = (
-    "css/ops.css",
-    "css/theme.css",
-    "css/video.css",
-    "css/article-history.css",
-    "css/finder.css",
-    "css/achievements.css",
-    "css/photos.css",
-)
 # the files under data/ the pages import as @data/<name>
 DATA = (
     "about.json",
@@ -229,7 +219,6 @@ def build(portal: Path = PORTAL, tree: Path | None = None) -> Path:
     need = json.loads((src / "package.json").read_text(encoding="utf-8"))["engines"]["node"].removeprefix(">=")
     node = _node(need)
     inputs = [(str(rel), (src / rel).read_bytes()) for rel in files]
-    inputs += [(name, (portal / name).read_bytes()) for name in SHEETS]
     data_files = _data(portal, tree)
     inputs += [(f"data/{name}", text) for name, text in data_files]
     key = _digest([node.encode(), *(part for name, data in inputs for part in (name.encode(), data))])

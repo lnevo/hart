@@ -1,4 +1,4 @@
-/* C&E study deck: a train-order "flimsy" on the desk; site palette, own classes (ce-*) to stay clear of ops.css. */
+/* C&E study deck: a train-order "flimsy" on the desk; site palette, own classes (ce-*) to stay clear of the site's own. */
 .ce{
   --paper:var(--card); --ink:var(--text);
   --signal-red:var(--signal); --signal-yellow:var(--accent-text); --signal-green:var(--ok);

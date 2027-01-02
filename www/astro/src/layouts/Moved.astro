@@ -2,8 +2,8 @@
 // A page that has moved: it sends the visitor on, and says where to without JavaScript or a refresh. It has no
 // header or footer.
 import "../styles/global.css";
-import "../styles/gen/article.css";
-import { fontsHref } from "../../shared-css.mjs";
+import "../styles/article.css";
+import { fontsHref } from "../styles/site/fonts.js";
 
 interface Props {
   // the new address, from this page
@@ -25,7 +25,7 @@ const { to, root, styles = [] } = Astro.props;
   <title>Moved — HART</title>
   {/* a script that picks another address runs here, before the refresh above */}
   <slot name="head" />
-  <link rel="stylesheet" href={fontsHref()} />
+  <link rel="stylesheet" href={fontsHref} />
   <script is:inline src={`${root}js/theme.js`}></script>
 </head>
 <body>

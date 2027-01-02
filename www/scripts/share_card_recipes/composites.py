@@ -146,7 +146,7 @@ def build_track_plan() -> Image.Image:
         "svg{height:440px;display:block}figure{flex:none}"
         "figcaption{font:700 40px var(--font-display);letter-spacing:.04em;color:var(--brand);margin-top:16px}"
     )
-    return kit.card(kit.draw("track-plan", body, style, ("css/ops.css", "css/build-plans.css")))
+    return kit.card(kit.draw("track-plan", body, style, (*kit.SITE_SHEETS, "css/build-plans.css")))
 
 
 def ai_operations() -> Image.Image:

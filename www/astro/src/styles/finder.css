@@ -1,4 +1,10 @@
-/* Secondary pages use the section masthead, panorama and folio from theme.css. */
+/* List pages (layouts/Finder.astro): the page rules, the phone's 40px lone link and a hub's work area, then the
+   finder's own. */
+@import "./page-parts.css";
+@import "./pages/phone-links.css";
+@import "./parts/tabs.css";
+@import "./parts/work-area.css";
+/* Secondary pages use the section masthead, panorama and folio. */
 html:has(.finder, .rail) { scroll-behavior: auto; --mast: 4.15rem; scroll-padding-top: calc(var(--mast) + 1rem); }
 main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2rem); }
 .finder > .page-body { max-width: var(--max); margin: 0 auto; padding: 1.5rem 1.25rem 0; }

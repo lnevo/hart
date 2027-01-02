@@ -230,7 +230,7 @@
   margin: 0;
 }
 
-/* ops.css's 40px box for a job code that links, on a phone */
+/* The 40px box for a job code that links, on a phone */
 @media screen and (max-width: 640px) {
   p.code a {
     display: inline-flex;

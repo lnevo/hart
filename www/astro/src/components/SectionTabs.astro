@@ -30,7 +30,7 @@ const { tabs, grid = "" } = Astro.props;
 
 <style is:global>
   /* A tab at the panel's corner takes the panel's curve, and its bar starts where the straight edge does
-     (css/theme.css has the same for the other pages). */
+     (styles/parts/tabs.css has the same for the other pages). */
   .views > :first-child { border-top-left-radius: calc(var(--radius-lg) - 1px); }
   .views > :last-child { border-top-right-radius: calc(var(--radius-lg) - 1px); }
   .views > :is(:first-child, :last-child)[aria-selected="true"]:is(a) { box-shadow: none; background-image: linear-gradient(var(--accent), var(--accent)); background-repeat: no-repeat; background-size: calc(100% - var(--radius-lg)) 4px; background-position: right top; }

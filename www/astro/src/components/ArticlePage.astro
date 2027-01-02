@@ -1,11 +1,11 @@
 ---
-// The article layout: a titled banner, a contents list beside the text, and the text (the slot). Its styles are the
-// old article sheets', taken at build time while other article pages are still on them.
+// The article layout: a titled banner, a contents list beside the text, and the text (the slot). Its styles are
+// styles/article.css.
 // Slots: "head" (lines under the title), "cover" (the banner's own figure, with class "cover"; with neither it nor
 // "cover" the banner has no picture), "lookup" (a search or finder above the contents), "contents" (the links,
 // written out) and "guide-end" (in place of Back to top). "trail" replaces the breadcrumb, "styles" follows the
 // linked sheets and "below-head" sits under the banner. A page's own scripts go in Base's "scripts" slot.
-import "../styles/gen/article.css";
+import "../styles/article.css";
 
 // a contents entry: { href, label, short } or [anchor, label, short]; "short" is the word on a phone's contents bar
 type Entry = { href: string; label: string; short?: string } | string[];
