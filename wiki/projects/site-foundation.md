@@ -31,7 +31,14 @@ Picked by the lead, for the owner's review:
 | L4 | The other pages in groups, each live when ready; the scripts that write pages give data to Astro | done, all live 2027-01-02: crew (#4004), lists (#4007), articles (#4009), Plants and Railroads (#4016), photos, sources and 404 (#4015), operator guides (#4017), Layout Explorer, game and exam (#4019), Backshop and build (#4008) |
 | L5 | The last public pages (document viewer, layout documents, track plan, cut lists), then remove the old public style sheets | done (#4026, #4029), live 2027-01-02 |
 | L6 | The admin pages, on the same setup with their own theme; then their old style sheets go | done 2027-01-02 (#4032, #4033, #4034, #4036): all eight pages on the shared admin frame |
-| L7 | `/status/` keeps its front page and `/status/net/`, on the shared frame with a menu of its own; the front page shows the network only. Its Projects pages, project timeline, news and events move to the admin pages that lack them, then the old pages go. `/status/net/` keeps its address; only the `/status/work/` addresses redirect. The data stays JSON files, split by owner: `/admin/data/` for the work, `/status/data/` for the network; admin pages read the network's file. Shared drawings (`portal.js`, `mesh.js`, `work/gantt.js`) become shared files of the site | in work |
+| L7 | `/status/` keeps its front page and `/status/net/`, on the shared frame with a menu of its own; the front page shows the network only. Its Projects pages, project timeline, news and events move to the admin pages that lack them, then the old pages go. `/status/net/` keeps its address; only the `/status/work/` addresses redirect. The data stays JSON files, split by owner: `/admin/data/` for the work, `/status/data/` for the network; admin pages read the network's file. Shared drawings (`portal.js`, `mesh.js`, `work/gantt.js`) become shared files of the site | done (#4040, #4041), live 2027-01-02; the owner approved the pages, with the progress rings, dot strip, ETA axis and decision copy block left out, light and dark, and no JMRI button on the Network page |
+
+## Left before closing
+
+- The owner's answers to the seven cleanup questions of 2027-01-02: old desk-builder leftovers, unused button pictures, loose pictures, `docs/wiring/CHANGELOG.md`, owner tickets, old "left" lists, and the clear-session page.
+- An audit of the site and `factory/status/` for dead files, 16 more finished project pages and ADR-025 to the archive, and `BAND_PREFS` in the schematic plugin.
+- The owner's look at the live admin pages with real data: sending a pick, a ticket or a VPN invite, and printing.
+- `/status/` at the second site, which the network project turns on.
 
 A page lands when it matches the live one in words, links, heights and print; a change of look goes to the owner (owner, 2027-01-02).
 
