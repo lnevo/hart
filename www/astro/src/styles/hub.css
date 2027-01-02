@@ -1,0 +1,3 @@
+/* The build page's picture banner, level tabs and panel, under the page's own rules. */
+@import "./parts/room.css" layer(base);
+@import "./parts/tabs.css" layer(base);

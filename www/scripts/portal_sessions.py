@@ -7,13 +7,15 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from portal_common import PortalBuildError
+from portal_common import PORTAL, SHARED_SHEETS, PortalBuildError
 
 MOUNT = Path("sessions")
 APP_DIR = MOUNT / "_app"
 OVERLAY_SKIP = {"README.md"}
 IGNORE = shutil.ignore_patterns(".DS_Store")
 SITE_THEME = '<script src="/js/theme.js"></script>'
+# ops/crew-call/theme.css imports it: the site's fonts, tokens, element rules, header, menu, search and footer
+SITE_CSS = "site.css"
 
 
 def sessions_stage(dest: Path, repo: Path, *, strict: bool) -> bool:
@@ -34,6 +36,8 @@ def sessions_stage(dest: Path, repo: Path, *, strict: bool) -> bool:
         if src.is_file() and src.name not in OVERLAY_SKIP:
             shutil.copy2(src, out / src.name)
     json.loads((out / "config.json").read_text(encoding="utf-8"))
+    css = "".join((PORTAL / name).read_text(encoding="utf-8") for name in SHARED_SHEETS)
+    (out / SITE_CSS).write_text(css, encoding="utf-8")
     for page in out.rglob("*.html"):
         text = page.read_text(encoding="utf-8")
         if "<head>" not in text:

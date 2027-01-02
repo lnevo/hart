@@ -12,7 +12,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-CSS = "www/css/ops.css"
+CSS = "www/astro/src/styles/site/tokens.css"
 TEXT, UI = 4.5, 3.0
 SURFACES = ("surface", "surface-2", "surface-raised")
 STATUSES = ("ok", "warn", "danger", "info")

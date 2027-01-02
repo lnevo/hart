@@ -3,8 +3,8 @@
   var IMAGE_FALLBACK = "assets/layout/HART_cats_digicon.png";
   var ZOOM_MAX = 1.5; // past the image's own pixels it only blurs
   var ZOOM_FACTOR = 1.25; // one press of + or -, and the most one wheel event may zoom
-  var HOTSPOT_PX = 14; // a dot's size on the map image (.hotspot in ops.css)
-  var HOTSPOT_BOX_PX = 48; // a dot's tap box on the map image (.hotspot in ops.css)
+  var HOTSPOT_PX = 14; // a dot's size on the map image (.hotspot in styles/parts/explorer.css)
+  var HOTSPOT_BOX_PX = 48; // a dot's tap box on the map image (.hotspot in styles/parts/explorer.css)
   var HOTSPOT_MIN_PX = 12; // the smallest a dot may look on screen
   var PHONE_VIEW_PX = 600; // a view narrower than this is a phone
   var PHONE_DOT_PX = 40.5; // a dot's tap box on a phone, whatever the zoom: 40px plus a rounding margin

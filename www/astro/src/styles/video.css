@@ -1,4 +1,4 @@
-/* Click-to-play YouTube videos (js/video.js). Uses the tokens from ops.css. */
+/* Click-to-play YouTube videos (js/video.js). Uses the tokens in site/tokens.css. */
 
 .video-grid {
   display: grid;

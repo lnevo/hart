@@ -1,7 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import ArticlePage from "../../components/ArticlePage.astro";
-import "../../styles/gen/card.css";
+import "../../styles/card.css";
 
 const trail = [{ href: "ai/index.html", label: "Rerouted" }, { href: "ai/index.html#articles", label: "Articles" }];
 ---
@@ -23,7 +23,7 @@ const trail = [{ href: "ai/index.html", label: "Rerouted" }, { href: "ai/index.h
     .speed-svg .t-brand { fill: var(--brand); font-weight: 700; }
     .smd.embed .photo { object-fit: contain; background: var(--matte); }
     .sm-wrap { margin-block: 1.25rem 2rem; }
-    /* The table heads stay dark in print, as ops.css ranks them over article-history.css. */
+    /* The table heads stay dark in print, as the page rules rank them over article.css. */
     @media print { .table-scroll table.data-table thead th { color: var(--on-media); background: var(--brand-bg); } }
   </style>
 

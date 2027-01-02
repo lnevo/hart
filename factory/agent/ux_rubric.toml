@@ -43,7 +43,7 @@ jump_h2 = 4
 why = """A page fails when its main holds 4 or more visible h2s and no visible jump list (a nav with an aria-label, or a
 .jump element, holding 2 or more in-page links), when one of its links names a #fragment the target page has no id
 or a-name for, or when one of its internal links is broken (see links). #top and a bare # are kept: HTML scrolls to
-the top for them (www/css/ops.css relies on it). The pages with 3 h2s are short archive maps and crew sheets, which a
+the top for them (www/astro/src/styles/site/tokens.css relies on it). The pages with 3 h2s are short archive maps and crew sheets, which a
 reader scrolls through in a few swipes, so 3 is not the line."""
 
 [areas.layout]

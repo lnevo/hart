@@ -37,7 +37,7 @@ const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280",
 </Tag>
 
 <style is:global>
-  /* Every banner is --banner-h tall (css/ops.css; phones, css/theme.css), its picture greyscale under the home page hero's teal wash. */
+  /* Every banner is --banner-h tall (styles/site/tokens.css; phones, site/section-nav.css), its picture greyscale under the home page hero's teal wash. */
   .panorama { min-height: var(--banner-h); --media-bg: var(--banner-bg); --media-bg-deep: var(--banner-bg-deep); --scrim: var(--media-bg-deep); --banner-edge: max(39%, calc(50% - 6rem)); --banner-focus: center; }
   .panorama > img, .panorama > picture > img, .panorama::after { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .panorama::after { content: ""; z-index: -1; background: linear-gradient(90deg, var(--media-bg) var(--banner-edge), color-mix(in srgb, var(--scrim) 72%, transparent) calc(var(--banner-edge) + 5%), transparent 77%); }

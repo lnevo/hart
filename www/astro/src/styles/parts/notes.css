@@ -1,0 +1,101 @@
+/* Load errors, the first-night box and the glossary. */
+/* —— Loading and error states (HARTOps.renderError) —— */
+.load-error {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-left: 6px solid var(--signal);
+  padding: 1rem 1.15rem;
+  margin: 0 0 1rem;
+  max-width: 44rem;
+  box-shadow: var(--shadow);
+  border-radius: var(--radius-md);
+}
+
+.load-error p {
+  margin: 0 0 0.6rem;
+}
+
+.load-error p:last-child {
+  margin-bottom: 0;
+}
+
+.load-error-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  letter-spacing: 0.03em;
+  color: var(--brand);
+}
+
+.load-error .btn {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+/* —— "Your first night" box (Primer) —— */
+.first-night {
+  border-left: 6px solid var(--accent);
+}
+
+.first-night h2 {
+  margin-bottom: 0.4rem;
+}
+
+/* Kickers on light cards: --accent is too pale for small text, so these use the darker teal. */
+.box-kicker {
+  margin: 0 0 0.2rem;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand-2);
+}
+
+.first-night ul {
+  margin: 0.4rem 0 0.8rem;
+  padding-left: 1.2rem;
+}
+
+.first-night li {
+  margin-bottom: 0.35rem;
+}
+
+.first-night .small {
+  margin: 0;
+}
+
+/* Primer and glossary sections clear the sticky header when the jump list links to them. */
+.glossary-group {
+  scroll-margin-top: 5rem;
+}
+
+/* Library articles, guides, explainers, and article cards: headings the "On this page" row links to clear the sticky header. */
+.catalog-card h2[id] {
+  scroll-margin-top: 5rem;
+}
+
+/* The phone header wraps its nav onto a second row. */
+@media (max-width: 640px) {
+  .catalog-card h2[id],
+  .glossary-group,
+  .hub-group {
+    scroll-margin-top: 7rem;
+  }
+}
+
+/* —— Glossary —— */
+.glossary dt {
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 0.8rem;
+  scroll-margin-top: 5rem;
+}
+
+.glossary dt:first-child {
+  margin-top: 0;
+}
+
+.glossary dd {
+  margin: 0.15rem 0 0;
+  color: var(--ink-soft);
+  max-width: 68ch;
+}

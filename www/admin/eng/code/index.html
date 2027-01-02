@@ -274,7 +274,7 @@ window.HARTHqFrame.clock();
     <div class="pane-bar">
       <div>
         <h2 class="pane-title" id="code-title">Code and test lines per day</h2>
-        <p class="pane-sub">Lines of Python, shell, JavaScript, PHP and make files in the main copy at the end of each day, to the nearest 100. Factory is the tooling that builds and checks changes; Railroad is everything else. Current is the main copy at the time of the figures.</p>
+        <p class="pane-sub"><span id="code-what">Lines of Python, shell, JavaScript, PHP and make files in the main copy at the end of each day, to the nearest 100.</span> Factory is the tooling that builds and checks changes; Railroad is everything else. Current is the main copy at the time of the figures.</p>
       </div>
     </div>
     <p class="cs-none" id="code-none" hidden>not recorded</p>
@@ -416,7 +416,7 @@ function crumbs() {
     : `<strong tabindex="-1" id="position" aria-current="location">${i ? "" : icon("areas")}${esc(s)}</strong>`).join(icon("next"));
   if (only) out += `${icon("next")}<strong>${kindName(only)}</strong>`;
   if (back.length) out = `<button type="button" class="cx-plain cx-back" data-back>${icon("back")}Back</button>${out}`;
-  return `<div class="cx-trail${place.length || only ? " cx-deep" : ""}"><div class="cx-crumbs" role="group" aria-label="Location">${out}</div><a class="cx-jump" href="#code-pane">Lines per day ${icon("down")}</a></div>`;
+  return `<div class="cx-trail${place.length || only ? " cx-deep" : ""}"><div class="cx-crumbs" role="group" aria-label="Location">${out}</div><a class="cx-jump" href="#code-pane">${cap(unit)} per day ${icon("down")}</a></div>`;
 }
 
 const polar = (r, deg) => [180 + r * Math.sin(deg * Math.PI / 180), 162 - r * Math.cos(deg * Math.PI / 180)];
@@ -572,6 +572,7 @@ document.querySelector(".cx-mode").addEventListener("click", e => {
   unit = b.dataset.unit;
   document.querySelectorAll(".cx-mode button").forEach(x => x.setAttribute("aria-pressed", x === b));
   if (files.length) drawExplore();
+  renderCodeSize();
 });
 /* A slice, its name and its row light up together. */
 function lightUp(e) {
@@ -580,11 +581,11 @@ function lightUp(e) {
 }
 for (const type of ["focusin", "focusout", "pointerover", "pointerleave"]) $("explore").addEventListener(type, lightUp);
 
-/* Code and test lines: four headline figures, stacked columns with the picked day beside them, and the daily table. The last row is Current. */
+/* Code and test lines or files, by the same switch as the breakdown: four headline figures, stacked columns with the picked day beside them, and the daily table. The last row is Current. */
 const CODE_KEYS = ["factory_code", "factory_tests", "railroad_code", "railroad_tests"];
 const CODE_STACK = [["rc", "railroad_code"], ["rt", "railroad_tests"], ["fc", "factory_code"], ["ft", "factory_tests"]];
 const codeExact = v => v.toLocaleString("en-US");
-const codeNum = v => codeExact(Math.round(v / 100) * 100);
+const codeNum = v => codeExact(unit === "lines" ? Math.round(v / 100) * 100 : v);
 const codeDate = iso => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const codeName = r => r.day ? codeDate(r.day) : "Current";
 const codePlot = document.getElementById("code-plot");
@@ -604,7 +605,7 @@ function codeChange(now, first) {
 
 function renderCodeMetrics() {
   const first = codeRows[0], last = codeRows[codeRows.length - 1];
-  const fields = [["Total lines", "total"], ["Factory", "factory"], ["Railroad", "railroad"], ["Factory share", "share"]];
+  const fields = [[`Total ${unit}`, "total"], ["Factory", "factory"], ["Railroad", "railroad"], ["Factory share", "share"]];
   document.getElementById("code-metrics").innerHTML = fields.map(([label, key]) => {
     const share = key === "share";
     const show = v => share ? `${Math.round(v)}%` : codeNum(v);
@@ -707,11 +708,11 @@ function pickCodeDay(i, say) {
   document.getElementById("code-day").textContent = codeName(r);
   const line = (label, key, cls, tone) => `<div class="cs-row ${cls}"><span>${tone ? `<i class="cs-${tone}" aria-hidden="true"></i>` : ""}${label}</span><span>${codeExact(r[key])}</span><span class="cs-delta">${codeChange(r[key], first[key])}</span></div>`;
   const group = (name, key, tone) => `<div class="cs-group">${line(name, key, "cs-family")}${line("Tests", `${key}_tests`, "cs-part", `${tone}t`)}${line("Code", `${key}_code`, "cs-part", `${tone}c`)}</div>`;
-  document.getElementById("code-detail").innerHTML = `<div class="cs-row cs-head"><span></span><span>Exact lines</span><span>vs ${codeName(first)}</span></div>` +
+  document.getElementById("code-detail").innerHTML = `<div class="cs-row cs-head"><span></span><span>${unit === "lines" ? "Exact lines" : "Files"}</span><span>vs ${codeName(first)}</span></div>` +
     group("Factory", "factory", "f") + group("Railroad", "railroad", "r") + line("Total", "total", "cs-sum");
   document.getElementById("code-prev").disabled = i === 0;
   document.getElementById("code-next").disabled = now;
-  const said = `${codeName(r)}. Factory code ${codeExact(r.factory_code)}, Factory tests ${codeExact(r.factory_tests)}, Railroad code ${codeExact(r.railroad_code)}, Railroad tests ${codeExact(r.railroad_tests)}. Total ${codeExact(r.total)} lines.`;
+  const said = `${codeName(r)}. Factory code ${codeExact(r.factory_code)}, Factory tests ${codeExact(r.factory_tests)}, Railroad code ${codeExact(r.railroad_code)}, Railroad tests ${codeExact(r.railroad_tests)}. Total ${codeExact(r.total)} ${unit}.`;
   codePlot.setAttribute("aria-valuenow", i + 1);
   codePlot.setAttribute("aria-valuetext", said);
   if (say && document.activeElement !== codePlot) document.getElementById("code-live").textContent = said;
@@ -719,29 +720,34 @@ function pickCodeDay(i, say) {
 }
 
 /* One row per end of day, then Current. The percent is each row's total against the first day's. */
-function renderCodeTable(size) {
-  const sum = r => CODE_KEYS.reduce((t, k) => t + r[k], 0);
-  const first = size.days[0], base = sum(first), since = first.day.slice(5);
+function renderCodeTable() {
+  const days = codeRows.slice(0, -1), first = days[0], since = first.day.slice(5);
   const against = r => {
-    const p = Math.round((sum(r) / base - 1) * 100);
+    const p = Math.round((r.total / (first.total || 1) - 1) * 100);
     return r === first ? "" : p ? `${p < 0 ? "down" : "up"} ${Math.abs(p)}%` : "no change";
   };
-  const row = (name, r, cls) => `<tr${cls}><td>${name}</td>${CODE_KEYS.map(k => `<td class="num">${codeNum(r[k])}</td>`).join("")}<td class="num">${codeNum(sum(r))}</td><td class="num">${against(r)}</td></tr>`;
+  const row = (name, r, cls) => `<tr${cls}><td>${name}</td>${CODE_KEYS.map(k => `<td class="num">${codeNum(r[k])}</td>`).join("")}<td class="num">${codeNum(r.total)}</td><td class="num">${against(r)}</td></tr>`;
   const heads = ["Factory code", "Factory tests", "Railroad code", "Railroad tests", "Total", `Against ${since}`];
-  document.getElementById("code-table").innerHTML = `<table class="ledger code-size"><thead><tr><th scope="col">End of day</th>${heads.map(h => `<th scope="col" class="num">${h}</th>`).join("")}</tr></thead><tbody>${size.days.map(d => row(d.day.slice(5), d, "")).join("")}${row("Current", size.current, ' class="sum-row"')}</tbody></table>`;
+  document.getElementById("code-table").innerHTML = `<table class="ledger code-size"><thead><tr><th scope="col">End of day</th>${heads.map(h => `<th scope="col" class="num">${h}</th>`).join("")}</tr></thead><tbody>${days.map(d => row(d.day.slice(5), d, "")).join("")}${row("Current", codeRows.at(-1), ' class="sum-row"')}</tbody></table>`;
 }
 
 function renderCodeSize() {
-  const size = BT.feed() && BT.feed().code_size, has = !!(size && size.days.length);
+  const size = BT.feed() && BT.feed().code_size, inFiles = unit === "files";
+  const all = size ? [...size.days, { ...size.current, day: null }] : [];
+  const has = all.length > 1 && (!inFiles || all.every(r => r.files));
+  $("code-title").textContent = `Code and test ${unit} per day`;
+  $("code-what").textContent = `${inFiles ? "Number" : "Lines"} of Python, shell, JavaScript, PHP and make files in the main copy at the end of each day${inFiles ? "" : ", to the nearest 100"}.`;
+  codePlot.setAttribute("aria-label", `Stacked ${unit} per day. Pick a day`);
   document.getElementById("code-none").hidden = has;
   document.getElementById("code-report").hidden = !has;
   if (!has) return;
-  codeRows = [...size.days, { ...size.current, day: null }].map(r => {
+  codeRows = all.map(d => {
+    const r = inFiles ? { ...d.files, day: d.day } : d;
     const factory = r.factory_code + r.factory_tests, railroad = r.railroad_code + r.railroad_tests, total = factory + railroad;
     return { ...r, factory, railroad, total, share: total ? factory / total * 100 : 0 };
   });
   renderCodeMetrics();
-  renderCodeTable(size);
+  renderCodeTable();
   pickCodeDay(codeIndex());
 }
 

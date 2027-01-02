@@ -1,0 +1,12 @@
+/* The page rules: for the pages that lay a game, a deck, a map or an answer key out on them. */
+@import "./parts/card.css";
+@import "./parts/article-parts.css";
+@import "./parts/cards.css";
+@import "./parts/primer.css";
+@import "./parts/lightbox.css";
+@import "./parts/explorer.css";
+@import "./parts/catalog.css";
+@import "./parts/shelf.css";
+@import "./parts/car-cards.css";
+@import "./parts/notes.css";
+@import "./parts/tap-targets.css";

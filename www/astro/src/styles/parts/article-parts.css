@@ -1,0 +1,118 @@
+/* Parts of article pages: ink button, link lines, see-also and pager links, people, sayings, prose, timetables and
+   rosters. */
+@import "../site/timetable.css";
+.btn-ink {
+  background: var(--brand-bg);
+  color: var(--on-media);
+}
+
+.btn-ink:hover {
+  background: var(--brand-bg-2);
+  color: var(--on-brand);
+}
+
+.prose {
+  max-width: 68ch;
+}
+
+.prose.story {
+  font-family: var(--font-story);
+  font-size: var(--text-lg);
+  line-height: 1.7;
+}
+
+.prose p {
+  margin: 0 0 1rem;
+}
+
+table.roster {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+table.roster th,
+table.roster td {
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+
+table.roster th {
+  background: var(--paper-2);
+  position: sticky;
+  top: 0;
+}
+
+/* —— Tap targets: at least 40px high ——
+   Links with vertical padding and an equal negative vertical margin keep the line height; the hit area grows
+   without a layout change. Links that stand alone on a line are inline-block; links that can sit in running
+   text stay inline so they wrap. The summary, .link-btn, chip, input and checkbox rules below grow those
+   elements on purpose. */
+@media screen {
+
+  /* Long URLs and file paths wrap instead of widening a phone page. */
+  .wrap-anywhere {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Table links on a phone: the padded boxes of neighbouring links ("p.71, p.87, ...") and of rows 30px apart
+   overlap, so each link is its own 40px box and a row with a link is at least 40px tall. Only cells that are
+   nothing but links (td.refs, or a lone link) get the box; a link inside a sentence stays inline, wraps and
+   keeps the padding and margin set above. */
+@media screen and (max-width: 640px) {
+  td.refs a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0;
+    margin: 0;
+  }
+}
+
+/* A line of links ("Related: A · B · C") on a phone: the links are flex items, each its own 40px-tall rectangle, so a
+   link that wraps does not overlap the ones beside it. A lone link in its own paragraph grows by padding with an equal
+   negative margin. */
+@media screen and (max-width: 640px) {
+  p.link-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.4rem;
+  }
+
+  p.link-line a {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding-block: 0;
+    margin-block: 0;
+  }
+
+  p.lone-link a {
+    display: inline-block;
+    padding-block: 0.65rem;
+    margin-block: -0.65rem;
+  }
+}
+
+/* Link lists and link lines on a phone: each link is a 40px-tall box, so lines of links, "see also" lines and
+   contents chips no longer sit closer than a finger. Phone only; a desktop page is unchanged. */
+@media screen and (max-width: 640px) {
+  .ai-see a,
+  .ai-pager a,
+  .person p a,
+  .saying a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding-block: 0;
+    margin-block: 0;
+  }
+}

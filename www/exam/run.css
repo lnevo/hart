@@ -1,4 +1,4 @@
-/* Extra East: a division run played on a dispatcher's train sheet. Own classes (xw-*) to stay clear of ops.css. */
+/* Extra East: a division run played on a dispatcher's train sheet. Own classes (xw-*) to stay clear of the site's own. */
 .xw{
   --fig-ink:#1d2733; --fig-edge:transparent;
   --sheet:#f5f0e1; --sheet-2:#ece4cc; --line:#cdbf9c; --ink:#1d2733; --muted:#5d5a4e;
