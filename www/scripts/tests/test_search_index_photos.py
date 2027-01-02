@@ -364,7 +364,7 @@ class PhotoCheck(unittest.TestCase):
 
 class SourceDataIds(unittest.TestCase):
     def test_source_gallery_and_archive_ids_are_unique_and_not_chip_names(self):
-        page = (SCRIPTS.parent / "photos" / "index.html").read_text(encoding="utf-8")
+        page = (SCRIPTS.parent / "astro" / "src" / "scripts" / "photos-tabs.js").read_text(encoding="utf-8")
         root = _site({"photos/index.html": page})
         for name, tab in (("gallery.json", "layout"), ("archive.json", "historical")):
             items = json.loads((SCRIPTS.parent / "data" / name).read_text())["items"]

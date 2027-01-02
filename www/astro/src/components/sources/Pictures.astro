@@ -1,0 +1,12 @@
+---
+// A source's album pictures; many of them fold away under the words given.
+const { pictures, folded } = Astro.props;
+const Box = folded ? "details" : Fragment;
+---
+
+<Box class={folded ? "wording" : undefined}>
+  {folded && <summary>{folded}</summary>}
+  {pictures.map((p: any) => (
+    <div class="image-ref"><a href={p.href} aria-label={p.spoken}>{p.label}</a> <span class="image-data">{p.data}</span>{p.credits.map((c: string) => <span class="credit">{c}</span>)}</div>
+  ))}
+</Box>

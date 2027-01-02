@@ -9,9 +9,9 @@
 
 @layer base {
   /* Running text inside a hub's work area (not a list page's, layouts/Finder.astro). */
-  .workbench:where(:not(.directory, .workspace, .source-layout)) p { margin: 0 0 1rem; line-height: var(--leading-body); }
-  .workbench:where(:not(.directory, .workspace, .source-layout)) p:last-child { margin-bottom: 0; }
-  .workbench:where(:not(.directory, .workspace, .source-layout)) > p:last-child { margin-top: 1.25rem; }
+  .workbench:where(:not(.directory, .workspace, .source-layout, .finder *)) p { margin: 0 0 1rem; line-height: var(--leading-body); }
+  .workbench:where(:not(.directory, .workspace, .source-layout, .finder *)) p:last-child { margin-bottom: 0; }
+  .workbench:where(:not(.directory, .workspace, .source-layout, .finder *)) > p:last-child { margin-top: 1.25rem; }
   .workbench :where(section, div, a, span) { min-width: 0; }
   /* Section pages jump without the smooth scroll. */
   html:has(.main-hub) { scroll-behavior: auto; }
@@ -22,7 +22,12 @@
 @media print {
   .main-hub .card { break-inside: avoid; }
 }
-/* Every tab's chapter prints. An earlier layer than base, so it beats the shared [hidden] !important. */
+/* Every tab's chapter prints, as do the photo tabs, and find-in-page reaches a closed photo tab. An earlier layer than
+   base, so these beat the shared [hidden] !important. */
 @layer theme {
   @media print { .chapter[hidden] { display: block !important; } }
+  @media print { .album :is(.photo-cat, .photo-records)[hidden] { display: block !important; } }
+  @media screen {
+    @supports (content-visibility: hidden) { .album [hidden="until-found"] { display: block !important; } }
+  }
 }
