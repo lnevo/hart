@@ -2,7 +2,7 @@
    Grouped by part of the page; where the cascade needs an order, a part comes back under "later overrides". */
 
 /* -- Signature tray and wire -- */
-.tray summary small{font: .82rem system-ui;float:right}
+.tray summary small{font: .82rem var(--font-body);float:right}
 .tray button{margin:.35em 0}
 .wire{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;margin:.75rem 0}
 .tray button[aria-pressed=true]{background:var(--hq-edcb81);color:var(--hq-192f2b)}
@@ -22,7 +22,7 @@ html.night .desk .tray details{border-left-color:var(--gold)}
 /* -- Department wings -- */
 .wings,.pair{grid-template-columns:1fr 1fr}
 .wing:nth-child(2)>summary{background:linear-gradient(115deg,var(--hq-48342b),var(--hq-714f39))}
-.wing>summary small{font:.84rem system-ui;color:var(--hq-f1ddbf);margin-top:.3em}
+.wing>summary small{font:.84rem var(--font-body);color:var(--hq-f1ddbf);margin-top:.3em}
 .wing>summary:after{content:'+';margin-left:auto}
 .wing[open]>summary:after{content:'−'}
 .wing>summary span{color:var(--hq-ffe4ac)}
@@ -78,9 +78,9 @@ nav button{margin:0;padding:.45em}
 nav a{padding-inline:0}
 nav button{padding:.3em}
 }
-.routes{display:flex;gap:1.6em;align-items:center;font:600 .93rem/1.4 system-ui,sans-serif}
+.routes{display:flex;gap:1.6em;align-items:center;font:600 .93rem/1.4 var(--font-body)}
 .routes a[aria-current],.routes a:hover{border-color:var(--hq-efc376);color:var(--hq-efc376)}
-.sample.push{margin-left:auto;color:var(--hq-efc376);background:var(--hq-30291e);border:1px solid var(--hq-886b40);padding:.35em .7em;border-radius:4px;font:600 .73rem/1.4 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase}
+.sample.push{margin-left:auto;color:var(--hq-efc376);background:var(--hq-30291e);border:1px solid var(--hq-886b40);padding:.35em .7em;border-radius:4px;font:600 .73rem/1.4 var(--font-display);letter-spacing:.08em;text-transform:uppercase}
 @media(max-width:950px){
 .routes{order:4;width:100%;gap:0;justify-content:space-between;font-size:clamp(.72rem,3.45vw,.93rem)}
 }
@@ -136,7 +136,7 @@ header:has(.scene){padding-bottom:0}
 }
 header{border-bottom:5px double var(--hq-986b34)}
 header>div:first-child{background:linear-gradient(120deg,var(--hq-143c38),var(--hq-092927));border:3px double var(--hq-d7ac5d);padding:9px 16px;text-align:center;box-shadow:0 2px 0 var(--hq-4c3021)}
-header h1{font:normal 2.15rem Georgia;color:var(--hq-ffefcb);letter-spacing:.015em}
+header h1{font:600 2.15rem var(--font-display);color:var(--hq-ffefcb);letter-spacing:.015em}
 header>div:last-child .cap{color:var(--rust)}
 header{grid-template-columns:minmax(300px,1fr) 2fr minmax(max-content,1fr) auto}
 @media(max-width:950px){
@@ -173,16 +173,16 @@ header h1{font-size:1.6rem}
 
 /* -- Colours, type, controls and boxes -- */
 *{box-sizing:border-box}
-html{--paper:var(--hq-e4ebf0);--sheet:var(--hq-f9fbfc);--cell:white;--ink:var(--hq-121a22);--mute:var(--hq-4a5964);--line:var(--hq-b7c4cf);--brand:var(--hq-0a3d4a);--gold:var(--hq-c99212);--rust:var(--hq-7a5500);--wash:var(--hq-fbedc4);--ok:var(--hq-2d6a4f);--gap:14px;font:16px/1.48 "Source Sans 3","Avenir Next",system-ui,sans-serif;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums}
+html{--paper:var(--hq-e4ebf0);--sheet:var(--hq-f9fbfc);--cell:white;--ink:var(--hq-121a22);--mute:var(--hq-4a5964);--line:var(--hq-b7c4cf);--brand:var(--hq-0a3d4a);--gold:var(--hq-c99212);--rust:var(--hq-7a5500);--wash:var(--hq-fbedc4);--ok:var(--hq-2d6a4f);--gap:14px;font:16px/1.48 var(--font-body);color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums}
 html.night{color-scheme:dark}
 body,h1,h2,h3,p{margin:0}
 main{padding-block:var(--gap)}
-h1,h2,h3,.big{font:normal 1.55rem/1.17 Georgia,serif;color:var(--brand)}
-h1{font-size:2.9rem;letter-spacing:-.045em}
+h1,h2,h3,.big{font:600 1.55rem/1.17 var(--font-display);color:var(--brand)}
+h1{font-size:2.9rem}
 h3{font-size:1.17rem}
 small,.sub,.note{color:var(--mute);font-size:.88rem}
 small{display:block}
-.cap,th{font:bold .76rem/1.5 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--rust)}
+.cap,th{font:bold .76rem/1.5 var(--font-display);letter-spacing:.12em;text-transform:uppercase;color:var(--rust)}
 a{color:var(--brand);font-weight:650;text-decoration:none}
 a:hover{text-decoration:underline}
 button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);background:var(--sheet);border-radius:5px;padding:.53em .8em;max-width:100%}
@@ -213,7 +213,7 @@ footer{justify-content:start}
 }
 .big{font-size:2rem}
 h1{font-size:clamp(2rem,3vw,2.65rem)}
-.cap,th{font:600 .74rem/1.55 ui-monospace,Menlo,monospace;letter-spacing:.085em}
+.cap,th{font:600 .8rem/1.55 var(--font-display);letter-spacing:.085em}
 .box,.stations button,.search{border-radius:0;border:1px solid var(--line);border-top:4px solid var(--brand);box-shadow:0 5px 16px var(--hq-121a2210)}
 .primary,button[aria-pressed=true]{background:var(--hq-0a3d4a);border-color:var(--hq-0a3d4a)}
 @media(display-mode:fullscreen),(max-height:800px) and (min-width:951px){
@@ -230,7 +230,7 @@ html.night main :is(button,input,select,textarea){border-color:var(--hq-6d8294)}
 
 /* -- Signature tray and wire (later overrides) -- */
 .desk .tray{border-top-color:var(--gold)}
-.tray summary{font:1.13rem/1.4 Georgia;padding:.8em 0}
+.tray summary{font:600 1.13rem/1.4 var(--font-display);padding:.8em 0}
 .tray output{display:block;font-size:.88rem}
 .desk .tray{background:linear-gradient(125deg,var(--hq-153f39),var(--hq-092824));color:var(--hq-fff7db);border:6px solid var(--hq-603b23);outline:1px solid var(--hq-cea460);outline-offset:-9px;--brand:var(--hq-ffe5a5);--mute:var(--hq-d6e3d6);--line:var(--hq-588079);--rust:var(--hq-ffcd79);--cell:var(--hq-ffffff09);--wash:var(--hq-28504b);--sheet:var(--hq-17352e);padding:18px}
 header h1,.desk .tray{color:white}
@@ -242,17 +242,17 @@ html.night :is(header>div:first-child,.desk .tray,.strip,.wing>summary,.ribbon,.
 .tray :focus-visible{outline-color:var(--hq-ffda89)}
 
 /* -- Department wings (later overrides) -- */
-.wing>summary{background:linear-gradient(115deg,var(--hq-103e41),var(--hq-15545b));color:var(--hq-fff3dc);display:flex;align-items:center;gap:1em;padding:.7em 1em;border-radius:6px;font:1.55rem Georgia;border-bottom:3px solid var(--hq-be903e)}
+.wing>summary{background:linear-gradient(115deg,var(--hq-103e41),var(--hq-15545b));color:var(--hq-fff3dc);display:flex;align-items:center;gap:1em;padding:.7em 1em;border-radius:6px;font:600 1.55rem var(--font-display);border-bottom:3px solid var(--hq-be903e)}
 button,input,select,textarea,.wing>summary{border-radius:2px}
 @media(max-width:760px){
 .wing>summary{gap:.55em}
 }
 
 /* -- Desk and pair columns (later overrides) -- */
-.grade b{font:1.32rem Georgia;color:var(--ok)}
+.grade b{font:600 1.32rem var(--font-display);color:var(--ok)}
 .grade{padding:.61em 0}
 .pair h2{margin:.28em 0;font-size:1.28rem}
-h2,h3,.stations strong,.big,.grade b{font-family:"Barlow Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;font-weight:700}
+h2,h3,.stations strong,.big,.grade b{font-family:var(--font-display);font-weight:700}
 h2,.pair h2{font-size:1.19rem;letter-spacing:.045em;text-transform:uppercase}
 .box>h2,.desk h2{padding:.22em 0 .48em;border-bottom:1px solid var(--line);margin-bottom:.44em}
 @media(min-width:761px){
@@ -307,8 +307,8 @@ main{padding-block:clamp(18px,1.6vw,34px)}
 .tray details,.wire>*{background:var(--cell);border:1px solid var(--line);padding:.55rem .7rem}
 .tray details{border-left:4px solid var(--gold);margin-top:.65em}
 .tray summary{padding:.25em 0;border:0;font-weight:bold;font-size:1rem}
-.wire>*{font:600 .72rem/1.5 ui-monospace,Menlo,monospace;text-transform:uppercase;color:var(--mute)}
-.wire b{display:block;font:700 1.25rem/1.4 system-ui;color:var(--ok);text-transform:none}
+.wire>*{font:600 .8rem/1.5 var(--font-display);text-transform:uppercase;color:var(--mute)}
+.wire b{display:block;font:700 1.25rem/1.4 var(--font-display);color:var(--ok);text-transform:none}
 .tray details{padding:.55em .7em}
 
 /* -- Department wings (later overrides) -- */
@@ -338,7 +338,7 @@ header .cap{color:var(--hq-e8c783);font-size:.69rem}
 }
 
 /* -- Desk and pair columns (later overrides) -- */
-.desk h2,.pair h2,.tools h2{font:normal 1.45rem Georgia;text-transform:none;letter-spacing:-.02em}
+.desk h2,.pair h2,.tools h2{font:600 1.45rem var(--font-display);text-transform:none}
 @media(min-width:761px) and (max-width:1200px){
 .desk h2{font-size:1.15rem}
 }

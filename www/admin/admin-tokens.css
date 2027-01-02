@@ -2,6 +2,14 @@
    Each token is named for its value (--hq-<hex>, or --hq-rgba-<r>-<g>-<b>-<alpha>), so the pages look as they did;
    merge near-equal values by role later. "Dark only" tokens are used only under html.night / data-theme=dark. */
 :root{
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Source Sans 3", "Segoe UI", sans-serif;
+  --font-story: "Source Serif 4", Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+:where(code, kbd, samp, pre){font-family:var(--font-mono)}
+:where(button, input, select, textarea){font-family:inherit}
+:root{
 /* Light and shared */
 --hq-061b21a8:#061b21a8;
 --hq-06262e:#06262e;
