@@ -9,7 +9,7 @@ import data from "@data/track-plan.json";
   <ArticlePage title="Track plan" root="../" mainId="content" class="build-plan track-plan" headDiv sheets={["build-plans"]} bare>
     <nav slot="trail" aria-label="Breadcrumb"><p class="byline"><a href="index.html">The Build · November 2026</a></p></nav>
     <p slot="head">{data.lead}</p>
-    <figure slot="cover" class="cover tinted"><div class="still"><img width="1800" height="800" src="../assets/banners/track-plan.jpg" alt="The plan with scenery at North Yard and Shenango Coke Works." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high" /></div></figure>
+    <figure slot="cover" class="cover tinted in-color"><div class="still"><img width="1800" height="800" src="../assets/banners/track-plan.jpg" alt="The plan with scenery at North Yard and Shenango Coke Works." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high" /></div></figure>
     <Fragment set:html={data.reader} />
   </ArticlePage>
   <script is:inline slot="scripts" src="../js/article-history.js"></script>
