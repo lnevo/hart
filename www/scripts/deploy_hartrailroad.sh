@@ -9,8 +9,8 @@
 # (make orient shows them; --status prints them). It stops before the build when main's push run of check.yml for
 # HEAD ended red, and waits for a run still going when the changes need it (tools/hosts/deploy/ci_wait.py --site).
 # robots.txt, llms.txt and sitemap.xml come from the build (they replace the panel's robots.txt).
-# --portal builds the status portal (factory/status/build.py, ADR-040 amendment of 2026-11-30) and copies its data,
-# status/data/*.json, then the work files of it (WORK_DATA) to admin/data/ once admin/ asks for a login, and first the pages when they changed; cron runs it every minute, under its own lock (a run still going skips the minute),
+# --portal builds the status portal (factory/status/build.py, ADR-040 amendment of 2026-11-30) and copies netdata.json
+# to status/data/, then the work files of the build (WORK_DATA) to admin/data/ once admin/ asks for a login, and first the pages when they changed; cron runs it every minute, under its own lock (a run still going skips the minute),
 # and it builds nothing while factory/agent/portal_skip.py finds its inputs unchanged within 3 minutes (D1220-2b96 A).
 # It copies nothing unless status/ asks for a login,
 # and the site deploy never deletes status/.
@@ -230,8 +230,11 @@ if [[ -n "$PORTAL" ]]; then
     portal_send_pages
     echo "$pages_now" >"$pages_last.new" && mv "$pages_last.new" "$pages_last"
   fi
-  # why: the include list sends data/*.json only; the excluded rest of status/data/ on the server is not deleted
-  portal_rsync --delete --include='*.json' --exclude='*' "$WORK/status/data/" "${DEST}status/data/"
+  # why: status/data/ holds the network's file alone. It is sent from a folder of its own, so --delete takes the
+  # server's other *.json there (the work files admin/data/ has) and leaves the rest
+  mkdir -p "$WORK/net-data"
+  [[ ! -f "$WORK/status/data/netdata.json" ]] || cp -p "$WORK/status/data/netdata.json" "$WORK/net-data/"
+  portal_rsync --delete --include='*.json' --exclude='*' "$WORK/net-data/" "${DEST}status/data/"
   step_done upload
   need_login "${HART_ADMIN_URL:-https://www.hartrailroad.com/admin/}" "copy the work data"
   names=()

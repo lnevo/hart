@@ -5,7 +5,7 @@ description: Use when the owner asks for status, a lane is blocked, or the porta
 
 # The status portal, lanes and report cards
 
-The owner follows the work on one page: **https://www.hartrailroad.com/status/work/** (Home at `/status/`, network at `/status/net/`). It builds itself every minute from logs ([ADR-040, 2026-11-30 amendment](../../../wiki/decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md)); nobody types rows. The owner wanted pages that generate with little work for the lead (owner, 2026-11-30). This project's own timeline was the first one shown (owner, 2026-11-30).
+The owner follows the work on one page: **https://www.hartrailroad.com/admin/super/** (one project at `super/project.html?id=<page>`; the house network at `/status/` and `/status/net/`). Its data builds itself every minute from logs ([ADR-040, 2026-11-30 amendment](../../../wiki/decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md)); nobody types rows. The owner wanted pages that generate with little work for the lead (owner, 2026-11-30). This project's own timeline was the first one shown (owner, 2026-11-30).
 
 ## What a lead does
 

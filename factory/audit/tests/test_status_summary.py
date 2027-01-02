@@ -435,7 +435,7 @@ class LaneWhatTest(NewYorkClock):
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_the_page_shows_what_then_a_different_note_muted(self):
-        js = (hartlib.root.REPO_ROOT / "factory/status/site/work/projects.js").read_text()
+        js = (hartlib.root.REPO_ROOT / "www/admin/super/timeline.js").read_text()
         lanes = [
             {"what": "Fix it.", "text": "remote green"},
             {"what": "Fix it.", "text": "Fix it."},

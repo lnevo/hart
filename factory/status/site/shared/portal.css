@@ -1,52 +1,48 @@
-/* Shared by every portal page (Home, Work, Network), served from <portal>/shared/. Dark whatever the OS says. */
+/* Shared by the portal's two pages, served from <portal>/shared/ with the admin frame's sheets (tokens, frame, mast,
+   banner, shell), which the build copies beside it. The pages' own colour names are given this theme's colours here. */
 :root{
-  --bg:#12161c; --panel:#1a2029; --panel2:#212935; --line:#2d3746; --fg:#e4e8ee; --mute:#93a0b2;
-  --accent:#f0b43c; --accent-ink:#1a1405; --blue:#6fa8dc; --good:#5cbf86; --warn:#e0a13a; --bad:#e46a5f;
-  /* chart series, fixed order; checked for colour-blind separation on the panel */
-  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b;
-  --f-head:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
-  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
-  color-scheme:dark;
+  --bg:var(--paper); --panel:var(--sheet); --panel2:var(--cell); --fg:var(--ink);
+  --accent:var(--gold); --accent-ink:var(--hq-121a22); --blue:var(--hq-146377); --good:var(--ok); --warn:var(--rust); --bad:var(--hq-a63232);
+  /* chart series */
+  --s1:var(--hq-146377); --s2:var(--hq-7a5500); --s3:var(--hq-2d6a4f); --s4:var(--hq-5c448a); --s5:var(--hq-c87e4b);
+  --f-head:var(--font-display); --f-body:var(--font-body); --f-mono:var(--font-mono);
 }
+html.night{--blue:var(--hq-80c6e2); --bad:var(--hq-ff948e); --s1:var(--hq-80c6e2); --s2:var(--hq-f0c055); --s3:var(--hq-5dbb8a); --s4:var(--hq-eae3f5); --s5:var(--hq-e89b48)}
 
-body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
-/* why: the owner asked for the layout's track schematic, toned sepia, behind the dashboard (2026-12-12), under a scrim so the panels read as before */
-:root body{background:linear-gradient(rgba(18,22,28,.80),rgba(18,22,28,.90)),url("schematic-bg.jpg") center top/cover fixed,var(--bg)}
+/* the office pages' colours (styles/admin/office.css, which the portal does not take: the rest of it is HART's offices) */
+html{--paper:var(--hq-e4ebf0);--sheet:var(--hq-f9fbfc);--cell:var(--hq-ffffff);--ink:var(--hq-121a22);--mute:var(--hq-4a5964);--line:var(--hq-b7c4cf);--brand:var(--hq-0a3d4a);--gold:var(--hq-c99212);--rust:var(--hq-7a5500);--ok:var(--hq-2d6a4f);font:var(--text-base)/1.48 var(--font-body);font-variant-numeric:tabular-nums}
+html.night{--paper:var(--hq-0e1418);--sheet:var(--hq-24313b);--cell:var(--hq-1c2730);--ink:var(--hq-e3eaef);--mute:var(--hq-98a8b5);--line:var(--hq-4a5f6e);--brand:var(--hq-9fd3e0);--rust:var(--hq-f0c055);--ok:var(--hq-5dbb8a)}
+[hidden]{display:none!important}
+
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body)}
+/* why: the owner asked for the layout's track schematic behind the dashboard (2026-12-12), under a scrim so the panels read */
+:root body{background:linear-gradient(color-mix(in srgb,var(--paper) 84%,transparent),color-mix(in srgb,var(--paper) 92%,transparent)),url("schematic-bg.jpg") center top/cover fixed,var(--paper)}
+/* the header holds a title and the age of the data: no bridge and no clock */
+body>header:not(.mast){grid-template-columns:auto minmax(0,1fr)}
+body>header:not(.mast) .sample-record{font-size:var(--text-sm);color:var(--mute)}
 .wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
 h1,h2,h3{font-family:var(--f-head);text-wrap:balance;margin:0;letter-spacing:.01em}
-h1{font-size:2rem;font-weight:700} h2{font-size:1.45rem;font-weight:600} h3{font-size:1.1rem;font-weight:600}
+h1{font-size:var(--text-3xl);font-weight:700} h2{font-size:var(--text-2xl);font-family:var(--font-title);font-weight:400;letter-spacing:0} h3{font-size:var(--text-lg);font-weight:600}
 a{color:var(--blue)}
 a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 .mute{color:var(--mute)}
-.eyebrow{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
-.note{font-size:.84rem;color:var(--mute);margin:0}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px 18px;min-width:0}
+.eyebrow{font-family:var(--f-mono);font-size:var(--text-xs);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.note{font-size:var(--text-dense);color:var(--mute);margin:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--brand);border-radius:var(--radius-sm);padding:16px 18px;min-width:0}
 .head{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;justify-content:space-between;margin-bottom:12px}
-footer{margin-top:32px;font-size:.8rem;color:var(--mute)}
-
-/* Portal bar: the same links, in the same order, on every portal page */
-.portal{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-family:var(--f-mono);font-size:.78rem}
-.portal b{font-family:var(--f-head);font-size:1rem;letter-spacing:.04em;color:var(--accent);margin-right:6px}
-.portal a{color:var(--mute);text-decoration:none;padding:7px 0 5px;border-bottom:2px solid transparent}
-.portal a:hover{color:var(--fg)}
-.portal a[aria-current="page"]{color:var(--fg);border-bottom-color:var(--accent)}
-.portal a.brand{padding:0;border:0}
-.portal a.brand:hover b{color:var(--fg)}
-.portal .ext::after{content:" ↗";opacity:.6}
-.portal .out{margin-left:auto}
+footer{margin-top:32px;font-size:var(--text-dense);color:var(--mute)}
 
 /* Milestone log: one row per day, entries beside it */
 .log{display:grid;grid-template-columns:6.6rem 1fr;gap:0}
-.log .day{font-family:var(--f-mono);font-size:.85rem;color:var(--mute);padding:10px 0;border-top:1px solid var(--line)}
+.log .day{font-family:var(--f-mono);font-size:var(--text-sm);color:var(--mute);padding:10px 0;border-top:1px solid var(--line)}
 .log .items{display:grid;gap:6px;padding:8px 0;border-top:1px solid var(--line);min-width:0}
-.chip{display:inline-block;font-family:var(--f-mono);font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;padding:1px 7px;border-radius:3px;border:1px solid currentColor;margin-right:6px;vertical-align:1px;color:var(--blue)}
+.chip{display:inline-block;font-family:var(--f-mono);font-size:var(--text-2xs);letter-spacing:.06em;text-transform:uppercase;padding:1px 7px;border-radius:3px;border:1px solid currentColor;margin-right:6px;vertical-align:1px;color:var(--blue)}
 @media (max-width:620px){.log{grid-template-columns:1fr}.log .day{padding-bottom:0}.log .items{border-top:0}}
 
 /* Buttons (links that look like buttons) */
 .btns{display:flex;gap:8px;flex-wrap:wrap}
-.btn{font-family:var(--f-head);font-weight:600;font-size:.95rem;text-decoration:none;padding:6px 12px;border-radius:4px;border:1px solid var(--line);color:var(--fg);background:var(--panel2);white-space:nowrap}
+.btn{font-family:var(--f-head);font-weight:600;font-size:var(--text-base);text-decoration:none;padding:6px 12px;border-radius:4px;border:1px solid var(--line);color:var(--fg);background:var(--panel2);white-space:nowrap}
 .btn:hover{border-color:var(--accent)}
 summary{cursor:pointer;padding:6px 0}
 
@@ -59,9 +55,9 @@ summary{cursor:pointer;padding:6px 0}
 .chart svg .mark{stroke:var(--mute);stroke-width:1;stroke-dasharray:5 4}
 .chart svg .marklabel{font-size:10px}
 .chart svg .grid{stroke:var(--line);stroke-width:1}
-.chart .ckey{display:flex;gap:16px;flex-wrap:wrap;font-size:.82rem;color:var(--fg);margin:0 0 4px}
+.chart .ckey{display:flex;gap:16px;flex-wrap:wrap;font-size:var(--text-dense);color:var(--fg);margin:0 0 4px}
 .chart .ckey i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
-.tip{position:absolute;pointer-events:none;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:5px 8px;font-family:var(--f-mono);font-size:.76rem;white-space:nowrap;transform:translateX(-50%);color:var(--fg);z-index:2}
+.tip{position:absolute;pointer-events:none;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:5px 8px;font-family:var(--f-mono);font-size:var(--text-xs);white-space:nowrap;transform:translateX(-50%);color:var(--fg);z-index:2}
 
 /* Freshness: old data gets a band and loses its status colors */
 .stale{background:var(--panel);border:1px solid var(--warn);border-left-width:4px;border-radius:6px;padding:10px 14px;color:var(--fg)}

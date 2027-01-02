@@ -36,7 +36,8 @@ function hqCardTile(G, c, active) {
   hqCardRuns(s).forEach(run => svg.append(hqSvg("polyline", { points: run.map(i => x(i) + "," + y(s[i].value)).join(" "), stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", fill: "none" })));
   const a = hqH("a", { href: "#card-" + HQ_CARD_VIEW[c.id].slice(5) }, hqH("span", null, c.title),
     hqH("strong", null, hqCardLetter(G, now.value, c.scale) || hqCardNum(c, now.value)), svg,
-    hqH("small", null, (now.value === null ? "" : hqCardNum(c, now.value) + (prev ? " · was " + prev.value : "") + " · ") + hqCardWhen(now)));
+    hqH("small", null, (now.value === null ? "" : hqCardNum(c, now.value) + (prev ? " · was " + prev.value : "") + " · ") + hqCardWhen(now)),
+    ...(c.notes || []).filter(n => /owed/i.test(n)).map(n => hqH("small", { class: "warn-t" }, n)));
   if (active) a.setAttribute("aria-current", "page");
   return a;
 }
@@ -51,9 +52,11 @@ function hqCardHistory(G, c) {
   svg.setAttribute("aria-label", "Score history · " + vs.join(", "));
   hqCardRuns(s).forEach(run => svg.append(hqSvg("polyline", { fill: "none", stroke: "var(--ok)", "stroke-width": "3", "vector-effect": "non-scaling-stroke", points: run.map(i => x(i) + "," + y(s[i].value)).join(" ") })));
   s.forEach((q, i) => {
-    const r = hqSvg("rect", { x: x(i) - 0.45, y: y(q.value) - 3, width: ".9", height: "6", fill: "var(--brand)" });
+    // a rebaselined point was re-measured when a measure's method changed: a hollow mark
+    const r = hqSvg("rect", { x: x(i) - (q.rebaseline ? 0.9 : 0.45), y: y(q.value) - 3, width: q.rebaseline ? "1.8" : ".9", height: "6",
+      ...(q.rebaseline ? { fill: "var(--sheet)", stroke: "var(--brand)", "stroke-width": "1.5", "vector-effect": "non-scaling-stroke" } : { fill: "var(--brand)" }) });
     r.append(hqSvg("title", {}));
-    r.firstChild.textContent = String(q.value);
+    r.firstChild.textContent = String(q.value) + (q.rebaseline ? " · rebaselined from " + q.rebaseline.from + ", not a change" : "");
     svg.append(r);
   });
   const fig = hqH("figure", null,
@@ -123,7 +126,8 @@ function hqCardUnscored(C) {
   const box = hqH("section", { class: "box" }, hqH("h2", null, "Scorecards without a score"));
   un.forEach(u => {
     const day = hqDay(u.date + "T12:00:00-05:00");
-    box.append(hqH("p", null, day + " · " + u.title + (u.text ? ". " + u.text : "")));
+    const title = u.link ? hqH("a", { href: u.link, target: "_blank", rel: "noopener" }, u.title) : u.title;
+    box.append(hqH("p", null, day + " · ", title, u.text ? ". " + u.text : ""));
   });
   return [box];
 }

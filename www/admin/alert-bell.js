@@ -9,6 +9,8 @@
    A late lane or project raises none; the pages mark it themselves. alertRows(summary, net, now) gives them as board rows; order(alerts) puts unacknowledged above acknowledged,
    newest first inside each group (raised, epoch ms: when the fault began, not the newest sample). mount(opts) wires a page with no board of its own: it reads the
    feeds, keeps the acknowledgements and draws the bell. The home page's duty board calls alertRows and renderBell itself.
+   The status portal, which has a copy of this file, calls mount({network, href}): network alerts only, from that
+   netdata.json, each leading to href.
    Tested by www/scripts/tests/admin_alert_bell_test.js. */
 (function (root) {
   "use strict";
@@ -326,7 +328,8 @@
   }
 
   function load(file) {
-    return fetch((file === "netdata.json" ? "/status/data/" : "/admin/data/") + file, { cache: "no-cache", credentials: "same-origin" }).then(function (r) {
+    var url = /^https?:/.test(file) ? file : (file === "netdata.json" ? "/status/data/" : "/admin/data/") + file;
+    return fetch(url, { cache: "no-cache", credentials: "same-origin" }).then(function (r) {
       if (!r.ok) throw new Error(String(r.status));
       return r.json();
     }).then(function (data) {
@@ -345,7 +348,8 @@
   }
 
   // A page with no board: read the feeds, keep the acknowledgements, draw the bell, refresh every minute.
-  function mount() {
+  function mount(opts) {
+    var only = opts && opts.network;
     var els = bellEls();
     if (!els.btn || !els.panel || !els.wrap) return;
     var acks = loadAcks();
@@ -358,18 +362,21 @@
     }
 
     function refresh() {
-      return Promise.all([load("summary.json"), load("netdata.json")]).then(function (got) {
+      var feeds = [only ? { ok: true, data: {} } : load("summary.json"), load(only || "netdata.json")];
+      return Promise.all(feeds).then(function (got) {
         var summary = got[0], net = got[1];
         var now = Date.now();
         var built = oldest([summary.ok && summary.data.built, net.ok && net.data.now && net.data.now.ts]);
         state.stale = !(summary.ok && net.ok) || isNaN(built) || now - built > STALE_MS;
         found = alertRows(summary, net, now, "");
+        if (only) found.forEach(function (a) { a.href = opts.href; });
         if (!state.stale) {
           // an acknowledgement for an alert that is gone is dropped, so a return of the fault rings again
           var live = {};
           found.forEach(function (a) { live[a.id] = 1; });
           var pruned = false;
-          Object.keys(acks).forEach(function (id) { if (!live[id]) { delete acks[id]; pruned = true; } });
+          // why: the cookie is the whole site's, so a network-only bell keeps the acknowledgements of the other kinds
+          Object.keys(acks).forEach(function (id) { if (!live[id] && (!only || id.indexOf("net-") === 0)) { delete acks[id]; pruned = true; } });
           if (pruned) saveAcks(acks);
         }
         draw();

@@ -1,4 +1,4 @@
-/* Shared by the Work page and the project pages: a project's timeline, its lanes table and small helpers.
+/* The Superintendent page and the project page (super/project.html): a project's timeline, its lanes table and small helpers.
    A project has the shape factory/status/work.py writes. */
 (function () {
 'use strict';

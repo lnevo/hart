@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"status-preview: the build exited {rc}", file=sys.stderr)
         return rc
     print(f"status-preview: origin/main + {', '.join(names)} ({sha[:12]}) built in {out}")
-    print(f"serve it: python3 -m http.server 8790 --bind 127.0.0.1 --directory {out}  (then /work/)")
+    print(f"serve it: python3 -m http.server 8790 --bind 127.0.0.1 --directory {out}  (then /)")
     return 0
 
 

@@ -18,7 +18,7 @@ function hartWhoBlock(r, titles, now) {
   const jobs = (Array.isArray(r.jobs) ? r.jobs : []).filter(t => t && typeof t === "object");
   const rows = jobs.length || 1, span = { rowspan: String(rows) };
   const projects = (Array.isArray(r.projects) ? r.projects : []).map(id =>
-    hartEl("a", titles.get(id) || hartText(id), { href: "/status/work/project.html?id=" + encodeURIComponent(id), "data-local-only": "" }));
+    hartEl("a", titles.get(id) || hartText(id), { href: "/admin/super/project.html?id=" + encodeURIComponent(id) }));
   const job = t => t ? [
     hartWhoCell("Job", [hartText(t.job), hartText(t.text) || "no title to show", ...hartWhoPrs(t.prs)]),
     hartWhoCell("ETA", [at(t.eta) || "–", mark(t.late === true && "late", true),

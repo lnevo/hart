@@ -255,6 +255,7 @@ exit 1
             "import pathlib, sys, time\nout = pathlib.Path(sys.argv[1]); (out / 'data').mkdir(parents=True)\n"
             "(out / 'index.html').write_text('x')\n"
             "(out / 'data' / 'samples.json').write_text('{\"samples\": []}')\n"
+            "(out / 'data' / 'netdata.json').write_text('{}')\n"
             f"p =pathlib.Path({str(self.tmp / 'payload')!r})\n"
             "body = p.read_text() if p.exists() else 'one'\n"
             '(out / \'data\' / \'work.json\').write_text(\'{"built": "%s", "v": "%s"}\' % (time.time_ns(), body))\n'
@@ -288,7 +289,7 @@ exit 1
         self.assertTrue(
             line.startswith("rsync -az ")
             and " --delete " in line
-            and line.endswith("/status/data/ nowhere.invalid:/nowhere/status/data/"),
+            and line.endswith("/net-data/ nowhere.invalid:/nowhere/status/data/"),
             line,
         )
         # why: then the work files go to admin/data/, by name, once admin/ asks for a login
@@ -376,14 +377,13 @@ exit 1
         (self.tmp / "payload").write_text("two")
         done = self.deploy("--portal")
         self.assertEqual(done.returncode, 0, done.stderr)
-        # why: work.json is replaced, gone.json (a .json the build no longer makes) is deleted, pages and other files stay
+        # why: status/data/ keeps the network's file and no other .json: work.json and gone.json go, pages and other files stay
         self.assertEqual(
             self.server_files(),
             {
                 "status/index.html",
                 "status/old.html",
-                "status/data/work.json",
-                "status/data/samples.json",
+                "status/data/netdata.json",
                 "status/data/keep.txt",
                 "admin/data/work.json",
                 "admin/data/samples.json",
@@ -394,7 +394,6 @@ exit 1
         self.assertEqual((self.tmp / "server/admin/data/build-times.json").read_text(), "old")
         self.assertIn('"v": "two"', (self.tmp / "server/admin/data/work.json").read_text())
         self.assertEqual((self.tmp / "server/status/index.html").read_text(), "old")  # why: the page is not sent
-        self.assertIn('"v": "two"', (self.tmp / "server/status/data/work.json").read_text())
         self.assertIn("portal: step upload ", done.stdout)
         self.assertIn("portal: total ", done.stdout)
 
