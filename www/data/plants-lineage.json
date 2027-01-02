@@ -1,12 +1,33 @@
 {
   "title": "Neville Island plants",
-  "lede": [
-    "Around 1900 American Steel & Wire bought farmland at the east end of Neville Island, built a blast furnace, and laid the Pittsburgh & Ohio Valley to serve it. Davison Coke & Iron, formed in 1928, built coke ovens and a cement plant on the furnace site in 1929–30. Davison went bankrupt in the Depression and came back in 1936 as Pittsburgh Coke & Iron.",
-    "The plant worked as one system. Coal went into the ovens and came out as coke for the furnaces. Slag from the iron was ground into cement, with limestone barged down the Monongahela. Gas and tar from the ovens fed a chemical works, added around 1940. During the war the company, by then Pittsburgh Coke & Chemical, began making activated carbon from coal for gas masks, and about 1952 it added a second blast furnace.",
-    "In the 1960s the company was broken up. Shenango took the coke and iron, Marquette the cement, Calgon the carbon, and U.S. Steel the chemicals. Pig iron stopped at the end of 1990 and the last coke came out in January 2016, but cement and carbon are still handled on the island today. Follow each branch down below, or use the slider to see who ran what in a given year."
+  "intro": "Iron, coke, cement, carbon, and chemicals, owner by owner since 1899.",
+  "years": [
+    1899,
+    2020
   ],
-  "article": "library/neville-island-coke-cement-chemical-history.html",
-  "trunkColor": "#1f5f8b",
+  "opening": {
+    "years": "1942–1960s",
+    "name": "Pittsburgh Coke & Chemical",
+    "text": "One company made iron, coke, cement, chemicals and activated carbon at the island's east end. In the 1960s it was split into four: Shenango took the coke and iron, Marquette the cement, Calgon the carbon, and U.S. Steel the chemicals."
+  },
+  "milestones": [
+    {
+      "year": 1899,
+      "label": "Furnace plans"
+    },
+    {
+      "year": 1942,
+      "label": "Wartime carbon"
+    },
+    {
+      "year": 1960,
+      "label": "Plans to sell"
+    },
+    {
+      "year": 2016,
+      "label": "The last coke"
+    }
+  ],
   "trunk": [
     {
       "name": "American Steel & Wire",
@@ -14,9 +35,9 @@
       "from": 1899,
       "to": 1928,
       "made": "Blast furnace, pig iron",
-      "wordmark": "American Steel & Wire",
       "note": "Built the P&OV to serve it",
-      "change": "American Steel & Wire announces a blast furnace at the island's east end, to make iron."
+      "change": "American Steel & Wire announces a blast furnace at the island's east end, to make iron.",
+      "more": "The furnace stood on about 182 acres of former farmland."
     },
     {
       "handoff": "1929–30 · Davison builds on the site"
@@ -27,9 +48,9 @@
       "from": 1929,
       "to": 1935,
       "made": "Coke, pig iron, slag cement",
-      "wordmark": "Davison Coke & Iron",
       "note": "New coke ovens and cement plant",
-      "change": "Davison takes over the furnace site and builds ovens to make coke, the furnace's fuel, and a cement plant."
+      "change": "Davison takes over the furnace site and builds ovens to make coke, the furnace's fuel, and a cement plant.",
+      "more": "The plant ground up slag from the iron works to make cement. Barges brought in limestone."
     },
     {
       "handoff": "1936 · reorganized after bankruptcy"
@@ -40,8 +61,8 @@
       "from": 1936,
       "to": 1941,
       "made": "Coke, iron, cement. Chemicals from 1940",
-      "wordmark": "Pittsburgh Coke & Iron",
-      "change": "Davison went bankrupt in the Depression. It comes back under a new name."
+      "change": "Davison went bankrupt in the Depression. It comes back under a new name.",
+      "more": "Pittsburgh Coke & Iron issued new shares and bonds."
     },
     {
       "handoff": "c. 1942–44 · renamed"
@@ -55,10 +76,18 @@
       "logo_id": "logo-pcc-emblem-1949",
       "logo": "../ops/hart-ops/operator_logos/downloads/pcc-emblem-1949.png",
       "note": "Second blast furnace c. 1952",
-      "change": "Around now the company changes its name. It makes chemicals now as well as coke and iron."
+      "change": "Around now the company changes its name. It makes chemicals now as well as coke and iron.",
+      "more": "Sources put the name change at about 1942 to 1944."
     }
   ],
-  "split": "1960–1966 · broken up",
+  "split": {
+    "text": "1960–1966 · broken up into four",
+    "from": 1960,
+    "to": 1966,
+    "name": "The company is broken up",
+    "change": "The company starts selling itself off. By 1966 its coke and iron, cement, carbon and chemicals each have a new owner.",
+    "more": "On December 13, Pittsburgh Coke & Chemical agreed to sell Green Bag Cement to Marquette."
+  },
   "lanes": [
     {
       "id": "coke",
@@ -88,7 +117,8 @@
           "logo_id": "logo-shenango-trim",
           "logo": "../ops/hart-ops/operator_logos/downloads/shenango-trim.png",
           "note": "Iron off Dec 1990",
-          "change": "Shenango Furnace buys the coke ovens and the iron furnaces."
+          "change": "Shenango Furnace buys the coke ovens and the iron furnaces.",
+          "more": "Hot iron traveled in ladles to a foundry in the middle of the island."
         },
         {
           "handoff": "2008 · DTE Energy buys Shenango"
@@ -101,13 +131,15 @@
           "made": "Merchant coke, one 56-oven battery",
           "logo_id": "logo-dte-energy",
           "logo": "../ops/hart-ops/operator_logos/downloads/dte-energy.png",
-          "change": "DTE Energy buys Shenango. Only coke is made here now. The iron furnace shut down in 1990."
+          "change": "DTE Energy buys Shenango. Only coke is made here now. The iron furnace shut down in 1990.",
+          "more": "The plant had one row of 56 coke ovens."
         }
       ],
       "end": {
         "text": "Last coke 6 Jan 2016. Stacks down 2018. Site sold to Lindy Paving 2020.",
         "state": "closed",
-        "change": "The last coke is made on January 6 and the plant closes. The land is sold in 2020."
+        "change": "The last coke is made on January 6 and the plant closes. The land is sold in 2020.",
+        "more": "The stacks came down in May 2018."
       }
     },
     {
@@ -122,7 +154,6 @@
           "from": 1942,
           "to": 1960,
           "made": "Slag portland-pozzolan cement",
-          "wordmark": "Green Bag",
           "note": "Owned by PC&C",
           "pcc": true
         },
@@ -135,9 +166,9 @@
           "from": 1961,
           "to": 1981,
           "made": "Slag portland cement",
-          "wordmark": "Marquette",
           "note": "Gulf & Western from 1976",
-          "change": "Marquette Cement buys the cement plant."
+          "change": "Marquette Cement buys the cement plant.",
+          "more": "Limestone came by barge from a Green Bag mine near Morgantown."
         },
         {
           "handoff": "1982 · sold to Lone Star Industries"
@@ -148,8 +179,8 @@
           "from": 1982,
           "to": 1987,
           "made": "Portland cement",
-          "wordmark": "Lone Star",
-          "change": "Lone Star Industries buys the cement plant from Marquette."
+          "change": "Lone Star Industries buys the cement plant from Marquette.",
+          "more": "Lone Star bought all of Marquette that spring from its owner, Gulf & Western."
         },
         {
           "handoff": "1988 · Kosmos Cement formed (Southdown 75%, Lone Star 25%)"
@@ -163,7 +194,8 @@
           "logo_id": "logo-kosmos-trim",
           "logo": "../ops/hart-ops/operator_logos/downloads/kosmos-trim.png",
           "note": "Southdown and Lone Star",
-          "change": "Two cement companies, Southdown and Lone Star, form Kosmos to run the plant. Southdown owns most of it."
+          "change": "Two cement companies, Southdown and Lone Star, form Kosmos to run the plant. Southdown owns most of it.",
+          "more": "Kosmos ran plants in Pittsburgh and in Kosmosdale, Kentucky."
         },
         {
           "handoff": "2020 · Eagle Materials buys Kosmos"
@@ -176,7 +208,8 @@
           "made": "Cement terminal, 200 Neville Road",
           "logo_id": "logo-eagle-materials",
           "logo": "../ops/hart-ops/operator_logos/downloads/eagle-materials.png",
-          "change": "Eagle Materials buys Kosmos. Cement is stored and shipped here, no longer made."
+          "change": "Eagle Materials buys Kosmos. Cement is stored and shipped here, no longer made.",
+          "more": "The sale closed on March 6. Cemex, another cement company, held most of Kosmos by then."
         }
       ],
       "end": {
@@ -196,10 +229,10 @@
           "from": 1942,
           "to": 1964,
           "made": "Granular carbon made from coal",
-          "wordmark": "Pittsburgh Activated Carbon",
           "note": "Gas masks 1942, drinking water 1960",
           "pcc": true,
-          "change": "The company starts making activated carbon from coal, a filter material for wartime gas masks."
+          "change": "The company starts making activated carbon from coal, a filter material for wartime gas masks.",
+          "more": "The government asked for coal to replace coconut shells."
         },
         {
           "handoff": "1965 · Calgon Corporation buys it"
@@ -210,9 +243,9 @@
           "from": 1965,
           "to": 1984,
           "made": "Activated carbon",
-          "wordmark": "Calgon",
           "note": "Merck owned Calgon from 1968",
-          "change": "Calgon buys the carbon plant."
+          "change": "Calgon buys the carbon plant.",
+          "more": "By then the carbon could remove color from sugar and clean drinking water."
         },
         {
           "handoff": "1985 · bought out from Merck"
@@ -225,7 +258,8 @@
           "made": "Activated carbon, reactivation",
           "logo_id": "logo-calgon-carbon-no-tagline",
           "logo": "../ops/hart-ops/operator_logos/downloads/calgon-carbon-no-tagline.png",
-          "change": "The managers buy the carbon business from its owner, Merck, and run it as their own company."
+          "change": "The managers buy the carbon business from its owner, Merck, and run it as their own company.",
+          "more": "Merck had bought Calgon in 1968."
         },
         {
           "handoff": "2018 · Kuraray buys Calgon Carbon"
@@ -238,7 +272,8 @@
           "made": "Carbon reactivation",
           "logo_id": "logo-calgon-trim",
           "logo": "../ops/hart-ops/operator_logos/downloads/calgon-trim.png",
-          "change": "Kuraray buys Calgon Carbon. The plant keeps running."
+          "change": "Kuraray buys Calgon Carbon. The plant keeps running.",
+          "more": "Used carbon comes in by rail or truck. The plant restores it for jobs like cleaning water."
         }
       ],
       "end": {
@@ -262,7 +297,9 @@
           "logo": "../ops/hart-ops/operator_logos/downloads/pcc-emblem-1949.png",
           "note": "Pesticides 1949–55",
           "pcc": true,
-          "change": "A chemical works opens. It uses the gas and tar left over from making coke."
+          "change": "A chemical works opens. It uses the gas and tar left over from making coke.",
+          "about": true,
+          "more": "The ovens also gave off ammonia and light oils."
         },
         {
           "handoff": "1964–66 · into U.S. Steel"
@@ -275,7 +312,8 @@
           "made": "Resins, maleic anhydride, plasticizers",
           "logo_id": "logo-uss-chemicals-neville-island",
           "logo": "../ops/hart-ops/operator_logos/downloads/uss-chemicals-neville-island.png",
-          "change": "U.S. Steel now owns the chemical works, the last of the four parts to be sold."
+          "change": "U.S. Steel now owns the chemical works, the last of the four parts to be sold.",
+          "more": "U.S. Steel put the island plant in its new USS Chemicals Division."
         },
         {
           "handoff": "1986 · USX (U.S. Steel) forms Aristech"
@@ -289,7 +327,8 @@
           "logo_id": "logo-aristech-trim",
           "logo": "../ops/hart-ops/operator_logos/downloads/aristech-trim.png",
           "note": "Mitsubishi buyout 1990. Resin and maleic units to Ashland 1995",
-          "change": "U.S. Steel, now called USX, turns its chemical business into a new company, Aristech."
+          "change": "U.S. Steel, now called USX, turns its chemical business into a new company, Aristech.",
+          "more": "The island plant made chemicals that keep vinyl soft and bendable."
         },
         {
           "handoff": "1 Jan 2001 · Sunoco buys Aristech"
@@ -303,25 +342,39 @@
           "logo_id": "logo-sunoco-1999",
           "logo": "../ops/hart-ops/operator_logos/downloads/sunoco-1999.png",
           "note": "Stopped by 31 Mar 2007",
-          "change": "Sunoco buys Aristech. The plant still makes plasticizers, which keep vinyl soft."
+          "change": "Sunoco buys Aristech. The plant still makes plasticizers, which keep vinyl soft.",
+          "more": "Sunoco paid Mitsubishi $695 million for Aristech."
         },
         {
           "handoff": "Dec 2007 · Ashland buys the plant"
         },
         {
           "name": "Ashland",
-          "years": "2007–",
+          "years": "2007–2019",
           "from": 2007,
-          "to": null,
-          "made": "Terminal shipping BASF plasticizers",
+          "to": 2018,
+          "made": "Resin, and a terminal for BASF plasticizers",
           "logo_id": "logo-ashland-wordmark",
           "logo": "../ops/hart-ops/operator_logos/downloads/ashland-wordmark.png",
-          "change": "Chemical making stops by the end of March. Ashland buys the plant in December and only ships from it."
+          "change": "Plasticizer making stops by the end of March. In December Ashland, which already owned the resin units here, buys the plant as a shipping terminal.",
+          "more": "Ashland used the site to ship plasticizers for BASF."
+        },
+        {
+          "handoff": "Sep 2019 · INEOS buys Ashland's composites business"
+        },
+        {
+          "name": "INEOS Composites",
+          "years": "2019–",
+          "from": 2019,
+          "to": null,
+          "made": "Polyester resin, and a terminal for plasticizers",
+          "change": "INEOS buys Ashland's composites business, and this plant with it.",
+          "more": "In 2023 the plant was still making polyester resin and handling plasticizers."
         }
       ],
       "end": {
-        "text": "A shipping terminal. Chemical making ended in 2007.",
-        "state": "closed"
+        "text": "Still making resin and handling plasticizers in 2023.",
+        "state": "open"
       }
     }
   ],
@@ -916,7 +969,7 @@
           "Shenango: merchant coke",
           "Kosmos Cement: portland cement",
           "Calgon Carbon: activated carbon",
-          "Sunoco through March; Ashland terminal from December",
+          "Sunoco: plasticizers through March. Ashland: resin, and a terminal from December",
           "Neville Metals (Heidelberg Metals): scrap",
           "Gone",
           "CSX (former P&LE)",
@@ -931,7 +984,7 @@
           "DTE (Shenango): merchant coke",
           "Kosmos Cement: portland cement",
           "Calgon Carbon: activated carbon",
-          "Ashland: terminal shipping BASF plasticizers",
+          "Ashland: resin, and a terminal for BASF plasticizers",
           "Metalico Pittsburgh: Neville Metals scrap yard (bought 1 May 2008)",
           "Gone",
           "CSX (former P&LE)",
@@ -946,7 +999,7 @@
           "DTE (Shenango): merchant coke",
           "Kosmos Cement: portland cement",
           "Calgon Carbon: activated carbon",
-          "Ashland: terminal shipping BASF plasticizers",
+          "Ashland: resin, and a terminal for BASF plasticizers",
           "Metalico Pittsburgh: Neville Metals scrap yard (bought 1 May 2008)",
           "Gone",
           "CSX (former P&LE)",
@@ -961,7 +1014,7 @@
           "DTE (Shenango): last coke 6 Jan, then closed",
           "Kosmos Cement: portland cement",
           "Calgon Carbon: activated carbon",
-          "Ashland: terminal shipping BASF plasticizers",
+          "Ashland: resin, and a terminal for BASF plasticizers",
           "Metalico Pittsburgh: Neville Metals scrap yard (bought 1 May 2008)",
           "Gone",
           "CSX (former P&LE)",
@@ -970,6 +1023,5 @@
       }
     ],
     "separator": 4
-  },
-  "splitChange": "The company starts selling itself off. By 1966 its coke and iron, cement, carbon and chemicals each have a new owner."
+  }
 }
