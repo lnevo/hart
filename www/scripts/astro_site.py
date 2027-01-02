@@ -40,9 +40,11 @@ SHEETS = (
 DATA = (
     "about.json",
     "articles.json",
+    "chartiers-lineage.json",
     "crew.json",
     "layout-index.json",
     "lcos-sheets.json",
+    "plants-lineage.json",
     "publications.json",
     "site.json",
     "wiring-inventory.json",
