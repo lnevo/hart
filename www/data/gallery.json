@@ -192,6 +192,15 @@
       "added": "2026-10-31"
     },
     {
+      "id": "panels-digicon-abs",
+      "album": "panels",
+      "src": "assets/panels/digicon-abs.png",
+      "title": "Digicon with signals",
+      "caption": "An earlier Digicon schematic with every signal lit, from Brick to Princess.",
+      "credit": "HART panels",
+      "added": "2027-01-02"
+    },
+    {
       "id": "panels-classic-ctc-machine",
       "album": "panels",
       "src": "assets/panels/classic-ctc.png",
