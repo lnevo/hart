@@ -6,8 +6,8 @@ with the section links from data/site.json "nav" (each section's "sub" entries a
 footer gets the line nav.js writes. mountChrome replaces both with innerHTML, so a page with JavaScript ends up with
 the same chrome and no second set of links. A page's <main> with no id gets id="main", the skip link's target.
 
-Prototype, the LCOS differences page and the walkthrough carry what their own scripts write, run once under node (build_static.js). The Layout
-Explorer is drawn by portal_nojs_pages.py.
+Prototype, the LCOS differences page and the walkthrough carry what their own scripts write, run once under node
+(build_static.js).
 
 Reads the built tree only (data/site.json after the scrub stage, so engDesk and the localhost tools are gone).
 """
@@ -123,7 +123,7 @@ def main_target(text: str) -> tuple[str, str]:
 
 
 def nojs_stage(dest: Path) -> None:
-    """Stage 7b: the static header and footer on every page, and the content of Prototype, the Layout Explorer
+    """Stage 7b: the static header and footer on every page, and the content of History
     and the library pages."""
     n = add_static_chrome(dest)
     # One node run draws every page whose static copy is what the browser's own scripts write.

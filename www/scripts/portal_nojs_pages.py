@@ -1,10 +1,7 @@
-"""Stage 7b, Prototype, the Layout Explorer and the Sitemap as plain HTML.
+"""Stage 7b, Prototype and the Sitemap as plain HTML.
 
 history/ carries what its own page script writes (the node run in portal_nojs_shared.draw).
-layout/ gets its map from data/layout-index-cats.json (js/layout-explorer.js). The page scripts can redraw their content. A failed JSON load keeps the static copy instead of the error box.
-
-Left out of the static copy: the Layout Explorer's controls that need JavaScript (the search, filters, zoom and the
-clickable switch and mast dots). Without JavaScript it shows the whole board.
+Other page scripts can redraw their content. A failed JSON load keeps the static copy instead of the error box.
 """
 
 from __future__ import annotations
@@ -16,7 +13,6 @@ from pathlib import Path
 from portal_nojs_shared import esc, page_base, read_json
 
 HISTORY_REL = Path("history/index.html")
-LAYOUT_REL = Path("layout/index.html")
 SITEMAP_REL = Path("sitemap/index.html")
 
 _READING = re.compile(r'(<ul\b[^>]*\bid="reading-list"[^>]*>).*?(</ul>)', re.S)
@@ -24,38 +20,6 @@ _SITEMAP_ROOT = re.compile(
     r'<div class="folio sheet" id="sitemap-sections"><p class="muted">Loading…</p></div>\s*<noscript>.*?</noscript>',
     re.S,
 )
-_LAYOUT_NOTE = re.compile(r"<noscript><style>#layout-meta \{ display: none; \}</style>.*?</noscript>", re.S)
-_LAYOUT_META = re.compile(r'<p class="intro" id="layout-meta">Loading layout map…</p>')
-
-# Without JavaScript the Layout Explorer shows the whole board at the page's width with its controls hidden.
-LAYOUT_NOSCRIPT = (
-    "<noscript><style>.explorer-page .toolbar, .explorer-page .map-hint, #detail { display: none; }"
-    " .map-scroll-explorer { aspect-ratio: auto; max-height: none; min-height: 0; }"
-    " #map-zoom-wrap, #map-stage { display: block; width: 100%; } #map-stage #schematic { width: 100%; }</style>"
-    '<p class="small">Without JavaScript the map does not zoom, and its switches and masts do not open. The'
-    ' <a href="../crew/maps/schematic/system-schematic.pdf">system schematic (SM-01, PDF)</a> shows the whole layout'
-    " with its switch numbers and masts.</p>"
-)
-
-
-def layout_summary(items: list, base: str) -> str:
-    by: dict[str, dict[str, list[str]]] = {}
-    for i in items:
-        kind = "switch" if i.get("kind") == "turnout" else "mast"
-        names = by.setdefault(i.get("cp") or "", {"switch": [], "mast": []})[kind]
-        if i.get("publicName") not in names:
-            names.append(i.get("publicName"))
-    rows = "".join(
-        f'<tr><th scope="row">{esc(cp or "No place")}</th><td>{len(v["switch"])}</td><td>{len(v["mast"])}</td></tr>'
-        for cp, v in by.items()
-    )
-    return (
-        '<h2>The map by place</h2><div class="table-wrap"><table class="data-table"><thead><tr>'
-        '<th scope="col">Place</th><th scope="col">Switches</th><th scope="col">Masts</th></tr></thead>'
-        f"<tbody>{rows}</tbody></table></div>"
-        f'<p class="small">The <a href="{esc(base)}crew/maps/schematic/system-schematic.svg">system schematic (SM-01)</a>'
-        f' and the <a href="{esc(base)}roster/index.html">Device viewer</a> list each switch and mast by number.</p>'
-    )
 
 
 # —— Prototype: what the page's own script writes ——
@@ -74,33 +38,6 @@ def render_history(text: str, drawn: dict) -> str | None:
         return None
     rows = _written(drawn)[0].get("reading-list")
     return _READING.sub(lambda m: m.group(1) + rows + m.group(2), text, count=1) if rows else text
-
-
-# —— Layout Explorer ——
-
-
-def render_layout(text: str, data: dict, base: str = "../") -> str | None:
-    """The meta line and the board picture layout-explorer.js load() draws; the dots and details need JavaScript."""
-    if not _LAYOUT_META.search(text) or 'id="schematic"' not in text:
-        return None
-    c = data.get("counts") or {}
-    meta = (
-        f"Digicon Master · {c.get('mapped') or 0} devices · {c.get('turnout') or 0} switches · "
-        f"{c.get('signal') or 0} masts · panel photos in Photos → Control panels"
-    )
-    new = _LAYOUT_META.sub(lambda _m: f'<p class="intro" id="layout-meta" data-static>{esc(meta)}</p>', text, count=1)
-    image = data.get("image") or {}
-    path = image.get("path") or "assets/layout/HART_cats_digicon.png"
-    new = new.replace('<img id="schematic" ', f'<img id="schematic" src="{esc(base + path)}" ', 1)
-    if image.get("width") and image.get("height"):
-        new = new.replace(
-            '<div class="map-scroll map-scroll-explorer" id="map-scroll">',
-            '<div class="map-scroll map-scroll-explorer" id="map-scroll" style="aspect-ratio: '
-            f'{image["width"]} / {image["height"]}">',
-            1,
-        )
-    note = LAYOUT_NOSCRIPT + layout_summary(data.get("items") or [], base) + "</noscript>"
-    return _LAYOUT_NOTE.sub(lambda _m: note, new, count=1)
 
 
 def sitemap_groups(site: dict, index: dict) -> list[dict]:
@@ -173,7 +110,6 @@ def add_pages(dest: Path, drawn: dict[str, dict]) -> list[str]:
     what this stage looks for gets a WARNING naming it."""
     jobs = [
         (HISTORY_REL, "data/articles.json", lambda text, *_: render_history(text, drawn[HISTORY_REL.as_posix()])),
-        (LAYOUT_REL, "data/layout-index-cats.json", render_layout),
     ]
     done = []
     for rel, data_rel, render in jobs:

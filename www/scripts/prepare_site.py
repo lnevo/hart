@@ -614,7 +614,7 @@ def _prepare_stages(args: argparse.Namespace, dest: Path, package: Path) -> int:
     # why: after the photo stage, so the pages in www/astro are laid out from the lists as published (thumbnails,
     # why: sizes, missing pictures dropped); the stages below treat them as any page
     with part("astro", always=True):
-        astro_site.place(dest, PORTAL)
+        astro_site.place(dest, PORTAL, skip=SKIP_DIRS)
     # why: after the Astro pages are placed, since the tables page and the repository guide are filled in the built copy
     with part("tables-page"):
         _refresh_tables_page(dest, package)

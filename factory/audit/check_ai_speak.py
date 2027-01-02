@@ -35,8 +35,8 @@ DEFAULT_GLOBS = (
     "www/astro/src/pages/behind/*.astro",
     "www/astro/src/pages/library/*.astro",
     "www/ap/*.html",
-    "www/exam/index.html",
-    "www/exam/run.html",
+    "www/astro/src/pages/exam/index.astro",
+    "www/astro/src/pages/exam/run.astro",
     "www/astro/src/pages/ai/*.astro",
 )
 

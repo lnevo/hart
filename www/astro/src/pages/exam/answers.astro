@@ -1,0 +1,145 @@
+---
+// The answer key of Extra East, the game (exam/run). scripts/build_exam_answers.js writes the data from the game's
+// scripts; this page lays it out.
+import Base from "../../layouts/Base.astro";
+import Crumb from "../../components/Crumb.astro";
+import AnswerCard from "../../components/AnswerCard.astro";
+import data from "../../data/exam-answers.json";
+import "../../styles/gen/pages.css";
+import "../../styles/gen/achievements.css";
+
+const { total, sections, signals, refs } = data as any;
+const { tt, order, w101, w102 } = refs;
+const some = "Rows marked <i>some runs</i> are on the warrant in only some runs.";
+---
+
+<Base
+  title="Extra East answer key — HART"
+  description="Every question in the Extra East game with its answer, the wrong choices and the rule behind it."
+  page="ap-exam"
+>
+  <main class="ap-wrap">
+    <div class="page-head">
+      <Crumb root="../" trail={[{ href: "ap/opsig.html#ce", label: "OPSIG Achievement Program" }, { href: "exam/index.html", label: "Conductor & Engineer Exam Study Deck" }]} />
+      <h1>Extra East answer key</h1>
+      <p class="section-note">All {total} questions in <a href="run.html">Extra East</a>, the game for the Conductor &amp; Engineer (C&amp;E) exam of OPSIG, the NMRA's Operations Special Interest Group, grouped by the study deck's sections. The rules come from the 1949 Standard Code and the General Code of Operating Rules (GCOR). Each shows its choices in alphabetical order with the right one ticked, and the rule behind it.
+        Names, numbers and times the game fills in during a run show in brackets, such as [station] or [time].</p>
+    </div>
+    <div class="xa-tools">
+      <input type="search" id="xaFilter" placeholder="Filter by rule, word or answer" aria-label="Filter questions">
+      <label><input type="checkbox" id="xaHide"> Hide answers</label>
+    </div>
+    <nav class="jump" aria-label="Sections"><ul>{sections.map((s: any) => <li><a href={`#${s.id}`}>{s.name}</a></li>)}{signals.n > 0 && <li><a href="#signals">Signals run: at each signal</a></li>}</ul></nav>
+    {sections.map((s: any) => (
+      <section class="xa-sec" id={s.id}>
+        <h2>{s.name} <small>{s.questions.length}</small></h2>
+        {s.questions.map((q: any) => <AnswerCard q={q} refs={refs} />)}
+        <p class="xa-top"><a href="#top">Back to top</a></p>
+      </section>
+    ))}
+    {signals.n > 0 && (
+      <section class="xa-sec" id="signals">
+        <h2>Signals run: at each signal <small>{signals.n}</small></h2>
+        <p class="xa-gen">On the signals runs each signal is drawn from these tables, which the study deck also uses. The game offers three of the wrong choices listed for a route signal or a plate.</p>
+        {signals.groups.map((g: any) => (
+          <Fragment>
+            <h3 class="xa-sub">{g.title}</h3>
+            {g.cards.map((q: any) => <AnswerCard q={q} />)}
+          </Fragment>
+        ))}
+        <p class="xa-top"><a href="#top">Back to top</a></p>
+      </section>
+    )}
+    {/* what the game shows on its train sheet or warrant form, for the questions that need it */}
+    {Object.entries(refs).map(([id, r]: [string, any]) => (
+      <dialog class="xa-dlg" id={`ref-${id}`} aria-labelledby={`ref-${id}-h`}>
+        <div class="xa-dlg-head"><h2 id={`ref-${id}-h`}>{r.title}</h2><button type="button" class="xa-close" aria-label="Close">×</button></div>
+        {id === "tt" && (
+          <Fragment>
+            <p>Ashby to Ironton: single track, with double track from Hollis to Ironton. The train columns change from run to run, so they are left out here.</p>
+            <table class="xa-tt"><thead><tr><th>Station</th><th>MP</th><th>Siding</th><th>Notes</th></tr></thead><tbody>{tt.stations.map((row: string[]) => <tr>{row.map((c) => <td>{c}</td>)}</tr>)}</tbody></table>
+            <p><b>Special instructions</b></p>
+            <ul>{tt.instructions.map((t: string) => <li set:html={t} />)}</ul>
+          </Fragment>
+        )}
+        {id === "order" && (
+          <Fragment>
+            <p>At an open office the operator hands up a time order (Form E) on a westward regular train, for example:</p>
+            <div class="xa-order"><b>Order No {order.no}</b><br>{order.words}</div>
+            <p>In the question, [train] is the train the order names and [n] its minutes: here {order.train} and {order.late}.</p>
+          </Fragment>
+        )}
+        {r.warrant && (
+          <Fragment>
+            <p class="xa-wh">Track warrant no. <b>{r.warrant.no}</b> · copied at {r.warrant.at} · to KV 812 East</p>
+            <table class="xa-w">{r.warrant.rows.map((x: any) => <tr><td class="xa-box">{x.n}</td><td><Fragment set:html={x.line} />{x.some && <Fragment> <small class="xa-some">some runs</small></Fragment>}</td></tr>)}</table>
+          </Fragment>
+        )}
+        {id === "w101" && <p>When you call for the warrant, the dispatcher sets Box 5 to the first 5-minute mark at least {w101.lead} minutes later. The question's two [time] values are that Box 5 time and the clock when you are ready to leave. <Fragment set:html={some} /></p>}
+        {id === "w102" && <p set:html={some} />}
+      </dialog>
+    ))}
+  </main>
+  <Fragment slot="scripts">
+    <script is:inline>
+  (function(){
+    var f=document.getElementById("xaFilter"),h=document.getElementById("xaHide");
+    // a question is also found by the words of the panel it opens, its heading aside
+    var words={};
+    document.querySelectorAll(".xa-dlg").forEach(function(d){var w=document.createTreeWalker(d,4),t=[],n;
+      while((n=w.nextNode()))if(!n.parentNode.closest(".xa-dlg-head"))t.push(n.data);
+      words[d.id]=t.join(" ").replace(/\s+/g," ").toLowerCase();});
+    var all=[].map.call(document.querySelectorAll(".xa-q"),function(a){var r=a.querySelector(".xa-ref");
+      return [a,a.dataset.s+" "+(r?words["ref-"+r.dataset.ref]||"":"")];});
+    f.addEventListener("input",function(){var v=f.value.trim().toLowerCase();
+      all.forEach(function(q){q[0].hidden=!!v&&q[1].indexOf(v)<0});
+      document.querySelectorAll(".xa-sec").forEach(function(s){s.hidden=!s.querySelector(".xa-q:not([hidden])")});});
+    h.addEventListener("change",function(){document.body.classList.toggle("xa-hide",h.checked)});
+    document.querySelectorAll(".xa-ref").forEach(function(b){b.addEventListener("click",function(){
+      var d=document.getElementById("ref-"+b.dataset.ref);if(!d)return;
+      if(d.showModal)d.showModal();else{d.setAttribute("open","");d.scrollIntoView();}})}); // no <dialog> support: show it in place
+    document.querySelectorAll(".xa-dlg").forEach(function(d){
+      d.querySelector(".xa-close").addEventListener("click",function(){if(d.close)d.close();else d.removeAttribute("open");});
+      d.addEventListener("click",function(e){var r=d.getBoundingClientRect(); // a click on the backdrop, outside the box, closes it
+        if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close();});});
+  })();
+    </script>
+  </Fragment>
+</Base>
+
+<style is:global>
+:root{--xa-input-line:#b9b4a6;--xa-line:#d6d0c0;--xa-muted:#5d5a4e;--xa-ink:#1d2733;--xa-sheet:#f5f0e1;--xa-sheet-hover:#ece4cc;--xa-rule:#cdbf9c;--xa-order-bg:#f3ecbf;--xa-ok:#2d6a4f;--xa-backdrop:rgba(29,39,51,.45)}
+:root[data-theme="dark"]{--xa-input-line:var(--border-ui);--xa-line:var(--border);--xa-muted:var(--text-muted);--xa-ink:var(--text);--xa-sheet:var(--surface-raised);--xa-sheet-hover:var(--surface-hover);--xa-rule:var(--border);--xa-order-bg:var(--status-warn-bg);--xa-ok:var(--status-ok-text);--xa-backdrop:rgba(0,0,0,.6)}
+@media screen and (prefers-color-scheme:dark){:root[data-theme="device"]{--xa-input-line:var(--border-ui);--xa-line:var(--border);--xa-muted:var(--text-muted);--xa-ink:var(--text);--xa-sheet:var(--surface-raised);--xa-sheet-hover:var(--surface-hover);--xa-rule:var(--border);--xa-order-bg:var(--status-warn-bg);--xa-ok:var(--status-ok-text);--xa-backdrop:rgba(0,0,0,.6)}}
+.xa-tools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;position:sticky;top:var(--header-h,0px);background:var(--paper);padding:8px 0;z-index:2}
+.xa-tools input[type=search]{flex:1 1 240px;font:inherit;padding:8px 10px;border:1px solid var(--xa-input-line);border-radius:var(--radius-sm)}
+.xa-toc{font-size:var(--text-sm);line-height:1.8}
+.xa-top{margin:6px 0 0;text-align:right;font-size:var(--text-sm)}
+.xa-q{border:1px solid var(--xa-line);border-radius:var(--radius-md);padding:10px 14px;margin:10px 0}
+.xa-q h3{margin:2px 0 6px}
+.xa-meta{margin:0;font-size:var(--text-xs);color:var(--xa-muted);font-family:var(--font-mono)}
+.xa-opts{margin:6px 0;padding-left:22px}
+.xa-opts li{margin:2px 0}
+.xa-fig{margin:4px 0;color:var(--xa-ink)}
+.xa-sub{font-size:var(--text-base);margin:14px 0 4px}
+.xa-gen{color:var(--xa-muted);font-size:var(--text-sm)}
+.xa-ref{font:inherit;font-size:var(--text-sm);padding:5px 12px;border:1.5px solid var(--xa-ink);border-radius:var(--radius-sm);background:var(--xa-sheet);color:var(--xa-ink);cursor:pointer}
+.xa-ref:hover{background:var(--xa-sheet-hover)}
+.xa-dlg{max-width:min(640px,calc(100vw - 32px));width:100%;border:1.5px solid var(--xa-ink);border-radius:var(--radius-lg);padding:14px 18px;background:var(--xa-sheet);color:var(--xa-ink)}
+.xa-dlg::backdrop{background:var(--xa-backdrop)}
+.xa-dlg-head{display:flex;justify-content:space-between;align-items:start;gap:12px}
+.xa-dlg h2{margin:0 0 8px;font-size:var(--text-xl)}
+.xa-close{font:inherit;font-size:var(--text-2xl);line-height:1;border:0;background:none;cursor:pointer;color:var(--xa-ink);padding:0 4px}
+.xa-dlg table{border-collapse:collapse;width:100%;font-size:var(--text-sm);margin:6px 0}
+.xa-dlg td,.xa-dlg th{border-bottom:1px solid var(--xa-rule);padding:4px 6px;text-align:left;vertical-align:top}
+.xa-dlg ul{padding-left:20px;font-size:var(--text-base)}
+.xa-some{font-size:var(--text-xs);color:var(--xa-muted);font-style:italic}
+.xa-box{font-family:var(--font-mono);width:2.5em}
+.xa-wh{font-family:var(--font-mono);font-size:var(--text-sm)}
+.xa-order{background:var(--xa-order-bg);border:1px solid var(--xa-rule);padding:8px 12px;font-family:var(--font-mono);font-size:var(--text-sm);margin:6px 0}
+.xa-opts li.ok{font-weight:600;color:var(--xa-ok);list-style:"✓  "}
+.xa-ow,.xa-why{color:var(--xa-muted);font-size:var(--text-sm)}
+.xa-sec h2 small{font-weight:400;color:var(--xa-muted)}
+body.xa-hide .xa-opts li.ok{font-weight:inherit;color:inherit;list-style:disc}
+body.xa-hide .xa-why,body.xa-hide .xa-ow{display:none}
+</style>

@@ -2,9 +2,9 @@
 // value or a header rule is written once. Goes away with the sheets (wiki/projects/site-foundation.md, L5).
 //   src/styles/gen/shared.css  colours, type scale and the other tokens; element rules; header, menu, search, footer
 //   src/styles/gen/theme.css   the same tokens under Tailwind's names (bg-surface, text-xl, font-display)
+//   src/styles/gen/pages.css   the rest of css/ops.css, for the quiz, deck and game pages
 //   src/styles/gen/video.css   css/video.css, for the players js/video.js draws
 //   src/styles/gen/article.css css/article-history.css and ops.css's article parts, for the article layout
-//   src/styles/gen/parts.css   ops.css's parts only some article and build pages draw
 //   src/styles/gen/hub.css     theme.css's parts of the build page
 //   src/styles/gen/finder.css  css/finder.css, with the rules of ops.css and theme.css for the parts on those pages
 import fs from "node:fs";
@@ -40,14 +40,6 @@ const article = (selector) => {
 
 // ops.css's own .card, for the boxes the clinic slides and the speed-run viewer draw. Only those two pages import it.
 const plainCard = (selector) => /^\.card(?![\w-])[^.#]*$/.test(selector);
-
-// ops.css's rules for parts only some article and build pages draw: the outline button, the tab bar, the photo
-// viewer, the jump label, the video caption links and the plain card. A page that has one imports gen/parts.css.
-const PART = /^(btn-outline|album-bar|lightbox[\w-]*|back-top|jump-label|feature-more|video-meta|card)$/;
-const part = (selector) => {
-  const names = classesOf(selector);
-  return !selector.includes("#") && names.some((n) => PART.test(n)) && names.every((n) => PART.test(n) || CLASSES.test(n));
-};
 
 // theme.css's rules for the build page's picture banner, level tabs and panel (build/index.astro, gen/hub.css).
 const HUB = /^(room|intro|workbench|atlas|views|plans|deck|plane|track|faint|line-icon)$/;
@@ -106,13 +98,14 @@ export function writeShared() {
   const write = (name, text) => fs.writeFileSync(path.join(out, name), text);
   write("shared.css", rules("ops.css") + "\n" + rules("theme.css") + "\n");
   write("theme.css", theme());
+  // ops.css's own page rules, for the pages that lay a game, a deck or an answer key out on them
+  write("pages.css", rules("ops.css", (selector) => !shared(selector)));
   write("video.css", css("video.css"));
   write("finder.css", [rules("ops.css", finder), rules("theme.css", finder), css("finder.css")].join("\n"));
   // sheets one or two pages share with pages still on the old sheets
   for (const name of PAGE_SHEETS) write(name, css(name));
   // why: in the layer of the shared rules, under the sheets a page links
   write("card.css", `@layer base {\n${rules("ops.css", plainCard)}\n}\n`);
-  write("parts.css", `@layer base {\n${rules("ops.css", part)}\n}\n`);
   write("hub.css", `@layer base {\n${rules("theme.css", hub)}\n}\n`);
   write("article.css", rules("ops.css", article) + "\n" + css("article-history.css"));
 }

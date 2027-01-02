@@ -1,0 +1,93 @@
+---
+// The Layout Explorer's frame. js/layout-explorer.js draws the map into it; the meta line, the board's picture and the
+// list for a visitor without JavaScript are laid out here from the same data.
+import Finder from "../../layouts/Finder.astro";
+import DataTable from "../../components/DataTable.astro";
+import data from "@data/layout-index-cats.json";
+
+const root = "../";
+const { counts = {}, items = [], image = {} } = data as any;
+const meta = `Digicon Master · ${counts.mapped || 0} devices · ${counts.turnout || 0} switches · ${counts.signal || 0} masts · panel photos in Photos → Control panels`;
+const board = root + (image.path || "assets/layout/HART_cats_digicon.png");
+const shape = image.width && image.height ? `aspect-ratio: ${image.width} / ${image.height}` : undefined;
+// switches and masts by place, each name counted once
+const places = new Map<string, { switch: Set<string>; mast: Set<string> }>();
+for (const i of items) {
+  const cp = i.cp || "";
+  if (!places.has(cp)) places.set(cp, { switch: new Set(), mast: new Set() });
+  places.get(cp)![i.kind === "turnout" ? "switch" : "mast"].add(i.publicName);
+}
+// without JavaScript: the whole board at the page's width, its controls hidden
+const noScript = "<style>.explorer-page .toolbar, .explorer-page .map-hint, #detail { display: none; } .map-scroll-explorer { aspect-ratio: auto; max-height: none; min-height: 0; } #map-zoom-wrap, #map-stage { display: block; width: 100%; } #map-stage #schematic { width: 100%; }</style>";
+---
+
+<Finder
+  title="Layout Explorer — HART"
+  description="Layout Explorer: a zoomable map of the railroad with its switches and signal masts; click one to see its device details."
+  section="layout"
+  page="layout"
+  selfMounted
+  class="finder tools explorer-page"
+  trail={[{ href: "operators/index.html", label: "Operations" }]}
+  banner={{
+    title: "Layout Explorer",
+    intro: meta,
+    introId: "layout-meta",
+    introStatic: true,
+    image: { width: 1200, height: 630, src: "../assets/share/layout-index.jpg", alt: "The Digicon device map of the layout, with switches and blocks labelled." },
+  }}
+>
+  <div class="workbench workspace">
+      <div class="tool-intro">
+        <p class="small muted">The map is drawn from the Digicon board, the on-screen Centralized Traffic Control (CTC) panel the
+        dispatcher works in CATS (Crandic Automated Traffic System). A CP is a control point: a place whose switches and signals the dispatcher sets from
+        that panel. More in the <a href="../operators/glossary/index.html#digicon">Glossary</a>.</p>
+        <noscript>
+          <Fragment set:html={noScript} />
+          <p class="small">Without JavaScript the map does not zoom, and its switches and masts do not open. The <a href="../crew/maps/schematic/system-schematic.pdf">system schematic (SM-01, PDF)</a> shows the whole layout with its switch numbers and masts.</p>
+          <h2>The map by place</h2>
+          <DataTable head={["Place", "Switches", "Masts"]}>
+            {[...places].map(([cp, v]) => <tr><th scope="row">{cp || "No place"}</th><td>{v.switch.size}</td><td>{v.mast.size}</td></tr>)}
+          </DataTable>
+          <p class="small">The <a href="../crew/maps/schematic/system-schematic.svg">system schematic (SM-01)</a> and the <a href="../roster/index.html">Device viewer</a> list each switch and mast by number.</p>
+        </noscript>
+      </div>
+      <div class="toolbar">
+        <input id="layout-search" type="search" placeholder="Search switch or mast…">
+        <label class="cp-pick" for="cp-pick">Place</label>
+        <select id="cp-pick" class="cp-pick" aria-describedby="cp-status"><option value="">Whole map</option></select>
+        <p class="sr-only" id="cp-status" role="status"></p>
+        <label class="chip"><input type="checkbox" data-kind="turnout" checked> <span>Switches</span></label>
+        <label class="chip"><input type="checkbox" data-kind="signal" checked> <span>Masts</span></label>
+        <div class="zoom-controls" aria-label="Map zoom">
+          <button type="button" id="zoom-out" class="btn btn-ghost" title="Zoom out">−</button>
+          <input id="zoom-range" type="range" min="20" max="150" step="1" value="20" aria-label="Zoom percent">
+          <button type="button" id="zoom-in" class="btn btn-ghost" title="Zoom in">+</button>
+          <button type="button" id="zoom-fit" class="btn btn-ghost" title="Show the whole map">Fit</button>
+          <span class="muted" id="zoom-label"></span>
+        </div>
+        <a class="btn btn-ghost" href="../roster/index.html">Device viewer</a>
+      </div>
+      <section class="map-detail" id="detail" aria-live="polite">
+        <p class="empty">Click a switch or mast on the Digicon board.</p>
+      </section>
+      <div class="map-frame">
+        <div class="map-scroll map-scroll-explorer" id="map-scroll" style={shape}>
+          <div id="map-zoom-wrap">
+            <div id="map-stage">
+              <img id="schematic" src={board} alt="Digicon Master device map" draggable="false">
+            </div>
+          </div>
+        </div>
+        <div class="map-overview" id="overview" hidden title="Overview: click or drag to move the view">
+          <img id="overview-img" alt="" aria-hidden="true" draggable="false">
+          <div class="map-overview-view" id="overview-view"></div>
+        </div>
+      </div>
+      <p class="muted small map-hint">Zoom with + and −, a trackpad pinch, Ctrl or ⌘ with the scroll wheel, or a double-click (Shift + double-click zooms out). Drag the map to move it, or use the overview in the corner.</p>
+    </div>
+  <Fragment slot="scripts">
+    <script is:inline src="../js/map-view.js" defer></script>
+    <script is:inline src="../js/layout-explorer.js" defer></script>
+  </Fragment>
+</Finder>

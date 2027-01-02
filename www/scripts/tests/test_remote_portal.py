@@ -101,7 +101,9 @@ class JobList(unittest.TestCase):
         for job in jobs:
             self.assertRegex(job["id"], r"^[a-z][a-z0-9-]{0,19}$")
             self.assertTrue(job["label"].strip())
-        tagged = set(re.findall(r'data-job="([^"]+)"', (REMOTE / "index.html").read_text()))
+        tagged = set(
+            re.findall(r'data-job="([^"]+)"', (REMOTE.parent / "astro/src/pages/remote/index.astro").read_text())
+        )
         self.assertLessEqual(tagged, set(ids))
         self.assertIn("^[a-z][a-z0-9-]{0,19}$", (REMOTE / "api.php").read_text())
 
