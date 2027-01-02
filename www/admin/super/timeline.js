@@ -214,18 +214,11 @@ function loadRows(samples){
     macRaw:s.mac_cpus?{load:s.mac_load1,cpus:s.mac_cpus}:null,winRaw:s.win_cpus?{load:s.win_load1,cpus:s.win_cpus}:null,
     sessions:s.sessions??null,subagents:s.subagents??null}));  // raw, for the Claude chart; a missing field is no point
 }
-/** A project's host-load samples from data/samples.json: those inside its [from,to] span, thinned to `shown`;
-    every Windows sample stays, as Windows is sampled only about every fifth minute. */
-function spanSamples(all,shown,span){
-  if(!span||!span.length) return [];
-  const inside=all.filter(s=>{const t=Portal.ms(s.at);return t>=span[0]-1&&t<=span[1]+1}), step=Math.ceil(inside.length/shown)||1;
-  return inside.filter((s,i)=>i%step===0||'win_load1' in s);
-}
 function loadTip(S,r){
   const t=Portal.ms(r.t), near=k=>{let b=null,d=6*60e3;S.forEach(x=>{const e=Math.abs(Portal.ms(x.t)-t);if(x[k]!=null&&e<=d){d=e;b=x}});return b};
   const v=(k,n,c)=>{const x=near(k),raw=x&&x[k+'Raw'];
     return `<i class="sw" style="background:${c}"></i>${n} <b>${x?x[k]+'%':'—'}</b>${raw?` (load ${Portal.f1?Portal.f1(raw.load):raw.load} of ${raw.cpus})`:''}${x&&x[k]>LOAD_TOP?', off scale':''}`};
   return `${Portal.esc(Portal.when(r.t))}<br>${v('mac','Mac','var(--s1)')}<br>${v('win','Windows','var(--s2)')}`;
 }
-window.Work={listed,LOAD_TOP,loadRows,spanSamples,loadTip,axis,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,mergedToday,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
+window.Work={listed,LOAD_TOP,loadRows,loadTip,axis,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,mergedToday,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();

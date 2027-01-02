@@ -14,7 +14,7 @@ const pools = [["claude", "Claude"], ["grok", "Grok"], ["codex", "Codex"], ["api
   <!-- the clock starts inside the desk grid: the palette colors the desk boxes by their place, the script counted -->
   <Fragment slot="clock-start" />
   <Fragment slot="head-scripts">
-    <script is:inline src="/admin/build-times.js"></script>
+    <script is:inline src="/admin/build-times.js" data-feed="build-times-hq.json"></script>
     <script is:inline src="/admin/filters.js"></script>
     <script is:inline src="/admin/hq/board-pop.js"></script>
   </Fragment>

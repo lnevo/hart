@@ -13,4 +13,4 @@ function refresh(){
 }
 refresh()
 loadInvites()
-setInterval(refresh,60000)
+HARTEvery(60000,refresh)

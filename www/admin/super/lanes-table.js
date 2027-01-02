@@ -41,7 +41,7 @@ function hqPaintOffice(work, news) {
   const hosts = document.getElementById("hl-hosts");
   const ctxLink = document.getElementById("hl-ctx");
   if (!work || !work.ok) {
-    const err = work && work.error ? work.error : "Could not read work.json";
+    const err = work && work.error ? work.error : "Could not read work-light.json";
     if (claude) claude.textContent = err;
     if (hosts) hosts.textContent = err;
     if (ctxLink) ctxLink.textContent = err;

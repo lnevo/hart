@@ -55,8 +55,10 @@ tools/env/hart.env
 /www/admin/data/rulings.json
 # the build-times feed and the test timings (archive/history/wiki/projects/timings.md): www/scripts/build_times_feed.py rebuilds them in
 # the main checkout after each landing and keeps a copy of the feed in ~/.cache/hart/build-times/last-feed.json for its
-# older points; the site build and the local preview copy the newest feed in (build_times_last.py)
+# older points; the site build and the local preview copy the newest feed in (build_times_last.py) and cut the page files from it
 /www/admin/data/build-times.json
+/www/admin/data/build-times-hq.json
+/www/admin/data/code-size.json
 /www/admin/data/test-timings.json
 # The retired status page (ADR-038, superseded 2026-11-29): old built copies stay out of git
 /wiki/STATUS.md

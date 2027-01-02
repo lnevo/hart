@@ -10,17 +10,18 @@
 # HEAD ended red, and waits for a run still going when the changes need it (tools/hosts/deploy/ci_wait.py --site).
 # robots.txt, llms.txt and sitemap.xml come from the build (they replace the panel's robots.txt).
 # --portal builds the status portal (factory/status/build.py, ADR-040 amendment of 2026-11-30) and copies netdata.json
-# to status/data/, then the work files of the build (WORK_DATA) to admin/data/ once admin/ asks for a login, and first the pages when they changed; cron runs it every minute, under its own lock (a run still going skips the minute),
+# to status/data/, then the work files of the build (WORK_DATA, and projects/) to admin/data/ once admin/ asks for a login, and first the pages when they changed; cron runs it every minute, under its own lock (a run still going skips the minute),
 # and it builds nothing while factory/agent/portal_skip.py finds its inputs unchanged within 3 minutes (D1220-2b96 A).
 # It copies nothing unless status/ asks for a login,
 # and the site deploy never deletes status/.
 # The site deploy copies nothing unless admin/ asks for a login too: both are checked.
-# It never deletes the WORK_DATA files in admin/data/.
+# It never deletes the WORK_DATA files, projects/ or the FEED_DATA files in admin/data/.
 # Only top-level *.json files in data/ go up; any other file there needs the script changed.
 # --portal-pages copies only the pages (the build without data/) to status/ and leaves status/data/ alone. Nothing starts it:
 # for the owner only (the build reads the Pi). An agent finding cron stopped or pages wrong reads the log, tells the owner. Locks, checks login.
-# --feed copies one file, the build-times feed of the admin pages (admin/data/build-times.json), once admin/ asks for a
-# login; the hourly housekeeping runs it. It takes no lock: one file, put in place whole, that the site deploy keeps.
+# --feed cuts the checkout's build-times feed into the three files the admin pages load (build_times_views.py, FEED_DATA)
+# and copies them to admin/data/, once admin/ asks for a login; the hourly housekeeping runs it. It takes no lock: each
+# file is put in place whole, and the site deploy keeps it.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(git -C "$ROOT" rev-parse --show-toplevel)"
@@ -49,7 +50,8 @@ COMMON="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)"
 MANIFEST="$(cd "$COMMON/.." && pwd)/.deploy-manifest.json"
 # The data files about the work, which the admin pages read from admin/data/; netdata.json stays the network's.
 # admin/data/ also holds files others send (build-times.json, rulings.json, test-timings.json), so these go by name.
-WORK_DATA="work headquarters summary news cards cards-detail samples layout"
+WORK_DATA="work-light headquarters summary news cards cards-detail layout"
+FEED_DATA="build-times build-times-hq code-size"
 FORCE=""
 ALLOW_BEHIND=""
 PORTAL=""
@@ -87,7 +89,12 @@ if [[ -n "$FEED" ]]; then
   feed="$ROOT/admin/data/build-times.json"
   [[ -s "$feed" ]] || { echo "feed: not sent, $feed is missing or empty" >&2; exit 1; }
   need_login "${HART_ADMIN_URL:-https://www.hartrailroad.com/admin/}" "copy the build-times feed"
-  "$RSYNC" -az --chmod=F644 "$feed" "${DEST}admin/data/build-times.json"
+  cut="$(mktemp -d)"
+  trap 'rm -rf "$cut"' EXIT
+  python3 "$ROOT/scripts/build_times_views.py" "$feed" "$cut"
+  files=()
+  for name in $FEED_DATA; do files+=("$cut/$name.json"); done
+  "$RSYNC" -az --chmod=F644 "${files[@]}" "${DEST}admin/data/"
   exit 0
 fi
 
@@ -240,6 +247,9 @@ if [[ -n "$PORTAL" ]]; then
   for name in $WORK_DATA; do names+=(--include="$name.json"); done
   # why: --delete reaches only the named files: everything excluded stays
   portal_rsync --delete "${names[@]}" --exclude='*' "$WORK/status/data/" "${DEST}admin/data/"
+  # why: one file per project; --delete removes the files of projects that are gone
+  [[ ! -d "$WORK/status/data/projects" ]] ||
+    portal_rsync --delete "$WORK/status/data/projects/" "${DEST}admin/data/projects/"
   step_done upload_admin
   python3 "$REPO/factory/agent/portal_skip.py" done --repo "$REPO" || true
   exit 0
@@ -305,8 +315,8 @@ deploy_phase rsync
 # status/ is the status portal (ADR-040 amendment of 2026-11-30), deployed by --portal from its own build: the site's --delete leaves it alone.
 # The build-times feed is gitignored (prepare_site.py copies the newest one in); a build that has none keeps the live copy.
 keep=()
-for name in $WORK_DATA; do keep+=(--filter="P /admin/data/$name.json"); done
-"$RSYNC" -az --delete --filter='P /status/' --filter='P /admin/data/build-times.json' "${keep[@]}" "$DIST/" "$DEST"
+for name in $WORK_DATA $FEED_DATA; do keep+=(--filter="P /admin/data/$name.json"); done
+"$RSYNC" -az --delete --filter='P /status/' --filter='P /admin/data/projects/***' "${keep[@]}" "$DIST/" "$DEST"
 # The counts plus what was deployed (ADR-040); make orient reads this record.
 deploy_phase record
 COMMIT="$COMMIT" BRANCH="$BRANCH" DIRTY="$DIRTY" WORKTREE="$REPO" STARTED="$STARTED" \
