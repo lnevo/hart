@@ -19,9 +19,10 @@ const kinds = [["turnout", "Turnout"], ["signal", "Signal"], ["occupancy", "Occu
   class="finder tools"
   trail={[{ href: "behind/index.html", label: "Backshop" }]}
   banner={{
+    class: "device-banner in-color",
     title: "Device viewer",
-    intro: "Every switch, signal, and sensor on the railroad, with its control point and hardware.",
-    image: { width: 1200, height: 630, src: "../assets/share/roster-index.jpg", alt: "The Brick control point on the panel beside its device viewer rows: two switches, two signal masts and two occupancy detectors with their hardware addresses." },
+    intro: "Every switch, signal and sensor on the railroad.",
+    image: { width: 1800, height: 635, src: "../assets/banners/device-viewer.jpg", alt: "A circuit breaker with green lights wired to the CS-105 command station on a board under the layout." },
   }}
 >
   <div class="workbench workspace">
@@ -67,3 +68,10 @@ const kinds = [["turnout", "Turnout"], ["signal", "Signal"], ["occupancy", "Occu
   </div>
   <Fragment slot="scripts"><script is:inline src="../js/roster.js"></script></Fragment>
 </Finder>
+
+<style is:global>
+  /* A shorter fade than the other banners', so the breaker on the left shows. */
+  @media (min-width: 641px) {
+    .panorama.device-banner::after { background: linear-gradient(90deg, var(--media-bg) var(--banner-edge), color-mix(in srgb, var(--scrim) 55%, transparent) calc(var(--banner-edge) + 5%), transparent 60%); }
+  }
+</style>
