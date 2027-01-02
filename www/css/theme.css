@@ -296,9 +296,11 @@ html:has(.main-hub) { scroll-behavior: auto; }
 .caption strong { display: block; font: 600 var(--text-2xl)/1.1 var(--font-display); text-wrap: pretty; }
 .caption .eyebrow { color: var(--accent-on-dark); }
 .main-hub .spread [data-card-style="tile"] { min-height: 18rem; }
-/* The dispatcher's board: the picture sits high in the tile, so Plane and Barn show clear of the caption. */
+/* The dispatcher's board sits high in its tile, clear of the caption, with the whole signal still in view. */
 .operations #desk [data-card-style="tile"] .card-thumb { height: 122%; top: -20%; }
 .operations #desk [data-card-style="tile"]::after { background: linear-gradient(transparent 50%, var(--scrim)); }
+/* The Build: the track panel in the fascia shows above the caption. */
+.backshop #build .feature-tile [data-card-style="tile"]::after { background: linear-gradient(transparent 58%, var(--scrim)); }
 .spread .caption strong { font-size: var(--text-3xl); font-weight: 700; }
 .main-hub #explore [data-card-style="tile"] { min-height: 18rem; }
 #explore .round { align-self: start; margin-top: .25rem; }
@@ -343,7 +345,7 @@ html:has(.main-hub) { scroll-behavior: auto; }
   .main-hub .spread, .paired { grid-template-columns: minmax(0, 1fr); }
   .main-hub .spread [data-card-style="tile"] { min-height: clamp(14rem, 44vw, 21rem); }
   .operations #desk [data-card-style="tile"] { min-height: 19rem; }
-  .operations #desk [data-card-style="tile"] .card-thumb { height: 142%; top: -40%; }
+  .operations #desk [data-card-style="tile"] .card-thumb { height: 128%; top: -27%; }
   .main-hub .pair { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
@@ -385,6 +387,7 @@ html:has(.main-hub) { scroll-behavior: auto; }
   .backshop .views a:nth-child(n+4) { grid-column: span 3; }
   .backshop .views a:nth-child(4) { border-left: 0; }
   .main-hub .spread [data-card-style="tile"] { min-height: 13rem; }
+  .backshop #build .feature-tile [data-card-style="tile"] { min-height: 17rem; }
   .spread .caption strong { font-size: var(--text-2xl); }
   .main-hub .card[data-card-style="entry"] { gap: .6rem; }
   .main-hub .card[data-card-style="entry"] .card-thumb { width: 4.25rem; aspect-ratio: 1; align-self: start; }
