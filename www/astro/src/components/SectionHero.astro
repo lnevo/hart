@@ -60,9 +60,9 @@ const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280",
     .panorama::after { background: linear-gradient(0deg, var(--media-bg) 5%, color-mix(in srgb, var(--scrim) 83%, transparent) 47%, color-mix(in srgb, var(--scrim) 72%, transparent) 72%, transparent 94%); }
     .panorama > img, .panorama > picture > img { inset-inline: 0; width: 100%; }
     .under-section > img, .under-section > picture > img { height: 12rem; }
-    /* The bridge and the switcher stand clear above the words. */
-    :is(.history-banner, .rerouted-banner) > img, :is(.history-banner, .rerouted-banner) > picture > img { height: 62%; }
-    :is(.history-banner, .rerouted-banner)::after { background: linear-gradient(0deg, var(--media-bg) 0 40%, transparent 66%); }
+    /* The bridge, the switcher and the plants stand clear above the words. */
+    :is(.history-banner, .rerouted-banner, .about-banner) > img, :is(.history-banner, .rerouted-banner, .about-banner) > picture > img { height: 62%; }
+    :is(.history-banner, .rerouted-banner, .about-banner)::after { background: linear-gradient(0deg, var(--media-bg) 0 40%, transparent 66%); }
   }
   /* A page under a section prints its words only, black. */
   @media print {
