@@ -53,6 +53,8 @@
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(feed => { state.feed = feed && Array.isArray(feed.series) ? feed : null; state.split = null; })
       .catch(() => { state.feed = null; })
+      /* The feed can arrive before the page's last scripts have run; they sign up with onLoad, so wait for them. */
+      .then(() => document.readyState === "loading" && new Promise(go => { document.addEventListener("DOMContentLoaded", go, { once: true }); }))
       .then(() => { state.listeners.forEach(fn => fn()); return state.feed; });
   }
 

@@ -18,6 +18,7 @@ const feed = {
   ]
 };
 global.window = {};
+global.document = { readyState: "complete" };
 global.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(feed) });
 require(path.join(__dirname, "..", "..", "admin", "build-times.js"));
 const BT = global.window.HartBuildTimes;
