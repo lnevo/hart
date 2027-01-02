@@ -15,7 +15,17 @@ import hartlib.root  # noqa: E402
 ADMIN = hartlib.root.REPO_ROOT / "www" / "admin"
 PAGES = (
     "index.html",
-    "eng/index.html",
+    "../astro/src/pages/admin/eng/index.astro",
+    "eng/run-defs.js",
+    "eng/state.js",
+    "eng/answers.js",
+    "eng/periods.js",
+    "eng/trace.js",
+    "eng/stage-tasks.js",
+    "eng/details.js",
+    "eng/timeline.js",
+    "eng/compare.js",
+    "eng/start.js",
     "../astro/src/pages/admin/ops/index.astro",
     "ops/calendar.js",
     "ops/replies.js",

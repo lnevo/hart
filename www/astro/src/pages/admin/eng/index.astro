@@ -1,0 +1,115 @@
+---
+// Build Times: how long a change takes to be merged and put live. Its scripts are in admin/eng/, and load in the order
+// written here.
+import AdminPage from "../../../layouts/AdminPage.astro";
+import EngPaneBar from "../../../components/admin/EngPaneBar.astro";
+import "../../../styles/pages/admin/build-times.css";
+const spans = [["24h", "Last 24 hours"], ["7d", "Last 7 days"], ["30d", "Last 30 days"], ["all", "All runs"]];
+const caches = [["warm", "Cache used (the usual case)"], ["cold", "No cache (built from scratch)"]];
+---
+
+<AdminPage title="Build Times — HART Railroad Headquarters" description="Engineering and Backshop: build times and measurements for the HART Railroad’s software checks." path="admin/eng/" bodyId="builds" current="/admin/eng/" sheets={["eng/eng"]} palette={'{box:"#0d2b45",card:"#143b5e",ink:"#f2f8ff",cap:"#73dcff",edge:"#42c0eb",line:"#2b5d87"},{nightEdge:true,ribbonB:true,stBtn:true}'} kicker="Engineering & Backshop" heading="Build Times" record={{ label: "Figures as of", id: "feed-built", text: "reading" }} footer={false}>
+  <script is:inline slot="head-scripts" src="/admin/build-times.js"></script>
+  <a slot="before-mast" class="skip-link" href="#main">Skip to build timings</a>
+<main class="shell" id="main" tabindex="-1">
+  <nav class="eng-tabs" aria-label="Engineering pages"><a href="/admin/eng/" class="primary" aria-current="page"><span>Build Times</span></a><a href="/admin/eng/code/">Code Size</a></nav>
+  <!-- Compact Title Block -->
+  <section class="title-block">
+    <div>
+      <p class="tb-kicker">Engineering &amp; Backshop</p>
+      <p class="tb-lede">How long a change to the railroad's software takes to be merged (added to the main copy) and put live, where that time goes, and what it waits for. Agents make each change on the Mac and send it to GitHub as a PR, a request to merge it. A "typical" time is the middle one, so half were faster and half were slower.</p>
+    </div>
+  </section>
+
+  <div class="range-bar" role="group" aria-label="What to count">
+    <label for="range-select">Time span</label>
+    <select id="range-select">
+      {spans.map(([value, label]) => <option value={value}>{label}</option>)}
+    </select>
+    <label class="waits-box"><input type="checkbox" id="waits-check"> Include waiting</label>
+    <span class="range-note" id="waits-said"></span>
+    <span class="range-note" id="range-note"></span>
+  </div>
+
+  <!-- Band 1: the answers -->
+  <section class="instruments measures" id="instruments" aria-label="How long a change takes now"></section>
+  <p class="measures-note" id="retries"></p>
+
+  <section class="pane" id="timeline-pane" aria-label="Faster or slower">
+    <EngPaneBar title="Faster or slower over time" subId="timeline-sub" />
+    <ul class="stack-key" id="timeline-key"></ul>
+    <div class="string-wrap" id="timeline-wrap" tabindex="0" role="region" aria-label="Chart over time"><svg class="string-svg" id="timeline-svg" role="group" aria-label="One stacked bar a day: the typical time of each stage of a change"></svg></div>
+    <p class="history-best" id="timeline-tip" aria-live="polite"></p>
+    <p class="stack-how" id="timeline-how"></p>
+    <details class="history-how"><summary>The numbers in the chart</summary><div class="tbl-scroll" tabindex="0" role="region" aria-label="The numbers in the chart" id="timeline-table"></div></details>
+  </section>
+
+  <!-- Band 2: where the time goes -->
+  <section class="workspace" aria-label="Where the time goes">
+    <div class="string-col">
+    <div class="pane string-pane">
+      <EngPaneBar title="Where the time goes" titleId="trace-title" subId="trace-sub" />
+      <div class="trace-ctl">
+        <label for="trace-period">Show</label>
+        <select id="trace-period"></select>
+        <label for="trace-cache">Cache</label>
+        <select id="trace-cache">{caches.map(([value, label]) => <option value={value}>{label}</option>)}</select>
+        <small id="trace-period-info"></small>
+      </div>
+      <div class="inspector-body" id="trace-head" aria-live="polite"></div>
+      <div class="string-wrap" id="trace-wrap" tabindex="0" role="region" aria-label="Each stage a change passes through, on one clock">
+        <div class="ec" id="trace-chart" role="table"></div>
+      </div>
+      <div class="inspector-body" id="trace-note"></div>
+      <section class="trace-inside" aria-live="polite" aria-label="Tasks inside the picked stage">
+        <EngPaneBar level="h3" titleId="insp-title" subId="insp-sub" />
+        <div class="inspector-body" id="insp-body"></div>
+      </section>
+    </div>
+    </div>
+  </section>
+
+  <section class="pane" id="cpu-pane" aria-label="CPU time on the Mac">
+    <EngPaneBar title="CPU time on the Mac" subId="cpu-sub" />
+    <div class="deck-panel" id="panel-cpu"></div>
+  </section>
+
+  <!-- Band 3: waiting -->
+  <details class="pane" id="waits-pane" aria-label="Waiting">
+    <EngPaneBar as="summary" title="What changes wait for" subId="waits-summary" />
+    <p class="history-best" id="waits-best"></p>
+    <div class="string-wrap" tabindex="0" role="region" aria-label="Waits chart"><svg class="string-svg" id="waits-svg" role="img" aria-label="Waits by kind over the time span"></svg></div>
+  </details>
+
+  <!-- Band 4: detail for digging, folded away -->
+  <h2 class="dig-head">Details</h2>
+
+  <details class="dig" id="compare-pane"><summary>Since early December: before and after each speed-up</summary>
+    <div class="pane">
+      <p class="dig-note">Each table sets one stretch of days against another, comparing the same kind of run. The time span chosen above changes only the "now" columns of the first two.</p>
+      <div class="inspector-body" id="compare-body"></div>
+    </div>
+  </details>
+
+  <details class="dig" id="dig-gaps"><summary>Where the numbers come from, and what is missing</summary>
+    <div class="pane"><div class="deck-panel" id="panel-gaps"></div></div>
+  </details>
+
+  <footer class="hq-footer">
+    <span>HART Railroad · Engineering &amp; Backshop · Times are from real runs.</span>
+    <a href="/admin/">← Back to Headquarters</a>
+  </footer>
+</main>
+  <Fragment slot="scripts">
+    <script is:inline src="/admin/eng/run-defs.js"></script>
+    <script is:inline src="/admin/eng/state.js"></script>
+    <script is:inline src="/admin/eng/answers.js"></script>
+    <script is:inline src="/admin/eng/periods.js"></script>
+    <script is:inline src="/admin/eng/trace.js"></script>
+    <script is:inline src="/admin/eng/stage-tasks.js"></script>
+    <script is:inline src="/admin/eng/details.js"></script>
+    <script is:inline src="/admin/eng/timeline.js"></script>
+    <script is:inline src="/admin/eng/compare.js"></script>
+    <script is:inline src="/admin/eng/start.js"></script>
+  </Fragment>
+</AdminPage>

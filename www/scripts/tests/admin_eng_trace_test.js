@@ -1,10 +1,12 @@
-// The Speed page trace, www/admin/eng/index.html (run: node admin_eng_trace_test.js).
+// The Speed page trace, the scripts in www/admin/eng/ (run: node admin_eng_trace_test.js).
 // mergedToLive stops at the period's end; the "Takes longest" list leaves out the rows that are not steps before the merge.
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
-const html = fs.readFileSync(path.join(__dirname, "..", "..", "admin", "eng", "index.html"), "utf8");
+// the page's scripts, joined in the order it loads them
+const dir = path.join(__dirname, "..", "..", "admin", "eng");
+const html = "run-defs state answers periods trace stage-tasks details timeline compare start".split(" ").map(n => fs.readFileSync(path.join(dir, n + ".js"), "utf8")).join("\n");
 const grab = name => {
   const start = html.indexOf("function " + name + "(");
   assert.ok(start >= 0, name + " is in the page");
