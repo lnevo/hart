@@ -48,6 +48,7 @@ DATA = (
     "fleet-gallery.json",
     "gallery.json",
     "industries.json",
+    "layout-index-cats.json",
     "layout-index.json",
     "plants-lineage.json",
     "prototype-sources.json",
@@ -223,8 +224,8 @@ def built_page(out: Path, rel: str) -> str:
     return _ASSET.sub(lambda m: f"{m.group(1)}{up}_astro/", (out / rel).read_text(encoding="utf-8"))
 
 
-def place(dest: Path, portal: Path = PORTAL) -> None:
-    """Put the Astro pages and their files into the built tree."""
+def place(dest: Path, portal: Path = PORTAL, skip: frozenset[Path] | set[Path] = frozenset()) -> None:
+    """Put the Astro pages and their files into the built tree, but none under a folder of `skip`."""
     sources = [r for r in _tracked(portal / "astro") if r.is_relative_to("src/pages") and r.suffix == ".astro"]
     if not sources:
         return
@@ -234,6 +235,8 @@ def place(dest: Path, portal: Path = PORTAL) -> None:
     if missing := sorted({p for p in named if "[" not in p} - set(built)):
         raise PortalBuildError(f"the Astro build made no {', '.join(missing)}")
     for rel in built:
+        if skip.intersection(Path(rel).parents):
+            continue
         target = dest / rel
         if target.exists():
             raise PortalBuildError(f"{rel} is built from www/astro, but www/ also holds it; remove one of the two")

@@ -31,8 +31,10 @@ def run_source() -> str:
     return "\n".join(f.read_text() for f in RUN_FILES)
 
 
-RUN_PAGE = WWW / "exam" / "run.html"
-INDEX = WWW / "exam" / "index.html"
+PAGES = WWW / "astro" / "src" / "pages" / "exam"
+RUN_PAGE = PAGES / "run.astro"
+INDEX = PAGES / "index.astro"
+KEY = WWW / "astro" / "src" / "data" / "exam-answers.json"
 DATA = WWW / "exam" / "run-data.js"
 
 
@@ -199,7 +201,7 @@ class ExamAnswers(unittest.TestCase):
             "const src=m.readRun();"
             "const R=m.references();"
             "console.log(JSON.stringify({qs:m.extract(src).filter(q=>q.ref).map(q=>[q.title,q.ref]),"
-            "refs:Object.fromEntries(Object.entries(R).map(([k,v])=>[k,v.html]))}))"
+            "refs:R}))"
         )
         data = json.loads(out)
         refs = {t: r for t, r in data["qs"]}
@@ -208,23 +210,34 @@ class ExamAnswers(unittest.TestCase):
         self.assertEqual(refs.get("Box 5"), "w101")
         self.assertEqual(refs.get("Box 7"), "w102")
         self.assertTrue(any(r == "order" for t, r in data["qs"] if t.startswith("Order No")))
-        html = data["refs"]
-        self.assertIn("Westward trains are superior to eastward trains of the same class", html["tt"])
+        refs_data = data["refs"]
+        self.assertIn(
+            "Westward trains are superior to eastward trains of the same class",
+            " ".join(refs_data["tt"]["instructions"]),
+        )
+
+        def rows(ref):
+            return {r["n"]: r for r in refs_data[ref]["warrant"]["rows"]}
+
         # Box 5 is set at play time; Box 6 is on every run; 8 and 10 depend on the run.
-        self.assertIn("Not in effect until <b>[time]</b>", html["w101"])
-        self.assertIn("arrival of <b>2211 West</b> at <b>Dunmore</b>", html["w102"])
-        self.assertIn("expires at <b>9:00</b></td>", html["w102"])
-        self.assertIn('Hold main track at last named point <small class="xa-some">some runs</small>', html["w102"])
-        self.assertIn("No 1 run 20 mins late Ironton to Ashby", html["order"])
-        self.assertIn("at least 12 minutes later", html["w101"])
-        for k, v in html.items():
-            self.assertNotRegex(v, r"\{\w+\}", k)
+        self.assertIn("Not in effect until <b>[time]</b>", rows("w101")[5]["line"])
+        w102 = [r["line"] for r in refs_data["w102"]["warrant"]["rows"]]
+        self.assertTrue(any("arrival of <b>2211 West</b> at <b>Dunmore</b>" in line for line in w102), w102)
+        self.assertTrue(any("expires at <b>9:00</b>" in line for line in w102), w102)
+        self.assertTrue(
+            any(r["some"] and "Hold main track at last named point" in r["line"] for r in rows("w102").values())
+        )
+        self.assertIn("No 1 run 20 mins late Ironton to Ashby", refs_data["order"]["words"])
+        self.assertEqual(refs_data["w101"]["lead"], 12)
+        self.assertNotRegex(json.dumps(refs_data), r"\{[a-z]+\}")
 
     def special(self, notes):
-        return node(f"const m=require({json.dumps(str(SCRIPT))});console.log(m.specialInstructions({notes}))").strip()
+        return node(
+            f"const m=require({json.dumps(str(SCRIPT))});console.log(JSON.stringify(m.specialInstructions({notes})))"
+        ).strip()
 
     def test_special_instructions_come_from_the_sheet_notes(self):
-        self.assertEqual(self.special('{tto:["One.","Two (Rule 5)."]}'), "<li>One.</li><li>Two (Rule 5).</li>")
+        self.assertEqual(self.special('{tto:["One.","Two (Rule 5)."]}'), '["One.","Two (Rule 5)."]')
         with self.assertRaisesRegex(AssertionError, "SHEET_NOTES.tto is not a list of special instructions"):
             self.special("{tto:[]}")
         with self.assertRaisesRegex(AssertionError, "SHEET_NOTES.tto is not a list"):
@@ -238,12 +251,12 @@ class ExamAnswers(unittest.TestCase):
             node(
                 f"const m=require({json.dumps(str(SCRIPT))}),d=require({json.dumps(str(DATA))});"
                 "const R=m.references();console.log(JSON.stringify({same:m.DATA===d,n:d.STATIONS.length,"
-                "rows:(R.tt.html.match(/<tr><td>/g)||[]).length}))"
+                "rows:R.tt.stations.length}))"
             )
         )
         self.assertTrue(out["same"])
         self.assertEqual(out["rows"], out["n"], "one time-table row per station in run-data.js")
-        scripts = re.findall(r'<script src="([^"]+)"', RUN_PAGE.read_text())
+        scripts = re.findall(r'<script is:inline src="([^"]+)"', RUN_PAGE.read_text())
         data_at = scripts.index("run-data.js")
         for f in RUN_FILES:
             self.assertLess(data_at, scripts.index(f.name), f"run.html loads run-data.js after {f.name}")
@@ -276,7 +289,7 @@ class ExamAnswers(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "box 5 has 2 values for 1 blanks"):
             node(
                 f"const m=require({json.dumps(str(SCRIPT))});"
-                "m.warrantHtml({no:'1',at:'A',boxes:{5:{vals:['6:20','7:00'],some:false}}},[[5,'Not in effect until {time}']])"
+                "m.warrantRows({no:'1',at:'A',boxes:{5:{vals:['6:20','7:00'],some:false}}},[[5,'Not in effect until {time}']])"
             )
 
     def test_unknown_reference_stops_the_build(self):
@@ -288,7 +301,7 @@ class ExamAnswers(unittest.TestCase):
 
     def test_signal_tables_cover_the_signals_run(self):
         out = node(
-            f"const m=require({json.dumps(str(SCRIPT))});const S=m.loadSignals();const g=m.generatedHtml(S);"
+            f"const m=require({json.dumps(str(SCRIPT))});const S=m.loadSignals();const g=m.generatedData(S);"
             "console.log(JSON.stringify({n:g.n,a:S.ASPECTS.length,r:new Set(S.ROUTE.map(x=>x.heads)).size,p:Object.keys(S.PLATES).filter(k=>k!=='none').length,"
             "badW:S.ASPECTS.filter(a=>a.w.length!==3||a.w.some(r=>!S.ASPECTS.find(x=>x.r===r))).map(a=>a.r)}))"
         )
@@ -296,10 +309,10 @@ class ExamAnswers(unittest.TestCase):
         self.assertEqual(d["badW"], [])
         # one entry per aspect, per distinct route-signal look, and per plate the game draws
         self.assertEqual(d["n"], d["a"] + d["r"] + d["p"])
-        html = (WWW / "exam" / "answers.html").read_text()
-        self.assertIn('id="signals"', html)
+        cards = [c for g in json.loads(KEY.read_text())["signals"]["groups"] for c in g["cards"]]
+        words = json.dumps(cards)
         for rule in ("Rule 281", "Rule 292", "A plate at Stop", "SA plate at Stop", "carries an SA plate"):
-            self.assertIn(rule, html)
+            self.assertIn(rule, words)
 
     def test_signal_stories_vary_without_repeats(self):
         signals = WWW / "exam" / "signals.js"
@@ -364,12 +377,12 @@ class ExamAnswers(unittest.TestCase):
 
     def test_game_and_deck_load_the_shared_signals(self):
         for page in (RUN_PAGE, INDEX):
-            self.assertIn('<script src="signals.js" defer></script>', page.read_text(), page.name)
+            self.assertIn('<script is:inline src="signals.js" defer></script>', page.read_text(), page.name)
 
     def test_right_answer_not_always_first(self):
-        html = (WWW / "exam" / "answers.html").read_text()
-        lists = re.findall(r'<ul class="xa-opts">(.*?)</ul>', html)
-        first_ok = sum(1 for ul in lists if ul.startswith('<li class="ok">'))
+        key = json.loads(KEY.read_text())
+        lists = [q["options"] for s in key["sections"] for q in s["questions"]]
+        first_ok = sum(1 for options in lists if options[0]["ok"])
         self.assertLess(first_ok, len(lists) * 0.6)
 
 

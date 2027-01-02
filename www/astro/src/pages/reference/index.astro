@@ -1,20 +1,16 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Reference — HART</title>
-  <meta name="description" content="Pointers into the repository: public equipment names and the device master, publications, wiring pipeline pages and runtime files.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-</head>
-<body>
-  <header class="site-header" data-ops-header></header>
+---
+// Pointers into the repository. On the local preview only (prepare_site.py SKIP_DIRS).
+import Base from "../../layouts/Base.astro";
+import PageHead from "../../components/PageHead.astro";
+---
+
+<Base
+  title="Reference — HART"
+  description="Pointers into the repository: public equipment names and the device master, publications, wiring pipeline pages and runtime files."
+  page="guides"
+>
   <main>
-    <div class="page-head">
-      <h1>Reference</h1>
-      <p class="muted">Curated pointers into the repo.</p>
-    </div>
+    <PageHead root="../" title="Reference">Curated pointers into the repo.</PageHead>
     <div class="panel">
       <h2>Names &amp; devices</h2>
       <ul>
@@ -44,8 +40,4 @@
     </div>
 
   </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script>document.addEventListener("DOMContentLoaded", function () { HARTOps.mountChrome("guides"); });</script>
-</body>
-</html>
+</Base>

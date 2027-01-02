@@ -3,6 +3,8 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source("../");
+/* The answer keys' questions are data, not class names. */
+@source not "../data/*-answers.json";
 @import "./gen/theme.css";
 @import "./theme.css";
 @import "./gen/shared.css" layer(base);

@@ -1,0 +1,93 @@
+---
+// The answer key of Extra East: HART Railroad (play/). scripts/build_play_answers.js writes the data from the runs'
+// scripts; this page lays it out.
+import Base from "../../layouts/Base.astro";
+import AnswerCard from "../../components/AnswerCard.astro";
+import data from "../../data/play-answers.json";
+import "../../styles/gen/pages.css";
+
+const { total, groups } = data as any;
+---
+
+<Base
+  title="Extra East: HART Railroad answer key"
+  description="Every question in Extra East: HART Railroad with its answer, the wrong choices and the rule behind it, by shift on the island and by run up the Chartiers."
+  page="play"
+>
+  <main class="ap-wrap">
+    <div class="page-head">
+      <p class="xa-back"><a href="index.html">&larr; Back to the game</a></p>
+      <h1>Extra East: HART Railroad answer key</h1>
+      <p class="section-note">Every question in <a href="index.html">Extra East: HART Railroad</a>, by shift and run: {total} in all, with a rule that comes up on several runs listed under each. Each shows its choices in alphabetical order with the right one ticked, and the rule behind it. Some questions come up only on some draws. The rules are in the <a href="../exam/index.html">Conductor &amp; Engineer (C&amp;E) study deck</a>, from the 1949 Standard Code and the General Code of Operating Rules (GCOR). The PC&amp;Y Transfer is the Pittsburgh, Chartiers &amp; Youghiogheny (PC&amp;Y) ore transfer.</p>
+    </div>
+    <div class="xa-tools">
+      <input type="search" id="xaFilter" placeholder="Filter by rule, word or answer" aria-label="Filter questions">
+      <label><input type="checkbox" id="xaHide"> Hide answers</label>
+      <span class="xa-count" id="xaCount" role="status" aria-live="polite">{total} questions</span>
+    </div>
+    <p class="xa-varies">[varies] stands for a word that changes from draw to draw, such as a time or a count.</p>
+    <p class="xa-toc">{groups.map((g: any, n: number) => <Fragment>{n > 0 && <br />}<strong>{g.title}</strong>: {g.runs.map((s: any, i: number) => <Fragment>{i > 0 && " · "}<a href={`#${s.id}`}>{s.code} {s.name}</a></Fragment>)}</Fragment>)}</p>
+    {groups.map((g: any) => (
+      <section class="xa-grp">
+        <h2>{g.title} <small>{g.span}</small></h2>
+        {g.runs.map((s: any) => (
+          <section class="xa-sec" id={s.id}>
+            <h3>{s.code}, {s.name} <small>{s.dateLine} · {s.questions.length} questions</small></h3>
+            {s.warrants && (
+              <div class="xa-q xa-warrants" data-s="warrants track warrant boxes copy">
+                <h4>Warrants</h4>
+                <p>The dispatcher reads each warrant to PIR Local 1. Check the boxes below and fill in their blanks to match your copy.</p>
+                {s.warrants.map((x: any) => (
+                  <div class="xa-w">
+                    <p class="xa-meta">Warrant {x.no} · read at {x.at}{x.note ? ` · ${x.note}` : ""}</p>
+                    {x.forms.map((f: any) => <Fragment>{f.label && <p class="xa-meta">{f.label}</p>}<ul class="xa-wl">{f.lines.map((l: string) => <li>{l}</li>)}</ul></Fragment>)}
+                  </div>
+                ))}
+              </div>
+            )}
+            {s.questions.map((q: any) => <AnswerCard q={q} level={4} />)}
+            <p class="xa-top"><a href="#top">Back to top</a></p>
+          </section>
+        ))}
+      </section>
+    ))}
+  </main>
+  <Fragment slot="scripts">
+    <script is:inline>
+  (function(){
+    var f=document.getElementById("xaFilter"),h=document.getElementById("xaHide"),c=document.getElementById("xaCount"),all=document.querySelectorAll(".xa-q").length;
+    f.addEventListener("input",function(){var v=f.value.trim().toLowerCase();
+      document.querySelectorAll(".xa-q").forEach(function(a){a.hidden=!!v&&a.dataset.s.indexOf(v)<0});
+      document.querySelectorAll(".xa-sec,.xa-grp").forEach(function(s){s.hidden=!s.querySelector(".xa-q:not([hidden])")});
+      var n=document.querySelectorAll(".xa-q:not([hidden])").length;
+      c.textContent=!v?all+" questions":n?n+" of "+all+" questions match":"No matches";});
+    h.addEventListener("change",function(){document.body.classList.toggle("xa-hide",h.checked)});
+  })();
+    </script>
+  </Fragment>
+</Base>
+
+<style is:global>
+:root{--xa-muted:#545b67;--xa-input-line:#a9b0bc;--xa-line:#c9ced7;--xa-accent:#e8913a;--xa-sheet:#f5f6f8;--xa-ok:#2f6b3f}
+:root[data-theme="dark"]{--xa-muted:var(--text-muted);--xa-input-line:var(--border-ui);--xa-line:var(--border);--xa-accent:var(--accent);--xa-sheet:var(--surface-raised);--xa-ok:var(--status-ok-text)}
+@media screen and (prefers-color-scheme:dark){:root[data-theme="device"]{--xa-muted:var(--text-muted);--xa-input-line:var(--border-ui);--xa-line:var(--border);--xa-accent:var(--accent);--xa-sheet:var(--surface-raised);--xa-ok:var(--status-ok-text)}}
+.xa-tools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;position:sticky;top:var(--header-h,0px);background:var(--paper);padding:8px 0;z-index:2}
+.xa-sec,.xa-grp,.xa-q{scroll-margin-top:calc(var(--header-h,0px) + 84px)}
+.xa-count{font-size:var(--text-sm);color:var(--xa-muted)}
+.xa-back{margin:0 0 6px;font-weight:600}
+.xa-varies{font-size:var(--text-sm);color:var(--xa-muted);margin:4px 0}
+.xa-tools input[type=search]{flex:1 1 240px;font:inherit;padding:8px 10px;border:1px solid var(--xa-input-line);border-radius:var(--radius-sm)}
+.xa-toc{font-size:var(--text-sm);line-height:1.8}
+.xa-top{margin:6px 0 0;text-align:right;font-size:var(--text-sm)}
+.xa-q{border:1px solid var(--xa-line);border-left:3px solid var(--xa-accent);border-radius:var(--radius-md);padding:10px 14px;margin:10px 0;background:var(--xa-sheet)}
+.xa-q h4{margin:2px 0 6px;font-size:var(--text-base)}
+.xa-meta{margin:0;font-size:var(--text-xs);color:var(--xa-muted);font-family:var(--font-mono)}
+.xa-opts{margin:6px 0;padding-left:22px}
+.xa-opts li{margin:2px 0}
+.xa-opts li.ok{font-weight:600;color:var(--xa-ok);list-style:"✓  "}
+.xa-wl{margin:2px 0 8px;padding-left:22px;font-family:var(--font-mono);font-size:var(--text-sm)}
+.xa-ow,.xa-why{color:var(--xa-muted);font-size:var(--text-sm)}
+.xa-sec h3 small,.xa-grp h2 small{font-weight:400;color:var(--xa-muted)}
+body.xa-hide .xa-opts li.ok{font-weight:inherit;color:inherit;list-style:disc}
+body.xa-hide .xa-why,body.xa-hide .xa-ow{display:none}
+</style>
