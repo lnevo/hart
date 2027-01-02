@@ -209,7 +209,7 @@ class Primer(unittest.TestCase):
 
 
 class Pages(unittest.TestCase):
-    """portal_nojs_pages.py: the sitemap, the lineage charts and the Layout Explorer."""
+    """portal_nojs_pages.py: the sitemap and the Layout Explorer."""
 
     def real(self, rel: Path) -> str:
         return (WWW / rel).read_text(encoding="utf-8")
@@ -246,14 +246,6 @@ class Pages(unittest.TestCase):
         self.assertNotIn("needs JavaScript", out)
 
     def test_real_pages_render_from_the_real_data(self) -> None:
-        for rel, data_rel in portal_nojs_pages.LINEAGE.items():
-            text = self.real(rel)
-            self.assertIn(f'HARTLineage.mount("{rel.parent.as_posix()}")', text)
-            self.assertIn('<div class="lanes" id="lanes"></div>', text)
-            data = json.loads((WWW / data_rel).read_text(encoding="utf-8"))
-            out = portal_nojs_pages.render_lineage(text, data)
-            self.assertIsNotNone(out, rel)
-            self.assertNotIn("Loading…", out or "", rel)
         data = json.loads((WWW / "data" / "articles.json").read_text(encoding="utf-8"))
         real = built(portal_nojs_pages.HISTORY_REL, "data/articles.json", data, portal_nojs_pages.render_history)
         self.assertIn('<a class="entry" href="../library/', real)

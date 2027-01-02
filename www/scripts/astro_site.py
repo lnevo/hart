@@ -37,7 +37,16 @@ SHEETS = (
     "css/achievements.css",
 )
 # the files under data/ the pages import as @data/<name>
-DATA = ("about.json", "articles.json", "crew.json", "layout-index.json", "publications.json", "site.json")
+DATA = (
+    "about.json",
+    "articles.json",
+    "chartiers-lineage.json",
+    "crew.json",
+    "layout-index.json",
+    "plants-lineage.json",
+    "publications.json",
+    "site.json",
+)
 KEEP = 4  # builds and installs kept, so checkouts on different branches do not rebuild each other's
 _ASSET = re.compile(r'((?:href|src)=")/_astro/')
 

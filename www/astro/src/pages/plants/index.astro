@@ -1,0 +1,9 @@
+---
+import LineagePage from "../../components/lineage/LineagePage.astro";
+import { rows, trunk } from "../../lib/lineage";
+import data from "@data/plants-lineage.json";
+---
+
+<LineagePage page="plants" data={data} heading="The plants" trunk={trunk(data)} rows={rows(data)} years={data.table}
+  description="Which company became which at the east end of Neville Island, from the turn of the 20th century to today: coke and iron, cement, activated carbon, and chemicals."
+  image={{ width: 1200, height: 1046, src: "../assets/media/birdseye-neville-island-1200.jpg", alt: "Aerial view of Neville Island and the plants at its east end." }} />
