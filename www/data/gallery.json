@@ -338,11 +338,11 @@
     {
       "id": "build-power-districts-day-one",
       "album": "build",
-      "src": "assets/f-root-previews/ba144a53d531cb34.jpg",
-      "title": "Power districts, day one",
-      "caption": "An early plan for track power: the command station and two boosters feed circuit breakers and auto-reversers, one group each for the main line, branch line and Scully Yard, the Canonsburg branch and west loop, and the helix, PC&C and east loop.",
+      "src": "assets/gallery/plans/power-districts.jpg",
+      "title": "Power districts",
+      "caption": "The plan for track power: the command station (CS) and two boosters (B1 and B2) connect through a matrix of terminal strips to the circuit breakers and auto-reversers that protect each district.",
       "credit": "HART wiring schematic",
-      "added": "2026-10-31"
+      "added": "2027-01-02"
     },
     {
       "id": "progress-before-hart",
