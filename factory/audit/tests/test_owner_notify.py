@@ -81,6 +81,8 @@ class SessionLines(unittest.TestCase):
         self.assertEqual(self.lines("s1"), [N.SHOWN_HEAD, text])
         self.assertEqual(self.lines("s1"), [], "the same session is not told twice")
         self.assertEqual(self.lines("s2")[1:], [text], "another session is told once too")
+        N.resolve("api-balance-old", NOW, self.folder, self.shown)
+        self.assertEqual(self.lines("s3"), [], "a new balance closes the reminder")
 
     def test_a_failed_site_deploy_is_dropped_once_a_later_deploy_holds_its_commit(self) -> None:
         fields = {"trigger": N.SITE_FAILED, "key": f"{N.SITE_FAILED}:{'a' * 40}"}
