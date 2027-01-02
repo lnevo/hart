@@ -10,9 +10,9 @@ Two files, one row per block, keyed by the block's device ID (ADR-039 lane L8):
 
 A reader takes one of two lengths:
 
-- the plan length (plan_lengths, plan_cm, plan_length, plan_blocks): the schematic, the Layout Editor drawing, mast
+- the plan length (plan_lengths, plan_cm, plan_blocks): the schematic, the Layout Editor drawing, mast
   and signal placement, the levels and layout pages and the track-length export;
-- the operating length (operating_lengths, operating_length): the plan length, except on a detector speed matching
+- the operating length (operating_lengths): the plan length, except on a detector speed matching
   timed, whose blocks add up to the measured length (the parts of an OS block keep their plan lengths, the OS block
   takes the rest). The Dispatcher's block lengths in tables.xml (tables_build) take it. The speed-match tools on the
   Pi read the same two files with the standard library (speedmatch/analyze.py load_lengths), by sensor: a timed
@@ -226,14 +226,6 @@ def plan_cm(path: Path = PLAN, files: Files | Path | str | None = None) -> dict[
     return {name: inches * 2.54 for name, inches in plan_lengths(path, files).items()}
 
 
-def plan_length(ident: str, path: Path = PLAN) -> float:
-    """The plan length in inches of the block with device ID `ident`. FactsError when the plan file has no row."""
-    try:
-        return read_plan(path)[ident].plan_in
-    except KeyError as exc:
-        raise FactsError(f"{Path(path).name}: no row for {ident}") from exc
-
-
 def measured_lengths(path: Path = PLAN, files: Files | Path | str | None = None) -> dict[str, Measured]:
     """{user name: Measured} of the measured blocks, in the measured file's order: for the pages that print a measured
     length beside the plan length. A plan-side reader never takes it as the block's length."""
@@ -282,14 +274,6 @@ def operating_lengths(path: Path = PLAN, files: Files | Path | str | None = None
     if bad:
         raise FactsError("block lengths: " + "; ".join(bad))
     return out
-
-
-def operating_length(ident: str, path: Path = PLAN) -> float:
-    """The operating length in inches of the block with device ID `ident` (operating_lengths)."""
-    for b, inches in zip(plan_blocks(path).values(), operating_lengths(path).values()):
-        if b.id == ident:
-            return inches
-    raise FactsError(f"{Path(path).name}: no row for {ident}")
 
 
 def measured_text(rows: Iterable[Measured]) -> str:

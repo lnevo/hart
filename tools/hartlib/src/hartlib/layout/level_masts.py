@@ -328,11 +328,6 @@ def names(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -> set[st
     return {r["mast"] for r in read(path, levels=levels)}
 
 
-def visible_names(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -> set[str]:
-    """The masts a panel or desk draws: every row of `levels` but the hidden virtual ones."""
-    return {r["mast"] for r in read(path, levels=levels) if not r["system_name"].startswith("IF$vsm:")}
-
-
 # ---------------------------------------------------------------- mast names and the lever plan
 # Mast names against the US&S lever plan (ADR-005, ADR-024; data review ruling 11). Read-only: masts keep their names.
 #

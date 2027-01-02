@@ -76,8 +76,7 @@ class Coordinator(unittest.TestCase):
             coordinator.sibling_modules(Path(tempfile.gettempdir()) / "no-such-dir" / "signal_coordinator.py")
 
     def test_the_real_panel_status(self) -> None:
-        names = coordinator.panel_status_parts()
-        self.assertEqual(names, coordinator.sibling_modules(coordinator.PANEL_STATUS))
+        names = coordinator.sibling_modules(coordinator.PANEL_STATUS)
         got = coordinator.files(coordinator.PANEL_STATUS)
         self.assertEqual(got[0], coordinator.PANEL_STATUS)
         self.assertEqual([p.stem for p in got[1:]], list(names))

@@ -417,10 +417,6 @@ class Section:
         """This section out of a whole file's text (the file at another commit, say)."""
         return section_of(parse(text, self.kind, where or str(self.path)), self.sheet, where or str(self.path))
 
-    def text_with(self, section: dict) -> str:
-        """The whole file's text with this section replaced."""
-        return texts({(self.kind, self.sheet): section}, self.data)[self.path]
-
     def write(self, section: dict) -> bool:
         """Replace this section in its file; True if the file changed."""
         return bool(write({(self.kind, self.sheet): section}, self.data))

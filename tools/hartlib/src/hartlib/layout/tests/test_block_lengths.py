@@ -28,8 +28,8 @@ from hartlib.layout import railroad_facts  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
 REPO = paths.REPO_ROOT
-PLAN_FNS = {"read_plan", "plan_blocks", "plan_lengths", "plan_cm", "plan_length"}
-OPERATING_FNS = {"operating_lengths", "operating_length"}
+PLAN_FNS = {"read_plan", "plan_blocks", "plan_lengths", "plan_cm"}
+OPERATING_FNS = {"operating_lengths"}
 MEASURED_FNS = {"measured_lengths", "read_measured", "write_measured", "measured_text"}
 PLAN, OPERATING, BOTH = "plan", "operating", "both"
 
@@ -157,15 +157,11 @@ class Files(unittest.TestCase):
         self.assertEqual(
             (mw.id, mw.measured_in, mw.run, mw.date), ("block:1A-23A#1+1A-23A#2", 217.3, "loop1 laps", "2026-11-08")
         )
-        self.assertEqual(plan["Track Main West"], 231.0)
-        self.assertEqual(BL.plan_length("block:1A-23A#1+1A-23A#2", self.plan), 231.0)
-        self.assertEqual(BL.operating_length("block:1A-23A#1+1A-23A#2", self.plan), 217.3)
-        self.assertEqual(BL.operating_length("block:3B-end", self.plan), 100.4)
+        self.assertEqual((plan["Track Main West"], operating["Track Main West"]), (231.0, 217.3))
+        self.assertEqual(operating["Track W-1"], 100.4)
         self.assertEqual(BL.plan_cm(self.plan)["Track Main West"], 231.0 * 2.54)
-        self.fails(lambda: BL.plan_length("block:nowhere", self.plan), "no row for block:nowhere")
         # OS Switch 1's detector holds the part Track 1-3 at 1 (5.0 in): the OS block takes the measured rest
         self.assertEqual((operating["OS Switch 1"], operating["Track 1-3 at 1"]), (17.6, 5.0))
-        self.assertEqual(BL.operating_length("os:1", self.plan), 17.6)
 
     def test_each_measured_detector_adds_up_to_its_measured_length(self) -> None:
         """A measured length is the timing of the whole detector: the operating lengths of the detector's JMRI blocks
