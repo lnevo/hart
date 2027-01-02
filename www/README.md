@@ -114,7 +114,7 @@ The admin pages share their style sheets, so a change is made once. A page's own
 
 | Sheet | Holds | Pages |
 |---|---|---|
-| `admin/admin-tokens.css` | Colour tokens | all |
+| `admin/admin-tokens.css` | Colour and font tokens | all |
 | `admin/admin-shell.css` | Masthead name, site menu, alert bell | all |
 | `admin/admin-frame.css` | Masthead, emblem, clock, page gutters | all |
 | `admin/admin-office.css` | The office look: header, desk, Signature tray, department wings | Headquarters, Superintendent, Transportation |

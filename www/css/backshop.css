@@ -26,7 +26,7 @@
 .route-map img { height: auto; max-height: 100%; object-fit: contain; object-position: center }
 .story .lede { font-size: 1.12em; line-height: 1.55; color: var(--brand) }
 .story .link-line { margin-top: 1.4rem }
-.story code { font: .9em/1.4 ui-monospace, monospace }
+.story code { font: .9em/1.4 var(--font-mono) }
 .story .tree { line-height: 1.55 }
 .story .tree, .diagram { scroll-padding: 0 }
 .story :is(figure, .src li, table):target { outline: 3px solid var(--accent); outline-offset: 2px }

@@ -1142,7 +1142,7 @@ async function getPDF(name) {
 }
 
 // Export a fresh page, not a snapshot of the current form, route or progress.
-// Preserve the font licence, drawing data and PDFs for a disconnected shop.
+// Keep the drawing data and PDFs for a disconnected shop.
 async function offlineBook() {
   const packs = new Set(Object.keys(sources).filter(k => !pdfs[k]).map(k => sources[k]));
   await Promise.all(Array.from(packs, loadPack));

@@ -119,7 +119,7 @@
   border-inline-start: 3px solid var(--accent);
   padding: .85rem 1rem;
   margin: .7rem 0 1.3rem;
-  font: 1rem/1.48 ui-monospace, Menlo, monospace;
+  font: 1rem/1.48 var(--font-mono);
   color: var(--ink);
   background: var(--code-bg);
 }
@@ -149,7 +149,7 @@
 .tb-bar input::placeholder { color: var(--muted); }
 #tb-count { font-variant-numeric: tabular-nums; }
 #tb-wrap { max-height: clamp(16rem, 48dvh, 32rem); scroll-padding-top: 3rem; }
-#tb-table td.mono { font: .88rem/1.48 ui-monospace, Menlo, monospace; }
+#tb-table td.mono { font: .88rem/1.48 var(--font-mono); }
 #tb-table td.note { min-width: 15rem; }
 #tb-table td.user { min-width: 9rem; }
 #tb-table td.mono { min-width: 10rem; }
