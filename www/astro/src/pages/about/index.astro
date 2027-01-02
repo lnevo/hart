@@ -32,7 +32,7 @@ if (data.more_title) jump.push({ href: "#more-title", label: data.more_title });
     titleId: "about-title",
     intro: data.lede,
     introId: "about-lede",
-    image: { width: 1916, height: 332, src: "../assets/panels/digicon-abs.png", alt: "A dispatcher panel diagram of the layout, showing the main line, yards and sidings with signal marks." },
+    image: { width: 770, height: 300, src: "../assets/banners/about.jpg", alt: "An old aerial photograph of the plants at the east end of Neville Island: a gas holder, tall stacks and storage tanks." },
   }}
 >
   <div>
@@ -71,6 +71,6 @@ if (data.more_title) jump.push({ href: "#more-title", label: data.more_title });
 
 <style is:global>
   .panorama.about-banner { --banner-focus: 78% 50%; }
-  /* A light drawing on black: its black becomes the teal behind it. */
+  /* Lightens the photograph into the teal behind it. */
   @media screen { .about-banner > :is(picture, img), .about-banner > picture > img { mix-blend-mode: screen; } }
 </style>
