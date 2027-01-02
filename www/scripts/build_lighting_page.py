@@ -56,8 +56,7 @@ def data(text: str) -> dict:
             "as-built-commissioning-record": "Commissioning record",
         },
     )
-    note = f"{rev}. Planned, not yet built." if rev else "Planned, not yet built."
-    return {"note": note, "contents": jumps, "body": body}
+    return {"note": rev, "contents": jumps, "body": body}
 
 
 def main() -> None:

@@ -1,5 +1,5 @@
 /* Backshop additions to the article reader. */
-.headline .byline, .headline .snapshot-note {
+.headline .byline {
   margin-top: .7rem;
   font-size: var(--text-base);
   color: var(--on-media-hint);

@@ -6,7 +6,7 @@ import ArticlePage from "../../components/ArticlePage.astro";
 <Base section="behind" page="behind-signals" title="How the signals work — HART" description="How HART's signals work: where the signals stand, how JMRI works out routes, and how control passes between the radio nodes and JMRI.">
   <ArticlePage title="How the signals work" trail={[{ href: "behind/index.html", label: "Backshop" }, { href: "behind/index.html#today", label: "Today" }]} label="How the signals work" sheets={["backshop"]} root="../" reference>
       <Fragment slot="head">
-        <p>Two controllers share HART's signals: the LCOS (Layout Control Operating System) radio nodes under the layout, and JMRI (Java Model Railroad Interface) on the computer. This page covers how they work together.</p>
+        <p>How the layout and the computer share the signals.</p>
       </Fragment>
       <figure slot="cover" class="cover signal-head">
         <div class="still"><img fetchpriority="high" src="../assets/share/behind-signals.jpg" width="1200" height="630" alt="A test signal head glowing green beside a touch-toggle translator board on the layout benchwork." data-webp-widths="320,480,640,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw"></div>
@@ -24,8 +24,8 @@ import ArticlePage from "../../components/ArticlePage.astro";
           <h2 id="two-signal-systems" tabindex="-1">Two signal systems</h2>
           <p class="lede">
             Each signal head is a searchlight with red, yellow and green LEDs, wired to three outputs on the
-            nearest LCOS radio node (<a href="bridge.html">LCOS and the Arduino bridge</a>). The node
-            can run the head from its own logic. JMRI can also run it, from Signal Mast Logic built from the
+            nearest LCOS (Layout Control Operating System) radio node (<a href="bridge.html">LCOS and the Arduino bridge</a>). The node
+            can run the head from its own logic. JMRI (Java Model Railroad Interface) can also run it, from Signal Mast Logic built from the
             track plan. Only one of them drives a head at a time. The node's logic needs no computer.
             JMRI's covers the whole railroad, and the dispatcher's panels work through it.
           </p>
