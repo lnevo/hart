@@ -14,7 +14,7 @@ Chat is a scratchpad. Decisions that count live here.
 | Pipelines | [`pipelines/README.md`](pipelines/README.md) |
 | Report cards (project, code, data, website UX, Agent experience) and the Lean factory counts, scored by script; the status portal shows them | [`report-cards.md`](report-cards.md) |
 
-**Active projects:** [one foundation for the site](projects/site-foundation.md)
+**Active projects:** none
 **Open work** (one line each; history is in `git log` and the PRs; the owner's items first):
 - Main level station maps (owner): a map per control point at minimum. Level unification step 7 ([hand-off](../archive/history/wiki/projects/level-unification-handoff.md)).
 - LCOS standard as code: rulings 15 and 16 as code, the lower level first against the reviewed plan, then main and upper calls proposed for the owner's review table, then the Switch 1 and 33 swap ([project](projects/lcos-standard-build.md)).

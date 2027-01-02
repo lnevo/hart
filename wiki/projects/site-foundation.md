@@ -1,6 +1,6 @@
 # One foundation for the site
 
-Status: active (started 2027-01-01)
+Status: done (2027-01-02)
 Goal: the public site does not look like one site. Its style sheets hold about 146 different font sizes, and each page writes its own cards, headings and banners, so a new page drifts from the others. The owner's brother, a web developer, pointed it out.
 
 Done when every public page and every admin page is built from the shared parts and the old style sheets are gone, and `/status/` holds the front page and the network page, built from the shared parts, and nothing about the work.
