@@ -169,3 +169,62 @@
   fit();
   paint();
 })();
+
+// When a wheel or a finger stops near a scene, the page glides on until the scene sits just under the menu bar, and the
+// last one until it holds. It goes the way the reader was going, or back over a small overshoot, never back to where they
+// started. (CSS scroll snapping pulled every short turn of a mouse wheel back.) Nothing moves it inside the signal's hold.
+(function () {
+  var main = document.querySelector("main");
+  var scenes = document.querySelectorAll(".hero-bleed, .layer");
+  var still = matchMedia("(prefers-reduced-motion: reduce)");
+  // Where the page last came to rest. A wheel event can arrive after the page has moved, so it is not read there.
+  var rest = scrollY;
+  var led = false;
+  var touching = false;
+  var timer = 0;
+  function settle() {
+    timer = 0;
+    if (touching) return;
+    var start = rest;
+    var y = scrollY;
+    var byHand = led;
+    rest = y;
+    led = false;
+    if (!byHand) return;
+    var hold = document.documentElement.scrollHeight - innerHeight - parseFloat(getComputedStyle(main, "::after").height);
+    if (still.matches || y === start || !(y < hold)) return;
+    var stops = [0, hold];
+    // Each scene starts at the foot of the one above it; the last two are pinned, so their own tops do not say.
+    for (var i = 0; i < scenes.length - 2; i++) {
+      var scene = scenes[i];
+      stops.push(scene.getBoundingClientRect().bottom + y - parseFloat(getComputedStyle(scenes[i + 1]).scrollMarginTop));
+    }
+    var way = y > start ? 1 : -1;
+    var best = null;
+    stops.forEach(function (stop) {
+      var ahead = (stop - y) * way;
+      var near = ahead >= 0 ? ahead < innerHeight * 0.35 : -ahead < innerHeight * 0.12 && (stop - start) * way > innerHeight * 0.2;
+      if (near && (best === null || Math.abs(stop - y) < Math.abs(best - y))) best = stop;
+    });
+    if (best !== null && Math.abs(best - y) > 1) scrollTo({ top: best, behavior: "smooth" });
+  }
+  function wait() {
+    clearTimeout(timer);
+    timer = setTimeout(settle, 160);
+  }
+  addEventListener("wheel", function () {
+    led = true;
+    wait();
+  }, { passive: true });
+  addEventListener("touchstart", function () {
+    touching = true;
+    led = true;
+  }, { passive: true });
+  ["touchend", "touchcancel"].forEach(function (name) {
+    addEventListener(name, function (event) {
+      touching = event.touches.length > 0;
+      wait();
+    }, { passive: true });
+  });
+  addEventListener("scroll", wait, { passive: true });
+})();

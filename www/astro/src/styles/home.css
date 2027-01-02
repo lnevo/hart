@@ -2,8 +2,9 @@
 /* The hero is the tallest section and has the largest type on the site. The four layers below share one height. */
 .hero-bleed {
   position: relative;
-  min-height: clamp(32rem, 85vh, 64rem);
-  min-height: clamp(32rem, 85svh, 64rem);
+  /* With the menu bar, 85% of the window: the next scene shows below. */
+  min-height: clamp(30rem, 85vh - var(--header-h), 60rem);
+  min-height: clamp(30rem, 85svh - var(--header-h), 60rem);
   display: grid;
   align-items: end;
   color: var(--on-hero);
