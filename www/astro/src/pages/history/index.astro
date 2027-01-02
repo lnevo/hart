@@ -72,9 +72,10 @@ import data from "../../data/history.json";
 <style is:global>
   #reading-list { margin: 0.75rem 0 0; }
   .reading-head a { gap: 0.5rem; min-height: 2.75rem; }
-  /* The Explore photos are greyscale under the teal wash, like the banner; darkened so white lands on its paper tone. */
+  /* The Explore photos are greyscale under a lighter teal wash than the banner (owner, 2027-01-01); darkened so white lands on its paper tone. */
   #explore .card-thumb { filter: brightness(0.85) grayscale(1); }
-  #explore .tile::after { background-color: var(--scrim-brand); }
+  #explore .tile { --scrim: var(--banner-bg-deep); }
+  #explore .tile::after { background-color: color-mix(in srgb, var(--scrim-brand) 56%, transparent); }
   @media print {
     .prototype picture, .prototype .panorama::after, .prototype .card::after, .prototype .round, .prototype .forward, .prototype .article-rows .entry::after { display: none; }
     .prototype .panorama .hero-inner { padding: 0; }
@@ -88,12 +89,12 @@ import data from "../../data/history.json";
   .history-banner { --banner-focus: 38% 50%; }
   /* The photo is dark; lightened so the bridge stands out from the trees. */
   .panorama.history-banner img { filter: grayscale(1) brightness(1.6); }
-  /* The photo stands shorter than the banner, so more of the bridge's length shows; its foot fades into the ground. */
   @media (min-width: 641px) {
-    .history-banner > img, .history-banner > picture > img { height: 88%; }
+    /* A wide fade that starts under the end of the words (owner, 2027-01-01). */
+    .panorama.history-banner { --banner-edge: 34%; }
     .history-banner::after {
-      background: linear-gradient(0deg, var(--media-bg) 12%, transparent 28%),
-        linear-gradient(90deg, var(--media-bg) var(--banner-edge), color-mix(in srgb, var(--scrim) 45%, transparent) calc(var(--banner-edge) + 5%), transparent 58%);
+      background: linear-gradient(90deg, var(--media-bg) var(--banner-edge), color-mix(in srgb, var(--media-bg) 70%, transparent) 44%,
+        color-mix(in srgb, var(--media-bg) 30%, transparent) 54%, transparent 66%);
     }
   }
   @media (min-width: 1001px) { .history-banner .banner-copy { max-width: min(28rem, 40vw); } }

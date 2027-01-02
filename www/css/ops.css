@@ -65,6 +65,9 @@
   --shadow: 0 10px 30px rgba(18, 26, 34, 0.08);
   /* Every banner is this tall (owner, 2027-01-01). Phones: theme.css. */
   --banner-h: 18rem;
+  /* The ground every banner picture fades into: a dark teal, the same in every theme (owner, 2027-01-01). */
+  --banner-bg: #0b2a34;
+  --banner-bg-deep: #071d25;
   /* Fixed in every theme: text and scrims over photos, picture mattes, map and signal chrome. */
   --on-media: #f3f6f8;
   --on-media-strong: #fff;

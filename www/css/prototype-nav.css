@@ -38,7 +38,7 @@
   .lineage-page .panorama .hero-inner { padding-top: .65rem; }
   /* Keep the links legible over the light sky and the paper plan. */
   .lineage-page .panorama::after {
-    background: linear-gradient(0deg, #061920fc, #061920d6 54%, #061920cc calc(100% - 1.25rem), #06192038);
+    background: linear-gradient(0deg, color-mix(in srgb, var(--banner-bg) 99%, transparent), color-mix(in srgb, var(--banner-bg) 84%, transparent) 54%, color-mix(in srgb, var(--banner-bg) 80%, transparent) calc(100% - 1.25rem), color-mix(in srgb, var(--banner-bg) 22%, transparent));
   }
 }
 

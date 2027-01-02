@@ -22,7 +22,7 @@ html:has(.lineage-page) {
 }
 .lineage-page:has(.trunk) .panorama { --banner-focus: 50% 44%; }
 .lineage-page .panorama::after {
-  background: linear-gradient(90deg, var(--media-bg-deep), #061920c9 40%, #06192091 62%, #06192009 86%);
+  background: linear-gradient(90deg, var(--banner-bg), color-mix(in srgb, var(--banner-bg) 79%, transparent) 40%, color-mix(in srgb, var(--banner-bg) 57%, transparent) 62%, color-mix(in srgb, var(--banner-bg) 4%, transparent) 86%);
 }
 .lineage-page .panorama .hero-kicker { margin-bottom: .32rem; font-size: var(--text-base); }
 .lineage-page .panorama h1 { margin-bottom: .45rem; font-size: var(--text-headline); }
@@ -668,7 +668,7 @@ table.lineage-table { min-width: var(--table-width, 68rem); font-size: var(--tex
   .lineage-page .panorama .hero-kicker { font-size: var(--text-sm); }
   .lineage-page .panorama h1 { font-size: var(--text-headline); }
   .lineage-page .panorama .intro { width: 100%; font-size: var(--text-base); }
-  .lineage-page .panorama::after { background: linear-gradient(0deg, #061920fc, #061920d6 54%, #061920b8 72%, #06192038 100%); }
+  .lineage-page .panorama::after { background: linear-gradient(0deg, color-mix(in srgb, var(--banner-bg) 99%, transparent), color-mix(in srgb, var(--banner-bg) 84%, transparent) 54%, color-mix(in srgb, var(--banner-bg) 72%, transparent) 72%, color-mix(in srgb, var(--banner-bg) 22%, transparent) 100%); }
   .lineage-page:has(.trunk) .panorama { --banner-focus: 50% 66%; }
   .chart { padding: .5rem .75rem 0; }
   .chart-top :is(#details-toggle,summary,.to-history,#line-toggle) {
