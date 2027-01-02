@@ -97,7 +97,7 @@ class CodeFiles(unittest.TestCase):
             self.assertEqual(topic_of(path, area_of(path)), topic, path)
 
     def test_the_page_names_every_area(self) -> None:
-        page = (hartlib.root.REPO_ROOT / "www/admin/eng/code/index.html").read_text(encoding="utf-8")
+        page = (hartlib.root.REPO_ROOT / "www/admin/eng/code/common.js").read_text(encoding="utf-8")
         for table in ("HOLDS", "SPOTS"):
             text = page.split(f"const {table} = {{", 1)[1].split("\n};", 1)[0]
             for area in AREAS:

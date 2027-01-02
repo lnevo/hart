@@ -16,11 +16,15 @@ ADMIN = hartlib.root.REPO_ROOT / "www" / "admin"
 PAGES = (
     "index.html",
     "eng/index.html",
-    "ops/index.html",
+    "../astro/src/pages/admin/ops/index.astro",
+    "ops/calendar.js",
+    "ops/replies.js",
+    "ops/invite-form.js",
+    "ops/refresh.js",
     "super/index.html",
     "rules/index.html",
     "signals/index.html",
-    "system-map.html",
+    "../astro/src/pages/admin/system-map.astro",
 )
 # why: a number with a time unit, or a build-row array with a bare number, on a line that talks about a build or check
 LITERAL = re.compile(r"(?<![\w.$-])\d+(?:\.\d+)?\s?(?:s|sec|min|minutes|seconds)\b(?!-)", re.I)

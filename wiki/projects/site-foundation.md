@@ -29,8 +29,8 @@ Picked by the lead, for the owner's review:
 | L2 | Node 24 on each machine that builds the site (the Mac has it; 22 loses support in April 2027), and Astro 7, which clears the security advisory in Astro 6 | done, with L3 |
 | L3 | The home page and the four section pages go live from Astro and Tailwind, through the present site build | done (#3993), live 2027-01-01 |
 | L4 | The other pages in groups, each live when ready; the scripts that write pages give data to Astro | done, all live 2027-01-02: crew (#4004), lists (#4007), articles (#4009), Plants and Railroads (#4016), photos, sources and 404 (#4015), operator guides (#4017), Layout Explorer, game and exam (#4019), Backshop and build (#4008) |
-| L5 | The last public pages (document viewer, layout documents, track plan, cut lists), then remove the old public style sheets | the last public pages live (#4026); the old style sheets removed in this PR |
-| L6 | The admin pages, on the same setup with their own theme; then their old style sheets go | next |
+| L5 | The last public pages (document viewer, layout documents, track plan, cut lists), then remove the old public style sheets | done (#4026, #4029), live 2027-01-02 |
+| L6 | The admin pages, on the same setup with their own theme; then their old style sheets go | first stage in review: the shared admin frame, with the System Map, Transportation and Code Size on it; then the other five |
 
 A page lands when it matches the live one in words, links, heights and print; a change of look goes to the owner (owner, 2027-01-02).
 

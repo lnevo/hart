@@ -15,6 +15,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT  # noqa: E402
 
+import portal_common  # noqa: E402
+
 ROOT = REPO_ROOT
 PAGE_REL = Path("admin/system-map.html")
 # why: the agent files do not record the domain tags shown beside a builder, so they are kept here
@@ -104,7 +106,7 @@ def drawn_order(page: str, agents: set[str]) -> list[str]:
             ]
             raise PageError(
                 f"{PAGE_REL}: the panel drawing and .claude/agents differ ({'; '.join(said)}); "
-                "redraw the sidings and the spur in www/" + PAGE_REL.as_posix()
+                "redraw the sidings and the spur in www/astro/src/pages/admin/system-map.astro"
             )
     return drawings[0]
 
@@ -133,8 +135,9 @@ def fill(page: str, root: Path = ROOT) -> str:
 
 
 def filled(www: Path, root: Path = ROOT) -> str:
+    """The page under `www` with its regions filled: the built copy, or the Astro page that builds it."""
     try:
-        return fill((Path(www) / PAGE_REL).read_text(encoding="utf-8"), root)
+        return fill(portal_common.page_source(PAGE_REL, www).read_text(encoding="utf-8"), root)
     except (OSError, UnicodeDecodeError, KeyError) as err:
         raise PageError(f"cannot fill {PAGE_REL}: {err!r}") from err
 

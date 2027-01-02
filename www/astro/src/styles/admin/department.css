@@ -12,7 +12,7 @@ html.night{
 .scroll{overflow:auto}
 table{width:100%;border-collapse:collapse;text-align:left}
 td,th{padding:.8em .65em;border-bottom:1px solid var(--line)}
-td{font-size:.94rem}
+td{font-size:var(--text-base)}
 tr:last-child td{border:0}
 tbody tr:hover{background:var(--cell)}
 
@@ -37,7 +37,7 @@ figcaption{display:flex;justify-content:space-between;font-size:.86em;color:var(
 .directory{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
 
 /* -- Grades and running rows -- */
-.grade .row b{font-size:1.07rem}
+.grade .row b{font-size:var(--text-lg)}
 .running .row{padding-block:13px}
 .running .late{color:var(--rust)}
 .grade .row b{border:3px double var(--ok);border-radius:50%;width:54px;text-align:center;line-height:1.9;font-family:var(--font-title)}

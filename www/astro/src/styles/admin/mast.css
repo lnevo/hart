@@ -1,0 +1,32 @@
+/* The masthead's place and links on a page, linked after the page's own sheet. admin-frame.css and admin-shell.css,
+   linked around it, hold the rest. */
+body>.mast{--nav-ink:var(--hq-0a3d4a);--accent:var(--hq-126075);--edge:var(--hq-827460);position:sticky;top:0;z-index:50;
+ display:flex;align-items:center;justify-content:flex-start;gap:1.1rem;flex-wrap:wrap;
+ padding:.55rem var(--gutter);margin:0;border-bottom:1px solid var(--edge);
+ background:var(--hq-faf7f0);color:var(--nav-ink);font:600 var(--text-sm)/1.4 var(--font-ui)}
+html[data-theme=dark] body>.mast{--nav-ink:var(--hq-eef1ed);--accent:var(--hq-efc376);--edge:var(--hq-6d8294);background:var(--hq-121e28)}
+.mast a{text-decoration:none;color:inherit}
+.mast img{display:block;background:white;border-radius:50%}
+.mast .routes{display:flex;align-items:center;gap:1.6em;font:inherit}
+body .mast .routes a{padding:.7rem 0;border-bottom:3px solid transparent;color:var(--nav-ink);font:inherit}
+body .mast .routes a:is(:hover,[aria-current]){color:var(--accent);border-color:var(--hq-aa7610)}
+body .mast :is(.sample,button,button[aria-pressed]){margin:0;background:transparent;color:var(--nav-ink);border:1px solid var(--edge);border-radius:var(--radius-sm);padding:5px 10px;font:600 var(--text-sm)/1.4 var(--font-ui)}
+body .mast .sample{font:600 var(--text-2xs)/1.45 var(--font-mono);letter-spacing:.08em;text-transform:uppercase}
+body .mast #theme{font-size:var(--text-xl);line-height:24px}
+body .mast button:hover{color:var(--accent);border-color:currentColor}
+body :focus-visible{outline:3px solid var(--hq-87550b);outline-offset:2px}
+html[data-theme=dark] :focus-visible{outline-color:var(--hq-63b6ca)}
+@media(max-width:950px){
+ body>.mast{gap:8px;padding-bottom:0}
+ body .mast .routes{order:5;width:100%;justify-content:space-between;gap:0;flex-wrap:nowrap;font-size:clamp(var(--text-2xs),3.3vw,var(--text-sm))}
+ body .mast .routes a{padding:.5rem 0}
+ body .mast #outboxBtn{font-size:var(--text-xs);padding:6px}
+}
+
+body>.mast .routes{gap:clamp(10px,1.35vw,26px);flex-wrap:wrap}
+@media(max-width:1230px){
+body>.mast{gap:6px;padding-bottom:0}
+body>.mast .routes{order:6;width:100%;justify-content:space-between;font-size:var(--text-sm);gap:0 12px}
+body>.mast .routes a{padding:.42rem 0}
+}
+@media(max-width:780px){body>.mast .routes{justify-content:start;font-size:var(--text-dense)}body>.mast{position:relative}}
