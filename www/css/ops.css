@@ -1388,6 +1388,9 @@ main:not(.full-bleed) .btn-ghost:hover {
   background: var(--media-bg-black);
 }
 
+/* A drawing has no ground of its own, and its labels follow the colour theme: so does the ground. */
+.lightbox-card img[src$=".svg"] { background: var(--surface); }
+
 .lb-full {
   display: block;
   cursor: zoom-in;
