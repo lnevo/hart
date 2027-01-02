@@ -18,8 +18,8 @@
     },
     "ai/index.html": {
       "image": "assets/share/ai-hub.jpg",
-      "alt": "The Diverging Route drawn as a dispatcher's panel: a lit route leaves the main line and rejoins it, marked with the words LLMs, Prompts, Agents, Skills, MCP, Vibe coding and Automation.",
-      "from": "screenshot of the panel drawing once on ai/index.html (now scripts/share-card-sources/route-panel.svg), filling the card"
+      "alt": "A plant switcher at a signal showing red over green, diverging clear. On the layout's fascia below, a track panel has the route lit through the turnout.",
+      "from": "scripts/share-card-sources/rerouted-signal.svg, drawn for this card with the signal from the home page (scripts/home_art/signal.svg), rendered at 2400 x 1260"
     },
     "ai/locomotives.html": {
       "image": "assets/share/ai-locomotives.jpg",
@@ -369,7 +369,7 @@
     },
     "library/how-it-was-built-article.html": {
       "image": "assets/share/library-how-it-was-built-article.jpg",
-      "alt": "Neville Island from above, with the Diverging Route track drawing laid across it: a siding that leaves the main line past LLMs, Prompts, Agents, Skills, MCP, Vibe coding and Automation, and rejoins it.",
+      "alt": "Neville Island from above, with a track drawing laid across it: a siding that leaves the main line past LLMs, Prompts, Agents, Skills, MCP, Vibe coding and Automation, and rejoins it.",
       "from": "www/assets/media/birdseye-neville-island.jpg (homepage backdrop) with scripts/share-card-sources/route-panel.svg over it"
     },
     "library/repository-guide.html": {

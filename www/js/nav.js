@@ -158,7 +158,7 @@
       (b || "./") +
       '">HART<span>Railroad · Neville Island</span></a>' +
       (sections && sections.length ? '<nav class="sections" aria-label="Sections">' + sections.map(function (item) {
-        // The Diverging Route's page id is behind-ai, the first page in its section.
+        // Rerouted's page id is behind-ai, the first page in its section.
         var current = pageId === item.id || (item.pages || [])[0] === pageId ? ' aria-current="page"'
           : item === section ? ' aria-current="true"' : "";
         return '<a href="' + b + esc(item.href) + '"' + current + '>' + esc(item.label) + '</a>';

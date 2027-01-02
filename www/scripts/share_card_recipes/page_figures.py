@@ -66,7 +66,7 @@ def repo_guide() -> Image.Image:
 
 
 def build_story() -> Image.Image:
-    """library-how-it-was-built-article: the homepage's island photo with the Diverging Route drawing over it."""
+    """library-how-it-was-built-article: the homepage's island photo with the route-panel drawing over it."""
     island = kit._published("assets/media/birdseye-neville-island.jpg").as_uri()
     style = (
         f".bg{{position:absolute;inset:0;background:url('{island}') center/cover}}"

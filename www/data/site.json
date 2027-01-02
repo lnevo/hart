@@ -53,7 +53,8 @@
         "crew-industries",
         "docs",
         "docs-standards",
-        "layout"
+        "layout",
+        "play"
       ]
     },
     {
@@ -92,7 +93,6 @@
         "build-foam",
         "helix",
         "helix-status",
-        "play",
         "ap-exam"
       ]
     },
@@ -259,43 +259,43 @@
     ],
     "behind-ai-research": [
       {
-        "label": "The Diverging Route",
+        "label": "Rerouted",
         "href": "ai/index.html"
       }
     ],
     "behind-ai-construction": [
       {
-        "label": "The Diverging Route",
+        "label": "Rerouted",
         "href": "ai/index.html"
       }
     ],
     "behind-ai-electronics": [
       {
-        "label": "The Diverging Route",
+        "label": "Rerouted",
         "href": "ai/index.html"
       }
     ],
     "behind-ai-control": [
       {
-        "label": "The Diverging Route",
+        "label": "Rerouted",
         "href": "ai/index.html"
       }
     ],
     "behind-ai-operations": [
       {
-        "label": "The Diverging Route",
+        "label": "Rerouted",
         "href": "ai/index.html"
       }
     ],
     "behind-ai-locomotives": [
       {
-        "label": "The Diverging Route",
+        "label": "Rerouted",
         "href": "ai/index.html"
       }
     ],
     "behind-ai-speed-runs": [
       {
-        "label": "The Diverging Route",
+        "label": "Rerouted",
         "href": "ai/index.html"
       },
       {
@@ -305,19 +305,19 @@
     ],
     "behind-ai-workshop": [
       {
-        "label": "The Diverging Route",
+        "label": "Rerouted",
         "href": "ai/index.html"
       }
     ],
     "behind-ai-clinic": [
       {
-        "label": "The Diverging Route",
+        "label": "Rerouted",
         "href": "ai/index.html"
       }
     ],
     "behind-ai-mmr": [
       {
-        "label": "The Diverging Route",
+        "label": "Rerouted",
         "href": "ai/index.html"
       }
     ]

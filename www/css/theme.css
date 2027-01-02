@@ -67,6 +67,7 @@ html:has(.main-hub) { scroll-behavior: auto; }
 .history-banner { --banner-focus: left; }
 .panorama .hero-inner, .room .hero-inner { padding-block: clamp(2.25rem, 3.3vw, 4rem); }
 .panorama .banner-copy { max-width: min(25rem, 35vw); }
+@media (min-width: 1200px) { .history-banner .banner-copy { max-width: 28rem; } }
 .panorama .hero-kicker {
   display: flex;
   align-items: center;
@@ -363,9 +364,9 @@ html:has(.main-hub) { scroll-behavior: auto; }
       color-mix(in srgb, var(--scrim) 72%, transparent) 72%, transparent 94%);
   }
   .panorama > img, .panorama > picture > img { inset-inline: 0; width: 100%; }
-  /* The bridge stands clear above the words. */
-  .history-banner > img, .history-banner > picture > img { height: 62%; }
-  .history-banner::after { background: linear-gradient(0deg, var(--media-bg) 0 40%, transparent 66%); }
+  /* The bridge and the switcher stand clear above the words. */
+  :is(.history-banner, .rerouted-banner) > img, :is(.history-banner, .rerouted-banner) > picture > img { height: 62%; }
+  :is(.history-banner, .rerouted-banner)::after { background: linear-gradient(0deg, var(--media-bg) 0 40%, transparent 66%); }
   .workbench { padding: 1.1rem 1rem 0; }
   .main-hub .workbench { --space: 1rem; }
   .main-hub .workbench h2 { font-size: 1.7rem; }
