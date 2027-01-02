@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Desk helpers shared by build_cats_panel.py, cats_turnout_io.py and digicon_trace.py."""
+"""Desk helpers shared by cats_panel_facts.py, digicon_trace.py and render_cats_panel.py."""
 
 from __future__ import annotations
 
@@ -73,24 +73,3 @@ def load_occupancy(root: ET.Element | None = None, devices_path: Path | None = N
         if name not in out and sens in sensor_addr:
             out[name] = (sensor_addr[sens], sens)
     return out
-
-
-def wire_occupancy(root: ET.Element, occ: dict[str, tuple[str, str]]) -> None:
-    for b in root.iter("BLOCK"):
-        name = b.get("NAME")
-        if not name or name not in occ:
-            continue
-        for child in list(b):
-            if child.tag in ("OCCUPIEDSPEC", "UNOCCUPIEDSPEC", "TRAINREPORTER"):
-                b.remove(child)
-        addr, uname = occ[name]
-        # CATS SensorAdapter polarity is inverted vs JMRI names:
-        #   IOSPEC "close" → trigger KnownState ACTIVE (2)
-        #   IOSPEC "throw" → trigger KnownState INACTIVE (4)
-        # MQTT occupancy ACTIVE must therefore use "close" for OCCUPIEDSPEC.
-        oc = ET.SubElement(b, "OCCUPIEDSPEC")
-        ios = ET.SubElement(oc, "IOSPEC", {"DECADDR": addr, "JMRIPREFIX": "M2S", "USER_NAME": uname})
-        ios.text = "close"
-        uoc = ET.SubElement(b, "UNOCCUPIEDSPEC")
-        ios2 = ET.SubElement(uoc, "IOSPEC", {"DECADDR": addr, "JMRIPREFIX": "M2S"})
-        ios2.text = "throw"
