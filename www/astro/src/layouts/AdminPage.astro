@@ -5,7 +5,7 @@
 // frame are admin/admin-theme.js's and stand where their markup belongs, so the first paint has it.
 // Slots: "head-scripts" (after admin-theme.js, before the sheets), "before-mast", "mast-tools" (buttons after the
 // links), "palette" (in place of the "palette" prop), "bell-extra" (a line in the alert panel), "clock" and "clock-start" (in
-// place of the station clock and its start), "late-styles" (after the shell sheet), "footer" and "scripts" (before the alert bell's).
+// place of the station clock and its start), "footer" and "scripts" (before the alert bell's).
 interface Props {
   title: string;
   description: string;
@@ -58,7 +58,6 @@ const routes = [["/admin/", "GM"], ["/admin/super/", "Superintendent"], ["/admin
   <slot name="before-mast" />
   {after.map((name) => <link rel="stylesheet" href={`/admin/${name}.css`} />)}
   <link is:inline rel="stylesheet" id="hq-brand" href="/admin/admin-shell.css" />
-  <slot name="late-styles" />
   <nav class="mast">
     <a class="emblem" href="/admin/"><img width="48" height="48" alt="HART" src="/admin/hq-emblem.webp" /></a>
     <a class="hq-brand" href="/">HART<span>Railroad · Neville Island</span></a>

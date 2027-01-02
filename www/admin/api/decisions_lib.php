@@ -69,11 +69,6 @@ function waiting_items(): array
     return $out;
 }
 
-function waiting_options(): array
-{
-    return array_map(fn($item) => count($item['options']), waiting_items());
-}
-
 // The answers of the last HISTORY_S seconds, newest first: the first line with a pick per id, shown only if it is a tray line (a chat line left by an older build claims its id and is dropped; the Mac refuses a later pick on an answered decision).
 function recent_answers(array $lines, int $now): array
 {

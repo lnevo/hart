@@ -96,7 +96,6 @@
     "helix/": {"class": "hobby"},
     "layout/": {"class": "hobby"},
     "roster/": {"class": "hobby"},
-    "tools/": {"class": "hobby"},
 
     "admin/index.html": {"class": "hobby", "note": "Headquarters office for the model railroad. Sample figures on the page are marked."},
     "admin/super/index.html": {"class": "hobby", "note": "Superintendent's office for the model railroad: projects, report cards, deploys and sessions."},

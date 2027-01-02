@@ -30,21 +30,6 @@
   color: var(--ink);
 }
 
-.eng-link {
-  font-size: var(--text-xs);
-  text-decoration: none;
-  color: var(--muted);
-  border: 1px solid var(--rule);
-  padding: 0.28rem 0.55rem;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.eng-link:hover {
-  background: var(--paper-2);
-  color: var(--ink);
-}
-
 main {
   max-width: var(--max);
   margin: 0 auto;

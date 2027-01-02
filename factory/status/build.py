@@ -138,7 +138,6 @@ def cards(scores_text: str, built: str, lines: cards_read.Lines = ()) -> dict[st
         "cutoffs": {str(k): v for k, v in cards_read.CUTOFFS.items()},
     }
     data["built"] = built
-    data["daily"] = None  # why: report cards have no daily run; the key stays for the pages
     return data
 
 

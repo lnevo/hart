@@ -125,7 +125,7 @@ function hartLaneTotal(projects) {
   let n = 0;
   for (const p of projects) {
     if (!Array.isArray(p.lanes)) return null;
-    n += p.total ?? p.lanes.length;  // work.json's total, as the status page's rings count
+    n += p.total ?? p.lanes.length;  // work.json's total
   }
   return n;
 }

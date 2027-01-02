@@ -39,10 +39,7 @@ class CopyAndSkipLists(_Repo):
         kept = ["index.html", "data/site.json", "docs/page.html", "guides/other.html", "assets/media/photo.png"]
         skipped = [str(p) for p in build.SKIP_FILES] + [
             "scripts/build.py",
-            "review/a.html",
             "review-data/a.json",
-            "tools/t.html",
-            "reference/r.md",
             "docs/note.md",
             "stale.pyc",
             "assets/.DS_Store",
@@ -325,9 +322,16 @@ class Site(_Repo):
                 "<h1>Doc</h1><p>A document published from the docs folder for the public site to show.</p>",
             ),
         }
-        skipped = ("README.md", "AGENTS.md", "docs/note.md", "scripts/tool.py", "review/a.html", "data/invites.json")
+        skipped = (
+            "README.md",
+            "AGENTS.md",
+            "docs/note.md",
+            "scripts/tool.py",
+            "review-data/a.html",
+            "data/invites.json",
+        )
         data = {
-            "site": {"engDesk": "http://localhost:8760", "tools": {"sts": "http://localhost:8980"}, "name": "HART"},
+            "site": {"name": "HART"},
             "industries": {
                 "industries": [{"id": "i", "logo": "../external/logos/a.png", "source": "../external/x.docx"}]
             },
@@ -499,8 +503,8 @@ class FullBuild(Site):
         )
         code, _, err = self.run_pages(Path(self._tmp.name) / "few", "about/index.html")
         self.assertEqual((code, "card grid" in err), (3, True))
-        self.track("review/a.html", "x")
-        code, _, err = self.run_pages(Path(self._tmp.name) / "few2", "review/a.html")
+        self.track("review-data/a.html", "x")
+        code, _, err = self.run_pages(Path(self._tmp.name) / "few2", "review-data/a.html")
         self.assertEqual(code, 0, err)  # why: a skipped file is not published, so there is nothing to build
         code, _, err = self.run_pages(Path(self._tmp.name) / "few3", "nowhere.html")
         self.assertEqual((code, "not a published file" in err), (2, True))
@@ -538,7 +542,7 @@ class FullBuild(Site):
 
     def check_scrubbed(self):
         site = json.loads((self.out / "data/site.json").read_text())
-        self.assertEqual(site, {"engDesk": "", "name": "HART", "public": True})
+        self.assertEqual(site, {"name": "HART", "public": True})
         industries = json.loads((self.out / "data/industries.json").read_text())
         self.assertEqual(industries, {"industries": [{"id": "i", "logo": "assets/logos/a.png"}]})
         archive = json.loads((self.out / "data/archive.json").read_text())["items"][0]
@@ -553,7 +557,7 @@ class FullBuild(Site):
         about = (self.out / "about/index.html").read_text()
         self.assertIn("https://example.invalid/assets/share/about.jpg", about)
         self.assertIn("Test Railroad", about)
-        for skipped in ("README.md", "AGENTS.md", "docs/note.md", "scripts/tool.py", "review/a.html"):
+        for skipped in ("README.md", "AGENTS.md", "docs/note.md", "scripts/tool.py", "review-data/a.html"):
             self.assertFalse((self.out / skipped).exists(), skipped)
 
     def check_search_index(self):

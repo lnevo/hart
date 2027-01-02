@@ -13,7 +13,7 @@ TAKEOVER = re.compile(r"\ATakeover-\d{8,14}\Z")
 TAKEOVER_BRANCH = re.compile(r"\Aagent/claude/takeover-(?P<slug>.+)-\d{8}-\d{6}\Z")
 WAITS = re.compile(r"\b(?:waits?|waiting|blocked)\s+(?:on|for)\b", re.I)
 SENTENCE = re.compile(r"[^.!?]*[.!?](?=\s|\Z)")
-NOT_PROSE = re.compile(r"\s*(?:#|\||-|\*|>|\d+\.|Status:|Claimed:|ETA:|Goal:)")
+NOT_PROSE = re.compile(r"\s*(?:#|\||-|\*|>|\d+\.|Status:|ETA:|Goal:)")
 STATUS_REST = re.compile(r"^Status:\s*\w+\s*\((?:\d{4}-\d{2}-\d{2},\s*)?(.+)\)\s*$", re.M)
 HEADING = re.compile(r"^##\s", re.M)
 NEXT_ITEM = re.compile(r"^##\s+Next\s*\n+\s*(?:\d+\.|-)\s+(.+)$", re.M)
@@ -27,14 +27,6 @@ DEPENDABOT_WHAT = (
     "Minor and patch updates merge on their own once the check passes (check.yml's dependabot-automerge job). "
     "A major update, or one whose check failed, waits here for a lead's make land PR=N."
 )
-
-
-class LaneLike(Protocol):
-    id: str
-    status: str
-    eta: str
-    eta_at: str
-    blocker: str
 
 
 class ProjectLike(Protocol):
@@ -87,12 +79,6 @@ def waits_on(text: str, questions: Sequence[str] = ()) -> str:
         if m:
             return prefix + first_line(m.group(1))
     return ""
-
-
-def dependabot_prs(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [
-        pr for pr in prs if pr.get("state") == "OPEN" and str(pr.get("headRefName", "")).startswith(DEPENDABOT_BRANCH)
-    ]
 
 
 def unowned(open_prs: list[dict[str, Any]], owned: set[int]) -> list[dict[str, Any]]:

@@ -147,10 +147,6 @@
         return rule + link(item) + (item.sub || []).map(subLink).join("");
       })
       .join("");
-    // The engineering desk link rides at the end of the menu (empty on the public site).
-    var eng = site.engDesk
-      ? '<a class="eng-link" href="' + b + site.engDesk + '">Engineering desk</a>'
-      : "";
     return (
       '<a class="skip-link" href="#main">Skip to content</a>' +
       '<div class="site-header-inner">' +
@@ -172,7 +168,6 @@
       '<div class="nav-panel" id="site-menu" hidden>' +
       searchHtml() +
       links +
-      eng +
       themeChoiceHtml() +
       "</div></nav></div>"
     );
@@ -326,7 +321,6 @@
   }
 
   // Small "Section ›" trail above a child page's title so visitors can get back to the hub.
-  // site.json "parents" adds a hub inside the section, e.g. guide → "Operations › Guides".
   function mountCrumb(site, pageId) {
     var head = document.querySelector("main .page-head, main .feature-head");
     if (!head) return;
@@ -335,18 +329,10 @@
     if (!section || section.id === pageId || section.id === "home") return;
     // A section may name a shorter crumb than its menu label (site.json "crumb").
     var top = { href: section.href, label: section.crumb || section.label };
-    var trail = [top].concat((site.parents || {})[pageId] || []);
     var nav = document.createElement("nav");
     nav.className = "crumb";
     nav.setAttribute("aria-label", "Breadcrumb");
-    nav.innerHTML =
-      "<ol>" +
-      trail
-        .map(function (t) {
-          return '<li><a href="' + base() + esc(t.href) + '">' + esc(t.label) + "</a></li>";
-        })
-        .join("") +
-      "</ol>";
+    nav.innerHTML = '<ol><li><a href="' + base() + esc(top.href) + '">' + esc(top.label) + "</a></li></ol>";
     head.insertBefore(nav, head.firstChild);
   }
 
@@ -544,15 +530,12 @@
       for (var i = 0; i < local.length; i++) local[i].hidden = true;
     }
     if (footer) {
-      var eng = site.engDesk
-        ? ' · <a href="' + base() + site.engDesk + '">Engineering desk</a>'
-        : "";
       // About is here too, as a quiet second route to it.
       var about = (site.nav || []).filter(function (n) {
         return n.id === "about";
       })[0];
       var aboutLink = about ? ' · <a href="' + base() + about.href + '">About</a>' : "";
-      footer.innerHTML = "HART Railroad · Neville Island" + aboutLink + channelsHtml(site) + eng;
+      footer.innerHTML = "HART Railroad · Neville Island" + aboutLink + channelsHtml(site);
     }
     mountVoice().catch(function (err) {
       console.error(err);

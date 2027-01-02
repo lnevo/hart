@@ -11,8 +11,6 @@
   const ageSel = document.getElementById("led-age");
   const allBtn = document.getElementById("led-all");
   const staleMsgEl = document.getElementById("led-stale-msg");
-  const demoBtns = Array.from(board.querySelectorAll(".led-demo button[data-demo]"));
-  const demoResetBtn = board.querySelector(".led-demo button[data-demo-action='reset-acks']");
 
   const bellEls = window.HARTAlerts.bellEls();
 
@@ -569,9 +567,6 @@
 
 
   window.HARTAlerts.wire(bellEls, () => resetAcks());
-  if (demoResetBtn) {
-    demoResetBtn.addEventListener("click", () => resetAcks());
-  }
 
   sortSel.addEventListener("change", () => { sortMode = sortSel.value === "time" ? "time" : "priority"; savePref("sort", sortMode); pageIndex = 0; if (currentFeed) partitionRows(true); });
   typeSel.addEventListener("change", () => { typeFilter = typeSel.value; savePref("type", typeFilter); pageIndex = 0; if (currentFeed) partitionRows(true); });
