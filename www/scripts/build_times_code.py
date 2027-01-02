@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -51,12 +52,25 @@ def code_rows(repo: Path, sha: str) -> list[tuple[str, int, str]]:
 
 
 def count(repo: Path, sha: str) -> dict:
-    # why: lines by kind, and under "files" the number of files by kind
+    # why: lines by kind, "files" the number of files by kind, and "parts" both for each area and topic:
+    # the lines in the order of KINDS, then the files
     found, files = dict.fromkeys(KINDS, 0), dict.fromkeys(KINDS, 0)
-    for _path, lines, kind in code_rows(repo, sha):
+    parts: dict[str, dict[str, list[int]]] = {}
+    for path, lines, kind in code_rows(repo, sha):
         found[kind] += lines
         files[kind] += 1
-    return {**found, "files": files}
+        area, at = area_of(path), KINDS.index(kind)
+        part = parts.setdefault(area, {}).setdefault(topic_of(path, area), [0] * 2 * len(KINDS))
+        part[at] += lines
+        part[at + len(KINDS)] += 1
+    return {**found, "files": files, "parts": parts}
+
+
+def rules() -> str:
+    # why: a change to what is counted, or to an area or topic, counts every day again
+    here = Path(__file__).resolve().parent
+    names = ("build_times_code.py", "build_times_topics.py")
+    return hashlib.sha256(b"".join((here / name).read_bytes() for name in names)).hexdigest()
 
 
 def code_files(repo: Path, previous: dict | None) -> dict | None:
@@ -76,12 +90,13 @@ def code_size(repo: Path, cache_dir: Path, previous: dict | None) -> dict | None
     # why: any git or cache fault keeps the last feed's block, never fails the feed
     store = cache_dir / CACHE_NAME
     try:
-        counts = json.loads(store.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        kept = json.loads(store.read_text(encoding="utf-8"))
+        counts = kept["counts"] if kept.get("rules") == rules() else {}
+    except (OSError, ValueError, KeyError):
         counts = {}
 
     def counted(sha: str) -> dict:
-        if "files" not in counts.get(sha, {}):  # why: an older cache holds lines only
+        if sha not in counts:
             counts[sha] = count(repo, sha)
         return counts[sha]
 
@@ -97,7 +112,7 @@ def code_size(repo: Path, cache_dir: Path, previous: dict | None) -> dict | None
             day += timedelta(days=1)
         found = {"days": days, "current": counted(tip)}
         cache_dir.mkdir(parents=True, exist_ok=True)
-        write_whole(store, json.dumps(counts, separators=(",", ":")) + "\n")
+        write_whole(store, json.dumps({"rules": rules(), "counts": counts}, separators=(",", ":")) + "\n")
     except (OSError, ValueError, IndexError, subprocess.SubprocessError):
         return previous
     return found

@@ -1,9 +1,11 @@
 "use strict";
-/* Code and test lines or files, by the same switch as the breakdown: four headline figures, stacked columns with the picked day beside them, and the daily table. The last row is Current. */
+/* Code and test lines or files, for the part picked in the breakdown and by the same switch: up to four headline figures, stacked columns with the picked day beside them, and the daily table. The last row is Current. */
 const CODE_KEYS = ["factory_code", "factory_tests", "railroad_code", "railroad_tests"];
 const CODE_STACK = [["rc", "railroad_code"], ["rt", "railroad_tests"], ["fc", "factory_code"], ["ft", "factory_tests"]];
 const codeExact = v => v.toLocaleString("en-US");
-const codeNum = v => codeExact(unit === "lines" ? Math.round(v / 100) * 100 : v);
+/* The days are kept by area and topic, so a folder or file shows its topic. */
+const codeWhole = () => !place.length && !only;
+const codeNum = v => codeExact(unit === "lines" && codeWhole() ? Math.round(v / 100) * 100 : v);
 const codeDate = iso => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const codeName = r => r.day ? codeDate(r.day) : "Current";
 const codePlot = document.getElementById("code-plot");
@@ -23,7 +25,8 @@ function codeChange(now, first) {
 
 function renderCodeMetrics() {
   const first = codeRows[0], last = codeRows[codeRows.length - 1];
-  const fields = [[`Total ${unit}`, "total"], ["Factory", "factory"], ["Railroad", "railroad"], ["Factory share", "share"]];
+  const fields = [[`Total ${unit}`, "total"]].concat(codeWhole() ? [["Factory", "factory"], ["Railroad", "railroad"], ["Factory share", "share"]]
+    : only ? [] : [["Code", "code"], ["Tests", "tests"], ["Tests share", "share"]]);
   document.getElementById("code-metrics").innerHTML = fields.map(([label, key]) => {
     const share = key === "share";
     const show = v => share ? `${Math.round(v)}%` : codeNum(v);
@@ -33,8 +36,9 @@ function renderCodeMetrics() {
     const unit = share ? (size === 1 ? " pt" : " pts") : "%";
     const said = size ? `${way} ${size}${share ? " percentage points" : " percent"}` : "unchanged";
     const arrow = { down: "\u2193 ", up: "\u2191 ", flat: "" }[way];
+    const chip = share ? first.total && last.total : first[key];
     return `<div class="cs-metric"><div>${label}</div>
-      <div class="cs-line"><b>${show(last[key])}</b><span class="cs-change ${way}" role="img" aria-label="${said}">${arrow}${size}${unit}</span></div>
+      <div class="cs-line"><b>${show(last[key])}</b>${chip ? `<span class="cs-change ${way}" role="img" aria-label="${said}">${arrow}${size}${unit}</span>` : ""}</div>
       <small>${show(first[key])} on ${codeName(first)}</small></div>`;
   }).join("");
 }
@@ -142,7 +146,7 @@ function renderCodeTable() {
   const days = codeRows.slice(0, -1), first = days[0], since = first.day.slice(5);
   const against = r => {
     const p = Math.round((r.total / (first.total || 1) - 1) * 100);
-    return r === first ? "" : p ? `${p < 0 ? "down" : "up"} ${Math.abs(p)}%` : "no change";
+    return r === first || !first.total ? "" : p ? `${p < 0 ? "down" : "up"} ${Math.abs(p)}%` : "no change";
   };
   const row = (name, r, cls) => `<tr${cls}><td>${name}</td>${CODE_KEYS.map(k => `<td class="num">${codeNum(r[k])}</td>`).join("")}<td class="num">${codeNum(r.total)}</td><td class="num">${against(r)}</td></tr>`;
   const heads = ["Factory code", "Factory tests", "Railroad code", "Railroad tests", "Total", `Against ${since}`];
@@ -152,17 +156,27 @@ function renderCodeTable() {
 function renderCodeSize() {
   const size = BT.feed() && BT.feed().code_size, inFiles = unit === "files";
   const all = size ? [...size.days, { ...size.current, day: null }] : [];
-  const has = all.length > 1 && (!inFiles || all.every(r => r.files));
-  $("code-title").textContent = `Code and test ${unit} per day`;
-  $("code-what").textContent = `${inFiles ? "Number" : "Lines"} of Python, shell, JavaScript, PHP and make files in the main copy at the end of each day${inFiles ? "" : ", to the nearest 100"}.`;
-  codePlot.setAttribute("aria-label", `Stacked ${unit} per day. Pick a day`);
+  const [area, topic] = place, whole = codeWhole();
+  const has = all.length > 1 && (!inFiles || all.every(r => r.files)) && (whole || all.every(r => r.parts));
+  const part = [area, topic, only ? kindName(only) : ""].filter(Boolean).join(" › ");
+  $("code-title").textContent = whole ? `Code and test ${unit} per day` : `${part}: ${unit} per day`;
+  $("code-what").textContent = `${inFiles ? "Number" : "Lines"} of Python, shell, JavaScript, PHP and make files in the main copy at the end of each day${inFiles || !whole ? "" : ", to the nearest 100"}.${whole ? "" : ` Only ${part}, as picked above.`}${place.length > 2 ? " Folders and files are not kept by day, so this is their whole topic." : ""}`;
+  codePlot.setAttribute("aria-label", `${whole ? "Stacked" : part + ","} ${unit} per day. Pick a day`);
   document.getElementById("code-none").hidden = has;
   document.getElementById("code-report").hidden = !has;
   if (!has) return;
   codeRows = all.map(d => {
-    const r = inFiles ? { ...d.files, day: d.day } : d;
+    const r = { day: d.day };
+    const picked = whole ? [] : Object.entries(d.parts).filter(a => !area || a[0] === area)
+      .flatMap(a => Object.entries(a[1])).filter(t => !topic || t[0] === topic).map(t => t[1]);
+    CODE_KEYS.forEach((key, i) => {
+      if (only && KINDS.find(k => k[0] === only)[2] !== key) r[key] = 0;
+      else if (whole) r[key] = (inFiles ? d.files : d)[key];
+      else r[key] = picked.reduce((t, p) => t + p[i + (inFiles ? 4 : 0)], 0);
+    });
+    const code = r.factory_code + r.railroad_code, tests = r.factory_tests + r.railroad_tests;
     const factory = r.factory_code + r.factory_tests, railroad = r.railroad_code + r.railroad_tests, total = factory + railroad;
-    return { ...r, factory, railroad, total, share: total ? factory / total * 100 : 0 };
+    return { ...r, factory, railroad, total, code, tests, share: total ? (whole ? factory : tests) / total * 100 : 0 };
   });
   renderCodeMetrics();
   renderCodeTable();

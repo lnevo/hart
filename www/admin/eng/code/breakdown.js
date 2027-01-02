@@ -134,5 +134,6 @@ function drawExplore() {
   el.className = "pane" + (place.length || only ? " cx-sub" : "");
   el.innerHTML = `${crumbs()}<div class="cx-pair">${ring(now)}${kindKey(now)}${list(now)}</div>`;
   $("explore-said").textContent = [...place, only ? kindName(only) : "", both(now.total)].filter(Boolean).join(", ");
+  renderCodeSize();
 }
 

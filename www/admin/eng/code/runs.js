@@ -67,7 +67,7 @@ document.querySelector(".cx-mode").addEventListener("click", e => {
   unit = b.dataset.unit;
   document.querySelectorAll(".cx-mode button").forEach(x => x.setAttribute("aria-pressed", x === b));
   if (files.length) drawExplore();
-  renderCodeSize();
+  else renderCodeSize();
 });
 /* A slice, its name and its row light up together. */
 function lightUp(e) {

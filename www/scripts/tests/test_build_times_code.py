@@ -76,6 +76,8 @@ class CodeFiles(unittest.TestCase):
         self.assertEqual(got["current"]["railroad_code"], 3)
         self.assertEqual([sum(day["files"].values()) for day in got["days"][:3]], [3, 3, 4])
         self.assertEqual(sum(got["current"]["files"].values()), 4)
+        # why: a.py is railroad code and the tests folder holds railroad tests, each of one line
+        self.assertEqual(got["current"]["parts"], {OTHER: {OTHER: [0, 0, 3, 3, 0, 0, 1, 3]}})
 
     def test_the_longest_prefix_gives_the_area(self) -> None:
         for path, area in (
