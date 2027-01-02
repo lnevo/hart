@@ -378,7 +378,7 @@ html:has(.main-hub) { scroll-behavior: auto; }
   .deck { width: 2rem; }
   .backshop .views { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .backshop .views a { grid-column: span 2; }
-  .backshop .views a:nth-child(n+4) { grid-column: span 3; flex-direction: row; text-align: left; padding-inline: .65rem; }
+  .backshop .views a:nth-child(n+4) { grid-column: span 3; }
   .backshop .views a:nth-child(4) { border-left: 0; }
   .main-hub .spread [data-card-style="tile"] { min-height: 13rem; }
   .spread .caption strong { font-size: 1.65rem; }
