@@ -36,7 +36,8 @@ Picked by the lead, for the owner's review:
 ## Left before closing
 
 - Owner tickets (`make ticket-done`) stay as they are (owner, 2027-01-02); the other six cleanup questions of 2027-01-02 are done.
-- An audit of the site and `factory/status/` for dead files. The owner took the look at the live admin pages off the list (2027-01-02).
+- Done: the audit of the site and `factory/status/` for dead files (#4054). The owner took the look at the live admin pages off the list (2027-01-02).
+- Admin pages load only the data they use (#4063).
 
 A page lands when it matches the live one in words, links, heights and print; a change of look goes to the owner (owner, 2027-01-02).
 
