@@ -25,7 +25,7 @@ const levels = data.levels.map((id: string) => ({ href: sheetSrc(root, id), img:
 
 <Base root={root} section="operators" page="crew-maps" title="Station maps — HART" description="Station maps SM-02 to SM-06: the system schematic and one map per area, with current switch numbers; tap a map to zoom.">
   <main class="full-bleed" id="main" tabindex="-1">
-    <SectionHero title="Station maps" size="headline" pub="Publications SM-02 to SM-06" intro="The system schematic, then one map per area. Tap any map to zoom."
+    <SectionHero title="Station maps" size="headline" pub="Publications SM-02 to SM-06" intro="The system schematic and a map of each area."
       image={{ width: 1200, height: 533, src: `${root}assets/banners/station-maps.jpg`, alt: "The East End station map." }}>
       <Crumb slot="trail" root={root} section="operators" trail={[{ href: "crew/", label: "Crew sheets" }]} />
     </SectionHero>
