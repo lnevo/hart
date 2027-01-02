@@ -44,6 +44,9 @@ const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280",
   .panorama > img, .panorama > picture > img { left: var(--banner-edge); width: calc(100% - var(--banner-edge)); object-position: var(--banner-focus); }
   .panorama img { filter: grayscale(1); }
   @media screen { .panorama::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--scrim-brand); } }
+  /* A picture shown in its own colors. */
+  .panorama.in-color img { filter: none; }
+  @media screen { .panorama.in-color::before { content: none; } }
   .panorama .hero-inner { padding-block: 1rem; }
   .panorama .hero-kicker { display: flex; align-items: center; gap: 0.75rem; line-height: var(--leading-snug); font-weight: 600; margin: 0 0 0.75rem; }
   .panorama .hero-kicker::before { content: ""; width: 2.25rem; height: 3px; background: currentColor; flex: none; }

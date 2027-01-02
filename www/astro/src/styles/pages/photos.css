@@ -1,9 +1,6 @@
 /* Photos (photos/index.html) and the build timeline (build/timeline.html), drawn by js/photos.js. The site's shared sheets
    supply the theme, type, header, banner geometry and footer. */
-/* The timeline's banner is in colour; Photos keeps the site's grey wash. */
-.panorama.in-color { --banner-focus: 44% 20%; }
-.panorama.in-color img { filter: none; }
-@media screen { .panorama.in-color::before { content: none; } }
+.panorama.timeline-banner { --banner-focus: 44% 20%; }
 .panorama .intro + .companion { margin-top: .5rem; }
 .companion {
   display: inline-flex;
