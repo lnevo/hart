@@ -98,13 +98,13 @@ class OtherPages(unittest.TestCase):
 
     def test_control_page_counts_match_the_file(self):
         meta = btb.build(btb.load()[1])["meta"]
-        text = (btb.WWW / "ai/control.html").read_text(encoding="utf-8")
+        text = (btb.WWW / "astro/src/pages/ai/control.astro").read_text(encoding="utf-8")
         m = re.search(r"(\d+) signal masts and (\d+) Signal Mast Logic pairs", text)
-        self.assertIsNotNone(m, "ai/control.html no longer states the counts; drop this test")
+        self.assertIsNotNone(m, "ai/control.astro no longer states the counts; drop this test")
         self.assertEqual(
             (int(m.group(1)), int(m.group(2))),
             (meta["masts"], meta["smlDestinations"]),
-            "update the counts in www/ai/control.html",
+            "update the counts in www/astro/src/pages/ai/control.astro",
         )
         # sections and transits are parked (hartlib.layout.parked): the page keeps their last counts and says so
         if "dispatcher" in tables_facts.parked.PARKED:

@@ -1,0 +1,40 @@
+---
+// The old iframe viewer (view.html?doc=<id>).
+import Moved from "../../layouts/Moved.astro";
+---
+
+<Moved to="index.html" root="../">
+  <Fragment slot="head">
+  <script is:inline>
+    // Old iframe viewer links (view.html?doc=<id>) now go to each publication's own page; this runs
+    // before the refresh above, which sends a visitor without JavaScript to the shelf.
+    (function () {
+      var pages = {
+        primer: "../briefing/",
+        "scale-ops": "../crew/scale/",
+        "ym-seq": "../crew/yardmaster/",
+        "ds-list": "../crew/dispatcher/",
+        "crew-d749": "../crew/d749/",
+        "crew-nvl": "../crew/nvl/",
+        "crew-ck1": "../crew/ck1/",
+        "op-sheet": "../crew/industries/",
+        standards: "html/HART_Railroad_Publication_Standards_v1.0.html",
+        "sm-sub": "../crew/maps/",
+        "sm-ee": "../crew/maps/east-end/",
+        "sm-sh": "../crew/maps/shenango/",
+        "sm-sy": "../crew/maps/south-yard/",
+        "sm-barn": "../crew/maps/barn/",
+        "sm-wy": "../crew/maps/west-yard/",
+        strr: "STRR_Speed_Match_Measure_Table_SOP_Rev2.pdf",
+        tt23: "../crew/tt23/"
+      };
+      var id = new URLSearchParams(location.search).get("doc");
+      location.replace(pages[id] || "./");
+    })();
+  </script>
+  </Fragment>
+  <main class="page-head" style="padding:2rem">
+    <h1>Publications moved</h1>
+    <p>Each publication now has its own page, listed on the <a href="index.html">Publications</a> page.</p>
+  </main>
+</Moved>

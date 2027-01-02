@@ -1,0 +1,40 @@
+---
+// Articles: the cards of data/articles.json, those of one kind together.
+import Finder from "../../layouts/Finder.astro";
+import data from "@data/articles.json";
+
+const root = "../";
+const slugify = (v: string) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const groups = new Map<string, any[]>();
+for (const a of data.items as any[]) groups.set(slugify(a.kind), [...(groups.get(slugify(a.kind)) || []), a]);
+// Each kind's first card takes an id (kind-<slug>) and the jump list links to it; each title takes art-<slug>.
+const cards = [...groups].flatMap(([slug, items]) => items.map((a, i) => ({ ...a, id: slug && i === 0 ? `kind-${slug}` : undefined })));
+---
+
+<Finder
+  title="Articles — HART"
+  description="Prototype history of the Pittsburgh & Ohio Valley, Pittsburgh Coke & Chemical, the rest of the POHC line and the railroads of the Chartiers Valley."
+  section="articles"
+  jump={cards.filter((a) => a.id).map((a) => ({ href: `#${a.id}`, label: a.kind }))}
+  trail={[{ href: "history/index.html", label: "Prototype" }]}
+  banner={{
+    title: data.title,
+    titleId: "art-title",
+    intro: data.lede,
+    introId: "art-lede",
+    image: { width: 2000, height: 435, src: "../assets/media/pov-property-plan-1961-coke-batteries.jpg", alt: "Part of the 1961 Pittsburgh & Ohio Valley property plan of Neville Island: the main line curving past the coke batteries and the furnace tracks." },
+  }}
+>
+  <div class="folio sheet">
+    <div class="catalog-grid" id="art-grid">
+      {cards.map((a) => (
+        <article class="catalog-card" id={a.id}>
+          <p class="kind">{a.kind}</p>
+          <h2 id={`art-${slugify(a.title)}`}>{a.title}</h2>
+          <p>{a.blurb}</p>
+          <div class="actions"><a class="btn" aria-label={`Read ${a.title}`} href={root + a.href}>Read</a></div>
+        </article>
+      ))}
+    </div>
+  </div>
+</Finder>

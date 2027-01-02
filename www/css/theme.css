@@ -67,9 +67,6 @@ html:has(.main-hub) { scroll-behavior: auto; }
 /* Photo banners are greyscale under the home page hero's teal wash, as in astro/src/components/SectionHero.astro. */
 .panorama:not(.in-color) img { filter: grayscale(1); }
 @media screen { .panorama:not(.in-color)::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--scrim-brand); } }
-.about-banner { --banner-focus: 78% 50%; }
-/* A light drawing on black: its black becomes the teal behind it. */
-@media screen { .about-banner > picture, .about-banner > img { mix-blend-mode: screen; } .about-banner > picture > img { mix-blend-mode: screen; } }
 .panorama .hero-inner, .room .hero-inner { padding-block: 1rem; }
 .panorama .banner-copy { max-width: min(25rem, 35vw); }
 .panorama .hero-kicker {
@@ -106,7 +103,7 @@ html:has(.main-hub) { scroll-behavior: auto; }
 .main-hub .workbench p { margin: 0 0 1rem; line-height: 1.48; }
 .main-hub .workbench p:last-child { margin-bottom: 0; }
 .main-hub .workbench > p:last-child { margin-top: 1.25rem; }
-.folio, .atlas { border: 1px solid var(--folio-border, var(--rule)); background: var(--card); box-shadow: var(--shadow); }
+.folio, .atlas { border: 1px solid var(--folio-border, var(--rule)); background: var(--card); box-shadow: var(--shadow); border-radius: var(--radius-lg); }
 .atlas { --folio-border: var(--border); }
 .chapter, .reading, .narrative { padding: var(--space); }
 .reading { margin-top: 1.65rem; }
@@ -134,6 +131,18 @@ html:has(.main-hub) { scroll-behavior: auto; }
   border-bottom-color: transparent;
   box-shadow: inset 0 4px var(--accent);
 }
+/* A tab at the panel's corner takes the panel's curve, and its bar starts where the straight edge does. The same for
+   the Astro pages is in SectionTabs.astro. */
+.views > :first-child { border-top-left-radius: calc(var(--radius-lg) - 1px); }
+.views > :last-child { border-top-right-radius: calc(var(--radius-lg) - 1px); }
+.views > :is(:first-child, :last-child)[aria-selected="true"]:is(a, button, [role="tab"]) {
+  box-shadow: none;
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-repeat: no-repeat;
+  background-size: calc(100% - var(--radius-lg)) 4px;
+  background-position: right top;
+}
+.views > :last-child[aria-selected="true"]:is(a, button, [role="tab"]) { background-position: left top; }
 .views strong { display: block; font: 700 var(--text-2xl)/1.12 var(--font-display); }
 .views small { display: block; color: var(--text-soft); margin-top: .3rem; font: 400 var(--text-base)/1.25 var(--font-body); }
 .deck, .forward, .line-icon {
@@ -163,6 +172,7 @@ html:has(.main-hub) { scroll-behavior: auto; }
   background: transparent;
   box-shadow: none;
   transform: none;
+  border-radius: 0;
 }
 .main-hub #more-grid .card h3 {
   display: block;
@@ -240,6 +250,17 @@ html:has(.main-hub) { scroll-behavior: auto; }
     box-shadow: inset 3px 0 var(--accent);
   }
   .main-hub .views { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Stacked in threes: the third tab is the top right corner, and the bar runs down the left. */
+  .main-hub .views > :last-child:nth-child(n + 4) { border-radius: 0; }
+  .main-hub .views > :nth-child(3) { border-top-right-radius: calc(var(--radius-lg) - 1px); }
+  .views > :first-child[aria-selected="true"]:is(a, button, [role="tab"]) {
+    background-size: 3px calc(100% - var(--radius-lg));
+    background-position: left bottom;
+  }
+  .views > :last-child[aria-selected="true"]:is(a, button, [role="tab"]) {
+    box-shadow: inset 3px 0 var(--accent);
+    background-image: none;
+  }
   .main-hub .views a { gap: .45rem; min-height: 4.6rem; padding: .7rem .35rem; }
   .views strong, .main-hub .views strong { font-size: var(--text-lg); }
   .views small { font-size: var(--text-sm); margin-top: .2rem; }

@@ -1,0 +1,28 @@
+---
+// The body of a moved page (data/moved.json); a list of links makes it the wider one.
+import Moved from "../layouts/Moved.astro";
+
+const { page, to, heading, text, crumb, links, styles } = Astro.props;
+const root = "../".repeat(page.split("/").length - 1);
+---
+<Moved to={to} root={root} styles={styles}>
+  {links ? (
+    <main id="main" class="full-bleed moved">
+      <header class="article-head">
+        <div class="headline">
+          <nav aria-label="Breadcrumb"><a href={crumb.href}>{crumb.label}</a></nav>
+          <h1>{heading}</h1>
+          <p set:html={text} />
+        </div>
+      </header>
+      <nav class="spot-links" aria-label="Industry spot sheets">
+        {links.map((l: any) => [<a href={l.href} set:html={l.label} />, "\n      "])}
+      </nav>
+    </main>
+  ) : (
+    <main class="page-head" style="padding:2rem">
+      <h1>{heading}</h1>
+      <p set:html={text} />
+    </main>
+  )}
+</Moved>

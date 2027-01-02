@@ -37,6 +37,7 @@ PORTAL_STALE = timedelta(minutes=10)  # why: cron builds every minute; ten misse
 # why: that has no readable time, but not of an open PR nor of one the sweep kept for another reason
 LIVE_WORK = frozenset({"open-pr", "no-pr-ahead", "no-pr-dirty", "reused"})  # why: the report card counts none either
 WAITED = timedelta(days=7)
+HOUSEKEEPING = Path.home() / ".cache" / "hart" / "housekeeping"
 REPORT_FRESH = timedelta(hours=3)  # why: hourly runs; an older report names worktrees that may be gone
 SHOWN_HEAD = "Owner alarms (shown once in this session; tell the owner, they are not questions; check it is still so before repeating one):"
 
@@ -131,6 +132,29 @@ def lead_lines(entries: Iterable[Any], now: datetime) -> list[str]:
     names = overdue(entries, now)
     said = f"{len(names)} worktree(s) stay over {WAITED.days} days or have no readable time: {', '.join(names)}"
     return [f"For the lead: {said}; see ~/.cache/hart/housekeeping/housekeeping.log"] if names else []
+
+
+def sweep_stops(now: datetime, folder: Path = HOUSEKEEPING) -> list[dict[str, str]]:
+    """For the admin pages' bell: the last sweep failed, or it refuses a worktree, which then stays for good."""
+    found, page = [], "/admin/eng/"
+    try:
+        last = json.loads((folder / "last.json").read_text(encoding="utf-8"))["steps"]["sweep"]
+        if not last["ok"]:
+            # why: an acknowledged alert stays quiet by its id, so a sweep that fails on another day has a new one
+            found.append(
+                merge_stops.stop(
+                    f"sweep-failed-{last['time'][:10]}", "The worktree sweep failed", last["time"], "", page
+                )
+            )
+    except (OSError, ValueError, KeyError, TypeError):
+        pass  # why: no record is a computer where housekeeping never ran
+    for e in read_report(folder / "sweep.json", now):
+        if isinstance(e, Mapping) and e.get("action") == "kept" and e.get("reason") not in LIVE_WORK:
+            name = os.path.basename(str(e.get("path", "")).rstrip("/"))
+            what = f"The sweep cannot clear worktree {str(e.get('branch') or name).rpartition('/')[2]}"
+            at = str(e.get("since") or now.isoformat())
+            found.append(merge_stops.stop(f"sweep-{name}", what, at, "", page))
+    return found
 
 
 def recent_events(now: datetime, folder: Path | None = None) -> list[dict[str, Any]]:

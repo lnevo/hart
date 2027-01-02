@@ -215,24 +215,18 @@ def stored_repos(home: Path) -> set[Path]:
     return found
 
 
-def lacking(clone: Path, commits: list[str]) -> str:
-    """The first of the commits that the main checkout's own clone of the submodule does not hold."""
-    if not (clone / ".git").exists():
-        return commits[0]
+def lacking(clone: Path, commits: list[str]) -> list[str]:
+    """Those of the commits that the main checkout's own clone of the submodule does not hold."""
+    if not commits or not (clone / ".git").exists():
+        return commits
+    argv, names = ("git", "cat-file", "--batch-check"), "\n".join(commits)
     try:
-        done = subprocess.run(
-            ("git", "cat-file", "--batch-check"),
-            cwd=clone,
-            input="\n".join(commits),
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
+        done = subprocess.run(argv, cwd=clone, input=names, capture_output=True, text=True, timeout=10)
     except subprocess.TimeoutExpired as exc:
         raise ShipError(doubt("cannot tell which commits the main checkout's clone holds")) from exc
     if done.returncode:
-        return commits[0]
-    return next((row.split()[0] for row in done.stdout.splitlines() if row.endswith(" missing")), "")
+        return commits
+    return [row.split()[0] for row in done.stdout.splitlines() if row.endswith(" missing")]
 
 
 def own_work(repo: Path, clone: Path) -> str:
@@ -242,9 +236,15 @@ def own_work(repo: Path, clone: Path) -> str:
     here = ("--git-dir=.", "--work-tree=.")  # why: a deinitialized one still names the checkout that is gone
     if ship_locks.read_git(repo, *here, "for-each-ref", "refs/stash"):
         return "has a stash"
-    loose = ship_locks.read_git(repo, *here, "rev-list", "--all", "--reflog", "--not", "--remotes").split()
-    lost = lacking(clone, loose) if loose else ""
-    return f"has commit {lost[:12]} that neither its remote nor the main checkout's clone holds" if lost else ""
+    read = ship_locks.read_git
+    if not (lost := lacking(clone, read(repo, *here, "rev-list", "--all", "--reflog", "--not", "--remotes").split())):
+        return ""
+    written = "--format=%ae %at %s"  # why: an amend or a rebase keeps these, so an earlier draft of held work has them
+    theirs = read(clone, "log", written, "--all") if (clone / ".git").exists() else ""
+    held = set((read(repo, *here, "log", written, "--remotes") + theirs).splitlines())
+    named = set(read(repo, *here, "rev-list", "--all", "--not", "--remotes").split())
+    lost = [c for c in lost if c in named or read(repo, *here, "log", "-1", written, c).strip("\n") not in held]
+    return f"has commit {lost[0][:12]} that neither its remote nor the main checkout's clone holds" if lost else ""
 
 
 def submodule_risk(tree: Tree, gitdir: Path | None = None, links: dict[str, str] | None = None) -> str:

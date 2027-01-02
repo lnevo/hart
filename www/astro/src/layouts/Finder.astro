@@ -1,0 +1,51 @@
+---
+// A page that lists things: a banner under its section, then the list beside its own "On this page" rail. Without
+// "jump" the slot is the whole work area. The parts' styles are the old sheets', taken at build time (shared-css.mjs).
+import "../styles/gen/finder.css";
+import Base from "./Base.astro";
+import SectionHero from "../components/SectionHero.astro";
+import Crumb from "../components/Crumb.astro";
+
+interface Props {
+  // Base's
+  title: string;
+  description: string;
+  root?: string;
+  section: string;
+  page?: string;
+  // the classes of <main>
+  class?: string;
+  // the banner: SectionHero's, with the trail back (paths from the site root) or a kicker in its place
+  banner: Record<string, any>;
+  trail?: { href: string; label: string }[];
+  // the rail's links; [] hides an empty list that a script fills
+  jump?: { href: string; label: string }[];
+}
+const { title, description, root = "../", section, page, class: cls = "finder", banner, trail, jump } = Astro.props;
+---
+
+<Base title={title} description={description} root={root} section={section} page={page}>
+  <main id="main" class={cls} tabindex="-1">
+    <SectionHero size="headline" tag="header" {...banner}>
+      <Fragment slot="trail">
+        {trail ? <Crumb root={root} trail={trail} /> : banner.kicker && <p class="hero-kicker">{banner.kicker}</p>}
+      </Fragment>
+    </SectionHero>
+    {jump ? (
+      <div class="workbench directory">
+        <div class="rail">
+          {/* why: one line, so an empty list has nothing between its tags (the build's sitemap fill looks for that) */}
+          <nav class="jump" id="page-jump" aria-label="On this page" hidden={!jump.length}>{jump.length > 0 && <Fragment><p class="jump-label">On this page</p><ul>{jump.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul></Fragment>}</nav>
+          <a class="return" href="#main">Back to top ↑</a>
+        </div>
+        <slot />
+      </div>
+    ) : (
+      <slot />
+    )}
+  </main>
+  <Fragment slot="scripts">
+    <slot name="scripts" />
+    {jump && <script is:inline src={`${root}js/finder.js`}></script>}
+  </Fragment>
+</Base>

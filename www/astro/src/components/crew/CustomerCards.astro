@@ -59,12 +59,12 @@ const cards = Object.entries(data.customers).map(([name, c]: [string, any]) => {
 
 <style is:global>
   .customer { padding: 0; border: 0; background: none; color: var(--link); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer; }
-  .customer-card { box-sizing: border-box; width: min(46rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 0 1.5rem 1.5rem; overflow: auto; border: 1px solid var(--border); background: var(--surface-raised); color: var(--text); }
+  .customer-card { box-sizing: border-box; width: min(46rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 0 1.5rem 1.5rem; overflow: auto; border: 1px solid var(--border); background: var(--surface-raised); color: var(--text); border-radius: var(--radius-lg); }
   .customer-card[open] { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 1.5rem; align-content: start; align-items: start; }
   .yard-card { width: min(36rem, calc(100vw - 1.5rem)); }
   .yard-card[open] { grid-template-columns: minmax(0, 1fr); }
   .customer-card::backdrop { background: var(--backdrop); }
-  .customer-close { position: sticky; top: 0; z-index: 1; grid-column: 1 / -1; justify-self: end; margin: 0 -1rem -1.5rem; width: 2.75rem; height: 2.75rem; border: 0; background: var(--surface-raised); color: var(--text); font-size: var(--text-3xl); line-height: var(--leading-none); cursor: pointer; }
+  .customer-close { position: sticky; top: 0; z-index: 1; grid-column: 1 / -1; justify-self: end; margin: 0 -1rem -1.5rem; width: 2.75rem; height: 2.75rem; border: 0; background: var(--surface-raised); color: var(--text); font-size: var(--text-3xl); line-height: var(--leading-none); cursor: pointer; border-radius: var(--radius-sm); }
   .customer-info h2 { margin: 0; }
   .customer-info h3 { margin: 1rem 0 0.25rem; font-size: var(--text-base); }
   .customer-place { margin: 0 0 0.5rem; color: var(--text-muted); }

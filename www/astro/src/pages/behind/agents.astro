@@ -18,7 +18,7 @@ import Base from "../../layouts/Base.astro";
       --ag-yel: #f2c43d; /* colour-ok: signal yellow */
       --ag-label: #ffffff; /* colour-ok: panel text */
       --ag-label-2: #a9bdb2; /* colour-ok: panel text */
-      display: grid; grid-template-columns: 12rem minmax(0, 1fr) auto; align-items: center; gap: 0.3rem 1.3rem; padding: 0.85rem 1.3rem; color: var(--ag-label); background: var(--ag-panel); border-radius: 10px; text-decoration: none;
+      display: grid; grid-template-columns: 12rem minmax(0, 1fr) auto; align-items: center; gap: 0.3rem 1.3rem; padding: 0.85rem 1.3rem; color: var(--ag-label); background: var(--ag-panel); border-radius: var(--radius-lg); text-decoration: none;
     }
     .ag-job svg { display: block; width: 100%; }
     .ag-job text { font: bold 22px var(--font-mono); fill: var(--ag-yel); text-anchor: middle; }
@@ -36,7 +36,7 @@ import Base from "../../layouts/Base.astro";
     .ag-sec code { font-size: 0.88em; overflow-wrap: anywhere; }
 
     .ag-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15em), 1fr)); gap: 0.7rem; }
-    .ag-card { background: var(--card); border: 1px solid var(--rule); padding: 0.75rem 0.9rem; }
+    .ag-card { background: var(--card); border: 1px solid var(--rule); padding: 0.75rem 0.9rem; border-radius: var(--radius-md); }
     .ag-card b { font-family: var(--font-display); font-size: var(--text-lg); letter-spacing: 0.02em; }
     .ag-card p { font-size: var(--text-base); margin: 0.25rem 0 0; color: var(--ink-soft); }
     .ag-grp { margin: 0 0 1.1rem; }
@@ -50,12 +50,12 @@ import Base from "../../layouts/Base.astro";
     /* The switch rides in the site header, left of the light/dark button: a US flag for English, a crossbuck for Railroadese. */
     .lang-switch { --flag-red: #b22234; /* colour-ok: flag red */ --flag-blue: #3c3b6e; /* colour-ok: flag blue */ --flag-white: #ffffff; /* colour-ok: flag white */ --sign-yellow: #f6c700; /* colour-ok: crossing sign yellow */ --sign-black: #111111; /* colour-ok: crossing sign black */ display: inline-flex; margin-right: 0.4rem; vertical-align: top; }
     .lang-switch { position: relative; }
-    .lang-current { display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; height: 2.5rem; padding: 0 0.5rem; color: var(--ink); background: transparent; border: 1px solid var(--rule); cursor: pointer; }
+    .lang-current { display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; height: 2.5rem; padding: 0 0.5rem; color: var(--ink); background: transparent; border: 1px solid var(--rule); cursor: pointer; border-radius: var(--radius-sm); }
     .lang-current:hover, .lang-current[aria-expanded="true"] { background: var(--paper-2); }
     .lang-icon { display: inline-flex; }
     .lang-caret { width: 0.6rem; height: 0.4rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
     .lang-current[aria-expanded="true"] .lang-caret { transform: rotate(180deg); }
-    .lang-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 12rem; padding: 0.3rem 0; background: var(--card); border: 1px solid var(--rule); box-shadow: var(--shadow); }
+    .lang-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 12rem; padding: 0.3rem 0; background: var(--card); border: 1px solid var(--rule); box-shadow: var(--shadow); border-radius: var(--radius-md); overflow: clip; }
     .lang-menu button { display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 44px; padding: 0.4rem 0.9rem; font: 600 var(--text-base)/1.2 var(--font-body); color: var(--ink); text-align: left; background: transparent; border: 0; cursor: pointer; }
     .lang-menu button:hover, .lang-menu button:focus-visible { background: var(--paper-2); }
     .lang-menu button[aria-checked="true"] { box-shadow: inset 3px 0 0 var(--brand); }

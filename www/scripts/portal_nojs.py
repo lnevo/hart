@@ -7,8 +7,8 @@ footer gets the line nav.js writes. mountChrome replaces both with innerHTML, so
 the same chrome and no second set of links. A page's <main> with no id gets id="main", the skip link's target.
 
 The primer (briefing/index.html) is drawn from data/briefing.json in the browser; its built copy also carries the
-primer's text as plain HTML, in a layout of its own, in a <noscript> inside #briefing-body. The publications shelf,
-About, Prototype, Articles, the LCOS differences page, the walkthrough and the Device viewer table carry what their own scripts write, run once under node (build_static.js). The lineage charts and the Layout
+primer's text as plain HTML, in a layout of its own, in a <noscript> inside #briefing-body.
+Prototype, the LCOS differences page and the walkthrough carry what their own scripts write, run once under node (build_static.js). The lineage charts and the Layout
 Explorer are drawn by portal_nojs_pages.py; the lineage script operates on the chart and table this stage writes.
 
 Reads the built tree only (data/site.json after the scrub stage, so engDesk and the localhost tools are gone).
@@ -302,38 +302,28 @@ def add_primer_text(dest: Path) -> bool:
 
 def nojs_stage(dest: Path) -> None:
     """Stage 7b: the static header and footer on every page, the primer's text, and the content of
-    the publications shelf, About, Prototype, Articles, the lineage charts, the Layout Explorer, Photos, the Device
-    viewer, and the library pages."""
+    Prototype, the lineage charts, the Layout Explorer, Photos, the Device viewer and the library pages."""
     n = add_static_chrome(dest)
     primer = add_primer_text(dest)
     # One node run draws every page whose static copy is what the browser's own scripts write.
     own = (
-        portal_nojs_photos.DOCS_REL,
-        portal_nojs_pages.ABOUT_REL,
         portal_nojs_pages.HISTORY_REL,
-        portal_nojs_pages.ARTICLES_REL,
         portal_nojs_library.DIFF_REL,
     )
-    guide, roster = (
-        rel.as_posix() if (dest / rel).is_file() else None
-        for rel in (portal_nojs_library.GUIDE_MD, portal_nojs_photos.ROSTER_DATA)
-    )
+    guide = portal_nojs_library.GUIDE_MD.as_posix() if (dest / portal_nojs_library.GUIDE_MD).is_file() else None
     drawn = draw(
         dest,
         [p.as_posix() for p in own if (dest / p).is_file()],
         guide,
-        roster,
     )
-    shelf = portal_nojs_photos.add_shelf(dest, drawn)
     pages = (
         portal_nojs_pages.add_pages(dest, drawn)
-        + portal_nojs_photos.add_pages(dest, drawn)
+        + portal_nojs_photos.add_pages(dest)
         + portal_nojs_library.add_pages(dest, drawn)
     )
     print(
         f"No-JS fallbacks: header and footer on {n} pages"
         + (", primer text" if primer else "")
-        + (", publications shelf" if shelf else "")
         + (f", content on {', '.join(pages)}" if pages else "")
     )
     if not primer and (dest / PRIMER_REL).is_file():
