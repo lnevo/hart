@@ -13,17 +13,15 @@ import data from "../../data/ai.json";
 import text from "../../data/ai-text.json";
 ---
 
-<Base title="The Diverging Route — AI in model railroading — HART" section="behind-ai" page="behind-ai" description="The Diverging Route: how I use AI on the HART Railroad, with tips to get you started and examples in research, building, wiring, signals, operations, locomotives, keeping the work organized and Master Model Railroader.">
+<Base title="Rerouted — AI in model railroading — HART" section="behind-ai" page="behind-ai" description="Rerouted: how I use AI on the HART Railroad, with tips to get you started and examples in research, building, wiring, signals, operations, locomotives, keeping the work organized and Master Model Railroader.">
   <main class="full-bleed main-hub rerouted" id="main" tabindex="-1">
-    <SectionHero class="route-banner" kicker="AI in model railroading" title="The Diverging Route"
+    <SectionHero class="rerouted-banner" kicker="AI in model railroading" title="Rerouted" intro="How AI helps build and run this railroad."
       image={{ width: 1600, height: 347, src: "../assets/media/pov-plant-switcher-6.jpg", alt: "Switcher No. 6 working a plant's track ladder, with a cut of hoppers and a tank car ahead and the plant's stacks behind, toned sepia." }} />
     <Hub as="article">
       <div class="opening">
         <Heading space="mb-4.5" class="text-balance">Welcome to our journey with Artificial Intelligence</Heading>
-        <div class="lead grid grid-cols-2 gap-x-gutter max-compact:grid-cols-1 max-compact:gap-y-4">
-          {text.opening.map((p) => <p class="section-note lead-note font-story text-lg text-text text-pretty" set:html={p} />)}
-        </div>
-        <p class="onward text-pretty text-xl text-text-soft"><strong class="mb-0.75 block font-display text-2xl leading-snug font-semibold">Sounds like a long haul? Here are some tips that helped me.</strong></p>
+        <p class="section-note lead-note font-story text-lg text-text text-pretty" set:html={text.opening} />
+        <p class="onward text-pretty text-xl text-text-soft"><strong class="mb-0.75 block font-display text-2xl leading-snug font-semibold">Want to try it? Here are some tips to get you rolling.</strong></p>
       </div>
       <Folio class="mt-gutter">
         <SectionTabs tabs={data.tabs} />
@@ -80,26 +78,11 @@ import text from "../../data/ai-text.json";
 </Base>
 
 <style is:global>
-  /* As tall as the other three section banners: their padding and the height of their text. */
-  .rerouted .panorama { min-height: calc(2 * clamp(2.25rem, 3.3vw, 4rem) + 9.75rem); --banner-edge: 42%; }
-  .rerouted .panorama::after { background: linear-gradient(90deg, var(--media-bg) 41%, color-mix(in srgb, var(--media-bg) 86%, transparent) 49%, transparent 68%); }
-  .rerouted .panorama h1 { text-wrap: initial; margin: 0; }
-  @media (min-width: 1500px) {
-    .rerouted .panorama { --banner-edge: 50%; }
-    .rerouted .panorama::after { background: linear-gradient(90deg, var(--media-bg) 50%, color-mix(in srgb, var(--media-bg) 86%, transparent) 54%, transparent 66%); }
-  }
-  @media (max-width: 760px) {
-    .rerouted .panorama { min-height: 14.5rem; align-items: end; }
-    .rerouted .panorama .hero-inner { padding: 0 1rem 1.35rem; }
-    .rerouted .panorama::after { background: linear-gradient(0deg, var(--media-bg) 0 30%, transparent 55%); }
-    .rerouted .panorama > img, .rerouted .panorama > picture > img { height: 72%; }
-  }
-  @media print { .rerouted .panorama { print-color-adjust: exact; } .habits li, .article-rows.dated li { break-inside: avoid; } }
 
   .rerouted .workbench { --gap: clamp(1.6rem, 4.4vw, 3.15rem); padding-top: var(--gap); }
   .rerouted .workbench :is(.section-note, .ai-adv) { color: var(--text-soft); line-height: var(--leading-open); }
   .rerouted .opening strong { color: var(--brand); }
-  .rerouted .workbench .opening .lead-note { margin: 0; color: var(--text); }
+  .rerouted .workbench .opening .lead-note { max-width: 56rem; margin: 0; color: var(--text); }
   .rerouted .workbench .opening .onward { margin: 1.6rem 0 0; line-height: var(--leading-body); }
   .ai-adv p { margin: 0 0 0.9em; }
   .ai-adv p:last-child { margin-bottom: 0; }
@@ -141,5 +124,10 @@ import text from "../../data/ai-text.json";
     .article-rows.dated .detail { grid-column: 1 / -1; }
     .article-rows.dated time { grid-area: 3 / 1; }
     .article-rows.dated .article-credit { grid-column: 2 / -1; }
+  }
+  @media print {
+    .habits li, .article-rows.dated li { break-inside: avoid; }
+    .article-rows.dated .entry { grid-template-columns: minmax(0, 1fr) auto; padding-block: 0.55rem; }
+    .article-rows.dated .entry::after { display: none; }
   }
 </style>

@@ -209,14 +209,27 @@ def page_of(html: str) -> Page:
     return p
 
 
+def astro_source(path: str, read: Callable[[str], str | None]) -> str | None:
+    """A page built from www/astro has no .html in git: its source stands in, with the shared parts that hold ids."""
+    if not (path.startswith(WWW) and path.endswith(".html")):
+        return None
+    source = read(f"{WWW}astro/src/pages/{path[len(WWW) : -len('.html')]}.astro")
+    parts = sorted((ROOT / WWW / "astro/src/components").glob("*.astro")) if source else []
+    return "\n".join([source, *(p.read_text(encoding="utf-8") for p in parts)]) if source else None
+
+
 def git_show(commit: str, path: str) -> str | None:
     done = subprocess.run(["git", "-C", str(ROOT), "show", f"{commit}:{path}"], capture_output=True, check=False)
-    return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
+    return (
+        done.stdout.decode("utf-8", "replace")
+        if done.returncode == 0
+        else astro_source(path, lambda p: git_show(commit, p))
+    )
 
 
 def on_disk(path: str) -> str | None:
     file = ROOT / path
-    return file.read_text(encoding="utf-8", errors="replace") if file.is_file() else None
+    return file.read_text(encoding="utf-8", errors="replace") if file.is_file() else astro_source(path, on_disk)
 
 
 class GitError(Exception):

@@ -3,12 +3,12 @@ import CardIcon from "./CardIcon.astro";
 const { icon } = Astro.props;
 ---
 
-<a class="play-band my-5 grid scroll-mt-24 grid-cols-[auto_1fr] items-center overflow-hidden bg-brand-bg text-on-media-play no-underline shadow-panel" id="extra-east" href="../play/index.html">
+<a class="play-band group my-5 grid scroll-mt-24 grid-cols-[auto_1fr] items-center overflow-hidden bg-brand-bg text-on-media-play no-underline shadow-panel" id="extra-east" href="../play/index.html">
   <span class="play-band-art py-3 pl-3 max-tablet:self-start max-tablet:pt-4 max-tablet:pr-0 max-tablet:pb-0 max-tablet:pl-4"><CardIcon name={icon} /></span>
   <span class="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-0.5 px-5.5 py-2.5 max-wide:grid-cols-1 max-tablet:px-4 max-tablet:pt-3 max-tablet:pb-4">
     <span class="col-start-1 text-xs font-bold tracking-kind text-accent-on-dark uppercase">Trivia</span>
     <span class="col-start-1 font-display text-2xl leading-[1.05] font-bold tracking-[0.03em] text-on-media-strong">Extra East: HART Railroad</span>
     <span class="col-start-1 max-w-[68ch] text-base">Work the ore job or take a train up the Chartiers Branch. Learn the rules and signals as you go.</span>
-    <span class="col-start-2 row-span-3 row-start-1 bg-accent px-4.25 py-2.5 font-bold whitespace-nowrap text-on-accent max-wide:col-start-1 max-wide:row-auto max-wide:mt-1.25 max-wide:justify-self-start">Work a shift <b class="inline-block" aria-hidden="true">&rarr;</b></span>
+    <span class="col-start-2 row-span-3 row-start-1 bg-accent group-hover:bg-accent-on-dark px-4.25 py-2.5 font-bold whitespace-nowrap text-on-accent max-wide:col-start-1 max-wide:row-auto max-wide:mt-1.25 max-wide:justify-self-start">Work a shift <b class="inline-block transition-transform duration-150 group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true">&rarr;</b></span>
   </span>
 </a>

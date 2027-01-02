@@ -11,7 +11,7 @@ const { tabs, grid = "" } = Astro.props;
         id={tab.id}
         href={tab.href}
         class:list={[
-          "flex items-center gap-[clamp(.55rem,1.05vw,1rem)] border-b border-border px-[clamp(.7rem,1.45vw,1.5rem)] py-[1.15rem] text-brand no-underline [&+a]:border-l",
+          "flex items-center gap-[clamp(.55rem,1.05vw,1rem)] border-b border-border hover:bg-hover-tint px-[clamp(.7rem,1.45vw,1.5rem)] py-[1.15rem] text-brand no-underline [&+a]:border-l",
           "aria-selected:border-b-transparent aria-selected:bg-surface-raised aria-selected:shadow-tab",
           "max-mid:px-3 max-compact:flex-col max-compact:px-1.25 max-compact:py-3.5 max-compact:text-center",
           "max-phone:min-h-18 max-phone:gap-1.75 max-phone:px-1.5 max-phone:py-2.75 max-phone:aria-selected:border-b-border max-phone:aria-selected:bg-surface-hover max-phone:aria-selected:shadow-tab-stacked max-tiny:px-0.75",

@@ -1,8 +1,5 @@
 {
-  "opening": [
-    "Model railroading is many hobbies in one. You get to be a historian, a carpenter, an\n            electrician, a signal engineer, a programmer and a photographer. On a real railroad, the diverging route is the\n            one that leaves the straight main line at a switch and heads somewhere new.\n            <strong>The Diverging Route</strong> shows how I bring AI into each of those crafts.",
-    "Wiring a turnout (track switch) by hand is as rewarding as ever. AI helps with the skills I haven&rsquo;t had\n            time to learn. It can read a wiring\n            diagram, write a script, draw a part for the 3D printer or dig a fact out of an old record. With AI\n            explaining the steps as it goes, I spend less time figuring out how to use a new tool, and more time running trains."
-  ],
+  "opening": "I started by asking where I should model my railroad. AI has had a hand in almost every job since. It helped plan the benchwork and the helix between levels. It turned pictures into car cards. It keeps the wiring and our software in sync. Our first operating session ran on Post-it flags. Now the computer works out which cars need to move.",
   "start": "You don&rsquo;t need to know how AI works to use it well. These are the habits that helped me most, roughly in the order I&rsquo;d try them. You can see them at work in the <a href=\"#examples\">examples</a>.",
   "examples": "These are jobs I&rsquo;ve done with AI on this railroad, grouped by craft. Each one says what I asked for,\n              what came out and how well it went. I add more as I try new things.\n              Four of the projects are also in the <a href=\"clinic.html\">AI in Model Railroading clinic</a>, a talk for the\n              Sunrise Trails Division, with the slides and speaker notes.",
   "further": [

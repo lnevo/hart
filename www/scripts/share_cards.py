@@ -30,6 +30,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import REPO_ROOT  # noqa: E402
+import astro_site  # noqa: E402
 
 PORTAL = REPO_ROOT / "www"
 CARDS = PORTAL / "scripts" / "share-cards.json"
@@ -95,7 +96,7 @@ def expected_pages(pages: list[Path], portal: Path = PORTAL) -> list[Path]:
         ):
             continue
         # an Astro page (www/astro) is read from its source, which holds its page id and no <title> to test
-        source = _astro_pages(portal).get(rel.as_posix())
+        source = astro_site.pages(portal).get(rel.as_posix())
         text = (source or portal / rel).read_text(encoding="utf-8", errors="replace")
         if (source or not _is_stub(text)) and section_of(rel, text, site) in SECTIONS:
             out.append(rel)
@@ -217,7 +218,12 @@ def published_files() -> frozenset[str]:
 
 
 def _is_page(page: str, portal: Path) -> bool:
-    return (portal / page).is_file() or page in built_pages() or page in published_files()
+    return (
+        (portal / page).is_file()
+        or page in astro_site.pages(portal)
+        or page in built_pages()
+        or page in published_files()
+    )
 
 
 def review(pages: list[Path], cards: dict[str, dict], portal: Path = PORTAL) -> tuple[list[str], list[str]]:
@@ -251,7 +257,8 @@ def tracked_pages(portal: Path = PORTAL) -> list[Path]:
     import prepare_site as build  # the build's own list of what stays off the site
 
     pages = [Path(n) for n in filter(None, out.split("\0"))]
-    return [p for p in pages if p not in build.SKIP_FILES and not any(d in p.parents for d in build.SKIP_DIRS)]
+    pages = [p for p in pages if p not in build.SKIP_FILES and not any(d in p.parents for d in build.SKIP_DIRS)]
+    return pages + [Path(n) for n in astro_site.pages(portal)]
 
 
 def review_links(links: dict[str, dict], portal: Path = PORTAL) -> list[str]:

@@ -11,7 +11,7 @@ import data from "../../data/history.json";
 
 <Base title="Prototype — HART" section="history" description="Prototype history of Neville Island: the coke works and its owners, the railroads that served it, and old photographs of the plants.">
   <main class="full-bleed main-hub prototype" id="main" tabindex="-1">
-    <SectionHero class="history-banner" kicker="Neville Island" title="Prototype" intro="The real island, its plants, and its railroads."
+    <SectionHero class="history-banner" kicker="Neville Island" title="Prototype" intro="The real Neville Island and the railroads that worked it."
       image={{ width: 1161, height: 300, webp: false, src: "../assets/home/bridge-photo-sepia.webp", alt: "The PC&Y bridge over the back channel to Neville Island in 2001, toned sepia: two steel trusses on stone piers, with a wooded hill behind." }} />
     <Hub>
       <section id="explore" aria-labelledby="explore-title">
@@ -89,13 +89,10 @@ import data from "../../data/history.json";
     .prototype #explore .card { min-height: 0; align-items: start; }
     .prototype .caption { padding: 0; }
     .prototype #reading-list li { break-inside: avoid; }
+    .quote-strip { display: none; }
   }
   .history-banner { --banner-focus: left; }
-  /* The bridge stands clear above the words on a phone. */
-  @media (max-width: 640px) {
-    .history-banner > img, .history-banner > picture > img { height: 62%; }
-    .history-banner::after { background: linear-gradient(0deg, var(--media-bg) 0 40%, transparent 66%); }
-  }
+  @media (min-width: 1200px) { .history-banner .banner-copy { max-width: 28rem; } }
   /* mountVoice() in nav.js writes the quote and its credit. */
   .quote-strip { margin-top: 2.5rem; padding: 1.5rem 1.25rem; background: var(--brand-bg); color: var(--on-media-quote); }
   .quote-strip-inner { max-width: 48ch; margin: 0 auto; font: var(--text-xl) / var(--leading-lede) var(--font-story); }

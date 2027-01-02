@@ -20,6 +20,9 @@
   .views [aria-selected="true"] strong { text-decoration: underline; }
 }
 @media print {
-  .chapter[hidden] { display: block !important; }
   .main-hub .card { break-inside: avoid; }
+}
+/* Every tab's chapter prints. An earlier layer than base, so it beats the shared [hidden] !important. */
+@layer theme {
+  @media print { .chapter[hidden] { display: block !important; } }
 }

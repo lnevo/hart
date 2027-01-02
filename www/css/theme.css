@@ -60,14 +60,9 @@ html:has(.main-hub) { scroll-behavior: auto; }
   width: calc(100% - var(--banner-edge));
   object-position: var(--banner-focus);
 }
-.behind-banner { --banner-focus: 50% 40%; }
-/* The wiring diagram on the same sepia paper as the Operations plan. */
-.behind-banner img { filter: brightness(.86) sepia(.45); }
 .about-banner { --banner-focus: 78% 50%; }
-.history-banner { --banner-focus: left; }
 .panorama .hero-inner, .room .hero-inner { padding-block: clamp(2.25rem, 3.3vw, 4rem); }
 .panorama .banner-copy { max-width: min(25rem, 35vw); }
-@media (min-width: 1200px) { .history-banner .banner-copy { max-width: 28rem; } }
 .panorama .hero-kicker {
   display: flex;
   align-items: center;
@@ -108,9 +103,6 @@ html:has(.main-hub) { scroll-behavior: auto; }
 .reading { margin-top: 1.65rem; }
 .chapter + .chapter:not([role="tabpanel"]) { border-top: 1px solid var(--rule); }
 .chapter:focus-visible, .main-hub .views a:focus-visible { outline-offset: -4px; }
-.chapter-end { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; font-size: var(--text-base); margin: .65rem 0 -.7rem; }
-.main-hub .workbench .chapter-end p { margin: 0; }
-.chapter-end .return { margin-left: auto; color: var(--muted); padding-block: .65rem; font-size: var(--text-sm); }
 
 .views { display: grid; background: var(--surface); }
 .main-hub .views { grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
@@ -149,15 +141,8 @@ html:has(.main-hub) { scroll-behavior: auto; }
 .forward { width: 1.13rem; height: 1.13rem; }
 .line-icon { width: 1.25rem; height: 1.25rem; }
 
-.main-hub .spread { display: grid; grid-template-columns: minmax(0, 1.33fr) minmax(0, 1fr); gap: clamp(1.2rem, 2.5vw, 2.25rem); }
-.plans { align-self: center; min-width: 0; }
-.feature { display: flex; flex-direction: column; }
-.feature-tile { display: grid; flex: 1; }
-
 .paired { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; }
-.main-hub .card[data-card-style] { box-shadow: none; transform: none; transition: none; }
-.main-hub .card.no-thumb[data-card-style]::before { display: none; }
-.entry, .main-hub .card[data-card-style="entry"], .main-hub #more-grid .card {
+.main-hub #more-grid .card {
   display: flex;
   align-items: center;
   gap: .85rem;
@@ -170,33 +155,7 @@ html:has(.main-hub) { scroll-behavior: auto; }
   box-shadow: none;
   transform: none;
 }
-.main-hub .card[data-card-style="entry"] .card-thumb {
-  flex: none;
-  width: clamp(5rem, 8vw, 7rem);
-  aspect-ratio: 1.3;
-  object-fit: cover;
-  border: 1px solid var(--rule);
-  margin: 0;
-  filter: none;
-  opacity: 1;
-}
-/* A row marked data-card-icon: a drawn icon in the frame a picture would have. */
-.main-hub .card-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: clamp(5rem, 8vw, 7rem);
-  aspect-ratio: 1.3;
-  border: 1px solid var(--rule);
-  background: var(--surface);
-}
-/* Teal, sepia tan, and rust with gold; mixed with the page's own colours so they hold in light and dark. */
-.card-icon .deck { width: clamp(3.2rem, 5vw, 4.3rem); }
-.card-icon .deck :is(circle, rect), .card-icon .deck .plane ~ .plane { fill: color-mix(in srgb, #e3b766 55%, var(--card)); }
-.card-icon .deck .plane { fill: color-mix(in srgb, #3f9186 48%, var(--card)); }
-.card-icon .deck .track { stroke: color-mix(in srgb, #c8501a 82%, var(--text)); stroke-width: 2.3; }
-.card-icon .deck :is(circle, rect).track { fill: #e9a93a; }
-.entry strong, .entry-text strong, .main-hub #more-grid .card h3 {
+.main-hub #more-grid .card h3 {
   display: block;
   font: 600 var(--text-xl)/1.13 var(--font-display);
   margin: 0;
@@ -209,24 +168,8 @@ html:has(.main-hub) { scroll-behavior: auto; }
   line-height: 1.37;
   margin-top: .28rem;
 }
-.eyebrow {
-  display: block;
-  margin-bottom: .3rem;
-  font: 600 var(--text-xs)/1.25 var(--font-body);
-  letter-spacing: .095em;
-  text-transform: uppercase;
-  color: var(--accent-text);
-}
-.entry .forward, .entry-text + .forward { margin-left: auto; }
-.entry:is(:hover,:focus-visible) strong,
-.main-hub .card[data-card-style="entry"]:is(:hover,:focus-visible) strong,
 .main-hub #more-grid .card:is(:hover,:focus-visible) h3 { text-decoration: underline; }
-.main-hub .plans .card[data-card-style="entry"] { padding-block: .72rem; }
-.plans .entry-text strong { font: 600 var(--text-lg)/1.2 var(--font-body); color: var(--link); }
-.plans .card[data-card-style="entry"]:last-child { border-bottom: 1px solid var(--rule); }
-.article-rows { list-style: none; margin: 1.15rem 0; padding: 0; }
-.article-rows .entry { display: flex; align-items: start; height: 100%; }
-.article-rows .entry::after, .main-hub #more-grid .card::after {
+.main-hub #more-grid .card::after {
   content: "";
   flex: none;
   width: 1.13rem;
@@ -236,77 +179,6 @@ html:has(.main-hub) { scroll-behavior: auto; }
   clip-path: polygon(0 45%, 76% 45%, 47% 16%, 55% 8%, 96% 50%, 55% 92%, 47% 84%, 76% 55%, 0 55%);
 }
 
-.photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; }
-.spread + .photos, .video-feature { margin-top: var(--space); }
-.main-hub .card[data-card-style="tile"] {
-  --scrim: var(--media-bg-deep);
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: end;
-  min-height: 12.75rem;
-  padding: 0;
-  border: 0;
-  color: var(--on-media-strong);
-  background: var(--media-bg);
-  text-decoration: none;
-}
-.main-hub .card[data-card-style="tile"] .card-thumb {
-  position: absolute;
-  z-index: -2;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  border: 0;
-  filter: none;
-  opacity: 1;
-}
-.main-hub .card[data-card-style="tile"]::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: linear-gradient(transparent 18%, color-mix(in srgb, var(--scrim) 45%, transparent) 51%, var(--scrim));
-}
-.main-hub [data-card-style="tile"] :is(.detail, strong) { color: var(--on-media-strong); }
-.caption {
-  display: flex;
-  align-items: center;
-  gap: .85rem;
-  width: 100%;
-  padding: 3rem 1.2rem 1.2rem;
-  background: linear-gradient(transparent, color-mix(in srgb, var(--scrim) 80%, transparent) 2.9rem);
-}
-.round {
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  background: var(--scrim-brand);
-  flex: none;
-}
-[data-card-style="tile"]:is(:hover,:focus-visible) .round {
-  color: var(--on-accent);
-  background: var(--accent-on-dark);
-  border-color: transparent;
-}
-.caption strong { display: block; font: 600 var(--text-2xl)/1.1 var(--font-display); text-wrap: pretty; }
-.caption .eyebrow { color: var(--accent-on-dark); }
-.main-hub .spread [data-card-style="tile"] { min-height: 18rem; }
-/* The dispatcher's board: the picture sits high in the tile, so Plane and Barn show clear of the caption. */
-.operations #desk [data-card-style="tile"] .card-thumb { height: 122%; top: -20%; }
-.operations #desk [data-card-style="tile"]::after { background: linear-gradient(transparent 50%, var(--scrim)); }
-.spread .caption strong { font-size: var(--text-3xl); font-weight: 700; }
-.main-hub #explore [data-card-style="tile"] { min-height: 18rem; }
-#explore .round { align-self: start; margin-top: .25rem; }
-#explore h2 { margin-bottom: 1rem; }
-
-.video-feature .video { align-self: center; }
-.video-feature .video:not(.is-ready) { padding: 0; }
-.video-feature .video-frame { aspect-ratio: 2 / 1; }
 .main-hub .narrative .panel { padding: 0; border: 0; box-shadow: none; background: transparent; }
 .main-hub #about-sections .panel + .panel { border-top: 1px solid var(--rule); margin-top: 1.35rem; padding-top: 1.25rem; }
 .about-links a { display: inline-block; padding-block: .25rem; }
@@ -315,21 +187,10 @@ html:has(.main-hub) { scroll-behavior: auto; }
 .main-hub #more-grid .card p { margin-top: .28rem; }
 .main-hub #more-grid .card::after { grid-area: 1 / 2 / 3 / 3; align-self: center; }
 
-/* The side list of a page, beside its text (Rerouted). */
-.main-hub .pair {
-  display: grid;
-  grid-template-columns: minmax(11rem, 22%) minmax(0, 1fr);
-  gap: 0 var(--gap);
-}
-
 @media (max-width: 1000px) {
   .views strong { font-size: var(--text-xl); }
   .views small { font-size: var(--text-sm); }
   .main-hub .views a { padding-inline: .75rem; }
-  .main-hub .spread { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .photos { gap: .95rem; }
-  .caption { padding: 3rem .95rem 1rem; gap: .65rem; }
-  .caption strong { font-size: var(--text-2xl); }
 }
 @media (max-width: 880px) {
   html:has([data-section-nav]) { scroll-padding-top: 7.6rem; }
@@ -340,15 +201,10 @@ html:has(.main-hub) { scroll-behavior: auto; }
   .sections a:is(:hover, [aria-current])::after { inset: auto 0 0; height: 3px; }
   .main-hub .views a { flex-direction: column; padding: .9rem .3rem; text-align: center; }
   .main-hub .views strong { font-size: var(--text-lg); }
-  .main-hub .spread, .paired { grid-template-columns: minmax(0, 1fr); }
-  .main-hub .spread [data-card-style="tile"] { min-height: clamp(14rem, 44vw, 21rem); }
-  .operations #desk [data-card-style="tile"] { min-height: 19rem; }
-  .operations #desk [data-card-style="tile"] .card-thumb { height: 142%; top: -40%; }
-  .main-hub .pair { grid-template-columns: minmax(0, 1fr); }
+  .paired { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-  .photos, .main-hub #more-grid { grid-template-columns: minmax(0, 1fr); }
-  .main-hub .photos [data-card-style="tile"], .main-hub #explore [data-card-style="tile"] { min-height: clamp(11rem, 48vw, 15rem); }
+  .main-hub #more-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   [data-section-nav] .brand { font-size: 1.45rem; }
@@ -364,9 +220,6 @@ html:has(.main-hub) { scroll-behavior: auto; }
       color-mix(in srgb, var(--scrim) 72%, transparent) 72%, transparent 94%);
   }
   .panorama > img, .panorama > picture > img { inset-inline: 0; width: 100%; }
-  /* The bridge and the switcher stand clear above the words. */
-  :is(.history-banner, .rerouted-banner) > img, :is(.history-banner, .rerouted-banner) > picture > img { height: 62%; }
-  :is(.history-banner, .rerouted-banner)::after { background: linear-gradient(0deg, var(--media-bg) 0 40%, transparent 66%); }
   .workbench { padding: 1.1rem 1rem 0; }
   .main-hub .workbench { --space: 1rem; }
   .main-hub .workbench h2 { font-size: var(--text-section); }
@@ -380,18 +233,7 @@ html:has(.main-hub) { scroll-behavior: auto; }
   .views strong, .main-hub .views strong { font-size: var(--text-lg); }
   .views small { font-size: var(--text-sm); margin-top: .2rem; }
   .deck { width: 2rem; }
-  .backshop .views { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .backshop .views a { grid-column: span 2; }
-  .backshop .views a:nth-child(n+4) { grid-column: span 3; }
-  .backshop .views a:nth-child(4) { border-left: 0; }
-  .main-hub .spread [data-card-style="tile"] { min-height: 13rem; }
-  .spread .caption strong { font-size: var(--text-2xl); }
-  .main-hub .card[data-card-style="entry"] { gap: .6rem; }
-  .main-hub .card[data-card-style="entry"] .card-thumb { width: 4.25rem; aspect-ratio: 1; align-self: start; }
-  .main-hub .card-icon { width: 4.25rem; aspect-ratio: 1; align-self: start; }
-  .main-hub .card-icon .deck { width: 2.6rem; }
   .main-hub .detail { font-size: var(--text-base); }
-  .chapter-end { margin-top: .9rem; }
   .reading { margin-top: 1.25rem; }
 }
 @media (max-width: 395px) {

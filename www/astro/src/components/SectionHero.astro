@@ -3,8 +3,7 @@
 interface Props {
   kicker: string;
   title: string;
-  // without an intro the title and kicker are one heading (The Diverging Route)
-  intro?: string;
+  intro: string;
   image: { src: string; width: number; height: number; alt: string; webp?: boolean };
   class?: string;
 }
@@ -15,19 +14,11 @@ const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280",
 <div class:list={["panorama relative isolate grid items-center bg-media-bg text-on-media-strong", cls]}>
   <img width={image.width} height={image.height} src={image.src} alt={image.alt} {...widths} fetchpriority="high" />
   <div class="hero-inner">
-    {
-      intro ? (
-        <div class="banner-copy max-w-[min(25rem,35vw)] max-phone:max-w-none">
-          <p class="hero-kicker">{kicker}</p>
-          <h1 class="mt-0 mb-4 font-display text-title leading-none font-bold text-balance max-phone:mb-2.25">{title}</h1>
-          <p class="intro m-0 text-lg leading-lede text-pretty max-phone:text-base">{intro}</p>
-        </div>
-      ) : (
-        <h1 class="m-0 flex flex-col font-display text-title leading-none font-bold">
-          <span class="headline whitespace-nowrap">{title}</span><span class="sr-only"> — </span><span class="hero-kicker -order-1">{kicker}</span>
-        </h1>
-      )
-    }
+    <div class="banner-copy max-w-[min(25rem,35vw)] max-phone:max-w-none">
+      <p class="hero-kicker">{kicker}</p>
+      <h1 class="mt-0 mb-4 font-display text-title leading-none font-bold text-balance max-phone:mb-2.25">{title}</h1>
+      <p class="intro m-0 text-lg leading-lede text-pretty max-phone:text-base">{intro}</p>
+    </div>
   </div>
 </div>
 
@@ -44,6 +35,9 @@ const widths = image.webp === false ? {} : { "data-webp-widths": "640,960,1280",
     .panorama .hero-kicker { font-size: var(--text-sm); margin-bottom: 0.4rem; }
     .panorama::after { background: linear-gradient(0deg, var(--media-bg) 5%, color-mix(in srgb, var(--scrim) 83%, transparent) 47%, color-mix(in srgb, var(--scrim) 72%, transparent) 72%, transparent 94%); }
     .panorama > img, .panorama > picture > img { inset-inline: 0; width: 100%; }
+    /* The bridge and the switcher stand clear above the words. */
+    :is(.history-banner, .rerouted-banner) > img, :is(.history-banner, .rerouted-banner) > picture > img { height: 62%; }
+    :is(.history-banner, .rerouted-banner)::after { background: linear-gradient(0deg, var(--media-bg) 0 40%, transparent 66%); }
   }
   @media print { .prototype .panorama h1 { font-size: var(--print-title); } }
 </style>

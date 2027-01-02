@@ -1,5 +1,5 @@
 ---
-// The example topics on The Diverging Route: four across, each a drawing over its words.
+// The example topics on Rerouted: four across, each a drawing over its words.
 import Arrow from "./Arrow.astro";
 import Deck from "./Deck.astro";
 const { cards } = Astro.props;
@@ -8,7 +8,7 @@ const { cards } = Astro.props;
 <div class="plates" data-card-thumbs>
   {
     cards.map((card) => (
-      <a class="card relative border border-border bg-surface text-inherit no-underline hover:border-brand-2 hover:bg-surface-hover" href={card.href} data-card-icon>
+      <a class="card relative border border-border bg-surface text-inherit no-underline hover:border-brand-2" href={card.href} data-card-icon>
         <span class="card-icon grid place-items-center bg-surface-2"><Deck name={card.icon} /></span>
         <div class="topic-text px-4 pt-4 pb-4.5">
           <h3 class="mt-0 mr-8 mb-1.75 ml-0 font-display text-xl leading-heading font-bold text-brand max-grid:text-2xl max-phone:col-start-2 max-phone:text-xl max-phone:m-0 max-phone:self-center">{card.title}</h3>

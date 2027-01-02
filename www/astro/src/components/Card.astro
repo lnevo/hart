@@ -25,7 +25,7 @@ const heights = {
 
 {
   tile ? (
-    <a class={`card tile relative isolate flex items-end bg-media-bg text-on-media-strong no-underline ${heights[size]}`} href={card.href} data-card-style="tile">
+    <a class={`card tile relative isolate flex items-end overflow-hidden bg-media-bg text-on-media-strong no-underline ${heights[size]}`} href={card.href} data-card-style="tile">
       <span class="caption flex w-full items-center gap-3.5 px-inset pt-12 pb-inset max-mid:gap-2.5 max-mid:px-3.75 max-mid:pb-4">
         <span class:list={["round grid size-10 flex-none place-items-center rounded-full border-[1.5px] border-current bg-scrim-brand", size === "explore" && "mt-1 self-start"]}>
           <Arrow />
