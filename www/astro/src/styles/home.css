@@ -67,6 +67,20 @@
   }
 }
 
+/* Scrolling settles with a scene just under the menu bar. The browser does it, as part of the swipe's own momentum.
+   The last scene has its hold instead, and no snap inside it. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-snap-type: y proximity;
+  }
+
+  .hero-bleed,
+  .layer:not(.layer-signal) {
+    scroll-snap-align: start;
+    scroll-margin-top: var(--header-h);
+  }
+}
+
 /* Shared typography and sky behind the illustrations. */
 .layer {
   --sky: #e7edef;
