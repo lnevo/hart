@@ -12,7 +12,6 @@ hartlib.root.use("factory/status", "factory/agent", "factory/repo")
 import doing  # noqa: E402
 
 
-
 def z(clock: str) -> str:
     return f"2026-12-29T{clock}:00Z"
 

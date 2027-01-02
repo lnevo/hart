@@ -76,7 +76,9 @@ SHARED = {
     "www/admin/alert-bell.js": "shared/alert-bell.js",
     "www/admin/hq-emblem.webp": "shared/emblem.webp",
     "www/js/theme.js": "shared/theme.js",
-    **{f"www/astro/src/styles/admin/{n}.css": f"shared/{n}.css" for n in ("tokens", "frame", "mast", "banner", "shell")},
+    **{
+        f"www/astro/src/styles/admin/{n}.css": f"shared/{n}.css" for n in ("tokens", "frame", "mast", "banner", "shell")
+    },
 }
 LESSONS = "wiki/lessons.md"
 SCORES = "docs/report-cards/scores.json"
