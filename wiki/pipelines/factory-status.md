@@ -2,7 +2,7 @@
 
 The status portal shows the agents' lanes, PRs, deploys and report cards on the website, built from logs and from `origin/main`.
 
-**Status:** Live. The portal build runs from cron and publishes `status/data/*.json`, and the pages when they changed ([ADR-040](../decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md), amendments of 2026-11-30 and 2026-12-26).
+**Status:** Live. The portal build runs from cron and publishes `netdata.json` to `status/data/`, the work files to `admin/data/`, and the pages when they changed ([ADR-040](../decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md), amendments of 2026-11-30, 2026-12-26 and 2027-01-02).
 
 ## Inputs
 
@@ -13,7 +13,7 @@ The status portal shows the agents' lanes, PRs, deploys and report cards on the 
 ## Outputs
 
 - `factory/status/work.py` writes `data/work.json` and `data/samples.json` (the host-load samples, once; a project page takes its span from it); `factory/status/build.py` builds the whole portal folder, pages and data, from `origin/main`.
-- `www/scripts/deploy_hartrailroad.sh --portal` (cron, every minute) copies the folder's `data/*.json` to the website's `status/data/`. When the pages changed since its last upload, it sends them first, so a landed page change needs no command. A failed upload is tried again at the next eligible run if the page is still changed; the cron log names the cause. `--portal-pages` copies only the pages. Nothing starts it, and agents leave it to the owner, at all times, because its build reads the Pi over ssh (and sometimes the Windows box). An agent that finds cron stopped or the pages wrong reads the cron log and tells the owner. The site deploy never deletes `status/`.
+- `www/scripts/deploy_hartrailroad.sh --portal` (cron, every minute) copies the folder's `data/netdata.json` to the website's `status/data/` and the work files to `admin/data/` (the [2027-01-02 amendment](../decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md)). When the pages changed since its last upload, it sends them first, so a landed page change needs no command. A failed upload is tried again at the next eligible run if the page is still changed; the cron log names the cause. `--portal-pages` copies only the pages. Nothing starts it, and agents leave it to the owner, at all times, because its build reads the Pi over ssh (and sometimes the Windows box). An agent that finds cron stopped or the pages wrong reads the cron log and tells the owner. The site deploy never deletes `status/`.
 - The minute run builds nothing while `factory/agent/portal_skip.py check` finds its inputs unchanged and the last uploaded build under 3 minutes old (`HART_PORTAL_MAX_AGE` in seconds). The inputs are:
   - git's remote tips, and which worktrees and branches there are (a commit that is not pushed shows on no page);
   - the event log (today's lines less the host-load samples and the sessions' context readings, the older days by size and time);

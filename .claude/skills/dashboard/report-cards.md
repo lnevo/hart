@@ -15,7 +15,7 @@ No pull request is gated on a card, and `make ready` has no report card step.
 - Do not start a rescore or write a point.
 - Never edit a value, area or table in `scores.json` by hand.
 - Cutoffs and letters live in `factory/status/cards_read.py` (`LETTERS`, `CUTOFFS`); the status build copies them into `cards.json`.
-- `dashboards` in `scores.json` keeps the claude.ai wave dashboards from before 2026-11-30; the Work page lists them as earlier dashboards. Add none.
+- `dashboards` in `scores.json` keeps the claude.ai wave dashboards from before 2026-11-30; no page lists them. Add none.
 
 ## When the owner asks how the cards stand
 

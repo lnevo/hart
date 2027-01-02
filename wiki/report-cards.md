@@ -2,7 +2,7 @@
 
 Five cards: the project as a whole, the code, the data, the website's UX and Agent experience. All five have a score. The Lean factory counts have none. Scripts do all the scoring, and no pull request is gated on a card.
 
-The status portal (www.hartrailroad.com/status/work/) and the admin pages show the old points, then the nightly results ([`dashboard`](../.claude/skills/dashboard/SKILL.md) skill).
+The Superintendent page (www.hartrailroad.com/admin/super/) and Headquarters show the old points, then the nightly results ([`dashboard`](../.claude/skills/dashboard/SKILL.md) skill).
 
 | Card | Label now | In the nightly run |
 |---|---|---|

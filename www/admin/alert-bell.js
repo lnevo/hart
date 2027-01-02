@@ -383,7 +383,12 @@
       });
     }
 
-    wire(els, function () { acks = {}; saveAcks(acks); draw(); });
+    // why: as in the pruning, a network-only bell resets the network's acknowledgements alone
+    wire(els, function () {
+      Object.keys(acks).forEach(function (id) { if (!only || id.indexOf("net-") === 0) delete acks[id]; });
+      saveAcks(acks);
+      draw();
+    });
     draw();
     refresh();
     setInterval(refresh, 60000);

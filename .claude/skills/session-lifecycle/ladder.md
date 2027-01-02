@@ -8,7 +8,7 @@ There is one step, for every role: at **70%** the hook tells the session once. I
 
 Before the clear: delete this session's crons (CronDelete: a cron survives /clear and fires into the new context) and put the exact CronCreate line to restore in the handover.
 
-Every brief carries the sender's context percent. A lead's status line posts its reading; the Work page draws it as a gauge. `/compact` counts as a missed clear: hand off instead.
+Every brief carries the sender's context percent. A lead's status line posts its reading; the Superintendent page draws it as a gauge. `/compact` counts as a missed clear: hand off instead.
 
 ## One state home per role
 

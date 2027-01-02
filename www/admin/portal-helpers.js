@@ -142,7 +142,8 @@
       svg.addEventListener('pointerleave', () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
     };
     draw();
-    if (window.ResizeObserver) { let w = el.clientWidth; new ResizeObserver(() => { if (Math.abs(el.clientWidth - w) > 8) { w = el.clientWidth; draw(); } }).observe(el); }
+    el.chartWatch?.disconnect();  // a redraw of the same element replaces its watcher
+    if (window.ResizeObserver) { let w = el.clientWidth; el.chartWatch = new ResizeObserver(() => { if (Math.abs(el.clientWidth - w) > 8) { w = el.clientWidth; draw(); } }); el.chartWatch.observe(el); }
   }
 
   window.Portal = { out, chart, esc, blank, short, dayLabel, hm, ms, when, ageText, f1, mb, STALE_MIN, ageMin, stale, live, REPO };
