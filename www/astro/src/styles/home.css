@@ -148,9 +148,16 @@
   max-width: none;
 }
 
-/* The drawn sky fades into the layer's own. */
+/* The picture carries 200 units of sky over the 500 of the scene. It rises behind the words, which keep their place,
+   and fades into the layer's own sky. */
+.layer-island .layer-scene {
+  aspect-ratio: 1600 / 500;
+}
+
 .layer-island .layer-scene img {
-  mask-image: linear-gradient(transparent, black 30%);
+  position: absolute;
+  bottom: 0;
+  mask-image: linear-gradient(transparent, black 26%);
 }
 
 .layer.layer-signal {
@@ -254,7 +261,10 @@
   transform: translateX(-50%);
 }
 
+/* The picture carries 200 units of sky over the 520 of the scene, and rises behind the words. */
 .layer-bridge .br-back {
+  height: calc(51% * 720 / 520);
+  mask-image: linear-gradient(transparent, black 26%);
   background: url("../assets/home/bridge-light-2000.webp") 0 0 / 100% 100% no-repeat;
 }
 
@@ -487,6 +497,10 @@ main.holds-signal::after {
     height: min(51%, 95vw);
   }
 
+  .layer-bridge .br-back {
+    height: calc(min(51%, 95vw) * 720 / 520);
+  }
+
   .layer.layer-helix {
     grid-template-columns: 100%;
     align-content: end;
@@ -516,10 +530,10 @@ main.holds-signal::after {
     --on-action: var(--surface);
   }
 
-  html[data-theme="dark"] .layer.layer-bridge {
-    --br-paper: var(--surface);
-    --br-sky: #304855;
-            }
+  /* The night sky fills the layer from its top edge, so the hills do not sit under a black band. */
+  html[data-theme="dark"] .layer:is(.layer-bridge, .layer-island) {
+    background: linear-gradient(var(--surface), #18262e 28%, #263a45 54%, #40565f 80%);
+  }
 
   html[data-theme="dark"] .layer-bridge .br-back {
     background-image: url("../assets/home/bridge-dark-2000.webp");
@@ -546,10 +560,10 @@ main.holds-signal::after {
     --on-action: var(--surface);
   }
 
-  html[data-theme="device"] .layer.layer-bridge {
-    --br-paper: var(--surface);
-    --br-sky: #304855;
-            }
+  /* The night sky fills the layer from its top edge, so the hills do not sit under a black band. */
+  html[data-theme="device"] .layer:is(.layer-bridge, .layer-island) {
+    background: linear-gradient(var(--surface), #18262e 28%, #263a45 54%, #40565f 80%);
+  }
 
   html[data-theme="device"] .layer-bridge .br-back {
     background-image: url("../assets/home/bridge-dark-2000.webp");
