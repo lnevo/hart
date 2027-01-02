@@ -1,0 +1,63 @@
+---
+// The file table, sizes, counts and contents are written by www/scripts/build_helix_page.py from the STL files.
+import PlanPage from "../../components/PlanPage.astro";
+import helix from "../../data/helix.json";
+---
+
+<PlanPage page="helix" title="Neville Island helix" description={"Neville Island helix construction drawings and printed fixtures: the 5.6M drawings, the 3D view, the original 13-page plan and the half-lap screw template."} contents={helix.contents}>
+  <Fragment slot="banner">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="../build/index.html#helix">The Build</a></nav>
+        <h1>Neville Island helix</h1>
+        <p>Construction drawings and the printed fixtures for the two-track helix, track radii 28½ and 31 in · updated 31 December 2026</p>
+      </div>
+      <div class="cover">
+        <div class="still"><img width="1000" height="750" data-webp-widths="480,800,1000" data-sizes="(max-width: 43rem) 100vw, 52vw" src="../assets/build/tile-helix.jpg" alt="" fetchpriority="high"></div>
+      </div>
+    
+  </Fragment>
+        <section id="viewer" tabindex="-1" aria-label="3D view">
+          <p class="helix-3d">
+            <a href="../benchwork/index.html#helix"><img width="1600" height="800" data-webp-widths="640,960" data-sizes="(max-width: 30rem) calc(100vw - 2.5rem), 22rem" src="../assets/build/benchwork-helix.jpg" alt="3D drawing of the helix: its frame, the three and a half turns of two-track roadbed and the exit ramp." decoding="async"></a>
+            <a class="btn" href="../benchwork/index.html#helix">Explore the helix in 3D</a>
+            <span class="muted">The 5.6M helix in the benchwork viewer. It draws the outer plywood edge at 32.136 in, as the drawings do.</span>
+          </p>
+        </section>
+        <section aria-labelledby="instructions">
+          <h2 id="instructions" tabindex="-1">Instructions</h2>
+          <p>As built, the track radii are 28½ and 31 in and the frame has no diagonal bracing. The rails rise 15 in: 3½ turns at 4 in each, and the rest in the entry and the last 30°. The easing through the last 30° is a proposal.</p>
+          <p>The 5.6M drawings are current for the track radii and the bracket stations. The September plan is the original construction plan, with the frame, roadbed cut sheets and build sequence.</p>
+          <div class="documents">
+            <a href="files/HART-56M-Helix-Construction.pdf"><h3>Construction drawings, 5.6M (PDF)</h3>
+              <p>2 pages, {helix.drawings}. Helix layout and track centers, then every bracket station and height.</p></a>
+            <a href="files/helix_construction_plan_FINAL_31p75_18p75_2026-09-23.pdf"><h3>Original construction plan (PDF)</h3>
+              <p>13 pages, {helix.plan}, September 2026. Frames, bracket elevations, roadbed cut sheets, build sequence. Its track radii of 28 and 30½ in are superseded, and the diagonal bracing was not used. <strong>Page 13: half-lap screw template.</strong></p></a>
+            <a href="files/lap_screw_template.pdf"><h3>Half-lap screw template (PDF)</h3>
+              <p>US Letter, {helix.template}. Print at 100% / Actual size, then check the 2 in and 50 mm bars. Six #6 × 5/8 screws per lap.</p></a>
+            <a href="files/HART_Neville_Helix_Agent_Handoff_FINAL_31p75_18p75_2026-09-23.md"><h3>Design handoff (Markdown)</h3>
+              <p>Design rationale, alternatives considered, and formulas behind the locked plan.</p></a>
+          </div>
+
+        </section>
+        <section aria-labelledby="fixtures">
+          <h2 id="fixtures" tabindex="-1">Printed fixtures (STL index)</h2>
+          <p>{helix.files} files, all modelled in millimetres and checked as watertight single bodies. Extents are the bounding box as exported (X × Y × Z). Unless a part is marked <em>tested</em>, it has only been verified in software.</p>
+          <p>Printing: Creality Print 7.3, 260 mm bed. Templates print router face down, 2–3 walls, 10–15% infill, no supports. For the 3MF files, if the modifier doesn't come in, import the body and its <code>_CORE100</code> STL together as one object, set the core to Modifier, and give it 100% infill.</p>
+          <div class="finder" role="search" aria-label="Printed fixtures" hidden>
+            <input type="search" aria-label="Find file" placeholder="Find file" autocomplete="off">
+            <output aria-live="polite"></output>
+            <button type="button" aria-label="Previous match" disabled>↑</button>
+            <button type="button" aria-label="Next match" disabled>↓</button>
+          </div>
+          <div class="table-scroll files" role="region" aria-label="STL index" tabindex="0">
+            <table class="roster stl-index">
+              <thead><tr><th>File</th><th>Size</th><th>Extents</th><th>Script</th><th>Notes</th></tr></thead>
+              <tbody set:html={helix.rows}></tbody>
+            </table>
+          </div>
+          <p class="muted">Obsolete, not published: <Fragment set:html={helix.obsolete} />.</p>
+          <p class="muted">The scripts that made these files are kept in the repository's archive, not published.</p>
+        </section>
+      
+  <Fragment slot="scripts"><script is:inline src="../js/build-plans.js"></script></Fragment>
+</PlanPage>

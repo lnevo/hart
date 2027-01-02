@@ -1,17 +1,15 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Publication Standards — HART</title>
-  <meta name="description" content="HART Railroad Publication Standards Manual, version 1.0: page sizes, visual style, the publication block, publication numbers, dates and writing style for the railroad's operating documents.">
+---
+import Base from "../../../layouts/Base.astro";
+---
+
+<Base section="operators" page="docs-standards" title={"Publication Standards — HART"} description={"HART Railroad Publication Standards Manual, version 1.0: page sizes, visual style, the publication block, publication numbers, dates and writing style for the railroad's operating documents."} root="../../" mount={false}>
   <link rel="stylesheet" href="../../css/ops.css">
-  <script src="../../js/theme.js"></script>
   <link rel="stylesheet" href="../../css/theme.css" media="screen">
   <link rel="stylesheet" href="../../css/article-history.css" media="screen">
   <link rel="stylesheet" href="../../css/backshop.css" media="screen">
   <link rel="stylesheet" href="../../css/reference.css" media="screen">
-  <style>
+      
+  <style is:inline>
     @media print {
       main.standards-page { padding: 0; }
       .standards-page :is(.headline nav, .contents, .return, .step) { display: none; }
@@ -19,9 +17,6 @@
       .standards-page .guide a { display: inline-block; padding: .25rem .4rem; }
     }
   </style>
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="operators"></header>
   <main id="main" class="full-bleed standards-page" tabindex="-1">
     <div class="article-head reference-head">
       <div class="headline">
@@ -137,9 +132,8 @@
       </div>
     </div>
   </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../../js/nav.js"></script>
-  <script src="../../js/article-history.js"></script>
-  <script>HARTOps.mountChrome("docs-standards").catch(function (e) { console.error(e); });</script>
-</body>
-</html>
+  <Fragment slot="scripts">
+  <script is:inline src="../../js/article-history.js"></script>
+  <script is:inline>HARTOps.mountChrome("docs-standards").catch(function (e) { console.error(e); });</script>
+  </Fragment>
+</Base>

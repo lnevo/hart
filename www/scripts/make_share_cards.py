@@ -176,7 +176,7 @@ def _published(rel: str) -> Path:
 
 
 def _svg(page: str, cls: str) -> str:
-    text = (PORTAL / page).read_text(encoding="utf-8")
+    text = page_source(page).read_text(encoding="utf-8")
     # why: cls is one class among the svg's classes (a figure can carry more than one)
     found = re.search(rf'<svg class="(?:[^"]* )?{re.escape(cls)}(?: [^"]*)?".*?</svg>', text, re.S)
     if not found:

@@ -28,6 +28,7 @@ from hartlib.layout import paths  # noqa: E402
 
 hartlib.root.use("jmri/build/site", "www/scripts")
 import page_values  # noqa: E402
+from portal_common import page_source  # noqa: E402
 import tables_facts  # noqa: E402
 import tables_page  # noqa: E402
 from tables_data import OUT_REL, SRC, BrowserDataError, build, data_text, load, problems, view  # noqa: E402, F401
@@ -44,7 +45,7 @@ def page_text(raw: bytes, root: ET.Element, www: Path | str = WWW) -> str:
 
 def _filled(www: Path | str, values: Callable[[], tables_facts.Facts]) -> str:
     try:
-        return tables_page.fill((Path(www) / PAGE_REL).read_text(encoding="utf-8"), values())
+        return tables_page.fill(page_source(PAGE_REL, www).read_text(encoding="utf-8"), values())
     except tables_facts.PageError as exc:
         raise BrowserDataError(str(exc)) from exc
 
@@ -60,22 +61,23 @@ def stale(www: Path | str = WWW, src: Path | str = SRC) -> list[Path]:
     committed, so it is never stale: data_text() builds and checks it)."""
     raw, root = load(src)
     data_text(root)
-    page = Path(www) / PAGE_REL
+    page = page_source(PAGE_REL, www)
     return [] if page.is_file() and page.read_text(encoding="utf-8") == page_text(raw, root, www) else [PAGE_REL]
 
 
 def write(www: Path | str = WWW, src: Path | str = SRC) -> dict[Path, str]:
     out = outputs(www, src)
     for rel, text in out.items():
-        (Path(www) / rel).parent.mkdir(parents=True, exist_ok=True)
-        (Path(www) / rel).write_text(text, encoding="utf-8")
+        path = page_source(rel, www)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
     return out
 
 
 def write_page(www: Path | str, package: Path | None = None) -> None:
     """Fill the tables file page in `www` (the site build's copy) with the values the site package holds."""
     text = _filled(www, lambda: page_values.get("tables-file", BrowserDataError, package))
-    (Path(www) / PAGE_REL).write_text(text, encoding="utf-8")
+    page_source(PAGE_REL, www).write_text(text, encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:

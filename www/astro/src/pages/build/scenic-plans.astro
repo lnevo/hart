@@ -1,19 +1,13 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Scenic plans — HART</title>
-  <meta name="description" content="Plans for the scenes on the layout, each shown as the prototype, the benchwork and a mockup. First scene: the PC&amp;Y and Fleming Park bridges over the back channel.">
+---
+import Base from "../../layouts/Base.astro";
+---
+
+<Base section="build" page="build-scenic" title={"Scenic plans — HART"} description={"Plans for the scenes on the layout, each shown as the prototype, the benchwork and a mockup. First scene: the PC&Y and Fleming Park bridges over the back channel."}>
   <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/theme.css">
   <link rel="stylesheet" href="../css/scenes.css">
   <link rel="stylesheet" href="../css/article-history.css">
   <link rel="stylesheet" href="../css/build-plans.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="build"></header>
   <main id="main" class="full-bleed build-plan scenic-plans" tabindex="-1">
     <div class="article-head" id="top" tabindex="-1">
       <div class="headline">
@@ -225,18 +219,9 @@
       </article>
     </div>
   </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/a11y.js"></script>
-  <script src="../js/photo-viewer.js"></script>
-  <script src="../js/scenes.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("build-scenic").catch(function (err) {
-        console.error(err);
-      });
-    });
-  </script>
-</body>
-</html>
+  <Fragment slot="scripts">
+  <script is:inline src="../js/photo-viewer.js"></script>
+  <script is:inline src="../js/scenes.js"></script>
+  <script is:inline src="../js/article-history.js"></script>
+  </Fragment>
+</Base>

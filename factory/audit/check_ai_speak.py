@@ -33,7 +33,8 @@ ROOT = paths.REPO_ROOT
 DEFAULT_GLOBS = (
     "www/ai/*.html",
     "www/library/*.html",
-    "www/behind/*.html",
+    "www/astro/src/pages/behind/*.astro",
+    "www/astro/src/pages/library/*.astro",
     "www/ap/*.html",
     "www/exam/index.html",
     "www/exam/run.html",

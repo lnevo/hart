@@ -1,20 +1,14 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>The JMRI tables file — HART</title>
-  <meta name="description" content="Every switch, sensor, block, signal and route JMRI knows about is in one file, tables.xml.">
+---
+import Base from "../../layouts/Base.astro";
+---
+
+<Base section="behind" page="behind-tables" title={"The JMRI tables file — HART"} description={"Every switch, sensor, block, signal and route JMRI knows about is in one file, tables.xml."}>
   <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/theme.css">
   <link rel="stylesheet" href="../css/article-history.css">
   <link rel="stylesheet" href="../css/backshop.css">
   <link rel="stylesheet" href="../css/reference.css">
   <link rel="stylesheet" href="../css/software.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="behind"></header>
   <main id="main" class="full-bleed software" tabindex="-1">
     <div class="article-head reference-head">
       <div class="headline">
@@ -356,17 +350,8 @@ userName    BS K-1<!--/tf--></code></pre>
       </article>
     </div>
   </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script src="../js/a11y.js"></script>
-  <script src="../js/tables-browser.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("behind-tables").catch(function (err) {
-        console.error(err);
-      });
-    });
-  </script>
-</body>
-</html>
+  <Fragment slot="scripts">
+  <script is:inline src="../js/article-history.js"></script>
+  <script is:inline src="../js/tables-browser.js"></script>
+  </Fragment>
+</Base>

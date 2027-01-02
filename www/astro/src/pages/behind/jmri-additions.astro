@@ -1,20 +1,14 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>How JMRI runs the layout — HART</title>
-  <meta name="description" content="JMRI (Java Model Railroad Interface) is the free program that runs the layout. As a train approaches a signal, who sets the color of the lamps? And what happens if JMRI crashes?">
+---
+import Base from "../../layouts/Base.astro";
+---
+
+<Base section="behind" page="behind-jmri" title={"How JMRI runs the layout — HART"} description={"JMRI (Java Model Railroad Interface) is the free program that runs the layout. As a train approaches a signal, who sets the color of the lamps? And what happens if JMRI crashes?"}>
   <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/theme.css">
   <link rel="stylesheet" href="../css/article-history.css">
   <link rel="stylesheet" href="../css/backshop.css">
   <link rel="stylesheet" href="../css/reference.css">
   <link rel="stylesheet" href="../css/software.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="behind"></header>
   <main id="main" class="full-bleed software" tabindex="-1">
     <div class="article-head">
       <div class="headline">
@@ -368,15 +362,7 @@
       </article>
     </div>
   </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("behind-jmri").catch(function (err) {
-        console.error(err);
-      });
-    });
-  </script>
-</body>
-</html>
+  <Fragment slot="scripts">
+  <script is:inline src="../js/article-history.js"></script>
+  </Fragment>
+</Base>

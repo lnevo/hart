@@ -1,17 +1,15 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>How agents work on HART — HART</title>
-  <meta name="description" content="How AI agents work on the HART railroad’s software, how changes are checked and which decisions stay with the owner. As of 1 January 2027.">
+---
+import Base from "../../layouts/Base.astro";
+---
+
+<Base section="behind" page="behind-agents" title={"How agents work on HART — HART"} description={"How AI agents work on the HART railroad’s software, how changes are checked and which decisions stay with the owner. As of 1 January 2027."} mount={false}>
   <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/theme.css">
   <link rel="stylesheet" href="../css/article-history.css">
   <link rel="stylesheet" href="../css/backshop.css">
   <link rel="stylesheet" href="../css/reference.css">
-  <style>
+      
+  <style is:inline>
     /* One real job, told step by step on ../agents/. A fixed dark panel in both themes: lamp and track colors, not theme tokens. */
     .story .ag-job {
       --ag-panel: #163128; /* colour-ok: panel field */
@@ -69,9 +67,6 @@
     .rr-term { position: relative; border-bottom: 1.5px dotted currentColor; cursor: help; }
     .rr-term:hover::after, .rr-term:focus::after { content: "English: " attr(data-orig); position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 3; white-space: nowrap; font: 600 var(--text-sm)/1.2 var(--font-body); padding: 0.3rem 0.5rem; border-radius: 4px; background: var(--text); color: var(--card); }
   </style>
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="behind"></header>
   <div class="lang-switch" hidden>
     <button type="button" class="lang-current" aria-haspopup="true" aria-expanded="false" aria-controls="lang-menu" aria-label="Language: English" title="Language"><span class="lang-icon"><svg class="lang-flag" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="24" height="16" fill="var(--flag-white)"/><path d="M0 0h24v1.23H0zM0 2.46h24v1.23H0zM0 4.92h24v1.23H0zM0 7.38h24v1.23H0zM0 9.85h24v1.23H0zM0 12.31h24v1.23H0zM0 14.77h24V16H0z" fill="var(--flag-red)"/><rect width="10.4" height="8.6" fill="var(--flag-blue)"/><g fill="var(--flag-white)"><circle cx="1.8" cy="1.6" r=".55"/><circle cx="4.4" cy="1.6" r=".55"/><circle cx="7" cy="1.6" r=".55"/><circle cx="9.2" cy="1.6" r=".55"/><circle cx="3.1" cy="3.4" r=".55"/><circle cx="5.7" cy="3.4" r=".55"/><circle cx="8.2" cy="3.4" r=".55"/><circle cx="1.8" cy="5.2" r=".55"/><circle cx="4.4" cy="5.2" r=".55"/><circle cx="7" cy="5.2" r=".55"/><circle cx="9.2" cy="5.2" r=".55"/><circle cx="3.1" cy="7" r=".55"/><circle cx="5.7" cy="7" r=".55"/><circle cx="8.2" cy="7" r=".55"/></g></svg></span><svg class="lang-caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
     <div class="lang-menu" id="lang-menu" role="menu" aria-label="Language" hidden>
@@ -217,7 +212,7 @@
 
       <p class="ag-sources">This is the Railroadese translation. The <a href="?lang=en" data-lang="en">English version</a> uses the technical names and lists its sources. Both show the setup on 1 January 2027.</p>
   </template>
-  <footer class="site-footer" data-ops-footer></footer>
+  <Fragment slot="scripts">
   <template data-tldr-zone="nav">
     <a href="#leads">Project leads</a>
     <a href="#agents">Builders and readers</a>
@@ -264,7 +259,7 @@
           shows the English one.
        Tags with a private-use part (-x-) are English variants; any other tag is offered on a first visit to a browser
        that asks for that language. -->
-  <script type="application/json" id="ag-langs">
+  <script is:inline type="application/json" id="ag-langs">
   {
    "en": {
     "tag": "en",
@@ -295,8 +290,7 @@
    }
   }
   </script>
-  <script src="../js/nav.js"></script>
-  <script>
+  <script is:inline>
     document.addEventListener("DOMContentLoaded", function () {
       HARTOps.mountChrome("behind-agents").then(function () {
         document.dispatchEvent(new Event("hart-chrome"));
@@ -305,7 +299,7 @@
       });
     });
   </script>
-  <script>
+  <script is:inline>
     /* English, Railroadese or TL;DR. One language is in the page at a time, so section links work in both; the choice is
        kept for the next visit, and ?lang=rr or ?lang=en opens that one. */
     {
@@ -451,6 +445,6 @@
       set(pick(start) || fromBrowser() || "en", false);
     }
   </script>
-  <script src="../js/article-history.js"></script>
-</body>
-</html>
+  <script is:inline src="../js/article-history.js"></script>
+  </Fragment>
+</Base>

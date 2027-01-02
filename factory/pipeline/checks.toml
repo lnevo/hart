@@ -32,7 +32,7 @@ inputs = [
   "jmri/layouts/hart/output/tables.xml",
 ]
 outputs = [
-  "www/behind/tables-file.html",
+  "www/astro/src/pages/behind/tables-file.astro",
   "www/data/tables-browser.json",
 ]
 # read through hartlib, seen in the 2026-11-25 traced full run (ADR-037 stage 4a)
@@ -52,7 +52,7 @@ docs_only = true
 inputs = [
   "jmri/layouts/hart/output/tables.xml",
   "www/scripts/repo_guide_submodules.csv",
-  "www/library/repository-guide.html",
+  "www/astro/src/pages/library/repository-guide.astro",
 ]
 
 [[step]]
@@ -79,7 +79,7 @@ inputs = [
   "jmri/scripts/signal_coordinator.py",
 ]
 outputs = [
-  "www/behind/jmri-additions.html",
+  "www/astro/src/pages/behind/jmri-additions.astro",
 ]
 # read as text, seen in the 2026-11-25 traced run (ADR-037 stage 4c): the modules signal_coordinator.py loads
 # and the parts panel_status.py runs (hartlib.layout.coordinator), and each host's Jython install list (LIST_ROLES and

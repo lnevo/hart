@@ -1,0 +1,40 @@
+---
+// A build plan page (the helix, the lighting plan): the banner (slot "banner"), a contents list and the sections.
+import Base from "../layouts/Base.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  page: string;
+  contents: string[][];
+}
+const { title, description, page, contents } = Astro.props;
+---
+
+<Base section="build" page={page} title={`${title} — HART`} description={description}>
+  {["ops", "theme", "article-history", "build-plans"].map((s) => <link rel="stylesheet" href={`../css/${s}.css`} />)}
+  <main id="main" class={`full-bleed build-plan ${page}`} tabindex="-1">
+    <div class="article-head">
+      <slot name="banner" />
+    </div>
+    <div class="reader">
+      <nav class="guide" id="page-jump" aria-label="On this page">
+        <div class="guide-title">On this page</div>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+          {contents.map(([anchor, label]) => <a href={`#${anchor}`} set:html={label} />)}
+        </div>
+        <a class="return" href="#main">Back to top ↑</a>
+      </nav>
+      <article class="story" aria-label={title}>
+        <slot />
+      </article>
+    </div>
+  </main>
+  <Fragment slot="scripts">
+    <script is:inline src="../js/article-history.js"></script>
+    <slot name="scripts" />
+  </Fragment>
+</Base>

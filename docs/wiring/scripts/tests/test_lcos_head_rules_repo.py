@@ -305,7 +305,7 @@ class SheetColumns(unittest.TestCase):
     """The sheet page's sortCols under node: a column labelled with its lamp ("Clear (yellow)") sorts by its aspect."""
 
     def test_a_lamp_labelled_column_sorts_as_its_aspect(self):
-        page = (ROOT / "www/library/lcos-sheets.html").read_text(encoding="utf-8")
+        page = (ROOT / "www/astro/src/pages/library/lcos-sheets.astro").read_text(encoding="utf-8")
         rank = re.search(r"var RANK = \{[^}]*\};", page)
         sort = re.search(r"function sortCols\(cols\) \{.*?\n      \}\n", page, re.S)
         assert rank and sort

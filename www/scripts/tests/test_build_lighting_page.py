@@ -22,19 +22,19 @@ PLAN = "# Plan (Rev. 3, 21 Dec 2026)\n\nNotes on the source PDF.\n\n## 1. Summar
 @unittest.skipUnless(HAVE, "markdown not installed")
 class Lighting(unittest.TestCase):
     def test_the_page_drops_the_source_notes_and_keeps_the_tables(self) -> None:
-        html = lighting.page(lighting.HEAD.read_text(encoding="utf-8"), PLAN)
-        self.assertNotIn("Notes on the source PDF.", html)
-        self.assertIn('<h2 id="1-summary" tabindex="-1">1. Summary</h2>', html)
-        self.assertIn('<a href="#1-summary">Summary</a>', html)
-        self.assertIn("<td>1</td>", html)
-        self.assertIn("Rev. 3, 21 Dec 2026. Planned, not yet built.", html)
+        got = lighting.data(PLAN)
+        self.assertNotIn("Notes on the source PDF.", got["body"])
+        self.assertIn('<h2 id="1-summary" tabindex="-1">1. Summary</h2>', got["body"])
+        self.assertIn(("1-summary", "Summary"), got["contents"])
+        self.assertIn("<td>1</td>", got["body"])
+        self.assertEqual(got["note"], "Rev. 3, 21 Dec 2026. Planned, not yet built.")
 
     def test_a_plan_without_a_numbered_section_stops_the_build(self) -> None:
         with self.assertRaises(lighting.LightingPageError):
             lighting.plan_body("# Plan\n\nNo sections.\n")
 
     def test_the_repo_plan_renders(self) -> None:
-        html = lighting.page("{{BODY}}", lighting.PLAN.read_text(encoding="utf-8"))
+        html = lighting.data(lighting.PLAN.read_text(encoding="utf-8"))["body"]
         self.assertIn("hart/lighting/lower/all", html)
         self.assertNotIn("PCV", html)
 

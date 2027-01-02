@@ -22,7 +22,7 @@ from hartlib.layout import bands  # noqa: E402
 class JmriAdditions(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.page = (ja.ROOT / "www" / ja.PAGE_REL).read_text(encoding="utf-8")
+        cls.page = ja.page_source(ja.PAGE_REL, ja.ROOT / "www").read_text(encoding="utf-8")
         cls.facts = ja.facts()
 
     def test_the_band_panels_are_those_the_script_hides(self):

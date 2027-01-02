@@ -1,15 +1,13 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>The Build — HART</title>
-  <meta name="description" content="Explore the HART model railroad in 3D, find plans and framing drawings by level, and ride the lower level and helix.">
+---
+import Base from "../../layouts/Base.astro";
+---
+
+<Base section="build" title={"The Build — HART"} description={"Explore the HART model railroad in 3D, find plans and framing drawings by level, and ride the lower level and helix."} mount={false}>
   <link rel="stylesheet" href="../css/ops.css">
   <link rel="stylesheet" href="../css/theme.css">
-  <script src="../js/theme.js"></script>
-  <script>if (location.hash === "#progress") location.replace("timeline.html");</script>
-  <style>
+      
+  <script is:inline>if (location.hash === "#progress") location.replace("timeline.html");</script>
+  <style is:inline>
     /* The panorama stays in the same place as the reader changes levels. */
     .room img, .room::after {
       position: absolute;
@@ -231,10 +229,7 @@
     .filmstrip a.is-playing::before { display: none; }
     .filmstrip a.is-playing iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   </style>
-  <noscript><style>.plans[hidden] { display: block; margin-top: 1rem; }</style></noscript>
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="build"></header>
+  <noscript><style is:inline>.plans[hidden] { display: block; margin-top: 1rem; }</style></noscript>
   <main class="full-bleed">
     <div class="room">
       <img width="1800" height="1350" data-webp-widths="640,960,1280,1800" data-sizes="100vw" src="../assets/gallery/progress/IMG_8954.jpg" fetchpriority="high" alt="The railroad wraps around the room beneath a panoramic skyline, with new framing above the tracks.">
@@ -361,10 +356,8 @@
       </nav>
     </div>
   </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/a11y.js"></script>
-  <script>
+  <Fragment slot="scripts">
+  <script is:inline>
     document.addEventListener("DOMContentLoaded", function () {
       var tabs = [].slice.call(document.querySelectorAll('[role="tab"]'));
       var stage = document.getElementById("stage");
@@ -463,5 +456,5 @@
       });
     });
   </script>
-</body>
-</html>
+  </Fragment>
+</Base>

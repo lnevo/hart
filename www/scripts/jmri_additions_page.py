@@ -39,6 +39,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/site")
 import page_values  # noqa: E402
+from portal_common import page_source  # noqa: E402
 from jmri_additions_facts import PageError, facts  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -133,7 +134,7 @@ def fill(page: str, f: dict) -> str:
 
 
 def write(www: Path, package: Path | None = None) -> bool:
-    path = Path(www) / PAGE_REL
+    path = page_source(PAGE_REL, www)
     old = path.read_text(encoding="utf-8")
     new = fill(old, page_values.get("jmri-additions", PageError, package))
     if new != old:
@@ -146,7 +147,7 @@ def main(argv=None) -> int:
     www = ROOT / "www"
     try:
         if "--check" in argv:
-            old = (www / PAGE_REL).read_text(encoding="utf-8")
+            old = page_source(PAGE_REL, www).read_text(encoding="utf-8")
             if fill(old, facts()) != old:
                 print("www/%s is stale; run python3 www/scripts/jmri_additions_page.py" % PAGE_REL)
                 return 1

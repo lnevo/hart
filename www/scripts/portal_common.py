@@ -63,6 +63,13 @@ def packed() -> Iterator[Path]:
             PACKAGE = None
 
 
+def page_source(rel: str | Path, www: Path | str = PORTAL) -> Path:
+    """The file under `www` that holds a page: its HTML, else the Astro page that builds it."""
+    page = Path(www) / rel
+    astro = Path(www) / "astro/src/pages" / Path(rel).with_suffix(".astro")
+    return astro if astro.is_file() and not page.is_file() else page
+
+
 def _manifest() -> dict[str, str]:
     return site_sources.documents(PORTAL.parent)
 

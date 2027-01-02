@@ -1,0 +1,19 @@
+---
+// The text is docs/benchwork/lighting's plan, rendered by www/scripts/build_lighting_page.py.
+import PlanPage from "../../components/PlanPage.astro";
+import lighting from "../../data/lighting.json";
+---
+
+<PlanPage page="build" title="Lower level lighting plan" description={"The lower level lighting plan: two WLED controllers, four fused runs of color-tunable LED tape, the parts list, wiring, scenes, MQTT topics and commissioning. Planned, not yet built."} contents={lighting.contents}>
+  <Fragment slot="banner">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="index.html">The Build</a></nav>
+        <h1>Lower level lighting plan</h1>
+        <p>Dimmable, color-tunable lighting for the lower level: 49 ft of LED tape on four fused runs. {lighting.note}</p>
+        <p><a href="index.html#lower-level">Back to the lower level</a></p>
+      </div>
+      <figure class="cover"><div class="still"><img width="1800" height="800" src="../assets/banners/lighting.jpg" alt="Lights and a black valance over the benchwork." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>
+    
+  </Fragment>
+  <Fragment set:html={lighting.body} />
+</PlanPage>

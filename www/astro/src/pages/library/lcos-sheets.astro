@@ -1,17 +1,72 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LCOS mast sheets — HART</title>
-  <meta name="description" content="One sheet per signal mast: the LCOS Signal Manager settings of each head beside what JMRI's signal mast logic does for the same lamp, with the places they differ.">
+---
+import Base from "../../layouts/Base.astro";
+import data from "@data/lcos-sheets.json";
+// Without JavaScript the sheets are one list, by node and mast. The page's script draws the same data.
+const TYPE_TEXT = {
+  "two-searchlight": "Two searchlight heads, high.",
+  "one-searchlight": "One searchlight head, high.",
+  "two-low": "Two searchlight heads, dwarf.",
+  "one-low": "One searchlight head, dwarf.",
+};
+const ROLE_NAME = { T: "Top", B: "Bottom", S: "Single head" };
+const masts = Object.fromEntries(data.masts.map((m) => [m.mast, m]));
+const heads = Object.fromEntries(data.heads.map((h) => [h.id, h]));
+const wired = data.heads.filter((h) => h.ports?.from === "wired").map((h) => String(h.head || h.id).replace(/^Head /, ""));
+const wiredText = wired.length
+  ? `Only ${wired.length === 1 ? "head " : "heads "}${wired.join(", ")} ${wired.length === 1 ? "is" : "are"} set up in a node's Signal Manager; every other head is a plan.`
+  : "Every head is a plan; none is set up in a node's Signal Manager yet.";
+const compare = (c) =>
+  c?.cases ? `${c.match} of ${c.cases} cases match JMRI; ${c.less_restrictive} less restrictive, ${c.more_cautious} more cautious` : "no case to compare";
+const settings = (h) => {
+  const p = h.ports, signal = h.signal, lcos = h.lcos;
+  const parts = [];
+  if (p) parts.push(`LCOS signal ${p.signal} · UID ${p.uid} · IH${p.packed}`);
+  parts.push(`type ${signal.type}${signal.pinned_red ? ", pinned red" : ""}`);
+  const used = {};
+  for (const aspect of ["Stop", "Approach", "Clear"]) {
+    const m = signal.map?.[aspect];
+    if (m) (used[m.port] ??= [m.lamp]).push(aspect);
+  }
+  const ports = ["A", "B", "C"].filter((k) => used[k]).map((k) => {
+    const [lamp, ...aspects] = used[k];
+    return `${k} ${lamp}: ${aspects.join(", ")}${p?.[k] ? ` · ${p[k].port} (${p[k].pin})` : ""}`;
+  });
+  if (signal.free_pins?.length) ports.push(`free pins (wired, not used): ${signal.free_pins.join(", ")}`);
+  const turnouts = [
+    ...(lcos.turnouts || []).map((t) => `${t.name} clear ${t.clear}, otherwise ${t.otherwise}`),
+    ...(lcos.unchecked || []).map((t) => `${t.name} (not checked)`),
+  ];
+  const blocks = (lcos.blocks || []).map((b) => `${b.sensor} ${b.set}${b.optional ? " (optional)" : ""}`);
+  return [
+    ["Signal", parts.join("; ") + (p?.from === "wired" ? "" : " (plan, not wired yet)")],
+    ["Lamps", ports.join("; ") || "none"],
+    ["Turnouts checked", turnouts.join("; ") || "none"],
+    ["Blocks checked", blocks.join("; ") || "none"],
+  ];
+};
+const lamps = (row, source, condition, roles) =>
+  roles.map((role) => (roles.length > 1 ? `${role} ` : "") + (row[source]?.[role]?.[condition] || "none")).join(" · ");
+const COLUMNS = ["Route to", "Turnouts", "JMRI, next clear", "LCOS, next clear", "JMRI, next at Stop", "LCOS, next at Stop"];
+const sheet = (mid) => {
+  const mast = masts[mid];
+  const mine = (mast.heads || []).filter((i) => heads[i]).map((i) => heads[i]);
+  return { mid, mast, mine, roles: mine.map((h) => h.role) };
+};
+const nodes = data.nodes.map((n, i) => ({
+  ...n,
+  newLevel: n.level_name !== data.nodes[i - 1]?.level_name,
+  sheets: n.masts.filter((mid) => masts[mid]).map(sheet),
+}));
+---
+
+<Base section="behind" page="behind-lcos-sheets" title={"LCOS mast sheets — HART"} description={"One sheet per signal mast: the LCOS Signal Manager settings of each head beside what JMRI's signal mast logic does for the same lamp, with the places they differ."} mount={false}>
   <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/theme.css">
   <link rel="stylesheet" href="../css/article-history.css">
   <link rel="stylesheet" href="../css/backshop.css">
   <link rel="stylesheet" href="../css/reference.css">
-  <style>
+      
+  <style is:inline>
     /* LCOS mast sheets: a picker for the node, a tab per mast, All / Top / Bottom under it. Each sheet draws the mast,
        lists the head's signal, blocks and turnouts, and sets the LCOS matrix beside the JMRI one.
        Lamp colors are signal red, yellow and green on both themes; everything else uses the ops.css tokens. */
@@ -143,9 +198,6 @@
       .lcs td, .lcs th { overflow-wrap: anywhere; }
     }
   </style>
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="behind"></header>
   <main id="main" class="full-bleed" tabindex="-1">
     <div class="article-head">
       <div class="headline">
@@ -158,8 +210,24 @@
       </figure>
     </div>
     <div class="reader reference-wide lcs">
-      <noscript><p class="lcs-empty">This page needs JavaScript.</p></noscript>
-      <p class="lcs-foot">The LCOS side is each head's Signal Manager settings: signal, ports, and the blocks and turnouts checked. <span id="lcs-wired"></span> The JMRI side is its signal mast logic, from the signal twin's stored run <span id="lcs-snap"></span>. <a href="lcos-differences.html">Lamps that differ from JMRI</a> lists only the cases where the two disagree, on every mast.</p>
+      <noscript><style is:inline>.lcs-nodes, .lcs-tabs, .lcs-sub, .lcs-sheet, .lcs-legend, #lcs-total { display: none; }</style><div class="lcs-static">
+        <p class="lcs-foot">Without JavaScript the sheets are one list: each node, its masts, the routes each mast lights, and each head's LCOS settings. Turnout letters: N normal, R reversed.</p>
+        {nodes.map((n) => <Fragment>
+          {n.newLevel && <h2>{n.level_name}</h2>}
+          <h3>Node {n.id}</h3><p class="lcs-foot">Every head: {compare(n.compare)}.</p>
+          {n.sheets.map(({ mid, mast, mine, roles }) => <Fragment>
+            <h4>{mid}</h4><p>{TYPE_TEXT[mast.type] || ""} Faces {mast.facing} into {mast.protects}.</p>
+            {mast.all?.length > 0 && <div class="lcs-scroll"><table><thead><tr>{COLUMNS.map((c) => <th scope="col">{c}</th>)}</tr></thead><tbody>{mast.all.map((row) => <tr><th scope="row">{row.dest}</th><td>{(row.turnouts || []).map((t) => `${t.name} ${t.need}`).join(", ") || "none"}</td><td>{lamps(row, "lamps", "next_clear", roles)}</td><td>{lamps(row, "lcos", "next_clear", roles)}</td><td>{lamps(row, "lamps", "next_stop", roles)}</td><td>{lamps(row, "lcos", "next_stop", roles)}</td></tr>)}</tbody></table></div>}
+            {mine.map((h) => <Fragment>
+              <p><b>{mine.length > 1 ? `Head ${ROLE_NAME[h.role] || h.role}` : "The head"}</b> ({h.id})</p>
+              <dl class="lcs-kv">{settings(h).map(([k, v]) => <Fragment><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>
+              <p class="lcs-foot">LCOS vs JMRI: {compare(h.compare)}.</p>
+              {h.differences?.length > 0 && <ul class="lcs-notes">{h.differences.map((d) => <li>{d.text}</li>)}</ul>}
+            </Fragment>)}
+          </Fragment>)}
+        </Fragment>)}
+      </div></noscript>
+      <p class="lcs-foot">The LCOS side is each head's Signal Manager settings: signal, ports, and the blocks and turnouts checked. <span id="lcs-wired">{wiredText}</span> The JMRI side is its signal mast logic, from the signal twin's stored run <span id="lcs-snap">of {data.snapshot.date}</span>. <a href="lcos-differences.html">Lamps that differ from JMRI</a> lists only the cases where the two disagree, on every mast.</p>
       <div class="lcs-nodes" id="lcs-nodes" role="group" aria-label="Node"></div>
       <p class="lcs-foot" id="lcs-total"></p>
       <div class="lcs-tabs" id="lcs-tabs" role="group" aria-label="Masts on the node"></div>
@@ -176,9 +244,8 @@
       </div>
     </div>
   </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script>
+  <Fragment slot="scripts">
+  <script is:inline>
     (function () {
       "use strict";
       var esc = HARTOps.esc;
@@ -846,5 +913,5 @@
       });
     })();
   </script>
-</body>
-</html>
+  </Fragment>
+</Base>

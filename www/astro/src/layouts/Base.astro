@@ -14,11 +14,13 @@ interface Props {
   page?: string;
   verification?: string;
   bodyClass?: string;
+  // false where the page's own script calls HARTOps.mountChrome
+  mount?: boolean;
 }
-const { title, description, root = "../", section, page, verification, bodyClass } = Astro.props;
+const { title, description, root = "../", section, page, verification, bodyClass, mount = true } = Astro.props;
 const id = page ?? section ?? "home";
 // Written out, not bundled: the search index and the share cards read the page id from this call.
-const mount = `document.addEventListener("DOMContentLoaded", function () {
+const script = `document.addEventListener("DOMContentLoaded", function () {
   HARTOps.mountChrome(${JSON.stringify(id)}).catch(function (err) {
     console.error(err);
   });
@@ -45,7 +47,7 @@ const mount = `document.addEventListener("DOMContentLoaded", function () {
   <footer class="site-footer" data-ops-footer></footer>
   <script is:inline src={`${root}js/a11y.js`}></script>
   <script is:inline src={`${root}js/nav.js`}></script>
-  <script is:inline set:html={mount} />
+  {mount && <script is:inline set:html={script} />}
   {/* a page's own scripts */}
   <slot name="scripts" />
 </body>

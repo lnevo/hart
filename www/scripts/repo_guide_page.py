@@ -38,6 +38,7 @@ from hartlib.root import REPO_ROOT  # noqa: E402
 hartlib.root.use("jmri/build/site")
 import page_values  # noqa: E402
 import repo_guide_facts  # noqa: E402
+from portal_common import page_source  # noqa: E402
 
 ROOT = REPO_ROOT
 PAGE_REL = "library/repository-guide.html"
@@ -307,7 +308,7 @@ def fill(page: str, f: Facts) -> str:
 def write(www: Path, package: Path | None = None) -> bool:
     """Fill the copy of the page under www (a site build's or the preview's, never the committed one); True when it
     changed."""
-    path = Path(www) / PAGE_REL
+    path = page_source(PAGE_REL, www)
     old = path.read_text(encoding="utf-8")
     new = fill(old, described(page_values.get("repository-guide", PageError, package)))
     if new != old:
@@ -320,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", required=True, help="fill the page in memory; write nothing")
     parser.parse_args(argv)
     try:
-        fill((ROOT / "www" / PAGE_REL).read_text(encoding="utf-8"), facts())
+        fill(page_source(PAGE_REL, ROOT / "www").read_text(encoding="utf-8"), facts())
         print("repository-guide.html fills from the checkout")
         return 0
     except PageError as e:

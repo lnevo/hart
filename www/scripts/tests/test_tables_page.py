@@ -15,6 +15,7 @@ import hartlib.root  # noqa: E402
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
 hartlib.root.use("www/scripts")
 import build_tables_browser as btb  # noqa: E402
+from portal_common import page_source  # noqa: E402
 import prepare_site  # noqa: E402
 import tables_facts  # noqa: E402
 import tables_sections  # noqa: E402
@@ -30,7 +31,7 @@ class Copy(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
         self.www = self.tmp / "www"
         (self.www / btb.PAGE_REL).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(btb.WWW / btb.PAGE_REL, self.www / btb.PAGE_REL)
+        shutil.copy(page_source(btb.PAGE_REL, btb.WWW), self.www / btb.PAGE_REL)
         self.src = self.tmp / "tables.xml"
         shutil.copy(btb.SRC, self.src)
         self.xml = self.src.read_text(encoding="utf-8")
@@ -128,12 +129,12 @@ class Words(unittest.TestCase):
 
 class CommittedPage(unittest.TestCase):
     def test_a_start_with_no_turnout_thrown_explains_none(self):
-        page = (btb.WWW / btb.PAGE_REL).read_text(encoding="utf-8")
+        page = page_source(btb.PAGE_REL, btb.WWW).read_text(encoding="utf-8")
         thrown = re.search(r"<!--tf:clear-thrown-->(.*?)<!--/tf-->", page).group(1)
         self.assertEqual(thrown != "none", "start thrown so" in page)
 
     def test_no_region_left_as_a_placeholder(self):
-        page = (btb.WWW / btb.PAGE_REL).read_text(encoding="utf-8")
+        page = page_source(btb.PAGE_REL, btb.WWW).read_text(encoding="utf-8")
         for key, body in tables_page.REGION.findall(page):
             self.assertTrue(body.strip(), key)
 
