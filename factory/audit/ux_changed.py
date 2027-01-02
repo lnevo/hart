@@ -209,6 +209,15 @@ def page_of(html: str) -> Page:
     return p
 
 
+def astro_source(path: str, read: Callable[[str], str | None]) -> str | None:
+    """A page built from www/astro has no .html in git: its source stands in, with the shared parts that hold ids."""
+    if not (path.startswith(WWW) and path.endswith(".html")):
+        return None
+    source = read(f"{WWW}astro/src/pages/{path[len(WWW) : -len('.html')]}.astro")
+    parts = sorted((ROOT / WWW / "astro/src/components").glob("*.astro")) if source else []
+    return "\n".join([source, *(p.read_text(encoding="utf-8") for p in parts)]) if source else None
+
+
 def git_show(commit: str, path: str) -> str | None:
     done = subprocess.run(["git", "-C", str(ROOT), "show", f"{commit}:{path}"], capture_output=True, check=False)
     return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
@@ -307,7 +316,9 @@ def check(
 
     # why: the build writes some link targets (pipeline-map.html, media); a page is read from git only, so a new one has no base
     def target_of(commit: str) -> Callable[[str], str | None]:
-        return lambda f: show(commit, f) or disk(f)
+        return lambda f: (
+            show(commit, f) or disk(f) or astro_source(f, lambda p: show(commit, p) or disk(p))
+        )  # why: a page built from www/astro is a link target, but has no .html to score
 
     www = [p for p in changed if p.startswith(WWW) and not p.startswith((PRIVATE, *HAND_MADE))]
     pages = {p for p in www if PAGE.search(p)}

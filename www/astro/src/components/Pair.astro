@@ -1,0 +1,14 @@
+---
+// A heading in a narrow column beside its text (Rerouted).
+const { rule = false } = Astro.props;
+---
+
+<div class:list={["pair grid grid-cols-[minmax(11rem,22%)_minmax(0,1fr)] gap-x-gutter max-lg:grid-cols-1", rule && "pair-rule"]}>
+  <slot />
+</div>
+
+<style is:global>
+  .pair-rule { margin-top: var(--gap); padding-top: calc(var(--gap) * 0.8); border-top: 1px solid var(--border-ui); }
+  .pair-title::before { content: ""; display: block; width: 2.25rem; height: 4px; margin-bottom: 0.75rem; background: var(--accent); }
+  @media (max-width: 880px) { .pair-title::before { display: inline-block; vertical-align: middle; margin: 0 0.75rem 0.25rem 0; } }
+</style>

@@ -910,51 +910,6 @@ main.explorer-page {
   height: auto;
 }
 
-/* —— Home hero —— */
-.hero-bleed {
-  position: relative;
-  min-height: min(92vh, 720px);
-  display: grid;
-  align-items: end;
-  color: var(--on-hero);
-  overflow: hidden;
-}
-
-.hero-bleed .hero-media {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  transform: scale(1.02);
-  animation: hero-drift 28s ease-in-out infinite alternate;
-  z-index: 0;
-}
-
-.hero-bleed::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(
-    180deg,
-    var(--scrim-brand) 0%,
-    var(--scrim-mid) 55%,
-    var(--scrim-deep) 100%
-  );
-  pointer-events: none;
-}
-
-@keyframes hero-drift {
-  from {
-    transform: scale(1.02) translate3d(0, 0, 0);
-  }
-  to {
-    transform: scale(1.08) translate3d(-1.5%, -1%, 0);
-  }
-}
-
 .hero-inner {
   position: relative;
   z-index: 2;
@@ -971,29 +926,6 @@ main.explorer-page {
   font-size: var(--text-base);
   color: var(--accent-on-dark);
   margin: 0 0 1.1rem;
-}
-
-.hero-bleed h1 {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: var(--text-title);
-  letter-spacing: 0.02em;
-  line-height: 0.95;
-  margin: 0 0 0.75rem;
-  max-width: 12ch;
-}
-
-.hero-bleed .lede {
-  font-size: var(--text-lg);
-  max-width: 38ch;
-  color: var(--on-media-lede);
-  margin: 0 0 1.4rem;
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
 }
 
 .btn {
@@ -1150,37 +1082,6 @@ main:not(.full-bleed) .btn-ghost:hover {
   margin: 0;
   color: var(--ink-soft);
   font-size: var(--text-base);
-}
-
-.quote-strip {
-  margin: 2.5rem 0 0;
-  padding: 1.5rem 1.25rem;
-  background: var(--brand-bg);
-  color: var(--on-media-quote);
-}
-
-.quote-strip-inner {
-  max-width: var(--max);
-  margin: 0 auto;
-  font-family: var(--font-story);
-  font-size: var(--text-xl);
-  line-height: 1.45;
-  max-width: 48ch;
-}
-
-.quote-strip cite {
-  display: block;
-  margin-top: 0.75rem;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-style: normal;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent-on-dark);
-}
-
-.quote-strip cite a {
-  color: inherit;
 }
 
 /* —— Pages —— */
@@ -2088,120 +1989,7 @@ table.roster th {
   margin-top: 0.35rem;
 }
 
-/* —— Home and section hubs —— */
-/* Operations: the band below the tabs that leads to the Extra East game (play/), with the game's row icon from Backshop. */
-.play-band {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  margin: 1.25rem 0;
-  scroll-margin-top: 6rem; /* links jump here; clear the site header */
-  overflow: hidden;
-  background: var(--brand-bg);
-  box-shadow: var(--shadow);
-  color: var(--on-media-play);
-  text-decoration: none;
-}
-
-.play-band:hover,
-.play-band:focus-visible {
-  color: var(--on-media-play);
-}
-
-.play-band-art {
-  padding: 0.75rem 0 0.75rem 0.75rem;
-}
-
-.play-band-text {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  column-gap: 1.5rem;
-  row-gap: 0.15rem;
-  align-items: center;
-  padding: 0.6rem 1.4rem;
-}
-
-.play-band-kind,
-.play-band-h,
-.play-band-p {
-  grid-column: 1;
-}
-
-.play-band-kind {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--accent-on-dark);
-}
-
-.play-band-h {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  line-height: 1.05;
-  color: var(--on-media-strong);
-}
-
-.play-band-p {
-  font-size: var(--text-base);
-  max-width: 68ch;
-}
-
-.play-band-go {
-  grid-column: 2;
-  grid-row: 1 / 4;
-  white-space: nowrap;
-  padding: 0.6rem 1.05rem;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 700;
-}
-
-.play-band-go b {
-  display: inline-block;
-  transition: transform 0.15s;
-}
-
-.play-band:hover .play-band-go {
-  background: var(--accent-on-dark);
-}
-
-.play-band:hover .play-band-go b {
-  transform: translateX(4px);
-}
-
-@media (max-width: 960px) {
-  .play-band-text {
-    grid-template-columns: 1fr;
-  }
-
-  .play-band-go {
-    grid-column: 1;
-    grid-row: auto;
-    justify-self: start;
-    margin-top: 0.3rem;
-  }
-}
-
-@media (max-width: 760px) {
-  .play-band-art {
-    align-self: start;
-    padding: 1rem 0 0 1rem;
-  }
-
-  .play-band-text {
-    padding: 0.75rem 1rem 1rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .play-band-go b {
-    transition: none;
-  }
-}
-
+/* —— Hub groups —— */
 .hub-group {
   margin: 0 0 2rem;
   scroll-margin-top: 6rem; /* homepage links jump here; clear the site header */
@@ -2246,8 +2034,7 @@ table.roster th {
     padding-right: 0;
   }
 
-  .hero-inner,
-  .quote-strip {
+  .hero-inner {
     padding-left: 1rem;
     padding-right: 1rem;
   }
@@ -3365,8 +3152,7 @@ html.zoomer-open body {
   .crumb,
   .no-print,
   .lightbox,
-  .zoomer,
-  .quote-strip {
+  .zoomer {
     display: none !important;
   }
 
@@ -4051,10 +3837,6 @@ html.zoomer-open body {
     transition-duration: 0.01ms !important;
   }
 
-  .hero-bleed .hero-media {
-    animation: none;
-  }
-
   .btn:hover,
   .card:hover,
   .hotspot.active::after,
@@ -4354,23 +4136,6 @@ html.zoomer-open body {
   .btn,
   .shelf .actions .btn {
     min-height: 2.5rem;
-  }
-}
-
-/* Home hero buttons stay on one row on a phone: they share the row evenly, with the type and side padding
-   scaled to the width (Prototype, Operations, Backshop, Rerouted need about 450px at full size). */
-@media screen and (max-width: 640px) {
-  .hero-actions {
-    flex-wrap: nowrap;
-    gap: 0.35rem;
-  }
-
-  .hero-actions .btn {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding-inline: 0.3rem;
-    font-size: var(--text-sm);
-    white-space: nowrap;
   }
 }
 

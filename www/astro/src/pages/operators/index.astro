@@ -1,0 +1,62 @@
+---
+import Base from "../../layouts/Base.astro";
+import SectionHero from "../../components/SectionHero.astro";
+import Hub from "../../components/Hub.astro";
+import Folio from "../../components/Folio.astro";
+import SectionTabs from "../../components/SectionTabs.astro";
+import Chapter from "../../components/Chapter.astro";
+import ChapterEnd from "../../components/ChapterEnd.astro";
+import Spread from "../../components/Spread.astro";
+import VideoFeature from "../../components/VideoFeature.astro";
+import PlayBand from "../../components/PlayBand.astro";
+import data from "../../data/operators.json";
+---
+
+<Base title="Operations — HART" section="operators" description="Operations hub for HART crews: first-session reading, the primer, timetable, station maps and industry sheets.">
+  <main class="full-bleed main-hub operations" id="main" tabindex="-1">
+    <SectionHero class="operators-banner" kicker="Running a session" title="Operations" intro="What to expect when you come to run trains."
+      image={{ width: 2000, height: 435, src: "../assets/media/pov-property-plan-1961-coke-batteries.jpg", alt: "Part of the 1961 Pittsburgh & Ohio Valley property plan of Neville Island, toned sepia: the main line curving past the coke batteries and the furnace tracks." }} />
+    <Hub>
+      <Folio>
+        <SectionTabs tabs={data.tabs} />
+        <Chapter id="first-session" labelledby="first-title">
+          <Spread tile={data.first.tile} rows={data.first.rows} headingId="first-title" title="Come run a train" note="Take a job, switch the island’s plants, and learn as you go. The crew will help." />
+          <ChapterEnd>
+            <p class="small"><a href="../photos/index.html#layout/session-night">Session photos</a> of the layout room, the yards and the dispatcher&rsquo;s desk.</p>
+          </ChapterEnd>
+        </Chapter>
+        <Chapter id="paperwork" labelledby="paper-title">
+          <Spread tile={data.paper.tile} rows={data.paper.rows} headingId="paper-title" title="Session paperwork" note="For your phone or to print." />
+          <VideoFeature video="BbQ3QSvtR-M" label="Play Virtual track scale using STS, 4:24" length="4:24" image="../assets/share/ai-operations.jpg"
+            headingId="track-scale-title" title="Virtual track scale using STS" text="A loaded car is weighed in STS, then sent to the customer or back to the yard to adjust its load." date="July 2026 · YouTube" />
+          <ChapterEnd>
+            <p class="muted" id="publications"><a href="../docs/index.html">Publications</a> has current numbered sheets to print.</p>
+          </ChapterEnd>
+        </Chapter>
+        <Chapter id="desk" labelledby="desk-title">
+          <Spread tile={data.desk.tile} rows={data.desk.rows} size="desk" headingId="desk-title" title="Dispatcher’s desk" note="Routes, trains, and the timetable." />
+          <ChapterEnd />
+        </Chapter>
+      </Folio>
+      <PlayBand icon={data.playIcon} />
+    </Hub>
+  </main>
+  <Fragment slot="scripts">
+    <script is:inline src="../js/video.js"></script>
+    <script is:inline>
+      document.addEventListener("DOMContentLoaded", function () {
+        HARTVideo.mount().catch(function (err) {
+          console.error(err);
+        });
+      });
+    </script>
+  </Fragment>
+</Base>
+
+<style is:global>
+  @media (max-width: 640px) { .operators-banner { --banner-focus: 26% 50%; } }
+  /* The dispatcher's board sits high in its tile, clear of the caption, with the whole signal still in view. */
+  #desk .tile::after { background: linear-gradient(transparent 50%, var(--scrim)); }
+  #desk .card-thumb { height: 122%; top: -20%; }
+  @media (max-width: 880px) { #desk .card-thumb { height: 128%; top: -27%; } }
+</style>

@@ -1,0 +1,235 @@
+{
+  "tabs": [
+    {
+      "id": "view-build",
+      "href": "#build",
+      "icon": "tab-build",
+      "title": "Build",
+      "detail": "Track & room"
+    },
+    {
+      "id": "view-today",
+      "href": "#today",
+      "icon": "tab-today",
+      "title": "Today",
+      "detail": "How it works"
+    },
+    {
+      "id": "view-reference",
+      "href": "#reference",
+      "icon": "tab-reference",
+      "title": "Reference",
+      "detail": "Live data"
+    },
+    {
+      "id": "view-tools",
+      "href": "#tools",
+      "icon": "tab-tools",
+      "title": "Tools",
+      "detail": "Plugins & apps"
+    },
+    {
+      "id": "view-nmra",
+      "href": "#nmra",
+      "icon": "tab-nmra",
+      "title": "NMRA",
+      "detail": "Awards & clinics"
+    }
+  ],
+  "build": {
+    "tile": {
+      "href": "../build/index.html",
+      "title": "The Build",
+      "detail": "Level by level"
+    },
+    "rows": [
+      {
+        "href": "../build/track-plan.html",
+        "title": "The track plan",
+        "detail": "Drawn to scale",
+        "icon": "the-track-plan"
+      },
+      {
+        "href": "../benchwork/index.html",
+        "title": "Benchwork 3D",
+        "detail": "Interactive layout plan",
+        "icon": "benchwork-3d"
+      },
+      {
+        "href": "../benchwork/cut-book.html",
+        "title": "The Cut Book",
+        "detail": "Plywood and foam",
+        "icon": "the-cut-book"
+      }
+    ],
+    "photos": [
+      {
+        "href": "../build/timeline.html",
+        "title": "The build timeline",
+        "detail": "Month by month"
+      },
+      {
+        "href": "../helix/index.html",
+        "title": "The helix",
+        "detail": "Plan and fixtures"
+      },
+      {
+        "href": "panel-evolution.html",
+        "title": "How the dispatcher panels grew",
+        "detail": "First draft to finished"
+      }
+    ]
+  },
+  "today": [
+    {
+      "href": "bridge.html",
+      "title": "LCOS and the Arduino bridge",
+      "detail": "Radio boards to JMRI",
+      "icon": "lcos-and-the-arduino-bridge"
+    },
+    {
+      "href": "layout-docs.html",
+      "title": "Layout documentation",
+      "detail": "Wiring drawings",
+      "icon": "layout-documentation"
+    },
+    {
+      "href": "signals.html",
+      "title": "How the signals work",
+      "detail": "Masts, rules and routes",
+      "icon": "how-the-signals-work"
+    },
+    {
+      "href": "agents.html",
+      "title": "How agents work on HART",
+      "detail": "AI on the repository",
+      "icon": "how-agents-work-on-hart"
+    }
+  ],
+  "reference": [
+    {
+      "href": "../roster/index.html",
+      "title": "Device viewer",
+      "detail": "Switches, signals, sensors",
+      "icon": "device-viewer"
+    },
+    {
+      "href": "wiring.html",
+      "title": "Wiring viewer",
+      "detail": "Every node, pin by pin",
+      "icon": "wiring-viewer"
+    },
+    {
+      "href": "jmri-additions.html",
+      "title": "How JMRI runs the layout",
+      "detail": "Detector to signal",
+      "icon": "how-jmri-runs-the-layout"
+    },
+    {
+      "href": "tables-file.html",
+      "title": "The JMRI tables file",
+      "detail": "Look up a device",
+      "icon": "the-jmri-tables-file"
+    },
+    {
+      "href": "../library/repository-guide.html",
+      "title": "Inside the repository",
+      "detail": "Find a file",
+      "icon": "inside-the-repository"
+    },
+    {
+      "href": "../library/lcos-sheets.html",
+      "title": "LCOS mast sheets",
+      "detail": "Settings by mast",
+      "icon": "lcos-mast-sheets"
+    }
+  ],
+  "tools": [
+    {
+      "href": "https://github.com/lnevo/model-railroad-skills",
+      "title": "model-railroad-skills",
+      "detail": "Claude Code plugins",
+      "icon": "model-railroad-skills"
+    },
+    {
+      "href": "https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro",
+      "title": "Operations Pro",
+      "detail": "JMRI operations plugin",
+      "icon": "operations-pro"
+    },
+    {
+      "href": "https://github.com/lnevo/model-railroad-skills/tree/main/plugins/car-cards",
+      "title": "Car cards",
+      "detail": "Cards from photos",
+      "icon": "car-cards"
+    },
+    {
+      "href": "https://github.com/lnevo/model-railroad-skills/tree/main/plugins/schematic-maps",
+      "title": "Schematic maps",
+      "detail": "Track plan to schematic",
+      "icon": "schematic-maps"
+    },
+    {
+      "href": "https://github.com/lnevo/LCOS_ESP32_MQTT_Client",
+      "title": "LCOS to JMRI bridge",
+      "detail": "Arduino and Python",
+      "icon": "lcos-to-jmri-bridge"
+    },
+    {
+      "href": "https://github.com/lnevo/jmri-cs105-roster-sync",
+      "title": "JMRI roster to the CS-105",
+      "detail": "Roster sync",
+      "icon": "jmri-roster-to-the-cs-105"
+    },
+    {
+      "href": "https://github.com/lnevo/crew-call",
+      "title": "Crew Call",
+      "detail": "Session sign-up",
+      "icon": "crew-call"
+    },
+    {
+      "href": "https://github.com/lnevo/stl-studio",
+      "title": "STL Studio",
+      "detail": "Tower LCC+Q editor",
+      "icon": "stl-studio"
+    }
+  ],
+  "nmra": [
+    {
+      "href": "../ap/index.html",
+      "title": "NMRA Achievement Program",
+      "detail": "Progress tracker",
+      "icon": "nmra-achievement-program"
+    },
+    {
+      "href": "../ap/opsig.html",
+      "title": "OPSIG Achievement Program",
+      "detail": "Progress tracker",
+      "icon": "opsig-achievement-program"
+    },
+    {
+      "href": "../ai/clinic.html",
+      "title": "AI in Model Railroading clinic",
+      "detail": "Slides and notes",
+      "icon": "ai-in-model-railroading-clinic"
+    },
+    {
+      "href": "../exam/index.html",
+      "title": "C&E exam study guide",
+      "detail": "Flashcards and practice",
+      "icon": "c-e-exam-study-guide"
+    },
+    {
+      "href": "../exam/run.html#xw",
+      "title": "Extra East",
+      "detail": "Train-order game",
+      "icon": "extra-east-2"
+    },
+    {
+      "href": "../play/",
+      "title": "Extra East: HART Railroad",
+      "detail": "P&OV switching game",
+      "icon": "extra-east"
+    }
+  ]
+}

@@ -33,6 +33,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts", "jmri/build/site")
+import astro_site  # noqa: E402
 import site_package  # noqa: E402
 import archive_catalogue  # noqa: E402  (the master that archive.json copies credits and paths from, ADR-039)
 import site_sources  # noqa: E402
@@ -75,6 +76,8 @@ class PortalHandler(SimpleHTTPRequestHandler):
             page = f"{rel}index.html" if rel.endswith("/") else rel
             held = Path(os.path.normpath(site_package.FOLDER / page))
             inside = held.is_relative_to(site_package.FOLDER)
+            if page.startswith("_astro/") and ".." not in page:  # the Astro pages' style sheets
+                return str(astro_site.build() / page)
             built = page in {**site_package.VIEWS, **site_package.FILLED}
             if inside and (built or (page not in PUBLISHED and held.is_file())):
                 return str(held)
@@ -138,6 +141,17 @@ class PortalHandler(SimpleHTTPRequestHandler):
         route = unquote(urlsplit(self.path).path)
         if route.startswith("/www/"):
             rel = Path(route.removeprefix("/www/") + ("index.html" if route.endswith("/") else ""))
+            if rel.as_posix() in astro_site.pages():
+                try:
+                    content = astro_site.built_page(astro_site.build(), rel.as_posix()).encode("utf-8")
+                except (astro_site.PortalBuildError, OSError) as e:
+                    self.send_error(500, "Cannot build the page", str(e))
+                    return None
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                return BytesIO(content)
             if data_rel := portal_nojs_pages.LINEAGE.get(rel):
                 portal = ROOT / "www"
                 try:

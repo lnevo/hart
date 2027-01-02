@@ -1,19 +1,69 @@
-/* The home page only, over ops.css. */
+/* The home page only, over the shared styles. */
 /* The hero is the tallest section and has the largest type on the site. The four layers below share one height. */
 .hero-bleed {
+  position: relative;
   min-height: clamp(32rem, 88vh, 64rem);
   min-height: clamp(32rem, 88svh, 64rem);
+  display: grid;
+  align-items: end;
+  color: var(--on-hero);
+  overflow: hidden;
+}
+.hero-bleed .hero-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.02);
+  animation: hero-drift 28s ease-in-out infinite alternate;
+  z-index: 0;
+}
+
+.hero-bleed::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    var(--scrim-brand) 0%,
+    var(--scrim-mid) 55%,
+    var(--scrim-deep) 100%
+  );
+  pointer-events: none;
+}
+
+@keyframes hero-drift {
+  from {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.08) translate3d(-1.5%, -1%, 0);
+  }
 }
 
 .hero-bleed h1 {
-  max-width: none;
+  font-family: var(--font-display);
+  font-weight: 700;
   font-size: var(--text-hero);
+  letter-spacing: 0.02em;
+  line-height: 0.95;
+  margin: 0 0 0.75rem;
 }
 
 /* One line at every width, phones included. */
 .hero-bleed .lede {
-  max-width: none;
   font-size: clamp(0.8rem, 3.5vw, 1.05rem);
+  color: var(--on-media-lede);
+  margin: 0 0 1.4rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-bleed .hero-media {
+    animation: none;
+  }
 }
 
 /* Shared typography and sky behind the illustrations. */

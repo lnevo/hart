@@ -17,7 +17,7 @@ The photo stages are reused from the last full run when their inputs are unchang
 
 This file is the entry point: the CLI, the copy, scrub and check stages, and the order main() runs them in. The
 other stages are in portal_photos.py (logos, photos, card thumbs, WebP and the photo cache), portal_head.py (head
-tags and provenance), portal_nojs.py (the no-JavaScript header, footer and primer text) and portal_search_index.py
+tags and provenance), astro_site.py (the pages in www/astro), portal_nojs.py (the no-JavaScript header, footer and primer text) and portal_search_index.py
 (the search index); portal_common.py holds what they share.
 """
 
@@ -40,6 +40,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts", "jmri/build/site")
+import astro_site  # noqa: E402
 import build_tables_browser  # noqa: E402
 import site_package  # noqa: E402
 import page_values  # noqa: E402
@@ -136,7 +137,8 @@ BUILT_PAGES = site_views.VIEWS
 FILLED_PAGES = list(site_package.FILLED)
 # Build scripts, the owner's review desk, and pages that only work at the layout (localhost tools,
 # workspace pointers) stay off the public site.
-SKIP_DIRS = {Path("scripts"), Path("review"), Path("review-data"), Path("tools"), Path("reference")}
+# astro/ holds page sources; their built pages are placed by astro_site.
+SKIP_DIRS = {Path("astro"), Path("scripts"), Path("review"), Path("review-data"), Path("tools"), Path("reference")}
 # Engineering-desk pages that name hosts, ports, or deploy steps stay off the public site,
 # as do author notes and files no page links to.
 SKIP_FILES = {
@@ -603,6 +605,8 @@ def _prepare_stages(args: argparse.Namespace, dest: Path, package: Path) -> int:
     with part("copy"):
         _copy_published(dest, package)
         print(build_times_last.place(dest, PORTAL))  # why: the feed is gitignored (wiki/projects/timings.md)
+    with part("astro", always=True):
+        astro_site.place(dest, PORTAL)  # the home and section pages; the stages below treat them as any page
     with part("build-pages", always=True) as stage:
         if not stage.ok(_build_pages(dest, package)):
             return 1
