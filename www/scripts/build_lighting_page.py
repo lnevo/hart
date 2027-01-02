@@ -67,13 +67,10 @@ def page(head: str, text: str) -> str:
         f"""      <div class="headline">
         <nav aria-label="Breadcrumb"><a href="index.html">The Build</a></nav>
         <h1>Lower level lighting plan</h1>
-        <p>
-          Dimmable, color-tunable task lighting over the lower level: 49 ft of LED tape on four fused runs,
-          driven by two WLED controllers that also take commands over MQTT. {note}
-          The diagrams are in the source PDF and are not reproduced here.
-        </p>
+        <p>Dimmable, color-tunable lighting for the lower level: 49 ft of LED tape on four fused runs. {note}</p>
         <p><a href="index.html#lower-level">Back to the lower level</a></p>
-      </div>""",
+      </div>
+      <figure class="cover"><div class="still"><img width="1800" height="800" src="../assets/banners/lighting.jpg" alt="Lights and a black valance over the benchwork." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high"></div></figure>""",
         jumps,
         body,
     )

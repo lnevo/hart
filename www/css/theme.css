@@ -30,10 +30,12 @@ html:has(.main-hub) { scroll-behavior: auto; }
 .panorama, .room, .article-head {
   isolation: isolate;
   position: relative;
+  min-height: var(--banner-h);
   background: var(--media-bg);
   color: var(--on-media-strong);
 }
-.panorama, .article-head { display: grid; align-items: center; }
+.panorama, .room, .article-head { display: grid; align-items: center; }
+@media print { html:root { --banner-h: 0; } }
 .panorama { --scrim: var(--media-bg-deep); }
 .panorama > picture > img, .panorama > img, .panorama::after {
   position: absolute;
@@ -61,11 +63,21 @@ html:has(.main-hub) { scroll-behavior: auto; }
   object-position: var(--banner-focus);
 }
 .behind-banner { --banner-focus: 50% 40%; }
-/* The wiring diagram on the same sepia paper as the Operations plan. */
-.behind-banner img { filter: brightness(.86) sepia(.45); }
+/* Photo banners are greyscale under the home page hero's teal wash. The wiring diagram is darkened to the paper of the Operations plan. */
+.panorama:not(.in-color) img { filter: grayscale(1); }
+.panorama.behind-banner img { filter: brightness(.86) grayscale(1); }
+@media screen { .panorama:not(.in-color)::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--scrim-brand); } }
 .about-banner { --banner-focus: 78% 50%; }
-.history-banner { --banner-focus: left; }
-.panorama .hero-inner, .room .hero-inner { padding-block: clamp(2.25rem, 3.3vw, 4rem); }
+.history-banner { --banner-focus: 38% 50%; }
+/* The photo stands shorter than the banner, so more of the bridge's length shows; its foot fades into the ground. */
+@media (min-width: 641px) {
+  .history-banner > img, .history-banner > picture > img { height: 88%; }
+  .history-banner::after {
+    background: linear-gradient(0deg, var(--media-bg) 12%, transparent 28%),
+      linear-gradient(90deg, var(--media-bg) var(--banner-edge), color-mix(in srgb, var(--scrim) 72%, transparent) calc(var(--banner-edge) + 5%), transparent 77%);
+  }
+}
+.panorama .hero-inner, .room .hero-inner { padding-block: 1rem; }
 .panorama .banner-copy { max-width: min(25rem, 35vw); }
 @media (min-width: 1200px) { .history-banner .banner-copy { max-width: 28rem; } }
 .panorama .hero-kicker {
@@ -351,6 +363,8 @@ html:has(.main-hub) { scroll-behavior: auto; }
   .main-hub .photos [data-card-style="tile"], .main-hub #explore [data-card-style="tile"] { min-height: clamp(11rem, 48vw, 15rem); }
 }
 @media (max-width: 640px) {
+  :root { --banner-h: 19rem; }
+  .panorama, .room { align-items: end; }
   [data-section-nav] .brand { font-size: 1.45rem; }
   [data-section-nav] .brand span { font-size: .58rem; letter-spacing: .1em; }
   .sections a { font-size: var(--text-sm); }

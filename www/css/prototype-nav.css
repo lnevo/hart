@@ -94,5 +94,6 @@
   .prototype #reading-list li { break-inside: avoid; }
 }
 
-/* The Explore photos take the banner photo's sepia; darkened first so white lands on its paper colour. */
-.prototype #explore .card-thumb { filter: brightness(.8) sepia(.55); }
+/* The Explore photos are greyscale under the teal wash, like the banner; darkened so white lands on its paper tone. */
+.prototype #explore .card-thumb { filter: brightness(.85) grayscale(1); }
+.main-hub.prototype #explore [data-card-style="tile"]::after { background-color: var(--scrim-brand); }

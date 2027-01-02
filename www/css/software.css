@@ -34,13 +34,13 @@
 .software .headline { min-width: 0; }
 .software .headline p { text-wrap: pretty; }
 .software .headline p a { padding: 0; margin: 0; color: var(--accent-on-dark); }
-.software .cover .still::after { content: none; }
+.software .cover:not(.tinted) .still::after { content: none; }
 @media screen and (width > 43rem) {
   /* The signal lamps are in the lower left of the panel. Keep all four in frame. */
-  .software .cover {
+  .software .cover:not(.tinted) {
     inset: 1.2rem max(1.25rem, (100% - var(--max)) / 2 + 1.25rem) 1.2rem 54%;
   }
-  .software .cover img { object-fit: contain; object-position: center right; }
+  .software .cover:not(.tinted) img { object-fit: contain; object-position: center right; }
 }
 .companions {
   border-bottom: 1px solid var(--rule);
@@ -237,8 +237,8 @@
   .software .drawing { margin-inline: -.4rem; }
   .software .table-scroll { max-width: none; margin-inline: -.5rem; }
   .software .story .plate { margin-block: 1rem; }
-  .software .cover .still { height: auto; }
-  .software .cover img { height: auto; }
+  .software .cover:not(.tinted) .still { height: auto; }
+  .software .cover:not(.tinted) img { height: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .software *, .software *::before, .software *::after { animation: none; transition: none; scroll-behavior: auto; }
