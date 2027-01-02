@@ -26,7 +26,7 @@ import text from "../../data/ai-text.json";
         <Chapter id="start" tabindex="-1" labelledby="start-title">
           <Spread tile={data.tile} headingId="start-title" title="Welcome to our journey with Artificial Intelligence">
             <p class="font-story text-lg text-text-soft text-pretty" set:html={text.opening} />
-            <nav class="jumps mt-4 grid grid-cols-3 gap-3" aria-label="On this tab">
+            <nav class="jumps mt-4 grid grid-cols-3 gap-3 border-t border-border pt-4" aria-label="On this tab">
               {data.jumps.map((j) => (
                 <a class="grid justify-items-center gap-1.5 text-center leading-snug font-semibold text-link no-underline hover:underline focus-visible:underline" href={j.href}>
                   <CardIcon name={j.icon} />
