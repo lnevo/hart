@@ -251,6 +251,15 @@ class CardThumbs(unittest.TestCase):
         self.assertIn('href="https://github.com/x/y"><img class="card-thumb" src="../assets/share/thumbs/gh.jpg"', out)
         self.assertEqual(len(thumbs), 3)
 
+    def test_a_tile_shows_the_full_picture(self):
+        hub = (
+            '<div class="card-grid" data-card-thumbs>'
+            '<a class="card" href="research.html" data-card-style="tile">R</a></div>'
+        )
+        out, thumbs = share_cards.add_card_thumbs(hub, "ai/index.html", self.CARDS, {})
+        self.assertIn('<img class="card-thumb" src="../assets/share/ai-research.jpg"', out)
+        self.assertEqual(thumbs, {"assets/share/ai-research.jpg": "assets/share/ai-research.jpg"})
+
     def test_link_entries_are_checked(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = _portal(tmp)
