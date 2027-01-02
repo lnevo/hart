@@ -28,7 +28,7 @@ Owner's answers, 2027-01-01:
 
 ## Design
 
-- **One plugin.** `schematic-maps` in [`external/model-railroad-skills`](../../external/README.md) grows to cover the whole path. The JMRI and CATS skills stay the reference for how those programs behave; the plugin's skill links to them and does not copy them.
+- **One plugin.** `schematic-maps` in [`external/model-railroad-skills`](../../../../external/README.md) grows to cover the whole path. The JMRI and CATS skills stay the reference for how those programs behave; the plugin's skill links to them and does not copy them.
 - **Four layers.** A reader turns a plan into the track graph. The owner's facts are added from files. The model works out blocks, devices and masts. Writers make the sheet, the JMRI tables with the Layout Editor panel, and the CATS panel. A new plan format adds a reader and changes nothing else.
 - **Code moves once.** In the stage that moves a piece, HART starts to call the plugin's and its own copy is deleted.
 - **The plugin holds no HART facts.** Names, numbers, lengths and rule settings arrive as input.
@@ -56,7 +56,7 @@ Paths are in `jmri/build/schematic/` unless given. "Tied by" is what has to be c
 
 ## Signal placement
 
-The owner agreed this standard on 2026-12-31. HART's rules today are in [ADR-024](../decisions/ADR-024-signals-by-rule.md). No HART mast moves because of it: where HART differs, it uses an override.
+The owner agreed this standard on 2026-12-31. HART's rules today are in [ADR-024](../../../../wiki/decisions/ADR-024-signals-by-rule.md). No HART mast moves because of it: where HART differs, it uses an override.
 
 **Basis, in this order:** the US federal signal rules (49 CFR Part 236) for where a signal stands, prototype practice where they are silent, and JMRI for its own limits. The signal logic is JMRI's stock Signal Mast Logic, from its own discovery.
 
@@ -71,7 +71,7 @@ The owner agreed this standard on 2026-12-31. HART's rules today are in [ADR-024
 | Two heads where a route can diverge | JMRI's `basic` shows the diverging aspects only on two heads |
 | A hidden mast at a bumper | JMRI only: Signal Mast Logic needs somewhere to end. It is not a signal |
 
-**Changes from HART's rules, in the plugin** (done 2026-12-31, plugin #121; what each does is in [ADR-024](../decisions/ADR-024-signals-by-rule.md), amendment of that day):
+**Changes from HART's rules, in the plugin** (done 2026-12-31, plugin #121; what each does is in [ADR-024](../../../../wiki/decisions/ADR-024-signals-by-rule.md), amendment of that day):
 
 1. A track inside an interlocking that holds a train splits it into two interlockings. [236.753](https://www.law.cornell.edu/cfr/text/49/236.753) sets the limits at the opposing home signals. The special rule for such a track goes. HART has three such tracks. Two split CP 101 and CP 115 and change no mast. The third, the Princess balloon, comes back to the interlocking it left, so the plugin gives it dwarfs: one override keeps its searchlights, Masts 40LA and 38LB.
 2. A home signal whose routes reach no other signal is placed. Leaving it out is an override. HART gains no mast and needs none.
@@ -255,9 +255,9 @@ Changes to the signal code get an independent review. Plugin changes go in the p
 
 ## Stage 4: a plan swap as one command
 
-Owner, 2027-01-01: add it as the next stage. Done: one plan version (#3897) and the command, `make plan-swap PLAN=<file.any> VERSION=<v>` (#3900, #3901); the steps are in [A new plan](../pipelines/schematic-panels.md#a-new-plan). A switch keeps its number by AnyRail's own part ID. All 46 switches match by it between 5.6J and 5.6M; 5.3c has no IDs, so its switches without a place are listed. Trials: 5.6M to 5.6J and back, and 5.6M with Switch 111 moved 25 cm and back, left no data changed; 5.3c stopped with a list of what is left. Not tried: signal discovery in the final command (it was off in the last trials; an earlier version ran it with Switch 111 moved), and what follows the renumbering of a plan like 5.3c. Known: undo a draft before trying another; if it added a switch, going straight back gives that track's block a new permanent number with no warning.
+Owner, 2027-01-01: add it as the next stage. Done: one plan version (#3897) and the command, `make plan-swap PLAN=<file.any> VERSION=<v>` (#3900, #3901); the steps are in [A new plan](../../../../wiki/pipelines/schematic-panels.md#a-new-plan). A switch keeps its number by AnyRail's own part ID. All 46 switches match by it between 5.6J and 5.6M; 5.3c has no IDs, so its switches without a place are listed. Trials: 5.6M to 5.6J and back, and 5.6M with Switch 111 moved 25 cm and back, left no data changed; 5.3c stopped with a list of what is left. Not tried: signal discovery in the final command (it was off in the last trials; an earlier version ran it with Switch 111 moved), and what follows the renumbering of a plan like 5.3c. Known: undo a draft before trying another; if it added a switch, going straight back gives that track's block a new permanent number with no warning.
 
-1. **One command.** It takes the `.any` file and its version, does steps 1 and 2 of [A new plan](../pipelines/schematic-panels.md#a-new-plan), runs `make panels`, and lists only the hand edits and the owner's approvals that are left. Approvals stay with the owner. Try it on a plan that moves switches or stations; 5.6L, a small change, took an agent about 5 minutes by the written steps.
+1. **One command.** It takes the `.any` file and its version, does steps 1 and 2 of [A new plan](../../../../wiki/pipelines/schematic-panels.md#a-new-plan), runs `make panels`, and lists only the hand edits and the owner's approvals that are left. Approvals stay with the owner. Try it on a plan that moves switches or stations; 5.6L, a small change, took an agent about 5 minutes by the written steps.
 2. **The plan version in one place.** The change to 5.6K (#3768) touched 58 files. Some were drawing changes; others may only name the version. First find out which. History keeps its old version names.
 
 ## Left over

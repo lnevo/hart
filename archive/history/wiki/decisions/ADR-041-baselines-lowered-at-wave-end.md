@@ -1,6 +1,6 @@
 # ADR-041 — Baselines are lowered at the end of each wave
 
-- **Status:** Superseded (2026-12-04) by lane P-L2a of [process reset](../projects/process-reset.md): the ratchets measure against the base commit and no baseline file is committed.
+- **Status:** Superseded (2026-12-04) by lane P-L2a of [process reset](../../../../wiki/projects/process-reset.md): the ratchets measure against the base commit and no baseline file is committed.
 - **Date:** 2026-11-27
 - **Deciders:** lnevo
 
@@ -27,4 +27,4 @@ The text lives in `.claude/skills/coordinate/merging.md` (No failed PRs step 2, 
 
 - Between sweeps the lists run high, and the notes say how many files are below their baseline. A rise is still caught against the higher count.
 - Like the other merge drivers, the union merge runs in local merges only, not on GitHub's merge button.
-- Dropping the strict up-to-date rule is a separate step (owner), and the wording about merging `main` changes with it ([ADR-042](ADR-042-strict-off-main-push-run-watched.md)).
+- Dropping the strict up-to-date rule is a separate step (owner), and the wording about merging `main` changes with it ([ADR-042](../../../../wiki/decisions/ADR-042-strict-off-main-push-run-watched.md)).

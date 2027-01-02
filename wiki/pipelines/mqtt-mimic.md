@@ -12,7 +12,7 @@ Cross-cutting Digicon signal beans, CATS Digicon panels and LCOS firmware: LCOS 
 | `tools/mqtt-mimic/build_mimic_web.py` | Deploy step: writes the page's `mimic_layout.json` from the same sources as the Mac mimic |
 | `tools/mqtt-mimic/lcos_mqtt_mimic.py` | Mac mimic (own web server on 127.0.0.1:8765); reads the device master (`devices_field.csv` + `devices_generated.csv`, through `hartlib.layout.devices`). Its launch agent `com.hart.mqtt-mimic` is disabled since 2026-11-11 |
 | `jmri/scripts/signal_coordinator.py` | JMRI jython publisher |
-| `LCOS_ESP32_MQTT_Client/serial_to_mqtt.py` | Host serial ↔ MQTT bridge (Pi, `lcos-bridge` service) |
+| `external/lcos-bridge/serial_to_mqtt.py` | Host serial ↔ MQTT bridge (Pi, `lcos-bridge` service) |
 
 ## Levels
 

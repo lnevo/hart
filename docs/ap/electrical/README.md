@@ -6,7 +6,7 @@ Index of the Model Railroad Engineer Electrical SOQ package: its source, builder
 
 **Not part of the pipeline (owner, 2026-11-22).** Nothing reads from this folder, and the build is not kept working against the live sources it once read (`block_lengths.csv` has since gained part rows, so its 43-section check would now fail). An evaluator's change is a one-off edit by hand. The layout documentation that grew out of the SOQ is maintained on its own at `www/behind/layout-docs.html` (`www/scripts/build_layout_docs.py`) and follows the live data (owner, 2026-11-25).
 
-The Statement of Qualifications for the NMRA Achievement Program certificate, rebuilt 2026-11-15 as one bound PDF for review by the member's evaluator. Checklist and rules: [www/ap/index.html#electrical](../../../www/ap/index.html) (live at hartrailroad.com/ap/#electrical).
+The Statement of Qualifications for the NMRA Achievement Program certificate, rebuilt 2026-11-15 as one bound PDF for review by the member's evaluator. Checklist and rules: [hartrailroad.com/ap/#electrical](https://www.hartrailroad.com/ap/#electrical).
 
 | File | What it is |
 |------|------------|
