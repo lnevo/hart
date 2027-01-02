@@ -1,18 +1,10 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>How the signals work — HART</title>
-  <meta name="description" content="How HART's signals work: where the signals stand, how JMRI works out routes, and how control passes between the radio nodes and JMRI.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/backshop.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="behind"></header>
+---
+import Base from "../../layouts/Base.astro";
+const sheets = ["ops", "theme", "article-history", "backshop"];
+---
+
+<Base section="behind" page="behind-signals" title="How the signals work — HART" description="How HART's signals work: where the signals stand, how JMRI works out routes, and how control passes between the radio nodes and JMRI.">
+  {sheets.map((s) => <link rel="stylesheet" href={`../css/${s}.css`} />)}
   <main id="main" class="full-bleed" tabindex="-1">
     <header class="article-head">
       <div class="headline">
@@ -187,15 +179,5 @@
       </article>
     </div>
   </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("behind-signals").catch(function (err) {
-        console.error(err);
-      });
-    });
-  </script>
-</body>
-</html>
+  <script is:inline slot="scripts" src="../js/article-history.js"></script>
+</Base>

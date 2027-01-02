@@ -1,20 +1,10 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LCOS and the Arduino bridge — HART</title>
-  <meta name="description" content="How small radio boxes on the layout send switch, detector and signal messages to the computer.">
-  <link rel="stylesheet" href="../css/ops.css">
-  <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="../css/article-history.css">
-  <link rel="stylesheet" href="../css/backshop.css">
-  <link rel="stylesheet" href="../css/reference.css">
-  <link rel="stylesheet" href="../css/video.css">
-</head>
-<body>
-  <header class="site-header" data-ops-header data-section-nav="behind"></header>
+---
+import Base from "../../layouts/Base.astro";
+const sheets = ["ops", "theme", "article-history", "backshop", "reference", "video"];
+---
+
+<Base section="behind" page="behind-bridge" title="LCOS and the Arduino bridge — HART" description="How small radio boxes on the layout send switch, detector and signal messages to the computer.">
+  {sheets.map((s) => <link rel="stylesheet" href={`../css/${s}.css`} />)}
   <main id="main" class="full-bleed" tabindex="-1">
     <div class="article-head">
       <div class="headline">
@@ -141,19 +131,15 @@
       </article>
     </div>
   </main>
-  <footer class="site-footer" data-ops-footer></footer>
-  <script src="../js/nav.js"></script>
-  <script src="../js/article-history.js"></script>
-  <script src="../js/video.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("behind-bridge").catch(function (err) {
-        console.error(err);
+  <Fragment slot="scripts">
+    <script is:inline src="../js/article-history.js"></script>
+    <script is:inline src="../js/video.js"></script>
+    <script is:inline>
+      document.addEventListener("DOMContentLoaded", function () {
+        HARTVideo.mount().catch(function (err) {
+          console.error(err);
+        });
       });
-      HARTVideo.mount().catch(function (err) {
-        console.error(err);
-      });
-    });
-  </script>
-</body>
-</html>
+    </script>
+  </Fragment>
+</Base>
