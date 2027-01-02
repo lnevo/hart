@@ -19,7 +19,7 @@
   gap: .4rem;
   list-style: none;
   padding: 0;
-  font: 600 .92rem/1.35 var(--font-body);
+  font: 600 var(--text-sm)/1.35 var(--font-body);
 }
 .story .flow li {
   margin: 0;

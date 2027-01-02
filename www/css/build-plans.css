@@ -3,10 +3,10 @@
 .build-plan .article-head:not(:has(.cover)) .headline > * { width: auto }
 .build-plan .article-head:not(:has(.cover)) .headline p { max-width: 47rem }
 .build-plan .headline p + p { margin-top: .75rem }
-.build-plan .story { font: 1.05rem/1.55 var(--font-body) }
+.build-plan .story { font: var(--text-lg)/1.55 var(--font-body) }
 .build-plan .story h2::before, .build-plan #sections a::before { content: none }
 .build-plan .story section:target > h2 { box-shadow: -.5rem 0 var(--card), -.72rem 0 var(--accent) }
-.build-plan .num { font: 600 1rem/1 var(--font-body); color: var(--accent-text); border-top: 3px solid var(--accent); padding-top: .35rem }
+.build-plan .num { font: 600 var(--text-base)/1 var(--font-body); color: var(--accent-text); border-top: 3px solid var(--accent); padding-top: .35rem }
 .build-plan #sections a.sub { padding-inline-start: 1.75rem }
 .build-plan .story code { overflow-wrap: anywhere }
 @media screen and (min-width: 60rem) {
@@ -20,7 +20,7 @@
 .build-plan .pair > figure, .track-plan .levels section { min-width: 0; margin: 0 }
 .roadbed .pair { margin: 1rem 0 0 }
 .roadbed .pair > figcaption { grid-column: 1 / -1 }
-.roadbed .pair figcaption { margin-top: .45rem; font-size: .95rem; color: var(--text-soft) }
+.roadbed .pair figcaption { margin-top: .45rem; font-size: var(--text-sm); color: var(--text-soft) }
 .build-plan .sheet { overflow: auto; border: 1px solid var(--rule) }
 .build-plan .sheet :is(img, svg), .track-plan .scenery img { width: 100%; height: auto; display: block }
 .track-plan .sheet svg { padding: .4rem }
@@ -37,7 +37,7 @@
 }
 
 .track-plan { --track: var(--text-muted); --ramp: var(--accent-text) }
-.track-plan .key { display: flex; flex-wrap: wrap; gap: .15rem .8rem; margin-bottom: .65rem; color: var(--muted); font-size: .9rem }
+.track-plan .key { display: flex; flex-wrap: wrap; gap: .15rem .8rem; margin-bottom: .65rem; color: var(--muted); font-size: var(--text-sm) }
 .track-plan .key span::before { content: ""; display: inline-block; width: 1.35rem; margin-inline-end: .4rem; border-top: 3px solid var(--track); vertical-align: middle }
 .track-plan .key .k-ramp::before { border-top: 3px dotted var(--ramp) }
 .track-plan .sheet :is(polyline, line, circle) { fill: none; stroke-linecap: round }
@@ -55,21 +55,21 @@
 .scenic-plans .story .scene-row { margin: 0; padding: 0 }
 .scenic-plans .story .scene-row li { margin: 0 }
 .scenic-plans .scene-row img { aspect-ratio: auto; object-fit: contain }
-.scenic-plans .scene-row figcaption { font-size: .95rem }
+.scenic-plans .scene-row figcaption { font-size: var(--text-sm) }
 @media screen and (min-width: 721px) {
   .scenic-plans .scene-row { flex-wrap: wrap }
   .scenic-plans .scene-row > .scene-wide { flex-basis: 100% }
   .scenic-plans .scene-row.is-stack > .scene-narrow { display: grid; grid-template-columns: 2fr 3fr; gap: 1.25rem; max-width: none }
 }
 
-.build-plan .table-scroll table { width: 100%; font-size: .95rem }
+.build-plan .table-scroll table { width: 100%; font-size: var(--text-base) }
 .build-plan .table-scroll :is(th, td) { text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule) }
 .build-plan .table-scroll tbody td:first-child { width: auto }
 .build-plan .table-scroll .n { text-align: right; white-space: nowrap }
 .helix .helix-3d { display: grid; align-items: start; justify-items: start; gap: .8rem 1.2rem }
 .helix .helix-3d img { border: 1px solid var(--rule) }
 .helix .documents a { display: block; padding: .75rem 0; border-top: 1px solid var(--rule); text-decoration: none }
-.helix .documents h3 { margin: 0; font-size: 1.25rem; text-decoration: underline }
+.helix .documents h3 { margin: 0; font-size: var(--text-xl); text-decoration: underline }
 .helix .documents p { margin: .3rem 0 0; color: var(--text-soft) }
 .helix .files .grp th { position: static; background: var(--paper); color: var(--brand) }
 .helix .files .grp:target th { box-shadow: inset .25rem 0 var(--accent) }
@@ -80,7 +80,7 @@
 .helix .finder input { min-width: 0; flex: 1; padding: .45rem; border: 1px solid var(--border-ui); background: var(--surface); color: var(--ink); font: inherit }
 .helix .finder button { min-width: 2.65rem; min-height: 2.65rem; border: 1px solid var(--rule); background: var(--paper); color: var(--link); font: inherit; cursor: pointer }
 .helix .finder button:disabled { color: var(--muted); cursor: default }
-.helix .finder output { font-size: .9rem; white-space: nowrap }
+.helix .finder output { font-size: var(--text-sm); white-space: nowrap }
 .helix .finder + .files { margin-top: 0 }
 .helix .stl-index a[download] { white-space: nowrap }
 .helix .stl-index tr[id] { scroll-margin-top: 3.6rem }
@@ -105,14 +105,14 @@
 }
 
 @media print {
-  .build-plan .story { font-size: 11pt }
+  .build-plan .story { font-size: var(--print-lg) }
   .build-plan .story :is(h2, h3, a, td, span, code, figcaption) { color: black }
   .build-plan .cover:not(figure), .scenic-plans .back-top, .helix .finder { display: none }
   .build-plan .sheet, .build-plan .pair > figure, .helix .documents a { break-inside: avoid }
   .build-plan .sheet { overflow: visible }
   .track-plan { --track: black; --ramp: black; --ink: black; --card: white; --muted: black }
   .track-plan .sheet svg, .build-plan .pair img { max-height: 7in; object-fit: contain }
-  .build-plan .table-scroll table { font-size: 8.5pt }
+  .build-plan .table-scroll table { font-size: var(--print-base) }
   .build-plan .table-scroll :is(th, td) { white-space: normal; overflow-wrap: anywhere }
   .helix .files .grp th { color: black; background: white }
 }

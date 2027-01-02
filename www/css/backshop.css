@@ -1,7 +1,7 @@
 /* Backshop additions to the article reader. */
 .headline .byline, .headline .snapshot-note {
   margin-top: .7rem;
-  font-size: .96rem;
+  font-size: var(--text-base);
   color: var(--on-media-hint);
 }
 .headline .byline a {
@@ -11,7 +11,7 @@
   color: var(--accent-on-dark);
 }
 .headline .byline sup a, .story sup a { padding-inline: .18em }
-.story sup { font: 600 .77rem/0 var(--font-body) }
+.story sup { font: 600 var(--text-xs)/0 var(--font-body) }
 .guide-title { margin: 0 }
 .signal-head img { object-position: 8% 42% }
 .blocks img { object-position: 14% 50% }
@@ -40,7 +40,7 @@
   padding-top: .42rem;
   min-width: 1.6rem;
   color: var(--accent-text);
-  font: 600 1rem/1 var(--font-body);
+  font: 600 var(--text-base)/1 var(--font-body);
   letter-spacing: .04em;
 }
 .manual #sections a[href="#references"]::before { content: "Notes" }
@@ -49,12 +49,12 @@
 .reference .guide div:is(#sections, #guide-links) a:first-child::before { content: counter(entry, decimal-leading-zero) }
 
 .story .aside-box, .contrast, .stats, .story .chips {
-  font: 1rem/1.5 var(--font-body);
+  font: var(--text-base)/1.5 var(--font-body);
   color: var(--text-soft);
   margin-block: 1.5rem;
 }
 .story .aside-box { padding-left: 1.1rem; border-left: 3px solid var(--accent) }
-.aside-box h3, .story .start-title { margin: 0 0 .55rem; color: var(--brand-2); font-size: 1.55rem }
+.aside-box h3, .story .start-title { margin: 0 0 .55rem; color: var(--brand-2); font-size: var(--text-2xl) }
 .aside-box > :last-child { margin-bottom: 0 }
 .aside-box p { margin-bottom: .6rem }
 .story .cta p:last-child { display: flex; gap: .25rem 1.15rem; flex-wrap: wrap }
@@ -82,7 +82,7 @@
 .decision .arrow { color: var(--accent-text); margin: .4rem 0 }
 .outs > div { padding: .6rem; background: var(--surface) }
 .stats { grid-template-columns: 1fr 1fr 1.4fr }
-.stats dt { font: 700 1.6rem/1.1 var(--font-display) }
+.stats dt { font: 700 var(--text-2xl)/1.1 var(--font-display) }
 .stats dd { margin: .4rem 0 0 }
 .plate figcaption a, .plate figcaption span { display: inline; font: inherit; color: inherit; margin: 0 }
 .plate figcaption a { color: var(--link) }
@@ -97,7 +97,7 @@
 .sm-pair + .sm-pair { border-top: 1px solid var(--rule); padding-top: 1.65rem }
 .sm-imgs { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .75rem }
 .sm-imgs img { border: 1px solid var(--rule) }
-.sm-none { display: grid; place-items: center; background: var(--paper); padding: .7rem; font: 1rem var(--font-body) }
+.sm-none { display: grid; place-items: center; background: var(--paper); padding: .7rem; font: var(--text-base) var(--font-body) }
 .sm-pair figcaption { line-height: 1.5 }
 .sm-gallery + .years { display: flex }
 
@@ -112,11 +112,11 @@
 .photo-row { margin-block: 1.6rem; row-gap: 1.6rem; align-items: start }
 .photo-row .photo { margin: 0 }
 .photo-row:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)) }
-.plans .table-scroll table { min-width: 32rem; border-collapse: separate; font-size: 1rem }
+.plans .table-scroll table { min-width: 32rem; border-collapse: separate; font-size: var(--text-base) }
 .plans .table-scroll th {
   position: sticky;
   top: 0;
-  font: 600 1rem/1.3 var(--font-body);
+  font: 600 var(--text-base)/1.3 var(--font-body);
   letter-spacing: normal;
   text-transform: none;
   color: var(--on-brand);
@@ -129,7 +129,7 @@
 .film video { width: 100%; height: auto; display: block; background: var(--code-bg) }
 .film .plate { margin-top: 0 }
 .film p:last-child { margin: 0 }
-.film .stages { padding: 0; list-style-position: inside; font: 1rem/1.32 var(--font-body); color: var(--text-soft) }
+.film .stages { padding: 0; list-style-position: inside; font: var(--text-base)/1.32 var(--font-body); color: var(--text-soft) }
 .film .stages li { border-bottom: 1px solid var(--rule); padding: .45rem .25rem; margin: 0 }
 .film .stages li:first-child { padding-top: 0 }
 .film .stages li::marker { font-variant-numeric: tabular-nums }
@@ -162,7 +162,7 @@
   .cover.route-map { inset: auto; padding: .25rem 1.15rem 1.25rem }
   .cover.route-map a { inset: auto; height: auto }
   .story .lede { font-size: 1.08em }
-  .manual h2 .num { min-width: 1.3rem; font-size: .9rem; padding-top: .25rem }
+  .manual h2 .num { min-width: 1.3rem; font-size: var(--text-sm); padding-top: .25rem }
   .story .aside-box { padding-left: .85rem }
   .story .chips { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 .8rem }
   .story .cta p:last-child { flex-direction: column; align-items: start }
@@ -170,7 +170,7 @@
   .stats { gap: .5rem }
   .stats > div { display: grid; grid-template-columns: 6rem 1fr; gap: .5rem }
   .stats dd { margin: 0 }
-  .plans .table-scroll table { font-size: .94rem; overflow-wrap: normal }
+  .plans .table-scroll table { font-size: var(--text-base); overflow-wrap: normal }
   .plans .photo img { max-height: none }
   .sm-imgs { grid-template-columns: minmax(0, 1fr) }
 }
@@ -178,8 +178,8 @@
   .cover.route-map, .cover.route-map a { padding: 0 }
   .diagram { overflow: visible }
   .diagram svg { min-width: 0; max-height: 5in }
-  .plans .table-scroll table, .plans #tab-sections { min-width: 0; font-size: 9pt; overflow-wrap: anywhere }
-  .plans .table-scroll table th { position: static; font-size: 9pt; color: black; background: white }
+  .plans .table-scroll table, .plans #tab-sections { min-width: 0; font-size: var(--print-base); overflow-wrap: anywhere }
+  .plans .table-scroll table th { position: static; font-size: var(--print-base); color: black; background: white }
   .plans .photo img, .film video { max-height: 3.2in; object-fit: contain }
   .photo-row { display: block }
   .photo-row .photo { margin: 1rem auto }
