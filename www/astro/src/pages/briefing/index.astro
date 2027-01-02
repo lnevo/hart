@@ -20,8 +20,7 @@ const href = (rel: string) => (/^https?:/i.test(rel) || rel.startsWith("../") ? 
 const photos = (arrive.photos as any[]).flatMap((photo) => {
   const item: any = (gallery as any).items.find((g: any) => g.src.includes(photo.match));
   if (!item) return [];
-  const name = item.src.split("/").pop().replace(/\.\w+$/, ".jpg");
-  return [{ src: `${root}assets/gallery/thumbs/${item.album}/${name}`, alt: item.title, caption: photo.caption }];
+  return [{ src: root + (item.thumb || item.src), alt: item.title, caption: photo.caption }];
 });
 
 // One placard for each customer. The Interchange entry is traffic, not a customer. The operator sheet prints a deeper

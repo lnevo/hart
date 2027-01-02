@@ -1,6 +1,7 @@
 """The history sources list takes new data as it comes: one record per address, and its own text where no plain
 wording is written."""
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -29,18 +30,18 @@ class HistorySources(unittest.TestCase):
         photo = data.Photo("p1", "A view", "photo", "1951-07", "J. Doe", "likely", "https://new.example.org/b", ())
         self.sources = data.gather([first, second], [photo], [], {})
         self.renderer = page.Renderer(self.sources, page.load_words())
-        self.body = self.renderer.render()[1]
+        self.body = json.dumps(self.renderer.render(), ensure_ascii=False)
 
     def test_one_source_across_articles_is_one_record(self):
         record = next(r for r in self.sources.records if r.key == "//new.example.org/a")
         self.assertEqual([a.id for a in record.articles(self.sources.articles)], ["first", "second"])
-        self.assertEqual(self.body.count('class="original" href="https://new.example.org/a"'), 1)
+        self.assertEqual(self.body.count('"link": {"href": "https://new.example.org/a"'), 1)
 
     def test_unlinked_source_shows_its_own_text(self):
-        self.assertIn('<span class="print-title">A paper in a drawer.</span>', self.body)
+        self.assertIn('"citation": {"name": "A paper in a drawer."', self.body)
 
     def test_unknown_host_and_credit_show_as_they_are(self):
-        self.assertIn('<span class="fold-name">new.example.org</span>', self.body)
+        self.assertIn('"title": "new.example.org"', self.body)
         self.assertIn("Likely source · J. Doe", self.body)
         self.assertIn("new.example.org", page.unworded(list(self.renderer.missing)))
         self.assertIn("J. Doe", self.renderer.missing)

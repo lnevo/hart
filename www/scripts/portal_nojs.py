@@ -20,7 +20,6 @@ from pathlib import Path
 
 import portal_nojs_library
 import portal_nojs_pages
-import portal_nojs_photos
 import portal_nojs_wiring
 from portal_nojs_shared import NAV_SRC, draw, esc
 
@@ -125,8 +124,7 @@ def main_target(text: str) -> tuple[str, str]:
 
 
 def nojs_stage(dest: Path) -> None:
-    """Stage 7b: the static header and footer on every page, and the content of
-    Prototype, the Layout Explorer, Photos, the Device
+    """Stage 7b: the static header and footer on every page, and the content of Prototype, the Layout Explorer,
     the library pages and the wiring viewer's zone table."""
     n = add_static_chrome(dest)
     # One node run draws every page whose static copy is what the browser's own scripts write.
@@ -142,7 +140,6 @@ def nojs_stage(dest: Path) -> None:
     )
     pages = (
         portal_nojs_pages.add_pages(dest, drawn)
-        + portal_nojs_photos.add_pages(dest)
         + portal_nojs_library.add_pages(dest, drawn)
         + portal_nojs_wiring.add_pages(dest)
     )

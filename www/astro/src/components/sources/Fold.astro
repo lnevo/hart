@@ -1,0 +1,14 @@
+---
+// A folding group of sources: a site, or a topic inside one.
+import Record from "./Record.astro";
+
+const { fold } = Astro.props;
+const Label = fold.kind === "place" ? "h3" : "span";
+---
+
+<details class={fold.kind} data-host={fold.host || undefined}>
+  <summary><Label class="fold-label"><span class="fold-name">{fold.title}</span>{fold.more && <span class="description">{fold.more}</span>}</Label><span class="amount" data-unit={fold.unit}>{fold.amount}</span></summary>
+  {fold.editorial && <p class="editorial">{fold.editorial}</p>}
+  {fold.records.map((record: any) => <Record record={record} />)}
+  {fold.folds.map((inner: any) => <Astro.self fold={inner} />)}
+</details>
