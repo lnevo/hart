@@ -72,7 +72,7 @@ The files made from railroad data are gathered in one gitignored folder, `site-p
 
 ## Astro pages
 
-The home page, the four section pages (History, Operations, Backshop, Rerouted) the crew pages (`crew/`), the moved-page stubs (`data/moved.json`), About, Publications, the achievement pages (`ap/`), Articles, Sitemap, Plants, Railroads, the Device viewer, the build timeline, the `ai/` pages, the library articles, the Backshop, build, helix and repository pages, the New Operator Primer (`briefing/`), the operator guides (`operators/cards/`, `dispatching/`, `glossary/`), the Layout Explorer, Reference, Live tools (both local only), the invite pages (`remote/`, `admin/vpn/`), the layout documentation, the track plan, the bench sheets (`build/files/`), the Publication Standards manual and the play and exam pages are built with Astro and Tailwind from `astro/`; the other pages move there later ([site foundation](../wiki/projects/site-foundation.md)).
+The home page, the four section pages (History, Operations, Backshop, Rerouted) the crew pages (`crew/`), the moved-page stubs (`data/moved.json`), About, Publications, the achievement pages (`ap/`), Articles, Sitemap, Plants, Railroads, the Device viewer, the build timeline, the `ai/` pages, the library articles, the Backshop, build, helix and repository pages, the New Operator Primer (`briefing/`), the operator guides (`operators/cards/`, `dispatching/`, `glossary/`), the Layout Explorer, Reference, Live tools (both local only), the invite pages (`remote/`, `admin/vpn/`), the System Map, Transportation and Code Size (`admin/`), the layout documentation, the track plan, the bench sheets (`build/files/`), the Publication Standards manual and the play and exam pages are built with Astro and Tailwind from `astro/`; the other pages move there later ([site foundation](../wiki/projects/site-foundation.md)).
 
 - A page `astro/src/pages/x/index.astro` is published as `x/index.html`, so `www/` must not hold that file as well. A route such as `crew/[id]/index.astro` builds one page for each entry its `getStaticPaths` returns. Only git-tracked sources build.
 - A page reads the site's built data as `@data/<name>.json`. Each file a page reads is listed in `DATA` in `scripts/astro_site.py`, which takes it from the site package or builds it and counts its content as an input of the build.
@@ -117,21 +117,26 @@ Sentence and heading shapes also read as AI-written:
 2. List the commits since that date: `git log --since=<date> -- tools/hartlib jmri/build/schematic jmri/layouts/hart/data jmri/scripts wiki/decisions`, and read the Open work list in `wiki/home.md`.
 3. Each change in structure the page does not reflect is a finding; name the commit.
 
-`admin/system-map.html` gets its "Who does what" rows and its "Skills by trigger" rows at site build (`scripts/system_map_page.py`, the `<!--sm:key-->` regions): names and lines come from the frontmatter in `.claude/`, the domain tags from `scripts/system_map_domains.csv`. The panel drawings are hand-drawn; the build stops when the agents they name differ from `.claude/agents/`.
+`admin/system-map.html` (`astro/src/pages/admin/system-map.astro`) gets its "Who does what" rows and its "Skills by trigger" rows at site build (`scripts/system_map_page.py`, the `<!--sm:key-->` regions): names and lines come from the frontmatter in `.claude/`, the domain tags from `scripts/system_map_domains.csv`. The panel drawings are hand-drawn; the build stops when the agents they name differ from `.claude/agents/`.
 
 `library/prototype-sources.html` ("History sources") lists every source behind the Prototype history articles and photos. The page is `astro/src/pages/library/prototype-sources.astro`; `www/scripts/prototype_sources_page.py` gathers its list at build time from the library articles in `data/articles.json` (Sources lists and outside links), the curated items of `data/archive.json` and the verified rows of `industry_history.csv`. `www/scripts/prototype_sources_words.json` holds the plain wording only: a source it does not name shows its own text or credit, an unnamed site goes under "Other websites", and the build prints one line naming what lacks wording.
 
 ## Admin page styles
 
-The admin pages share their style sheets, so a change is made once. A page's own `<style>` holds what belongs to that page and loads after these, except `admin-shell.css`, which follows it.
+The admin pages keep their own softer look (Georgia titles) as a theme of the site. Its sheets are in `astro/src/styles/admin/`, so a change is made once, and the site build publishes them under `admin/` (`ADMIN_SHEETS` in `scripts/astro_site.py`) for the admin pages and `/status/`. Font sizes come from the type scale in `tokens.css`: the site's steps with three smaller ones for dense tables and panels, except em sizes, fluid chart labels and SVG text.
 
-| Sheet | Holds | Pages |
-|---|---|---|
-| `admin/admin-tokens.css` | Colour and font tokens | all |
-| `admin/admin-shell.css` | Masthead name, site menu, alert bell | all |
-| `admin/admin-frame.css` | Masthead, emblem, clock, page gutters | all |
-| `admin/admin-office.css` | The office look: header, desk, Signature tray, department wings | Headquarters, Superintendent, Transportation |
-| `admin/admin-department.css` | Tables, tiles, organisation tree | Superintendent, Transportation |
+| Published | Source | Holds | Pages |
+|---|---|---|---|
+| `admin/admin-tokens.css` | `tokens.css` | Colors, fonts, corners, type scale | all, `/status/` |
+| `admin/admin-shell.css` | `shell.css` | Masthead name, site menu, alert bell | all, `/status/` |
+| `admin/admin-frame.css` | `frame.css` | Masthead, emblem, clock, page gutters | all |
+| `admin/admin-mast.css` | `mast.css` | The masthead's place and links | System Map, Transportation |
+| `admin/admin-banner.css` | `banner.css` | The page banner with the bridge | System Map |
+| `admin/admin-office.css` | `office.css` | The office look: header, desk, Signature tray, department wings | Headquarters, Superintendent, Transportation |
+| `admin/admin-department.css` | `department.css` | Tables, tiles, organisation tree | Superintendent, Transportation |
+| `admin/eng/eng.css` | `engineering.css`, `mast.css`, `banner.css` | The Engineering pages | Build Times, Code Size |
+
+The System Map, Transportation and Code Size are Astro pages on `astro/src/layouts/AdminPage.astro` (head, masthead, menu, bell, page header, clock, footer; its header comment lists the slots). A page's own rules are in `astro/src/styles/pages/admin/`, its scripts in files under `admin/<page>/`. The layout links `admin-shell.css` and `admin-mast.css` in the body, after the page's own sheet. The other five admin pages are plain HTML and hold their own rules in `<style>`.
 
 ## Sections
 

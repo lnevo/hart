@@ -61,7 +61,7 @@ group = "static"
 cmd = ["python3", "www/scripts/system_map_page.py", "--check"]
 docs_only = true
 inputs = [
-  "www/admin/system-map.html",
+  "www/astro/src/pages/admin/system-map.astro",
   "www/scripts/system_map_domains.csv",
 ]
 quiet_inputs = [".claude/agents/*.md", ".claude/skills/*/SKILL.md"]

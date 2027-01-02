@@ -75,7 +75,7 @@ class PortalHandler(SimpleHTTPRequestHandler):
             page = f"{rel}index.html" if rel.endswith("/") else rel
             held = Path(os.path.normpath(site_package.FOLDER / page))
             inside = held.is_relative_to(site_package.FOLDER)
-            if page.startswith("_astro/") and ".." not in page:  # the Astro pages' style sheets
+            if page in astro_site.ADMIN_SHEETS or (page.startswith("_astro/") and ".." not in page):  # Astro's sheets
                 return str(astro_site.build(tree=site_package.FOLDER) / page)
             built = page in {**site_package.VIEWS, **site_package.FILLED}
             if inside and (built or (page not in PUBLISHED and held.is_file())):

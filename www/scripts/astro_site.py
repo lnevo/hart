@@ -65,6 +65,18 @@ _SHEET = re.compile(
     r"<style>(?P<style>.*?)</style>(?P<body>.*?)(?:</html>\s*)?\Z",
     re.S,
 )
+# the admin theme's sheets (astro/src/styles/admin/), by the address each is published at. The admin pages link them,
+# those still plain HTML too, and so does /status/ (tokens and shell).
+ADMIN_SHEETS = {
+    "admin/admin-tokens.css": ("tokens",),
+    "admin/admin-shell.css": ("shell",),
+    "admin/admin-frame.css": ("frame",),
+    "admin/admin-mast.css": ("mast",),
+    "admin/admin-banner.css": ("banner",),
+    "admin/admin-office.css": ("office",),
+    "admin/admin-department.css": ("department",),
+    "admin/eng/eng.css": ("engineering", "mast", "banner"),
+}
 KEEP = 4  # builds and installs kept, so checkouts on different branches do not rebuild each other's
 _ASSET = re.compile(r'((?:href|src)=")/_astro/')
 
@@ -221,6 +233,7 @@ def build(portal: Path = PORTAL, tree: Path | None = None) -> Path:
     inputs = [(str(rel), (src / rel).read_bytes()) for rel in files]
     data_files = _data(portal, tree)
     inputs += [(f"data/{name}", text) for name, text in data_files]
+    inputs.append(("admin-sheets", json.dumps(ADMIN_SHEETS).encode()))
     key = _digest([node.encode(), *(part for name, data in inputs for part in (name.encode(), data))])
     out = CACHE / f"site-{key}"
     if out.is_dir():
@@ -239,6 +252,12 @@ def build(portal: Path = PORTAL, tree: Path | None = None) -> Path:
             (work / "data" / name).write_bytes(text)
         env = os.environ | {"HART_WWW": str(portal), "HART_DATA": str(work / "data"), "ASTRO_TELEMETRY_DISABLED": "1"}
         _run(["node", str(deps / "node_modules/astro/bin/astro.mjs"), "build"], work, "the Astro build", env)
+        for name, parts in ADMIN_SHEETS.items():
+            found = [work / "src/styles/admin" / f"{part}.css" for part in parts]
+            if all(f.is_file() for f in found):  # why: a test's own www/astro holds none
+                (work / "dist" / name).parent.mkdir(parents=True, exist_ok=True)
+                text = "".join(f.read_text(encoding="utf-8") for f in found)
+                (work / "dist" / name).write_text(text, encoding="utf-8")
         try:
             os.rename(work / "dist", out)
         except OSError:

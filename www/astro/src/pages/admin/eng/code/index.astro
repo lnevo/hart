@@ -1,0 +1,80 @@
+---
+// Code Size: the railroad's software by area, what runs the most, and the lines per day. Its scripts are in
+// admin/eng/code/, and load in the order written here.
+import AdminPage from "../../../../layouts/AdminPage.astro";
+import "../../../../styles/pages/admin/code-size.css";
+---
+
+<AdminPage title="Code Size — HART Railroad Headquarters" description="Engineering and Backshop: how much code the HART Railroad's software holds, by part of the railroad, and how it changes each day." path="admin/eng/code/" bodyId="code-size" current="/admin/eng/" currentAs="true" sheets={["eng/eng"]} palette={'{box:"#0d2b45",card:"#143b5e",ink:"#f2f8ff",cap:"#73dcff",edge:"#42c0eb",line:"#2b5d87"},{nightEdge:true,ribbonB:true,stBtn:true}'} kicker="Engineering & Backshop" heading="Code Size" record={{ label: "Figures as of", id: "feed-built", text: "reading" }} footer={false}>
+  <script is:inline slot="head-scripts" src="/admin/build-times.js"></script>
+  <a slot="before-mast" class="skip-link" href="#main">Skip to the code breakdown</a>
+<main class="shell" id="main" tabindex="-1">
+  <nav class="eng-tabs" aria-label="Engineering pages"><a href="/admin/eng/">Build Times</a><a href="/admin/eng/code/" class="primary" aria-current="page"><span>Code Size</span></a></nav>
+  <section class="title-block">
+    <div>
+      <p class="tb-kicker">Engineering &amp; Backshop</p>
+      <p class="tb-lede">How much code runs the railroad, and where it is. Pick a part to open it. Only Python, shell, JavaScript, PHP and make files count, not pages, styles, data or documents.</p>
+    </div>
+    <div class="cx-mode" role="group" aria-label="Measure by"><button type="button" data-unit="lines" aria-pressed="true">Lines</button><button type="button" data-unit="files" aria-pressed="false">Files</button></div>
+  </section>
+
+  <section class="pane" tabindex="-1" id="explore" aria-label="Code breakdown"><p class="cs-none">reading</p></section>
+  <div class="cs-sr" role="status" id="explore-said"></div>
+
+  <section class="pane" id="runs-pane" aria-labelledby="runs-title">
+    <div class="pane-bar">
+      <div>
+        <h2 class="pane-title" id="runs-title">What runs the most</h2>
+        <p class="pane-sub" id="runs-sub"></p>
+      </div>
+    </div>
+    <div id="runs-body"><p class="cs-none">reading</p></div>
+  </section>
+
+  <section class="pane" id="code-pane" aria-labelledby="code-title">
+    <div class="pane-bar">
+      <div>
+        <h2 class="pane-title" id="code-title">Code and test lines per day</h2>
+        <p class="pane-sub"><span id="code-what">Lines of Python, shell, JavaScript, PHP and make files in the main copy at the end of each day, to the nearest 100.</span> Factory is the tooling that builds and checks changes; Railroad is everything else. Current is the main copy at the time of the figures.</p>
+      </div>
+    </div>
+    <p class="cs-none" id="code-none" hidden>not recorded</p>
+    <div id="code-report">
+      <div class="cs-metrics" id="code-metrics"></div>
+      <div class="cs-body">
+        <div class="cs-plot-wrap">
+          <div class="cs-plot" id="code-plot" role="slider" tabindex="0" aria-orientation="horizontal" aria-valuemin="1" aria-label="Stacked lines per day. Pick a day" aria-describedby="code-help"></div>
+          <p class="cs-sr" id="code-help">Select a column or use the left and right arrow keys to pick a day. Home picks the first day and End picks Current. The daily counts table follows the chart.</p>
+        </div>
+        <aside class="cs-day" aria-label="Picked day">
+          <div class="cs-day-top">
+            <h3 id="code-day"></h3>
+            <div class="cs-nav">
+              <button type="button" id="code-prev" aria-label="Previous day">&#8249;</button>
+              <button type="button" id="code-next" aria-label="Next day">&#8250;</button>
+            </div>
+          </div>
+          <div id="code-detail"></div>
+          <span class="cs-sr" id="code-live" aria-live="polite" aria-atomic="true"></span>
+        </aside>
+      </div>
+      <details class="cs-daily">
+        <summary>Daily counts</summary>
+        <div class="tbl-scroll code-scroll" tabindex="0" role="region" aria-label="Daily counts" id="code-table"></div>
+      </details>
+    </div>
+  </section>
+
+  <footer class="hq-footer">
+    <span>HART Railroad · Engineering &amp; Backshop · <span id="code-commit"></span></span>
+    <a href="/admin/">← Back to Headquarters</a>
+  </footer>
+</main>
+  <Fragment slot="scripts">
+    <script is:inline src="/admin/eng/code/common.js"></script>
+    <script is:inline src="/admin/eng/code/breakdown.js"></script>
+    <script is:inline src="/admin/eng/code/runs.js"></script>
+    <script is:inline src="/admin/eng/code/per-day.js"></script>
+    <script is:inline src="/admin/eng/code/load.js"></script>
+  </Fragment>
+</AdminPage>
