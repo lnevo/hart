@@ -42,15 +42,15 @@ const article = (selector) => {
 const plainCard = (selector) => /^\.card(?![\w-])[^.#]*$/.test(selector);
 
 // ops.css's rules for parts only some article and build pages draw: the outline button, the tab bar, the photo
-// viewer, the jump label and the plain card. A page that has one imports gen/parts.css.
-const PART = /^(btn-outline|album-bar|lightbox[\w-]*|back-top|jump-label|feature-more|card)$/;
+// viewer, the jump label, the video caption links and the plain card. A page that has one imports gen/parts.css.
+const PART = /^(btn-outline|album-bar|lightbox[\w-]*|back-top|jump-label|feature-more|video-meta|card)$/;
 const part = (selector) => {
   const names = classesOf(selector);
   return !selector.includes("#") && names.some((n) => PART.test(n)) && names.every((n) => PART.test(n) || CLASSES.test(n));
 };
 
 // theme.css's rules for the build page's picture banner, level tabs and panel (build/index.astro, gen/hub.css).
-const HUB = /^(room|workbench|atlas|views|deck|plane|track|faint|line-icon)$/;
+const HUB = /^(room|intro|workbench|atlas|views|plans|deck|plane|track|faint|line-icon)$/;
 const hub = (selector) => {
   const names = classesOf(selector);
   return !selector.includes("#") && names.some((n) => HUB.test(n)) && names.every((n) => HUB.test(n) || CLASSES.test(n));
